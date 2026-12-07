@@ -7,13 +7,13 @@ signal note_played(freq: float, vel: float)
 
 const SoundBank = preload("res://scripts/sound_bank.gd")
 
-enum Inst { BOWL, HANDPAN, KALIMBA, CHIME, PAD, MUSICBOX, HARP, PIANO, SWELL, TANPURA, GAMELAN, GONG, OUD }
+enum Inst { BOWL, HANDPAN, KALIMBA, CHIME, PAD, MUSICBOX, HARP, PIANO, SWELL, TANPURA, GAMELAN, GONG, OUD, EPIANO }
 const INST_NAMES = ["Crystal Bowl", "Handpan", "Kalimba", "Tubular Chime", "Glass Pad", "Music Box", "Soft Harp", "Felt Piano", "Singing Swell", "Tanpura", "Gamelan"]     # the gong (index 11) is played only by Gamelan Dream
-const INST_KEYS = ["bowl", "pan", "kal", "chime", "pad", "box", "harp", "piano", "swell", "tanp", "gam", "gong", "oud"]
-const INST_GAIN = [0.85, 0.95, 0.9, 0.55, 0.60, 0.9, 0.9, 0.85, 0.55, 0.7, 0.8, 0.8, 0.85]
+const INST_KEYS = ["bowl", "pan", "kal", "chime", "pad", "box", "harp", "piano", "swell", "tanp", "gam", "gong", "oud", "ep"]
+const INST_GAIN = [0.85, 0.95, 0.9, 0.55, 0.60, 0.9, 0.9, 0.85, 0.55, 0.7, 0.8, 0.8, 0.85, 0.75]
 
 const STYLES = ["Off  (drone only)", "Arpeggio Garden", "Rain of Notes", "Chord Pads", "Melody Drift", "Euclidean Pulse",
-	"Wind Chimes", "Bowl Swells", "Tanpura Drone", "Lullaby Box", "Gamelan Dream", "Gregorian Chant", "Raga Dawn", "Nile Evening"]
+	"Wind Chimes", "Bowl Swells", "Tanpura Drone", "Lullaby Box", "Gamelan Dream", "Gregorian Chant", "Raga Dawn", "Nile Evening", "Neon Nocturne"]
 
 const SCALE_DEFS = [
 	{"name": "Major Pentatonic", "st": [0, 2, 4, 7, 9]},
@@ -111,6 +111,12 @@ var _nl_n: int = 0
 var _nl_deg: int = 4
 var _nl_next: float = 0.0
 var _nl_ney: bool = false
+const AEOLIAN = [0, 2, 3, 5, 7, 8, 10]
+const NEON_PROG = [0, 5, 3, 6]
+var _ne_c: int = -1
+var _ne_deg: int = 4
+var _ne_n: int = 0
+var _ne_next: float = 0.0
 
 func _ready() -> void:
 	_rng.randomize()
@@ -314,6 +320,47 @@ func _raga() -> void:
 	_rg_n -= 1
 	_rg_next = _clock + dur * 0.92 + (_rng.randf_range(4.0, 8.0) if last else 0.0)
 
+func _brass_note(hz: float, vel: float, dur: float, pan: float) -> void:
+	if hz < 200.0:
+		play_held("brass_lo", 110.0, hz, vel, dur, pan, 0.0, 0.42)
+	else:
+		play_held("brass_hi", 294.0, hz, vel, dur, pan, 0.0, 0.42)
+
+# Neon Nocturne: slow analog brass swelling through a minor progression over a deep bass, a lead voice that glides between
+# long notes, and soft electric-piano bells drifting through the chord. Unhurried, like rain at night.
+func _neon() -> void:
+	var slot: int = _step % 32
+	if slot == 0:
+		_ne_c = (_ne_c + 1) % NEON_PROG.size()
+	var r: int = int(NEON_PROG[maxi(_ne_c, 0)])
+	if slot % 16 == 0:
+		var dur: float = _step_len(_step) * 16.0 + 0.4
+		var offs = [0, 2, 4, 7]
+		for k in range(4):
+			var hz: float = _mode_hz(AEOLIAN, r + int(offs[k]), 110.0, 220.0)
+			var v: float = (0.42 - float(k) * 0.05) * (1.0 if slot == 0 else 0.8)
+			if k == 0:
+				_brass_note(hz, v, dur, -0.5)
+			else:
+				get_tree().create_timer(float(k) * 0.35).timeout.connect(_brass_note.bind(hz, v, dur - float(k) * 0.35, (float(k) - 1.5) * 0.35))
+		play_held("bass", 55.0, _mode_hz(AEOLIAN, r, 110.0, 220.0) * 0.5, 0.5, dur, 0.0, 0.0, 0.5)
+	if slot % 4 == 2 and _rng.randf() < 0.16 + density * 0.3:
+		var pk = [0, 2, 4, 7]
+		play_note(_mode_hz(AEOLIAN, r + int(pk[_rng.randi_range(0, 3)]), 196.0, 392.0), _rng.randf_range(0.18, 0.3), Inst.EPIANO, _rng.randf_range(-0.7, 0.7))
+	if _clock < _ne_next:
+		return
+	if _ne_n == 0:
+		_ne_n = 3 + _rng.randi_range(0, 2)
+	var last: bool = _ne_n == 1
+	var prev: int = _ne_deg
+	var walk = [-2, -1, -1, 1, 1, 2, 3]
+	var ends = [0, 2, 4]
+	_ne_deg = clampi(r + int(ends[_rng.randi_range(0, 2)]), 0, 8) if last else clampi(_ne_deg + int(walk[_rng.randi_range(0, 6)]), 0, 8)
+	var ldur: float = _rng.randf_range(4.5, 7.0) if last else _rng.randf_range(2.2, 4.2)
+	play_held("brass_hi", 294.0, _mode_hz(AEOLIAN, _ne_deg), _rng.randf_range(0.42, 0.55), ldur, _rng.randf_range(-0.2, 0.2), _mode_hz(AEOLIAN, prev), 0.5)
+	_ne_n -= 1
+	_ne_next = _clock + ldur * 0.9 + (_rng.randf_range(6.0, 12.0) if last else 0.0)
+
 # Nile Evening: a slow oud in Maqam Hijaz, its low tonic and fifth like a heartbeat, runs that descend home,
 # and now and then a ney breathing over them.
 func _nile() -> void:
@@ -396,6 +443,7 @@ func _tick_step() -> void:
 		11: _chant_style()
 		12: _raga()
 		13: _nile()
+		14: _neon()
 	density = user_density
 	_step += 1
 

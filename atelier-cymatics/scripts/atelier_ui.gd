@@ -519,7 +519,7 @@ func _build_hud(parent: Control) -> void:
 		music_names.append(String(nm).replace("  (drone only)", ": pure tone"))
 		music_packs.append(false)
 	music_rail.setup({"names": music_names, "packs": music_packs, "title": "Music", "right": 194,
-		"kinds": ["drone", "arp", "notes", "chord", "melody", "euclid", "bell", "bowl", "tanpura", "musicbox", "gong", "chant", "raga", "nile"],
+		"kinds": ["drone", "arp", "notes", "chord", "melody", "euclid", "bell", "bowl", "tanpura", "musicbox", "gong", "chant", "raga", "nile", "neon"],
 		"drift_tip": "Drift: let the music change by itself, style, key and instrument", "drift_short": "Drift the music"})
 	music_rail.chosen.connect(main.on_music_chip)
 	music_rail.drift_toggled.connect(func(on: bool): cycle_btn.button_pressed = on)
@@ -826,10 +826,10 @@ func _build_page_medium() -> void:
 	var p = _new_page()
 	_caption(p, "Scene")
 	_note(p, "Choose what you see. The sacred figure moves with the sound; the cymatic plate can sit in front of it.")
-	fig_opt = _option(p, ["Lotus only", "Flower of Life", "Metatron's Cube", "Infinity streams", "Golden tunnel", "Gold filigree", "Drift: change every few minutes", "Seed of Life", "Vesica Piscis", "Sri Yantra", "Bagua and Yin Yang", "Triple Moon", "Girih star", "Latin Cross", "Ichthys (fish)", "Dove", "Chi-Rho", "Triquetra", "Gothic rose window"], 1, main.on_figure)
+	fig_opt = _option(p, ["Lotus only", "Flower of Life", "Metatron's Cube", "Infinity streams", "Golden tunnel", "Gold filigree", "Drift: change every few minutes", "Seed of Life", "Vesica Piscis", "Sri Yantra", "Bagua and Yin Yang", "Triple Moon", "Girih star", "Latin Cross", "Ichthys (fish)", "Dove", "Chi-Rho", "Triquetra", "Gothic rose window", "Event Horizon", "Spiral Galaxy", "Rain City", "Neon Horizon", "Orbital Station", "Hyperspace"], 1, main.on_figure)
 	scenefig_btn = _toggle_button(p, "Each Scene Brings Its Own Figure", main.on_scenefig)
 	scenefig_btn.set_pressed_no_signal(true)
-	figmusic_btn = _toggle_button(p, "Each Sacred Figure Brings Its Own Music", main.on_figmusic)
+	figmusic_btn = _toggle_button(p, "Each Figure Brings Its Own Music", main.on_figmusic)
 	plate_vis_btn = _toggle_button(p, "Show the Cymatic Plate  [D]", main.on_plate_vis)
 	figamt_slider = _slider(p, "Figure Strength", 0.0, 1.5, 0.01, 1.0, "%.2f", main.on_figamt)
 	figsize_slider = _slider(p, "Figure Size  (mouse wheel)", 0.4, 1.4, 0.01, 0.86, "%.2f", main.on_figsize)

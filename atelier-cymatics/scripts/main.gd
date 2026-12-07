@@ -1,7 +1,7 @@
 extends Node3D
 const Features = preload("res://scripts/features.gd")
 
-const APP_VERSION: String = "v3.0"
+const APP_VERSION: String = "v3.1"
 const UIScript = preload("res://scripts/atelier_ui.gd")
 
 enum CursorTool { BRUSH_SAND, POUR_DUST, ACOUSTIC_TAP, ORBIT_CAMERA }
@@ -2307,7 +2307,7 @@ func _load_quotes() -> void:
 			quotes_data = parsed
 
 const LookRailS = preload("res://scripts/look_rail.gd")
-const FIG_DRIFT: Array = [1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]
+const FIG_DRIFT: Array = [1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24]
 var fig_music_on: bool = false      # the figures Drift may wander through
 
 func chakra_label(c: int) -> String:

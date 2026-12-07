@@ -39,6 +39,9 @@ const JOBS = [
 	["chant_a_lo", "chant_a", 110.0, false], ["chant_a_hi", "chant_a", 196.0, false],
 	["chant_o_lo", "chant_o", 110.0, false], ["chant_o_hi", "chant_o", 196.0, false],
 	["flute", "flute", 294.0, false], ["ney", "ney", 294.0, false],
+	# v3.1: Neon Nocturne. An analog brass pad, a gliding lead, a deep bass and a soft electric piano
+	["brass_lo", "brass", 110.0, false], ["brass_hi", "brass_lead", 294.0, false], ["bass", "bass", 55.0, false],
+	["ep_lo", "epiano", 220.0, false], ["ep_hi", "epiano", 880.0, false],
 ]
 
 var streams: Dictionary = {}
@@ -86,6 +89,10 @@ func _render_job(i: int) -> void:
 		"chant_o": data = _chant(base, 1, rng)
 		"flute": data = _flute(base, false, rng)
 		"ney": data = _flute(base, true, rng)
+		"brass": data = _brass(base, false)
+		"brass_lead": data = _brass(base, true)
+		"bass": data = _bass(base)
+		"epiano": data = _epiano(base)
 		"harp": data = _harp(base, rng)
 		"piano": data = _piano(base, rng)
 		"swell": data = _swell(base, rng)
@@ -268,6 +275,72 @@ func _gong(f0: float) -> PackedFloat32Array:
 	var x = _additive(f0, [[1.0, 1.0, 10.0, 0.55], [2.03, 0.33, 6.5, 0.8], [2.74, 0.2, 4.5, 0.6], [4.1, 0.07, 3.0, 0.9]], 12.0)
 	_shape(x, 0.04, 1.2)
 	return x
+
+# An analog brass pad of the early eighties: two detuned saws, built from their harmonics, through a resonant lowpass that
+# opens slowly, overshoots a little and settles, with a vibrato that arrives late. The lead is brighter with a deeper vibrato.
+func _brass(f0: float, lead: bool) -> PackedFloat32Array:
+	var n: int = int(10.5 * SR)
+	var out = PackedFloat32Array()
+	out.resize(n)
+	var fc: float = clampf(f0 * 2.2, 400.0, 1800.0)
+	var kmax: int = mini(int(minf(3400.0, fc * 6.0) / f0), 40)   # the filter leaves nothing audible above this
+	var att: float = 0.5 if lead else 1.6
+	var vib_d: float = 0.0045 if lead else 0.0016
+	var blk: int = 256
+	var amps = PackedFloat32Array()
+	amps.resize(kmax)
+	for voice in range(2):
+		var w: float = TAU * f0 * (1.004 if voice == 1 else 0.9965) / SR
+		var ph: float = float(voice) * 2.0
+		var vph: float = float(voice) * 1.1
+		var vr: float = TAU * (4.8 + 0.2 * float(voice)) / SR
+		for b0 in range(0, n, blk):
+			var ts: float = float(b0) / SR
+			var cut: float = fc * (0.35 + 1.15 * ts / (att * 1.1)) if ts < att * 1.1 else fc * (1.0 + 0.5 * exp(-(ts - att * 1.1) / 1.2))
+			for k in range(kmax):
+				var fk: float = f0 * float(k + 1)
+				var q: float = fk / cut
+				var res: float = 1.0 + 0.6 * exp(-pow((fk - cut) / (0.25 * cut), 2.0))
+				amps[k] = res / float(k + 1) / (1.0 + q * q * q * q)
+			var depth: float = vib_d * clampf((ts - 1.0) / 1.4, 0.0, 1.0)
+			for i in range(b0, mini(b0 + blk, n)):
+				ph += w * (1.0 + depth * sin(vph))
+				vph += vr
+				var c2: float = 2.0 * cos(ph)
+				var s1: float = sin(ph)
+				var s0: float = 0.0
+				var acc: float = amps[0] * s1
+				for k in range(1, kmax):
+					var s2: float = c2 * s1 - s0
+					acc += amps[k] * s2
+					s0 = s1
+					s1 = s2
+				out[i] += acc * 0.5
+	_shape(out, att, 1.0)
+	return out
+
+# A deep, round bass under the pads: a sine and two soft harmonics, held.
+func _bass(f0: float) -> PackedFloat32Array:
+	var x = _additive(f0, [[1.0, 1.0, 60.0, 0.0], [2.0, 0.32, 40.0, 0.0], [3.0, 0.12, 30.0, 0.0]], 10.5)
+	_shape(x, 1.2, 1.0)
+	return x
+
+# A soft electric piano: a sine bell with a touch of FM that mellows as it rings, two voices a hair apart, a slow tremolo.
+func _epiano(f0: float) -> PackedFloat32Array:
+	var n: int = int(5.0 * SR)
+	var out = PackedFloat32Array()
+	out.resize(n)
+	for voice in range(2):
+		var w: float = TAU * f0 * (1.0 + 0.0035 * float(voice)) / SR
+		var ph: float = float(voice)
+		var g: float = 0.55 if voice == 0 else 0.45
+		for i in range(n):
+			var ts: float = float(i) / SR
+			var idx: float = 0.15 + 0.95 * exp(-ts / 0.35)
+			out[i] += g * sin(ph + idx * sin(ph)) * exp(-ts / 0.8) * (1.0 + 0.15 * sin(TAU * 3.1 * ts))
+			ph += w
+	_shape(out, 0.006, 0.3)
+	return out
 
 # The oud: a soft, round, short-necked lute, plucked slowly.
 func _oud(f0: float, rng: RandomNumberGenerator) -> PackedFloat32Array:

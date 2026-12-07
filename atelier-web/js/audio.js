@@ -14,7 +14,7 @@ export const SCALES = [
 ];
 export const KEYS = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
 export const STYLES = ['Off (drone only)', 'Arpeggio Garden', 'Rain of Notes', 'Chord Pads', 'Melody Drift', 'Euclidean Pulse',
-  'Wind Chimes', 'Bowl Swells', 'Tanpura Drone', 'Lullaby Box', 'Gamelan Dream', 'Gregorian Chant', 'Raga Dawn', 'Nile Evening'];
+  'Wind Chimes', 'Bowl Swells', 'Tanpura Drone', 'Lullaby Box', 'Gamelan Dream', 'Gregorian Chant', 'Raga Dawn', 'Nile Evening', 'Neon Nocturne'];
 const SOFT_TOP = 4200;     // Hz: the music bus rolls off here, so nothing is thin or piercing
 export const INSTRUMENTS = ['Crystal Bowl', 'Handpan', 'Kalimba', 'Tubular Chime', 'Glass Pad',
   'Music Box', 'Soft Harp', 'Felt Piano', 'Singing Swell', 'Tanpura', 'Gamelan'];
@@ -225,7 +225,7 @@ export class AudioEngine {
     const out = ctx.createGain(); out.gain.value = 1;
     const pn = ctx.createStereoPanner(); pn.pan.value = clamp(pan, -1, 1);
     out.connect(pn); pn.connect(this.musicLP);
-    const kinds = ['bowl', 'handpan', 'kalimba', 'chime', 'pad', 'musicbox', 'harp', 'piano', 'swell', 'tanpura', 'gamelan', 'gong', 'chant', 'flute', 'oud'];
+    const kinds = ['bowl', 'handpan', 'kalimba', 'chime', 'pad', 'musicbox', 'harp', 'piano', 'swell', 'tanpura', 'gamelan', 'gong', 'chant', 'flute', 'oud', 'brass', 'epiano'];
     const kind = kinds[inst] || 'bowl';
     let life = 3;
     if (kind === 'pad') {
@@ -236,6 +236,10 @@ export class AudioEngine {
       life = this._chant(out, hz, vel, t);
     } else if (kind === 'flute') {
       life = this._flute(out, hz, vel, t);
+    } else if (kind === 'brass') {
+      life = this._brass(out, hz, vel, t);
+    } else if (kind === 'epiano') {
+      life = this._epiano(out, hz, vel, t);
     } else {
       const d = PARTIALS[kind];
       let longest = 0;
@@ -346,6 +350,67 @@ export class AudioEngine {
     n.connect(nb); nb.connect(ng); ng.connect(lp); n.start(t, rnd(0, 1.5)); n.stop(t + total + 0.2);
     lp.connect(env); env.connect(out);
     return total + 0.3;
+  }
+
+  // an analog brass pad of the early eighties: detuned saws through a lowpass that opens slowly and then settles, a vibrato
+  // that arrives late, and (for a lead) a glide in from the last note. A long release, so it blooms in the reverb.
+  _brass(out, hz, vel, t) {
+    const ctx = this.ctx, fx = this._fx || {}; this._fx = null;
+    const dur = fx.dur || 4, lead = !!fx.lead, sub = !!fx.sub;
+    let from = fx.from || hz; while (from > 660) from /= 2;
+    if (from / hz > 1.6 || from / hz < 0.6) from = hz;
+    const att = lead ? 0.5 : 1.6, rel = lead ? 2.2 : 3.5, total = dur + rel;
+    const lvl = (sub ? 0.075 : lead ? 0.2 : 0.1) * vel;
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(0, t); env.gain.linearRampToValueAtTime(lvl, t + att);
+    env.gain.setValueAtTime(lvl, t + dur); env.gain.setTargetAtTime(0, t + dur, rel / 4);
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = sub ? 0.5 : 1.6;
+    const fc = sub ? 260 : clamp(hz * 2.2, 400, 1800);
+    lp.frequency.setValueAtTime(fc * 0.35, t);
+    lp.frequency.linearRampToValueAtTime(fc * (lead ? 1.8 : 1.5), t + att * 1.1);
+    lp.frequency.setTargetAtTime(fc, t + att * 1.1, 1.2);
+    lp.frequency.setTargetAtTime(fc * 0.5, t + dur, rel / 3);
+    const vib = ctx.createOscillator(); vib.frequency.value = 4.8 + rnd(-0.3, 0.3);
+    const vg = ctx.createGain(); vg.gain.setValueAtTime(0, t); vg.gain.linearRampToValueAtTime(0, t + 1.0); vg.gain.linearRampToValueAtTime(lead ? 9 : 3, t + 2.4);
+    vib.connect(vg); vib.start(t); vib.stop(t + total + 0.2);
+    const dets = sub ? [0] : lead ? [-7, 0, 7] : [-9, 3, 11];
+    dets.forEach((c) => {
+      const o = ctx.createOscillator(); o.type = 'sawtooth'; o.detune.value = c;
+      o.frequency.setValueAtTime(from, t);
+      if (from !== hz) o.frequency.exponentialRampToValueAtTime(hz, t + Math.min(0.5, dur * 0.4));
+      vg.connect(o.detune);
+      const g = ctx.createGain(); g.gain.value = 1 / dets.length;
+      o.connect(g); g.connect(lp); o.start(t); o.stop(t + total + 0.2);
+    });
+    if (sub) {
+      const s2 = ctx.createOscillator(); s2.frequency.value = hz;
+      const sg = ctx.createGain(); sg.gain.value = 0.6;
+      s2.connect(sg); sg.connect(env); s2.start(t); s2.stop(t + total + 0.2);
+    }
+    lp.connect(env); env.connect(out);
+    return total + 0.3;
+  }
+
+  // a soft electric piano: a sine bell with a touch of FM that mellows as the note rings, two voices a hair apart, a slow tremolo
+  _epiano(out, hz, vel, t) {
+    const ctx = this.ctx, dec = 3.2;
+    const e = ctx.createGain();
+    e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(0.2 * vel, t + 0.006); e.gain.setTargetAtTime(0, t + 0.006, dec / 4);
+    const trem = ctx.createGain(); trem.gain.value = 1;
+    const to = ctx.createOscillator(); to.frequency.value = 3.1; const tg = ctx.createGain(); tg.gain.value = 0.15;
+    to.connect(tg); tg.connect(trem.gain); to.start(t); to.stop(t + dec * 1.6);
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2000; lp.Q.value = 0.4;
+    [0, 6].forEach((c, k) => {
+      const car = ctx.createOscillator(); car.frequency.value = hz; car.detune.value = c;
+      const mod = ctx.createOscillator(); mod.frequency.value = hz; mod.detune.value = c;
+      const mg = ctx.createGain(); mg.gain.setValueAtTime(hz * 1.1, t); mg.gain.setTargetAtTime(hz * 0.15, t, 0.35);
+      mod.connect(mg); mg.connect(car.frequency);
+      const g = ctx.createGain(); g.gain.value = k ? 0.45 : 0.55;
+      car.connect(g); g.connect(e);
+      car.start(t); mod.start(t); car.stop(t + dec * 1.6); mod.stop(t + dec * 1.6);
+    });
+    e.connect(trem); trem.connect(lp); lp.connect(out);
+    return dec * 1.6 + 0.2;
   }
 
   // a mode laid on the key's root, kept in a comfortable register for a voice or a flute
@@ -568,7 +633,7 @@ export class AudioEngine {
   /* -------------------------------------------------------------- composer */
   setStyle(i) {
     this.style = i; this._step = 0; this._next = 0; this._arp = 0; this._chord = 0; this._motif = []; this._pat = null;
-    this._gustAt = 0; this._swAt = 0; this._lull = null; this._gam = null; this._chn = null; this._rag = null; this._nile = null;
+    this._gustAt = 0; this._swAt = 0; this._lull = null; this._gam = null; this._chn = null; this._rag = null; this._nile = null; this._neon = null;
     this._applyDroneLevel();
   }
 
@@ -759,6 +824,30 @@ export class AudioEngine {
         this.playNote(hz(N.deg), rnd(0.34, 0.5), 14, rnd(-0.3, 0.3), false, t);
         if (N.n === 3 && N.ney) { this._fx = { dur: rnd(4, 6), ney: true }; this.playNote(hz(pick([0, 4])), 0.42, 13, 0.1, true, t + 0.2); }
         N.n--; N.next = t + (last ? rnd(5, 9) : rnd(0.7, 1.5));
+        break;
+      }
+      case 14: {  // Neon Nocturne: slow analog brass swelling through a minor progression over a deep bass, a lead voice that glides
+                  // between long notes, and soft electric-piano bells drifting through the chord. Unhurried, like rain at night.
+        const N = this._neon || (this._neon = { c: -1, deg: 4, n: 0, next: 0 });
+        const AE = [0, 2, 3, 5, 7, 8, 10];
+        const PROG = [0, 5, 3, 6];
+        const slot = step % 32;
+        if (slot === 0) {
+          N.c = (N.c + 1) % PROG.length;
+          const r = PROG[N.c], dur = len * 32 + 1.5;
+          [0, 2, 4, 7].forEach((o, k) => { this._fx = { dur: dur - k * 0.6 }; this.playNote(this._modeHz(AE, r + o, 0, 110, 220), 0.42 - k * 0.05, 15, (k - 1.5) * 0.35, k > 0, t + k * 0.35); });
+          this._fx = { dur, sub: true }; this.playNote(this._modeHz(AE, r, -1, 110, 220), 0.45, 15, 0, true, t);
+        }
+        const r = PROG[Math.max(N.c, 0)];
+        if (slot % 4 === 2 && Math.random() < 0.16 + d * 0.3) this.playNote(this._modeHz(AE, r + pick([0, 2, 4, 7]), 0, 196, 392), rnd(0.18, 0.3), 16, rnd(-0.7, 0.7), true, t);
+        if (t < N.next) return;
+        if (N.n === 0) N.n = 3 + Math.floor(rnd(0, 3));
+        const last = N.n === 1, prev = N.deg;
+        N.deg = last ? clamp(r + pick([0, 2, 4]), 0, 8) : clamp(N.deg + pick([-2, -1, -1, 1, 1, 2, 3]), 0, 8);
+        const dur = last ? rnd(4.5, 7) : rnd(2.2, 4.2);
+        this._fx = { dur, from: this._modeHz(AE, prev, 0, 147, 294), lead: true };
+        this.playNote(this._modeHz(AE, N.deg, 0, 147, 294), rnd(0.42, 0.55), 15, rnd(-0.2, 0.2), false, t);
+        N.n--; N.next = t + dur * 0.9 + (last ? rnd(6, 12) : 0);
         break;
       }
       default: break;

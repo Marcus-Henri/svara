@@ -306,6 +306,11 @@ func _draw_icon(b: Button, kind: String, idx: int) -> void:
 			b.draw_arc(c + Vector2(0, -7), 1.4, 0.0, TAU, 10, col, w, true)
 			b.draw_line(c + Vector2(0, -4), c + Vector2(0, -1), Color(col, 0.6), w, true)
 			b.draw_line(c + Vector2(-3, 6), c + Vector2(3, 6), Color(col, 0.6), w, true)
+		"neon":
+			for bx in [[-9.5, 2.0, 3.0], [-5.5, -5.0, 3.0], [-1.5, -1.0, 3.0], [2.5, 3.0, 3.0]]:
+				b.draw_rect(Rect2(c + Vector2(bx[0], bx[1]), Vector2(bx[2], 8.0 - bx[1])), col, false, w)
+			b.draw_line(c + Vector2(-10.5, 8), c + Vector2(10.5, 8), col, w, true)
+			b.draw_arc(c + Vector2(7, -6.5), 2.2, 0.0, TAU, 12, col, w, true)
 		"nile":
 			b.draw_polyline(PackedVector2Array([c + Vector2(-8.5, 5), c + Vector2(0, -7), c + Vector2(8.5, 5), c + Vector2(-8.5, 5)]), col, w, true)
 			b.draw_line(c + Vector2(-10, 8.5), c + Vector2(10, 8.5), Color(col, 0.6), w, true)

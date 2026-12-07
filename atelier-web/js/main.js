@@ -58,7 +58,7 @@ const GATES = {                 // control id -> the feature it needs, and which
   style: { f: 'music', ok: (v) => v <= 1 },
   inst: { f: 'music', ok: (v) => v === 0 },
   scape: { f: 'soundscapesAll', ok: (v) => v === 0 || v === 1 || v === 4 },
-  fig: { f: 'figures', ok: (v) => v <= 1 || v === 7 || v === 11 || v === 13 || v === 15 },     // Lotus, Flower of Life, and a taste of each wave (Seed of Life, Triple Moon, Cross, Dove)
+  fig: { f: 'figures', ok: (v) => v <= 1 || v === 7 || v === 11 || v === 13 || v === 15 || v === 19 || v === 21 },     // Lotus, Flower of Life, and a taste of each wave (Seed of Life, Triple Moon, Cross, Dove)
   sand: { f: 'asmr', ok: (v) => v === 0 }, rain: { f: 'asmr', ok: (v) => v === 0 },
   wind: { f: 'asmr', ok: (v) => v === 0 }, drops: { f: 'asmr', ok: (v) => v === 0 },
   wander: { f: 'wander', ok: (v) => !v }, scenedrift: { f: 'asmr', ok: (v) => !v }, asmrauto: { f: 'drift', ok: (v) => !v },
@@ -283,7 +283,7 @@ const KEY_OF_CHAKRA = [0, 2, 4, 5, 7, 9, 11];            // C D E F G A B
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const rr = (a, b) => a + Math.random() * (b - a);
 const pickAvoid = (arr, recent) => { const c = arr.filter((v) => !recent.includes(v)); return pick(c.length ? c : arr); };
-const DRIFT_POOL = [1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18];      // the figures Drift may wander through
+const DRIFT_POOL = [1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24];      // the figures Drift may wander through
 const MOODS = {
   morning: { styles: [1, 4, 6, 9, 2, 10], insts: [2, 5, 6, 1], scapes: [3, 6], bpm: [54, 64], den: [0.42, 0.6], hush: false },
   day: { styles: [1, 4, 2, 5, 6, 3, 10], insts: [1, 6, 7, 0, 2], scapes: [6, 3, 2], bpm: [48, 58], den: [0.35, 0.5], hush: false },
@@ -423,11 +423,11 @@ function pourAll() {
   const p = pageEls[1];
   cap(p, 'Scene');
   note(p, 'Choose what you see. The sacred figure moves with the sound; the cymatic plate can sit in front of it.');
-  select(p, 'fig', 'Sacred figure', ['Lotus only', 'Flower of Life', 'Metatron\u2019s Cube', 'Infinity streams', 'Golden tunnel', 'Gold filigree', 'Drift: change every few minutes', 'Seed of Life', 'Vesica Piscis', 'Sri Yantra', 'Bagua and Yin Yang', 'Triple Moon', 'Girih star', 'Latin Cross', 'Ichthys (fish)', 'Dove', 'Chi-Rho', 'Triquetra', 'Gothic rose window'], 1, (v) => {
+  select(p, 'fig', 'Sacred figure', ['Lotus only', 'Flower of Life', 'Metatron\u2019s Cube', 'Infinity streams', 'Golden tunnel', 'Gold filigree', 'Drift: change every few minutes', 'Seed of Life', 'Vesica Piscis', 'Sri Yantra', 'Bagua and Yin Yang', 'Triple Moon', 'Girih star', 'Latin Cross', 'Ichthys (fish)', 'Dove', 'Chi-Rho', 'Triquetra', 'Gothic rose window', 'Event Horizon', 'Spiral Galaxy', 'Rain City', 'Neon Horizon', 'Orbital Station', 'Hyperspace'], 1, (v) => {
     S.figT = 0; plate.setFigure(v === 6 ? pickAvoid(DRIFT_POOL, [plate._figB]) : v); syncLooks();
   });
   toggle(p, 'scenefig', 'Each scene brings its own figure', true, () => {});
-  toggle(p, 'figmusic', 'Each sacred figure brings its own music (chant, raga, Nile)', false, () => {});
+  toggle(p, 'figmusic', 'Each figure brings its own music (chant, raga, neon)', false, () => {});
   toggle(p, 'plate', 'Show the cymatic plate', false, (v) => { plate.plateOn = v; if (v) plate.scatter(); syncLooks(); });
   slider(p, 'figamt', 'Figure strength', 0, 1.5, 0.01, 1, (v) => v.toFixed(2), (v) => { plate.figAmt = v; });
   slider(p, 'figsize', 'Figure size  (mouse wheel, double-click to fit)', 0.4, 1.4, 0.01, 0.86, (v) => Math.round(v * 100) + '%', (v) => { plate.figSize = v; });
@@ -1608,6 +1608,12 @@ const LOOKS = [
   { fig: 16, label: 'Chi-Rho', svg: ICON('<path d="M12 3.5v17M6 9l12 9M18 9 6 18"/><path d="M12 3.5h1.6a2.6 2.6 0 0 1 0 5.2H12"/>') },
   { fig: 17, label: 'Triquetra, the Trinity knot', svg: ICON(`<path d="${trefoilPath()}"/>`) },
   { fig: 18, label: 'Gothic rose window', svg: ICON('<circle cx="12" cy="12" r="8.6"/><circle cx="12" cy="12" r="2"/><path d="M12 3.4v6.6M12 14v6.6M3.4 12H10M14 12h6.6M6 6l4.6 4.6M13.4 13.4 18 18M18 6l-4.6 4.6M10.6 13.4 6 18"/>') },
+  { fig: 19, label: 'Event Horizon', svg: ICON('<circle cx="12" cy="12" r="3.6"/><ellipse cx="12" cy="12.6" rx="10" ry="2.4"/><path d="M7.2 10.4a5 5 0 0 1 9.6 0"/>') },
+  { fig: 20, label: 'Spiral Galaxy', svg: ICON('<path d="M12 12c1.5-1 3 .5 2 2-1.5 2.2-5 1.2-5.2-1.6C8.6 9 12.6 6.6 16 8.2c3.6 1.8 3.4 7.6-.4 9.6M12 12c-1.5 1-3-.5-2-2 1.5-2.2 5-1.2 5.2 1.6.2 3.4-3.8 5.8-7.2 4.2C4.4 14 4.6 8.2 8.4 6.2"/>') },
+  { fig: 21, label: 'Rain City', svg: ICON('<circle cx="12" cy="12" r="9.5"/><path d="M6 17v-5h2.5v5M9.5 17V7.5H12V17M13 17v-6.5h2.5V17M16.5 17v-4H18v4M4.5 17h15"/>') },
+  { fig: 22, label: 'Neon Horizon', svg: ICON('<circle cx="12" cy="12" r="9.5"/><path d="M7.5 11a4.5 4.5 0 0 1 9 0Z"/><path d="M3 12.5h18M8.5 12.5 6 20M12 12.5V21M15.5 12.5 18 20M5 16h14" stroke-opacity=".7"/>') },
+  { fig: 23, label: 'Orbital Station', svg: ICON('<ellipse cx="12" cy="10.5" rx="9.5" ry="3.4"/><circle cx="12" cy="10.5" r="1.4"/><path d="M12 5.5v10M3.6 10.5h7M13.4 10.5h7"/><path d="M3 21.5a14 6 0 0 1 18 0" stroke-opacity=".6"/>') },
+  { fig: 24, label: 'Hyperspace', svg: ICON('<circle cx="12" cy="12" r="1.2"/><path d="M12 8V2.5M12 16v5.5M8 12H2.5M16 12h5.5M9 9 5.2 5.2M15 15l3.8 3.8M15 9l3.8-3.8M9 15l-3.8 3.8"/>') },
   { gallery: true, label: 'All sacred figures', svg: ICON('<rect x="4" y="4" width="6.4" height="6.4" rx="1.3"/><rect x="13.6" y="4" width="6.4" height="6.4" rx="1.3"/><rect x="4" y="13.6" width="6.4" height="6.4" rx="1.3"/><rect x="13.6" y="13.6" width="6.4" height="6.4" rx="1.3"/>') },
   { sep: true },
   { plate: true, label: 'Cymatic plate: sand that forms the sound', svg: ICON('<rect x="4" y="4" width="16" height="16" rx="2.5"/><path d="M12 4v16M4 12h16"/><path d="m12 7.2 4.8 4.8-4.8 4.8L7.2 12Z"/>') },
@@ -1684,12 +1690,18 @@ const FIG_INFO = {
   16: { n: 'Chi-Rho', lore: 'The first two Greek letters of Christ laid one on the other, with alpha and omega, the beginning and the end.', c: 5, m: 11 },
   17: { n: 'Triquetra', lore: 'One unbroken line, woven over and under itself three times: an old Celtic and Christian knot of the Trinity.', c: 2, m: 11 },
   18: { n: 'Gothic rose window', lore: 'Twelve lancets round a flower of stone, as in the great cathedrals, where light itself is the sermon.', c: 6, m: 11 },
+  19: { n: 'Event Horizon', lore: 'The edge of a black hole, where even light bends home: a dark centre, a ring of fire, and stillness at the heart of motion.', c: 6, m: 14 },
+  20: { n: 'Spiral Galaxy', lore: 'Two arms of a hundred billion suns, turning so slowly that a human life is a single breath.', c: 5, m: 14 },
+  21: { n: 'Rain City', lore: 'Towers in the rain, seen through a round window late at night: the city as a place to be quiet in.', c: 1, m: 14 },
+  22: { n: 'Neon Horizon', lore: 'A banded sun going down behind the hills, and a grid of light running out to meet it.', c: 2, m: 14 },
+  23: { n: 'Orbital Station', lore: 'A great wheel turning above the curve of a world, its windows lit, the night all round it.', c: 3, m: 14 },
+  24: { n: 'Hyperspace', lore: 'Stars drawn out into lines as you drift towards a single point of light.', c: 4, m: 14 },
   12: { n: 'Girih star', lore: 'Ten-pointed stars nested and counter-turning, as in the tilework of Islamic architecture, made for contemplation without images.', c: 4 },
   3: { n: 'Infinity streams', lore: 'One unbroken loop, with no start and no end.', c: 3 },
   4: { n: 'Golden tunnel', lore: 'A corridor of light that draws the eye to a still point.', c: 5 },
   5: { n: 'Gold filigree', lore: 'Lace of gold, folded twelve ways, like the screen of a quiet courtyard.', c: 2 },
 };
-const FIG_GROUPS = [['Essentials', [0, 6]], ['Sacred geometry', [1, 2, 7, 8]], ['Hindu · Tantric', [9]], ['Taoist', [10]], ['Lunar · Pagan', [11]], ['Islamic geometric', [12]], ['Christian · contemplative', [13, 14, 15, 16, 17, 18]], ['Light and motion', [3, 4, 5]]];
+const FIG_GROUPS = [['Essentials', [0, 6]], ['Sacred geometry', [1, 2, 7, 8]], ['Hindu · Tantric', [9]], ['Taoist', [10]], ['Lunar · Pagan', [11]], ['Islamic geometric', [12]], ['Christian · contemplative', [13, 14, 15, 16, 17, 18]], ['Sci-fi · the far future', [19, 20, 21, 22, 23, 24]], ['Light and motion', [3, 4, 5]]];
 const gal = el('div', 'figgal'); gal.id = 'figgal'; gal.hidden = true; gal.setAttribute('role', 'dialog'); gal.setAttribute('aria-label', 'Sacred figures');
 document.body.appendChild(gal);
 function renderGallery() {
@@ -1773,6 +1785,7 @@ const MUSIC_ICONS = [
   ICON('<path d="M3 7h18M3 10.5h18M3 14h18M3 17.5h18" stroke-opacity=".55"/><rect x="6" y="9" width="3.4" height="3.4" fill="currentColor" stroke="none"/><rect x="12" y="12.4" width="3.4" height="3.4" fill="currentColor" stroke="none"/><rect x="17" y="8.6" width="3" height="3" fill="currentColor" stroke="none"/>'),   // Gregorian Chant
   ICON('<path d="M4 18c0-6 3-10 8-10s8 4 8 10"/><circle cx="12" cy="5" r="1.4"/><path d="M12 8v3M9 18h6" stroke-opacity=".6"/>'),                                         // Raga Dawn
   ICON('<path d="M3.5 16 12 5l8.5 11Z"/><path d="M3 19.5h18" stroke-opacity=".6"/><circle cx="12" cy="3.2" r=".5"/>'),                                                       // Nile Evening
+  ICON('<path d="M3 20v-6h3v6M7 20V9h3v11M11 20v-8h3v8M15 20v-5h3v5M2.5 20h19"/><circle cx="18.5" cy="5.5" r="2.2"/>'),                                                     // Neon Nocturne
 ];
 function makeRail(root, cfg) {
   const grid = el('div', 'scenes-grid'), cap = el('div', 'scenes-cap'), btns = [];
@@ -1907,7 +1920,7 @@ function installApp() {
 }
 addEventListener('offline', () => toast('You are offline \u00B7 Svara keeps working', 4000));
 addEventListener('online', () => toast('Back online', 2000));
-const APP_VERSION = 'v3.0';
+const APP_VERSION = 'v3.1';
 $('#appver').textContent = APP_VERSION;
 $('#planchip').addEventListener('click', () => openPro());
 $('#pro-close').addEventListener('click', () => { $('#pro').hidden = true; });
