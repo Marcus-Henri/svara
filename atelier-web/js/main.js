@@ -3,6 +3,8 @@ import { AudioEngine, SCALES, KEYS, STYLES, INSTRUMENTS, TIMBRES } from './audio
 import { can, planName, OVERRIDE } from './features.js';
 import { chakraSVG, ORB_FACTS } from './symbols.js';
 import { detectPitch, noteName } from './voice.js';
+import { countEvent } from './insights.js';
+import { ICONS } from './icons.js';
 
 /* ================================================================== data */
 const PETALS = [4, 6, 10, 12, 16, 2, 24];
@@ -63,19 +65,19 @@ const GATES = {                 // control id -> the feature it needs, and which
   sand: { f: 'asmr', ok: (v) => v === 0 }, rain: { f: 'asmr', ok: (v) => v === 0 },
   wind: { f: 'asmr', ok: (v) => v === 0 }, drops: { f: 'asmr', ok: (v) => v === 0 },
   wander: { f: 'wander', ok: (v) => !v }, scenedrift: { f: 'asmr', ok: (v) => !v }, asmrauto: { f: 'drift', ok: (v) => !v },
-  shape: { f: 'circle', ok: (v) => v === 0 },
   sitdur: { f: 'stillnessLong', ok: (v) => v <= 1 },
 };
 const PRO_LIST = {
-  free: ['Every chakra tone, free sweep and the sand plate', 'Arpeggio Garden with the crystal bowl', 'Rain and thunderstorm, summer crickets', 'Today\u2019s chakra and your listening streak', 'The full lore and the breath guide', 'Stillness timer up to 10 minutes', 'Sing to the sand: the plate follows your voice', 'Loop studio with one layer', 'Share cards and share links (with a small Svara mark)', 'Grounding session'],
-  pro: ['All composer styles and instruments', 'Wander and Drift: the music and textures move on their own', 'Ocean, forest and birdsong, fireplace, and layered soundscapes', 'Sleep mode with a slow fade and dimming', 'Night and Nature scene pack', 'Pour all the sand, circular mandala plate', 'Guided journey, every session and the seven chakra sessions', 'Every sacred figure: Metatron\u2019s Cube, Infinity, Golden tunnel, Gold filigree', 'Loop studio with four layers', 'Longer stillness sessions up to 60 minutes', '4K stills, audio recording, saved scenes', 'Share cards without the mark'],
+  free: ['Every chakra tone, free sweep and the sand plate', 'Focus: Calm Mind and Earth Resonance, 25 minutes', 'Arpeggio Garden with the crystal bowl', 'Rain and thunderstorm, summer crickets', 'Today\u2019s chakra and your listening streak', 'The full lore and the breath guide', 'Stillness timer up to 10 minutes', 'Sing to the sand: the plate follows your voice', 'Loop studio with one layer', 'Share cards and share links (with a small Svara mark)', 'Grounding session'],
+  pro: ['All composer styles and instruments', 'Wander and Drift: the music and textures move on their own', 'Ocean, forest and birdsong, fireplace, and layered soundscapes', 'Sleep mode with a slow fade and dimming', 'Night and Nature scene pack', 'Pour all the sand', 'Every Focus goal and journey, with 50 and 90-minute sessions', 'Guided journey, every session and the seven chakra sessions', 'Every sacred figure: Metatron\u2019s Cube, Infinity, Golden tunnel, Gold filigree', 'Loop studio with four layers', 'Longer stillness sessions up to 60 minutes', '4K stills, audio recording, saved scenes', 'Share cards without the mark'],
 };
-const FEATURE_NAME = { music: 'All styles and instruments', soundscapesAll: 'More soundscapes', asmr: 'Texture beds and scenes', wander: 'Wander', drift: 'Drift', circle: 'The mandala plate', stillnessLong: 'Longer stillness sessions', sleep: 'Sleep mode', packs: 'The Night and Nature scene pack', pour: 'Pour all the sand', journey: 'The guided journey', sessions: 'Guided sessions', chakraSessions: 'The seven chakra sessions', export: '4K stills and recording', presets: 'Saved scenes', loops: 'Layered loops', figures: 'More sacred figures' };
+const FEATURE_NAME = { focus: 'Every Focus goal and longer sessions', music: 'All styles and instruments', soundscapesAll: 'More soundscapes', asmr: 'Texture beds and scenes', wander: 'Wander', drift: 'Drift', circle: 'The mandala plate', stillnessLong: 'Longer stillness sessions', sleep: 'Sleep mode', packs: 'The Night and Nature scene pack', pour: 'Pour all the sand', journey: 'The guided journey', sessions: 'Guided sessions', chakraSessions: 'The seven chakra sessions', export: '4K stills and recording', presets: 'Saved scenes', loops: 'Layered loops', figures: 'More sacred figures' };
 function gate(feature) {
   if (can(feature)) return true;
   openPro(feature); return false;
 }
 function openPro(feature) {
+  countEvent('pro-dialog');
   const lead = feature && FEATURE_NAME[feature] ? `${FEATURE_NAME[feature]} is part of Svara Pro.` : 'Svara is free to play. Pro adds the full music, soundscapes and sleep tools.';
   $('#pro-lead').textContent = lead;
   $('#pro-free').innerHTML = PRO_LIST.free.map((x) => `<li>${x}</li>`).join('');
@@ -171,7 +173,7 @@ const S = {
   lastNoteHz: 528, playable: false, lore: null, zen: false, shapeIsCircle: 0,
   reduce: false, poured: false, paused: false,
   wander: true, wanderT: 0, wanderI: 0, driftT: 0, recent: [], figT: 0, qT: 25, qSeen: [], quotes: null, qTO: 0,
-  asmrAuto: true, asmrT: 0, asmrI: 0, asmrLvl: [0, 0, 0, 0], asmrPush: 0,
+  asmrAuto: false, asmrT: 0, asmrI: 0, asmrLvl: [0, 0, 0, 0], asmrPush: 0,
   sceneDrift: false, sdT: 0, sceneNow: null,
 };
 const canvas = $('#stage');
@@ -288,6 +290,7 @@ function setOrbs() {
 function applyFrequency(hz, instantAudio) {
   S.freq = hz;
   audio.setFrequency(hz, instantAudio);
+  if (S.focus) { const c = focusCarrier(hz); if (Math.abs(c - S.focus.carrier) > 0.5) { S.focus.carrier = c; audio.focusRetune(c); } }
   if (plate) plate.setModeForHz(hz);
 }
 function selectChakra(i, silent) {
@@ -410,7 +413,7 @@ function wanderNext() {
 
   f = fold(p, 'ASMR textures and scenes', false);
   note(f, 'Soft textures that sit under everything. Pouring sand and brushing add their own grain sounds; drops chime as they fall.');
-  toggle(f, 'asmrauto', 'Drift: fade the textures in and out in turn', true, (v) => { S.asmrAuto = v; S.asmrT = 0; });
+  toggle(f, 'asmrauto', 'Drift: fade the textures in and out in turn', false, (v) => { S.asmrAuto = v; S.asmrT = 0; });
   select(f, 'asmrsec', null, ['Every 30 seconds', 'Every 60 seconds', 'Every 90 seconds'], 1, () => { S.asmrT = 0; });
   const manual = (user) => { if (user && S.asmrAuto) { S.asmrAuto = false; ctl.asmrauto.set(false, true); } };
   const beds = (v, user) => { manual(user); audio.setBeds(ctl.rain.get(), ctl.wind.get(), ctl.sand.get()); };
@@ -446,6 +449,26 @@ function applyScene(sc, quiet) {
 }
 
 /* ---------- Plate page */
+// The cymatic plate is Off, Square (Chladni) or Round (mandala). Round is the default.
+const PLATE_MODES = ['Off', 'Square', 'Round'];
+const PLATE_TOAST = ['Sacred figure view', 'Square plate · Chladni', 'Round plate · mandala'];
+let plateShown = 2;                                   // the shape the plate comes back as when it is switched on again
+function applyPlateMode(v) {
+  if (!plate) return;
+  if (v > 0) {
+    plateShown = v;
+    const sh = v === 2 ? 1 : 0;
+    if (plate.shape !== sh) { plate.setShape(sh); plate.setModeForHz(S.freq); }
+  }
+  const on = v > 0;
+  if (plate.plateOn !== on) { plate.plateOn = on; if (on) plate.scatter(); }
+  syncLooks();
+}
+function cyclePlate() {                               // D key and the rail button: Off, Round, Square, Off...
+  const v = [2, 0, 1][ctl.platemode.get()];
+  ctl.platemode.set(v, false);
+  toast(PLATE_TOAST[v], 1800);
+}
 const POUR_KINDS = ['Stream', 'Heap', 'Shower'];
 function pourAll() {
   if (!gate('pour')) return;
@@ -463,7 +486,11 @@ function pourAll() {
   });
   toggle(p, 'scenefig', 'Each scene brings its own figure', true, () => {});
   toggle(p, 'figmusic', 'Each figure brings its own music (chant, raga, neon)', false, () => {});
-  toggle(p, 'plate', 'Show the cymatic plate', false, (v) => { plate.plateOn = v; if (v) plate.scatter(); syncLooks(); });
+  cap(p, `Cymatic plate ${kb('D')}`);
+  seg(p, 'platemode', PLATE_MODES, 2, (v) => applyPlateMode(v));
+  // older share links and saved scenes carry 'plate' (on/off) and 'shape' (0 square, 1 circle)
+  ctl.plate = { get: () => ctl.platemode.get() > 0, set: (v, silent) => ctl.platemode.set(v ? plateShown : 0, silent) };
+  ctl.shape = { get: () => (plateShown === 2 ? 1 : 0), set: (v, silent) => { plateShown = v ? 2 : 1; if (ctl.platemode.get() > 0) ctl.platemode.set(plateShown, silent); } };
   slider(p, 'figamt', 'Figure strength', 0, 1.5, 0.01, 1, (v) => v.toFixed(2), (v) => { plate.figAmt = v; });
   slider(p, 'figsize', 'Figure size  (mouse wheel, double-click to fit)', 0.4, 1.4, 0.01, 0.86, (v) => Math.round(v * 100) + '%', (v) => { plate.figSize = v; });
   slider(p, 'glass', 'Glass plate  (see the figure through the plate)', 0, 1, 0.01, 0.6, (v) => Math.round(v * 100) + '%', (v) => { plate.glass = v; });
@@ -471,11 +498,6 @@ function pourAll() {
   slider(p, 'stars', 'Stars', 0, 1.5, 0.01, 0.6, (v) => v.toFixed(2), (v) => { plate.stars = v; });
   select(p, 'quotes', 'Quotes', ['Off', 'Rarely (every 4 minutes)', 'Gently (every 90 seconds)', 'Often (every 45 seconds)'], 2, () => { S.qT = 0; });
   rule(p);
-  cap(p, 'Cymatic plate');
-  seg(p, 'shape', ['Square · Chladni', 'Circle · Mandala'], 0, (v) => {
-    if (v === 1 && !gate('circle')) return;
-    plate.setShape(v); plate.setModeForHz(S.freq);
-  });
   cap(p, 'Tactile tool');
   seg(p, 'tool', ['Brush', 'Tap'], 0, (v) => { plate.tool = v === 0 ? 'brush' : 'tap'; });
   slider(p, 'grain', 'Grain size', 0.5, 2, 0.01, 1, (v) => v.toFixed(2), (v) => { plate.grain = v; });
@@ -575,6 +597,7 @@ function keepAwake(on) {
   } catch (e) { /* not supported */ }
 }
 function sessionStart(idx) {
+  focusStop(false);
   if (idx > 0 && !SESSIONS[idx].free && !gate(SESSIONS[idx].chakraSession ? 'chakraSessions' : 'sessions')) { toast('This session is part of the full edition'); return; }
   stopJourney(); sitStop(false);
   if (audio.style !== 0) { ctl.style.set(0, true); audio.setStyle(0); }
@@ -656,7 +679,7 @@ function journeyTick(dt) {
   $('#jstat').textContent = `${chakraName(idx)} · ${Math.floor(j.t / 60)}:${String(Math.floor(j.t % 60)).padStart(2, '0')} of ${Math.floor(total / 60)}:${String(Math.floor(total % 60)).padStart(2, '0')}`;
 }
 function sitStart() {
-  sleepStop(false); sessionStop(false);
+  sleepStop(false); sessionStop(false); focusStop(false);
   const mins = [5, 10, 15, 20, 30, 45, 60][ctl.sitdur.get()];
   if (mins > 10 && !gate('stillnessLong')) { toast('Longer sessions are part of the full edition'); return; }
   S.sit = { total: mins * 60, t: 0, every: [0, 300, 600][ctl.sitbell.get()], nextBell: [0, 300, 600][ctl.sitbell.get()], closing: false };
@@ -685,6 +708,7 @@ function sitTick(dt) {
 
 /* ---------- sleep mode: the sound fades slowly to silence while the screen dims, then everything rests */
 function sleepStart() {
+  focusStop(false);
   if (!gate('sleep')) { toast('Sleep mode is part of the full edition'); return; }
   sitStop(false); sessionStop(false);
   const mins = [20, 30, 45, 60, 90, 120, 240, 480][ctl.sleepdur.get()];
@@ -870,6 +894,87 @@ function bellCheck() {
 setInterval(bellCheck, 4000);
 document.addEventListener('visibilitychange', bellCheck);
 
+/* ---------- Focus: binaural beats on a carrier tuned to the sounding chakra.
+   Honest notes only: Svara offers these for relaxation and focus, and makes no medical claims. */
+const FOCUS_GOALS = [
+  { name: 'Deep Focus', label: 'Deep Focus · 14 Hz', from: 12, to: 14, pro: true, note: 'Steady, attentive concentration for work and study. The beat settles at 14 Hz, in the low beta band linked with alert focus.' },
+  { name: 'Calm Mind', label: 'Calm Mind · 10 Hz', from: 10, to: 10, pro: false, note: 'A relaxed but awake mind: the 10 Hz alpha rhythm. Good for reading, light work or simply unwinding.' },
+  { name: 'Meditate', label: 'Meditate · 10 to 6 Hz', from: 10, to: 6, pro: true, note: 'Glides from alpha down into theta, the dreamy edge of deep meditation, over the first third of the session.' },
+  { name: 'Sleep', label: 'Sleep · 6 to 2 Hz', from: 6, to: 2, pro: true, sleep: true, note: 'Glides down to a slow 2 Hz delta beat, and everything fades to silence at the end. Best in bed, with soft headphones.' },
+  { name: 'Earth Resonance', label: 'Classic · Earth Resonance 7.83 Hz', from: 7.83, to: 7.83, pro: false, note: 'The Schumann resonance: the natural hum of the space between the Earth and its upper atmosphere, discovered in 1952. Many meditators like to tune to it as a way of feeling grounded. It sits where theta meets alpha, the drowsy, dreamy edge of meditation.' },
+  { name: 'Alpha Calm', label: 'Classic · Alpha Calm 10.5 Hz', from: 10.5, to: 10.5, pro: true, note: 'The middle of the alpha band, the rhythm of a relaxed but awake mind, often linked with calm, light meditation and easy creativity.' },
+  { name: 'Calm Focus', label: 'Classic · Calm Focus 14.1 Hz', from: 14.1, to: 14.1, pro: true, note: 'Low beta, near the brain’s “sensorimotor rhythm”: the band linked with still, attentive focus, used in neurofeedback training for concentration.' },
+];
+const FOCUS_MINS = [25, 50, 90];
+const focusCarrier = (hz) => foldHz(hz, 120, 240);       // a low, soft carrier on the chakra's own note
+function focusStreak() {
+  let days = []; try { days = JSON.parse(localStorage.getItem('svara-focus-days') || '[]'); } catch (e) { /* private mode */ }
+  const key = (d) => d.toISOString().slice(0, 10), today = new Date();
+  if (!days.includes(key(today))) days.push(key(today));
+  days = days.slice(-400); try { localStorage.setItem('svara-focus-days', JSON.stringify(days)); } catch (e) { /* private mode */ }
+  let n = 0; const d = new Date(today);
+  while (days.includes(key(d))) { n++; d.setDate(d.getDate() - 1); }
+  return n;
+}
+function focusStart() {
+  const g = FOCUS_GOALS[ctl.focusgoal.get()], mins = FOCUS_MINS[ctl.focusdur.get()];
+  if ((g.pro || mins > 25) && !gate('focus')) return;
+  if (!audio.ready) { toast('Tap Begin on the welcome screen first, to start the sound'); return; }
+  sleepStop(false); sitStop(false);
+  if (ctl.beat && ctl.beat.get() > 0) ctl.beat.set(0, false);       // one beat at a time: the drone's own offset steps aside
+  const total = mins * 60, ramp = g.from === g.to ? 0 : total / 3;
+  S.focus = { g, total, t: 0, carrier: focusCarrier(S.freq), closing: false };
+  audio.focusSpeakers(ctl.focusspk.get());
+  audio.focusStart(S.focus.carrier, g.from, g.to, ramp, ctl.focusvol.get());
+  keepAwake(true); syncLooks(); countEvent('focus-' + g.name.toLowerCase().replace(/\s+/g, '-'));
+  $('#focusbtn').textContent = 'End focus';
+  toast(`${g.name} · ${mins} minutes${ctl.focusspk.get() ? '' : ' · headphones on'}`);
+  try {
+    if ('mediaSession' in navigator) {
+      navigator.mediaSession.metadata = new MediaMetadata({ title: g.name, artist: 'Svara Focus', album: g.label });
+      navigator.mediaSession.setActionHandler('pause', () => togglePause(true));
+      navigator.mediaSession.setActionHandler('play', () => togglePause(false));
+    }
+  } catch (e) { /* older browsers */ }
+}
+function focusStop(done) {
+  if (!S.focus) return;
+  const f = S.focus; S.focus = null;
+  audio.focusStop(done ? 6 : 2); keepAwake(false); syncLooks();
+  if (f.g.sleep) audio.setFade(1);
+  $('#focusbtn').textContent = 'Begin focus'; $('#focusstat').textContent = '';
+  if (done) { audio.playNote(196, 0.7, 0, 0); const n = focusStreak(); toast(`Focus complete · ${Math.round(f.total / 60)} minutes${n > 1 ? ` · ${n}-day streak` : ''}`, 4200); }
+}
+function focusTick(dt) {
+  const f = S.focus; f.t += dt;
+  const left = f.total - f.t, mm = (s) => `${Math.floor(Math.max(s, 0) / 60)}:${String(Math.floor(Math.max(s, 0) % 60)).padStart(2, '0')}`;
+  $('#focusstat').textContent = `${f.g.name} · ${audio.focusBeatNow().toFixed(2)} Hz beat on ${f.carrier.toFixed(1)} Hz · ${mm(left)} remaining`;
+  if (!f.closing && left < 60) { f.closing = true; audio.focusLevel(0, 50); }
+  if (f.g.sleep && left < 120) audio.setFade(clamp(left / 120, 0.001, 1));
+  if (left <= 0) focusStop(true);
+}
+function focusTestEars() {
+  if (!audio.ready) { toast('Tap Begin on the welcome screen first, to start the sound'); return; }
+  audio.playNote(392, 0.5, 0, -1, true);
+  toast('Left ear…', 1200);
+  setTimeout(() => { audio.playNote(392, 0.5, 0, 1, true); toast('…right ear. If they swapped, turn your headphones round.', 3200); }, 1300);
+}
+{
+  const p = pageEls[2];
+  const fc = cap(p, 'Focus · binaural beats'); fc.id = 'focus-sec';
+  note(p, 'A slow beat your mind hears between two tones, one in each ear, tuned to the chakra you have chosen. Put on headphones; on speakers, switch on speaker mode.');
+  select(p, 'focusgoal', null, FOCUS_GOALS.map((g) => g.label), 1, (v) => { $('#focusnote').textContent = FOCUS_GOALS[v].note; });
+  const fn = note(p, FOCUS_GOALS[1].note); fn.id = 'focusnote';
+  select(p, 'focusdur', null, FOCUS_MINS.map((m) => m + ' min'), 0, () => {});
+  slider(p, 'focusvol', 'Beat level', 0, 1, 0.01, 0.5, (v) => Math.round(v * 100) + '%', (v) => { if (S.focus) audio.focusLevel(v, 0.6); });
+  toggle(p, 'focusspk', 'No headphones: speaker mode', false, (v) => audio.focusSpeakers(v));
+  const frow = el('div', 'row'); p.appendChild(frow);
+  const fb = button(frow, 'Begin focus', 'gold', () => { S.focus ? focusStop(false) : focusStart(); }); fb.id = 'focusbtn';
+  button(frow, 'Test left and right', '', focusTestEars);
+  const fs = el('div', 'small'); fs.id = 'focusstat'; p.appendChild(fs);
+  const fd = el('div', 'small', 'Svara is for relaxation and focus. It is not a medical treatment, and these frequencies are not shown to heal the body. Do not use it while driving; if you have epilepsy, ask your doctor first.'); fd.style.opacity = '.7'; p.appendChild(fd);
+  rule(p);
+}
 {
   const p = pageEls[2];
   cap(p, 'Zen bell');
@@ -1438,7 +1543,7 @@ addEventListener('keydown', (e) => {
     case 'v': toggleVoice(); break;
     case 'f': toggleFullscreen(); break;
     case 'n': nextLook(); break;
-    case 'd': ctl.plate.set(!ctl.plate.get(), false); toast(ctl.plate.get() ? 'Cymatic plate shown' : 'Sacred figure view'); break;
+    case 'd': cyclePlate(); break;
     case 'j': S.journey ? stopJourney() : (gate('journey') && startJourney()); break;
     case '1': ctl.tool.set(0); break;
     case '2': ctl.tool.set(1); break;
@@ -1567,6 +1672,7 @@ function tick(dt) {
   plate.paused = false;
   if (S.journey) journeyTick(dt);
   if (S.sit) sitTick(dt);
+  if (S.focus) focusTick(dt);
   if (S.sleep) sleepTick(dt);
   figTick(dt); quoteTick(dt);
   if (S.sess) sessionTick(dt);
@@ -1575,10 +1681,10 @@ function tick(dt) {
   joinPromptTick(dt); dailyTick(dt);
   breathTick(dt);
   S.kick = Math.max(0, S.kick - dt / 1.4);
-  if (S.asmrAuto && audio.ready && !S.sess) {                // textures drift: rain, wind, sand, drops, quiet, then round again
+  if (S.asmrAuto && audio.ready && !S.sess) {                // textures drift: rain, wind, drops, quiet, then round again (off by default)
     S.asmrT += dt;
-    if (S.asmrT >= [30, 60, 90][ctl.asmrsec.get()]) { S.asmrT = 0; S.asmrI = (S.asmrI + 1) % 5; }
-    const PEAK = [0.5, 0.5, 0.45, 0.4];                         // rain, wind, sand, drops
+    if (S.asmrT >= [30, 60, 90][ctl.asmrsec.get()]) { S.asmrT = 0; S.asmrI = (S.asmrI + 1) % 5; if (S.asmrI === 2) S.asmrI = 3; }
+    const PEAK = [0.5, 0.5, 0, 0.4];                            // rain, wind, sand (never: its grain crackles, so it is a hand-set texture only), drops
     const w = [S.asmrI === 0, S.asmrI === 1, S.asmrI === 2, S.asmrI === 3];
     S.asmrLvl = S.asmrLvl.map((v, k) => v + ((w[k] ? PEAK[k] : 0) - v) * Math.min(1, dt / 5));
     S.asmrPush += dt;
@@ -1607,7 +1713,8 @@ function tick(dt) {
   if (S.voice) amp = clamp(0.08 + V.lvl * 1.25, 0, 1.2) * breathF;
   plate.amp = lerp(plate.amp, amp, Math.min(1, dt * 6));
   plate.energy = lerp(plate.energy, Math.max(e * 0.7, S.amp * 0.2) * breathF, 0.1);
-  plate.breath = lerp(plate.breath, S.breath ? S.breathLevel : 0, 0.1);
+  // Focus: the sand breathes slowly (about six breaths a minute), never flickering at the beat itself
+  plate.breath = lerp(plate.breath, S.breath ? S.breathLevel : S.focus ? 0.35 + 0.35 * Math.sin(S.focus.t * Math.PI * 0.2) : 0, 0.1);
   plate.hueTarget = backdropHue();
   plate.petalTarget = S.free || audio.style > 0 ? 12 : PETALS[S.chakra] || 12;
   // grain sounds: pouring and brushing
@@ -1658,9 +1765,19 @@ const LOOKS = [
   { sep: true },
   { mrail: true, label: 'Music styles', svg: ICON('<path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/>') },
   { scenes: true, label: 'Sound scenes', svg: ICON('<path d="M3 13c2-3.2 4-3.2 6 0s4 3.2 6 0 4-3.2 6 0"/><path d="M3 18c2-3.2 4-3.2 6 0s4 3.2 6 0 4-3.2 6 0" stroke-opacity=".6"/><path d="M12 4v3M8.5 5.5l1.5 1.8M15.5 5.5 14 7.3"/>') },
-  { plate: true, label: 'Cymatic plate: sand that forms the sound', svg: ICON('<rect x="4" y="4" width="16" height="16" rx="2.5"/><path d="M12 4v16M4 12h16"/><path d="m12 7.2 4.8 4.8-4.8 4.8L7.2 12Z"/>') },
+  { focus: true, label: 'Focus: binaural beats', svg: '' },
+  { plate: true, label: 'Cymatic plate: off, round or square (D)', svg: ICON('<circle cx="12" cy="12" r="8.6"/><circle cx="12" cy="12" r="4.4" stroke-opacity=".6"/><path d="M12 3.4v17.2M3.4 12h17.2" stroke-opacity=".6"/>'),
+    svgSquare: ICON('<rect x="4" y="4" width="16" height="16" rx="2.5"/><path d="M12 4v16M4 12h16"/><path d="m12 7.2 4.8 4.8-4.8 4.8L7.2 12Z"/>') },
 ];
+// icon set v2 (js/icons.js, shared with the desktop app) replaces the drawings above; they stay as the fallback
+LOOKS.forEach((Lk) => {
+  const k = Lk.fig != null ? 'fig' + Lk.fig : Lk.gallery ? 'gallery' : Lk.mrail ? 'music' : Lk.scenes ? 'scenes' : Lk.plate ? 'plateRound' : Lk.focus ? 'focus' : null;
+  if (k && ICONS[k]) Lk.svg = ICON(ICONS[k]);
+  if (Lk.plate && ICONS.plateSquare) Lk.svgSquare = ICON(ICONS.plateSquare);
+});
 const looksEl = $('#looks');
+// on phones the rail wraps onto more rows; the Music and Scenes drawers sit just below it
+if ('ResizeObserver' in window) new ResizeObserver(() => document.documentElement.style.setProperty('--looks-h', looksEl.offsetHeight + 'px')).observe(looksEl);
 const mrailEl = $('#mrail');
 const scenesEl = $('#scenes');
 const lookBtns = [];
@@ -1686,10 +1803,11 @@ LOOKS.forEach((L) => {
     if (L.gallery) { toggleGallery(); return; }
     if (L.mrail) { toggleDrawer(mrailEl); return; }
     if (L.scenes) { toggleDrawer(scenesEl); return; }
-    if (L.plate) { ctl.plate.set(!ctl.plate.get(), false); toast(ctl.plate.get() ? 'Cymatic plate shown' : 'Sacred figure view', 1800); return; }
+    if (L.plate) { cyclePlate(); return; }
+    if (L.focus) { openFocus(); return; }
     chooseFigure(L.fig);
   });
-  if (!L.plate && !L.gallery && !L.mrail && !L.scenes) {                       // right-click or long-press: pin to, or unpin from, the rail
+  if (!L.plate && !L.gallery && !L.mrail && !L.scenes && !L.focus) {                       // right-click or long-press: pin to, or unpin from, the rail
     b.addEventListener('contextmenu', (e) => { e.preventDefault(); togglePin(L.fig); });
     b.addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse') return; fired = false; lp = setTimeout(() => { fired = true; togglePin(L.fig); }, 600); });
     ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => b.addEventListener(ev, () => clearTimeout(lp)));
@@ -1704,6 +1822,13 @@ function chooseFigure(fig) {
   toast(fig === 6 ? 'Drift: the figure will change every few minutes' : (info ? info.n + '  ·  ' + info.lore : LOOKS.find((L) => L.fig === fig).label), fig === 6 ? 1800 : 3600);
   return true;
 }
+function openFocus() {                                // the rail's Focus button opens the Focus section of the Calm tab
+  closeDrawers(); showTab(2);
+  if (S.zen) toggleZen(false);
+  if (sheetMQ.matches && sheetState < 2) applySheet(2);   // on phones, open the sheet far enough to see it
+  setTimeout(() => { const sec = $('#focus-sec'); if (sec) sec.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 80);
+  if (S.focus) toast(`${S.focus.g.name} is playing · End focus is in the Calm tab`, 2400);
+}
 function togglePin(fig) {
   const k = S.pins.indexOf(fig), name = FIG_INFO[fig].n;
   if (k >= 0) S.pins.splice(k, 1); else S.pins.push(fig);
@@ -1717,8 +1842,10 @@ function syncLooks() {
     if (L.gallery) { b.setAttribute('aria-pressed', gal && !gal.hidden ? 'true' : 'false'); return; }
     if (L.mrail) { b.setAttribute('aria-pressed', mrailEl && !mrailEl.hidden ? 'true' : 'false'); return; }
     if (L.scenes) { b.setAttribute('aria-pressed', scenesEl && !scenesEl.hidden ? 'true' : 'false'); return; }
+    if (L.focus) { b.setAttribute('aria-pressed', S.focus ? 'true' : 'false'); return; }
     const active = L.plate ? on : L.fig === f;
     b.setAttribute('aria-pressed', active ? 'true' : 'false');
+    if (L.plate) { const sq = plateShown === 1; if (b.dataset.sq !== String(sq)) { b.dataset.sq = String(sq); b.innerHTML = sq ? L.svgSquare : L.svg; } }
     if (!L.plate) {
       b.hidden = !(active || S.pins.includes(L.fig));
       b.classList.toggle('pro', !can('figures') && !GATES.fig.ok(L.fig));
@@ -1849,6 +1976,9 @@ const MUSIC_ICONS = [
   ICON('<path d="M3.5 16 12 5l8.5 11Z"/><path d="M3 19.5h18" stroke-opacity=".6"/><circle cx="12" cy="3.2" r=".5"/>'),                                                       // Nile Evening
   ICON('<path d="M3 20v-6h3v6M7 20V9h3v11M11 20v-8h3v8M15 20v-5h3v5M2.5 20h19"/><circle cx="18.5" cy="5.5" r="2.2"/>'),                                                     // Neon Nocturne
 ];
+// icon set v2 (js/icons.js, shared with the desktop app) replaces the drawings above; they stay as the fallback
+SCENE_ICONS.forEach((_, i) => { const b = ICONS['scene' + i]; if (b) SCENE_ICONS[i] = ICON(b); });
+MUSIC_ICONS.forEach((_, i) => { const b = ICONS['style' + i]; if (b) MUSIC_ICONS[i] = ICON(b); });
 function makeRail(root, cfg) {
   const grid = el('div', 'scenes-grid'), cap = el('div', 'scenes-cap'), btns = [];
   let now = -1, drift = false;
@@ -1964,6 +2094,7 @@ async function boot() {
   try { S.quotes = await (await fetch('data/quotes.json?v=1')).json(); } catch (e) { console.warn('quotes unavailable', e); }
   try { S.affirm = (await (await fetch('data/affirmations.json?v=1')).json()).affirmations; } catch (e) { console.warn('affirmations unavailable', e); }
   refreshPresets();
+  applyPlateMode(ctl.platemode.get());                // the round plate is shown from the start
   syncLooks(); syncScenes();
   showTab(0);
   applySheet(sheetMQ.matches ? 1 : 1); updatePanelShift();
@@ -2004,13 +2135,14 @@ let installEvt = null;
 addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvt = e; });
 addEventListener('appinstalled', () => { installEvt = null; toast('Svara is installed'); });
 function installApp() {
+  countEvent('install-click');
   if (matchMedia('(display-mode: standalone)').matches) { toast('Svara is already installed'); return; }
   if (installEvt) { installEvt.prompt(); installEvt.userChoice.finally(() => { installEvt = null; }); return; }
   toast(/iphone|ipad|ipod/i.test(navigator.userAgent) ? 'Tap Share, then Add to Home Screen' : 'Use the browser menu: Install Svara, or Add to Home Screen', 6000);
 }
 addEventListener('offline', () => toast('You are offline \u00B7 Svara keeps working', 4000));
 addEventListener('online', () => toast('Back online', 2000));
-const APP_VERSION = 'v3.1';
+const APP_VERSION = 'v3.3';
 $('#appver').textContent = APP_VERSION;
 $('#planchip').addEventListener('click', () => openPro());
 $('#pro-close').addEventListener('click', () => closeModal($('#pro')));

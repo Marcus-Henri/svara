@@ -13,6 +13,7 @@ const FEATURES = {
 	"voice": "free",
 	"chakraSessions": "pro",
 	"figures": "pro",
+	"focus": "pro",             # every Focus goal and 50/90-minute sessions (Calm Mind and Earth Resonance, 25 min, are free)
 	"daily": "free",
 	"shareLink": "free",
 	"shareCardClean": "pro",

@@ -9,6 +9,7 @@ signal fav_toggled(index: int)
 
 const T = preload("res://scripts/atelier_theme.gd")
 const Features = preload("res://scripts/features.gd")
+const SvgIcons = preload("res://scripts/svg_icons.gd")
 
 var _chips: Array = []          # Button per scene
 var _names: Array = []
@@ -21,6 +22,7 @@ var _drift_short: String = ""
 var _drift_hover: bool = false
 var _favs: Array = []
 var _now: int = -1
+var _icon_prefix: String = ""   # "scene" or "style": picks the shared SVG icon for each chip
 var _hover: int = -1
 
 func setup(cfg: Dictionary) -> void:
@@ -29,6 +31,7 @@ func setup(cfg: Dictionary) -> void:
 	_title = String(cfg.title)
 	_drift_tip = String(cfg.drift_tip)
 	_drift_short = String(cfg.drift_short)
+	_icon_prefix = String(cfg.get("icon_prefix", ""))
 	var kinds: Array = cfg.kinds
 	add_theme_stylebox_override("panel", T.box(Color(0.03, 0.034, 0.045, 0.62), Color(T.GOLD, 0.26), 26, 1, 8, 9))
 	anchor_left = 1.0
@@ -172,7 +175,8 @@ func _draw_icon(b: Button, kind: String, idx: int) -> void:
 	var c: Vector2 = b.size * 0.5
 	var col: Color = T.GOLD_BRIGHT if (b.button_pressed or b.is_hovered()) else T.GOLD_DIM
 	var w: float = 1.3
-	match kind:
+	var drawn: bool = _icon_prefix != "" and SvgIcons.draw(b, _icon_prefix + str(idx), col, 20.0)
+	match ("" if drawn else kind):     # the hand-drawn icons below are the fallback
 		"rain":
 			_wave(b, c, 6.0, 9.0, 1.6, col)
 			for dx in [-5.0, 0.0, 5.0]:

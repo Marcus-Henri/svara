@@ -124,6 +124,16 @@ func build(p_theme: Theme) -> void:
 	legal_b.text = "Legal and rights"
 	legal_b.pressed.connect(func(): read_legal.emit(); queue_free())
 	row.add_child(legal_b)
+	var x_b = Button.new()
+	x_b.text = "X  ·  soon"
+	x_b.tooltip_text = "Svara on X: coming soon"
+	x_b.pressed.connect(func(): OS.shell_open(load("res://scripts/main.gd").X_URL))
+	row.add_child(x_b)
+	var tg_b = Button.new()
+	tg_b.text = "Telegram  ·  soon"
+	tg_b.tooltip_text = "Svara on Telegram: coming soon"
+	tg_b.pressed.connect(func(): OS.shell_open(load("res://scripts/main.gd").TELEGRAM_URL))
+	row.add_child(tg_b)
 	var foot = Label.new()
 	foot.text = "%s  © Svara. All rights reserved." % a.get("note", "")
 	foot.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

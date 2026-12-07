@@ -1,7 +1,7 @@
 extends Node3D
 const Features = preload("res://scripts/features.gd")
 
-const APP_VERSION: String = "v3.1"
+const APP_VERSION: String = "v3.3"
 const UIScript = preload("res://scripts/atelier_ui.gd")
 
 enum CursorTool { BRUSH_SAND, POUR_DUST, ACOUSTIC_TAP, ORBIT_CAMERA }
@@ -193,6 +193,13 @@ var session_test_delay: int = -1
 # stillness timer / contemplations
 var lore_data: Dictionary = {}
 var sit_active: bool = false
+var focus_active: bool = false
+var focus_goal: Dictionary = {}
+var focus_total: float = 0.0
+var focus_t: float = 0.0
+var focus_ramp: float = 0.0
+var focus_closing: bool = false
+var focus_vol: float = 0.5
 var sit_total: float = 1200.0
 var sit_elapsed: float = 0.0
 var sit_next_bell: float = 0.0
@@ -242,6 +249,7 @@ var nudge_t: float = 0.0
 var fig_t: float = 0.0
 var plate_on: bool = false          # the sacred figure is the hero; the cymatic plate is optional
 var _plate_vis: float = 0.0
+var plate_shown: int = 2            # the shape the plate shows, or comes back as: 1 square, 2 round (the default)
 var _plate_applied: bool = true
 var reson: float = 0.6
 var glass: float = 0.6
@@ -284,11 +292,14 @@ const DRIFT_SECS = [30.0, 60.0, 90.0]
 const DRIFT_PEAK = [0.5, 0.5, 0.45]                    # rain, wind, sand
 var autostart_music: bool = true
 var paused: bool = false
-const SIGNUP_URL: String = "https://svara.vercel.app/#join"
+const SIGNUP_URL: String = "https://svara-sound.vercel.app/#join"
+# X and Telegram are not open yet: these show the preview page until the real addresses are known
+const X_URL: String = "https://svara-sound.vercel.app/social/mockups.html#x"
+const TELEGRAM_URL: String = "https://svara-sound.vercel.app/social/mockups.html#telegram"
 var cycle_on: bool = true
 var cycle_t: float = 0.0
 var cycle_i: int = 0
-var drift_on: bool = true
+var drift_on: bool = false          # texture drift is off by default: the music alone is the calm start
 var drift_t: float = 0.0
 var drift_i: int = 0
 var drift_lvl: Array = [0.0, 0.0, 0.0]
@@ -314,6 +325,7 @@ func _ready() -> void:
 	add_child(audio_in)
 	_apply_atelier_preset(0)
 	liquid.apply_preset(LIQUID_PRESETS[0])
+	set_plate_mode(2)                   # the round plate is shown from the start
 	ui.set_scale_items(SCALES[current_scale_name])
 	_select_chakra(2)
 	presets = load("res://scripts/preset_store.gd").load_all()
@@ -472,13 +484,15 @@ func _set_medium(liquid_on: bool) -> void:
 		_apply_atelier_preset(current_atelier_preset)
 
 func _set_plate(circle: bool) -> void:
+	plate_shown = 2 if circle else 1
 	engine.plate_shape = 1.0 if circle else 0.0
 	plate_mat.set_shader_parameter("plate_shape", engine.plate_shape)
 	square_base.visible = not circle
 	circle_base.visible = circle
 	_apply_plate_vis_state()
 	liquid.set_plate_shape(engine.plate_shape)
-	ui.set_segment(ui.plate_seg, 1 if circle else 0)
+	ui.set_segment(ui.plate_mode_seg, plate_mode())
+	ui.set_looks(ui.fig_opt.selected, plate_on)
 	engine.trigger_scatter()
 
 func _set_tool(tool_idx: int) -> void:
@@ -528,6 +542,7 @@ func on_sleep_toggle() -> void:
 		_start_sleep()
 
 func _start_sleep() -> void:
+	_stop_focus(false)
 	if not Features.can("sleep"):
 		ui.toast("Sleep mode is part of the full edition")
 		return
@@ -943,7 +958,9 @@ func _drift_tick(delta: float) -> void:
 	drift_t += delta
 	if drift_t >= DRIFT_SECS[ui.drift_opt.selected]:
 		drift_t = 0.0
-		drift_i = (drift_i + 1) % 4          # rain, wind, sand, quiet
+		drift_i = (drift_i + 1) % 4          # rain, wind, quiet (the sand grain crackles, so drift never uses it), quiet
+		if drift_i == 2:
+			drift_i = 3
 	for k in range(3):
 		var target: float = DRIFT_PEAK[k] if drift_i == k else 0.0
 		drift_lvl[k] = float(drift_lvl[k]) + (target - float(drift_lvl[k])) * minf(1.0, delta / 5.0)
@@ -997,7 +1014,7 @@ func on_pour_seconds(v: float) -> void:
 # Empty the plate into a bag overhead, then pour every grain back with real ballistics
 func on_pour_all() -> void:
 	if not plate_on:
-		ui.plate_vis_btn.button_pressed = true
+		set_plate_mode(plate_shown)
 	if is_liquid_medium:
 		_set_medium(false)
 	pour_fx.set_grain_color(ATELIER_PRESETS[current_atelier_preset].sand)
@@ -1013,8 +1030,23 @@ func on_material(idx: int) -> void:
 	else:
 		_apply_atelier_preset(idx)
 
-func on_plate_idx(i: int) -> void:
-	_set_plate(i == 1)
+# The cymatic plate is Off (0), Square (1) or Round (2). Round is the default.
+func set_plate_mode(m: int) -> void:
+	if m > 0 and (engine.plate_shape >= 0.5) != (m == 2):
+		_set_plate(m == 2)
+	if (m > 0) != plate_on:
+		on_plate_vis(m > 0)
+	ui.set_segment(ui.plate_mode_seg, m)
+	ui.set_looks(ui.fig_opt.selected, plate_on)
+
+func plate_mode() -> int:
+	return plate_shown if plate_on else 0
+
+# D and the rail chip: Round, Square, Off, Round...
+func cycle_plate() -> void:
+	var m: int = [2, 0, 1][plate_mode()]
+	set_plate_mode(m)
+	ui.toast(["Sacred figure view", "Square plate  ·  Chladni", "Round plate  ·  mandala"][m])
 
 func on_tool(i: int) -> void:
 	current_tool = i
@@ -1938,6 +1970,7 @@ func on_session_toggle() -> void:
 		_start_session()
 
 func _start_session() -> void:
+	_stop_focus(false)
 	var idx: int = ui.sess_opt.selected
 	if idx < 0 or idx >= sess_data.size():
 		return
@@ -2489,6 +2522,7 @@ func on_sit_toggle() -> void:
 
 func _start_sit() -> void:
 	_stop_sleep(false)
+	_stop_focus(false)
 	sit_total = float(SIT_MINUTES[ui.sit_opt.selected]) * 60.0
 	sit_bell_every = [0.0, 300.0, 600.0][ui.sit_bell_opt.selected]
 	sit_elapsed = 0.0
@@ -2525,6 +2559,141 @@ func _sit_tick(delta: float) -> void:
 			_bell(0.8, 196.0)
 	if left <= 0.0:
 		_stop_sit(true)
+
+# ------------------------------------------------------------------ Focus: binaural beats on a chakra-tuned carrier
+# Honest notes only: Svara offers these for relaxation and focus, and makes no medical claims.
+const FOCUS_GOALS = [
+	{"name": "Deep Focus", "label": "Deep Focus  ·  14 Hz", "from": 12.0, "to": 14.0, "pro": true, "note": "Steady, attentive concentration for work and study. The beat settles at 14 Hz, in the low beta band linked with alert focus."},
+	{"name": "Calm Mind", "label": "Calm Mind  ·  10 Hz", "from": 10.0, "to": 10.0, "pro": false, "note": "A relaxed but awake mind: the 10 Hz alpha rhythm. Good for reading, light work or simply unwinding."},
+	{"name": "Meditate", "label": "Meditate  ·  10 to 6 Hz", "from": 10.0, "to": 6.0, "pro": true, "note": "Glides from alpha down into theta, the dreamy edge of deep meditation, over the first third of the session."},
+	{"name": "Sleep", "label": "Sleep  ·  6 to 2 Hz", "from": 6.0, "to": 2.0, "pro": true, "sleep": true, "note": "Glides down to a slow 2 Hz delta beat, and everything fades to silence at the end. Best in bed, with soft headphones."},
+	{"name": "Earth Resonance", "label": "Classic  ·  Earth Resonance 7.83 Hz", "from": 7.83, "to": 7.83, "pro": false, "note": "The Schumann resonance: the natural hum of the space between the Earth and its upper atmosphere, discovered in 1952. Many meditators like to tune to it as a way of feeling grounded. It sits where theta meets alpha, the drowsy, dreamy edge of meditation."},
+	{"name": "Alpha Calm", "label": "Classic  ·  Alpha Calm 10.5 Hz", "from": 10.5, "to": 10.5, "pro": true, "note": "The middle of the alpha band, the rhythm of a relaxed but awake mind, often linked with calm, light meditation and easy creativity."},
+	{"name": "Calm Focus", "label": "Classic  ·  Calm Focus 14.1 Hz", "from": 14.1, "to": 14.1, "pro": true, "note": "Low beta, near the brain's \"sensorimotor rhythm\": the band linked with still, attentive focus, used in neurofeedback training for concentration."},
+]
+const FOCUS_MINUTES = [25, 50, 90]
+const FOCUS_DAYS_PATH = "user://focus_days.cfg"
+
+func _focus_carrier() -> float:
+	return _fold_hz(synth.target_freq, 120.0, 240.0)       # a low, soft carrier on the chakra's own note
+
+func _focus_beat_now() -> float:
+	var g: Dictionary = focus_goal
+	if g.is_empty():
+		return 0.0
+	var k: float = 1.0 if focus_ramp <= 0.0 else clampf(focus_t / focus_ramp, 0.0, 1.0)
+	return float(g.from) + (float(g.to) - float(g.from)) * k
+
+func on_focus_toggle() -> void:
+	if focus_active:
+		_stop_focus(false)
+	else:
+		_start_focus()
+
+func on_focus_goal(i: int) -> void:
+	ui.focus_note.text = String(FOCUS_GOALS[i].note)
+
+func on_focus_vol(v: float) -> void:
+	focus_vol = v
+	if focus_active and not focus_closing:
+		synth.focus_gain_target = v * 0.16
+
+func on_focus_speakers(on: bool) -> void:
+	synth.focus_speakers = on
+
+func on_focus_test() -> void:
+	_test_ear(-1.0)
+	ui.toast("Left ear...")
+	await get_tree().create_timer(1.3).timeout
+	_test_ear(1.0)
+	ui.toast("...right ear. If they swapped, turn your headphones round.")
+
+func _test_ear(pan: float) -> void:
+	if music != null and music.ready_flag:
+		music.play_note(392.0, 0.5, 0, pan)
+	else:
+		synth.trigger_strike()
+
+func _start_focus() -> void:
+	var g: Dictionary = FOCUS_GOALS[ui.focus_goal_opt.selected]
+	var mins: int = FOCUS_MINUTES[ui.focus_dur_opt.selected]
+	if (bool(g.pro) or mins > 25) and not Features.can("focus"):
+		ui.toast("Every Focus goal and the longer sessions are part of the full edition")
+		return
+	_stop_sit(false)
+	_stop_sleep(false)
+	if ui.bin_opt.selected != 0:                         # one beat at a time: the drone's own offset steps aside
+		ui.bin_opt.select(0)
+		on_binaural(0)
+	focus_goal = g
+	focus_total = float(mins) * 60.0
+	focus_t = 0.0
+	focus_ramp = 0.0 if is_equal_approx(float(g.from), float(g.to)) else focus_total / 3.0
+	focus_closing = false
+	focus_active = true
+	synth.focus_speakers = ui.focus_spk_btn.button_pressed
+	synth.focus_carrier_target = _focus_carrier()
+	synth.focus_carrier = synth.focus_carrier_target
+	synth.focus_beat_target = float(g.from)
+	synth.focus_beat = float(g.from)
+	synth.focus_gain_target = focus_vol * 0.16
+	ui.set_focus(true, "")
+	ui.set_looks(ui.fig_opt.selected, plate_on)
+	ui.toast("%s  ·  %d minutes%s" % [String(g.name), mins, "" if synth.focus_speakers else "  ·  headphones on"])
+
+func _stop_focus(finished: bool) -> void:
+	if not focus_active:
+		return
+	focus_active = false
+	synth.focus_gain_target = 0.0
+	if focus_goal.get("sleep", false):
+		AudioServer.set_bus_volume_db(0, 0.0)
+	ui.set_focus(false, "")
+	ui.set_looks(ui.fig_opt.selected, plate_on)
+	if finished:
+		_bell(0.7, 196.0)
+		var n: int = _focus_streak()
+		ui.toast("Focus complete  ·  %d minutes%s" % [int(focus_total / 60.0), ("  ·  %d-day streak" % n) if n > 1 else ""])
+	focus_goal = {}
+
+func _focus_tick(delta: float) -> void:
+	focus_t += delta
+	var left: float = focus_total - focus_t
+	synth.focus_carrier_target = _focus_carrier()
+	synth.focus_beat_target = _focus_beat_now()
+	ui.set_focus(true, "%s  ·  %.2f Hz beat on %.1f Hz  ·  %d:%02d remaining" % [String(focus_goal.name), synth.focus_beat_target, synth.focus_carrier_target, int(maxf(left, 0.0)) / 60, int(maxf(left, 0.0)) % 60])
+	if not focus_closing and left < 60.0:
+		focus_closing = true
+		synth.focus_gain_target = 0.0
+	if focus_goal.get("sleep", false) and left < 120.0:
+		AudioServer.set_bus_volume_db(0, linear_to_db(clampf(left / 120.0, 0.0005, 1.0)))
+	if left <= 0.0:
+		_stop_focus(true)
+
+func _focus_streak() -> int:
+	var cfg := ConfigFile.new()
+	cfg.load(FOCUS_DAYS_PATH)
+	var days: Array = cfg.get_value("focus", "days", [])
+	var bias: int = int(Time.get_time_zone_from_system().get("bias", 0)) * 60    # local days, not UTC
+	var t: int = int(Time.get_unix_time_from_system()) + bias
+	var today: String = Time.get_date_string_from_unix_time(t)
+	if not days.has(today):
+		days.append(today)
+	if days.size() > 400:
+		days = days.slice(days.size() - 400)
+	cfg.set_value("focus", "days", days)
+	cfg.save(FOCUS_DAYS_PATH)
+	var n: int = 0
+	while days.has(Time.get_date_string_from_unix_time(t)):
+		n += 1
+		t -= 86400
+	return n
+
+# The rail's Focus chip opens the Focus section at the top of the Calm tab
+func open_focus() -> void:
+	ui.open_focus()
+	if focus_active:
+		ui.toast("%s is playing  ·  End Focus is in the Calm tab" % String(focus_goal.name))
 
 func _caption_tick(delta: float) -> void:
 	if sess_active:
@@ -2689,7 +2858,14 @@ func _apply_cmdline_args() -> void:
 		elif a == "--gallery":
 			ui.toggle_gallery()
 		elif a == "--plate":
-			ui.plate_vis_btn.button_pressed = true
+			set_plate_mode(plate_shown)
+		elif a == "--plate-off":
+			set_plate_mode(0)
+		elif a.begins_with("--focus="):
+			ui.focus_goal_opt.select(int(a.substr(8)))
+			on_focus_goal(int(a.substr(8)))
+			_start_focus()
+			open_focus()
 		elif a == "--quote-now":
 			quote_t = 1000.0
 		elif a == "--wander-test":
@@ -2733,6 +2909,8 @@ func _process(delta: float) -> void:
 		_journey_tick(delta)
 	if sit_active:
 		_sit_tick(delta)
+	if focus_active:
+		_focus_tick(delta)
 	if sleep_active:
 		_sleep_tick(delta)
 	_daily_tick(delta)
@@ -2802,6 +2980,13 @@ func _process(delta: float) -> void:
 		synth.breath_gain = 0.55 + 0.45 * breath_level
 		plate_mat.set_shader_parameter("bezel_glow", 0.06 + 0.50 * breath_level)
 		liquid.set_rim_glow(0.05 + 1.2 * breath_level)
+	elif focus_active:
+		# Focus: the sand breathes slowly (about six breaths a minute), never flickering at the beat itself
+		var fb: float = 0.5 + 0.5 * sin(focus_t * PI * 0.2)
+		breath_factor = 0.70 + 0.30 * fb
+		synth.breath_gain = 1.0
+		plate_mat.set_shader_parameter("bezel_glow", 0.06 + 0.30 * fb)
+		liquid.set_rim_glow(0.05 + 0.7 * fb)
 	else:
 		synth.breath_gain = 1.0
 		plate_mat.set_shader_parameter("bezel_glow", 0.06)
@@ -2993,7 +3178,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_N:
 				next_look()
 			KEY_D:
-				ui.plate_vis_btn.button_pressed = not ui.plate_vis_btn.button_pressed
+				cycle_plate()
 			KEY_T:
 				toggle_theme()
 			KEY_O:

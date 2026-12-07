@@ -987,7 +987,7 @@ float rainCity(vec2 d, float ph, float en, float br) {
   vec2 rp = rot2(-0.12) * p;
   float col = floor(rp.x * 110.0);
   float rh = h21(vec2(col, 7.7));
-  float fy = fract(rp.y * 2.6 + ph * 0.35 * (0.7 + rh) + rh * 13.0);
+  float fy = fract(rp.y * 2.6 - ph * 0.35 * (0.7 + rh) + rh * 13.0);   // minus: the streaks move down the screen (y points down)
   float xd = (fract(rp.x * 110.0) - 0.5) / 110.0;
   g += glw(xd, 0.0009) * smoothstep(0.82, 1.0, fy) * step(0.55, rh) * 0.4;
   return g * inside + glw(length(p) - R, 0.0032) * (1.0 - inside);

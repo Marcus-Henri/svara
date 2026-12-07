@@ -35,6 +35,18 @@ var record_effect: AudioEffectRecord
 var drone_mix: float = 1.0       # scales the drone when music is playing over it
 var silenced: bool = false   # true while external Audio-In drives the plate
 
+# Focus: binaural beats on a chakra-tuned carrier. carrier - beat/2 in the left ear, carrier + beat/2 in the right;
+# on speakers both tones go to both sides (a monaural beat). main.gd glides focus_beat_target for the journeys.
+var focus_carrier_target: float = 180.0
+var focus_carrier: float = 180.0
+var focus_beat_target: float = 10.0
+var focus_beat: float = 10.0
+var focus_gain_target: float = 0.0
+var focus_gain: float = 0.0
+var focus_speakers: bool = false
+var fpL: float = 0.0
+var fpR: float = 0.0
+
 func _ready() -> void:
 	_setup_room_bus()
 	player = AudioStreamPlayer.new()
@@ -188,6 +200,22 @@ func _process(_delta: float) -> void:
 		sR += sin(pR[3] * TAU) * w3
 		sR += sin(p2R * TAU) * tone2
 		sR = clamp(sR * boost, -0.95, 0.95)
+
+		focus_gain = lerp(focus_gain, 0.0 if is_muted else focus_gain_target, 0.00003)
+		if focus_gain > 0.00002:
+			focus_carrier = lerp(focus_carrier, focus_carrier_target, 0.00003)
+			focus_beat = lerp(focus_beat, focus_beat_target, 0.0002)
+			fpL = fmod(fpL + (focus_carrier - focus_beat * 0.5) / sample_rate, 1.0)
+			fpR = fmod(fpR + (focus_carrier + focus_beat * 0.5) / sample_rate, 1.0)
+			var fa: float = sin(fpL * TAU) * focus_gain
+			var fb: float = sin(fpR * TAU) * focus_gain
+			if focus_speakers:
+				var fm: float = (fa + fb) * 0.5
+				sL = clamp(sL + fm, -0.98, 0.98)
+				sR = clamp(sR + fm, -0.98, 0.98)
+			else:
+				sL = clamp(sL + fa, -0.98, 0.98)
+				sR = clamp(sR + fb, -0.98, 0.98)
 
 		playback.push_frame(Vector2(sL, sR))
 

@@ -43,7 +43,7 @@ var amp_slider: HSlider
 var medium_seg: HBoxContainer
 var mat_opt: OptionButton
 var mat_title: Label
-var plate_seg: HBoxContainer
+var plate_mode_seg: HBoxContainer   # Off, Square, Round
 var tool_seg: HBoxContainer
 var blueprint_btn: Button
 var voice_opt: OptionButton
@@ -69,6 +69,13 @@ var daily_sub: Label
 var daily_dots: Label
 var daily_btn: Button
 var sit_status: Label
+var focus_goal_opt: OptionButton
+var focus_note: Label
+var focus_dur_opt: OptionButton
+var focus_vol_slider: HSlider
+var focus_spk_btn: Button
+var focus_btn: Button
+var focus_status: Label
 var loop_len_opt: OptionButton
 var loop_btn: Button
 var loop_status: Label
@@ -150,7 +157,6 @@ var bell_vol_slider: HSlider
 var bell_aff_btn: Button
 var _now_tw: Tween
 var scene_drift_opt: OptionButton
-var plate_vis_btn: Button
 var reson_slider: HSlider
 var glass_slider: HSlider
 var figsize_slider: HSlider
@@ -485,7 +491,8 @@ func _build_hud(parent: Control) -> void:
 	look_rail = load("res://scripts/look_rail.gd").new()
 	parent.add_child(look_rail)
 	look_rail.figure_chosen.connect(main.on_figure_chip)
-	look_rail.plate_toggled.connect(func(on: bool): plate_vis_btn.button_pressed = on)
+	look_rail.plate_toggled.connect(func(_on: bool): main.cycle_plate())
+	look_rail.focus_opened.connect(main.open_focus)
 	fig_gallery = load("res://scripts/fig_gallery.gd").new()
 	parent.add_child(fig_gallery)
 	fig_gallery.visible = false
@@ -506,7 +513,7 @@ func _build_hud(parent: Control) -> void:
 		scene_names.append(String(sc.name))
 		scene_packs.append(bool(sc.get("pack", false)))
 	scene_rail.setup({"names": scene_names, "packs": scene_packs, "title": "Scenes", "right": 88,
-		"kinds": ["rain", "chimes", "crystal", "ripple", "dawn", "flame", "moon", "glass", "ocean", "leaf", "snow", "bolt"],
+		"kinds": ["rain", "chimes", "crystal", "ripple", "dawn", "flame", "moon", "glass", "ocean", "leaf", "snow", "bolt"], "icon_prefix": "scene",
 		"drift_tip": "Drift: move from scene to scene on its own", "drift_short": "Drift between scenes"})
 	scene_rail.chosen.connect(main.on_scene_chip)
 	scene_rail.drift_toggled.connect(func(on: bool): scene_drift_btn.button_pressed = on)
@@ -519,7 +526,7 @@ func _build_hud(parent: Control) -> void:
 		music_names.append(String(nm).replace("  (drone only)", ": pure tone"))
 		music_packs.append(false)
 	music_rail.setup({"names": music_names, "packs": music_packs, "title": "Music", "right": 194,
-		"kinds": ["drone", "arp", "notes", "chord", "melody", "euclid", "bell", "bowl", "tanpura", "musicbox", "gong", "chant", "raga", "nile", "neon"],
+		"kinds": ["drone", "arp", "notes", "chord", "melody", "euclid", "bell", "bowl", "tanpura", "musicbox", "gong", "chant", "raga", "nile", "neon"], "icon_prefix": "style",
 		"drift_tip": "Drift: let the music change by itself, style, key and instrument", "drift_short": "Drift the music"})
 	music_rail.chosen.connect(main.on_music_chip)
 	music_rail.drift_toggled.connect(func(on: bool): cycle_btn.button_pressed = on)
@@ -830,7 +837,8 @@ func _build_page_medium() -> void:
 	scenefig_btn = _toggle_button(p, "Each Scene Brings Its Own Figure", main.on_scenefig)
 	scenefig_btn.set_pressed_no_signal(true)
 	figmusic_btn = _toggle_button(p, "Each Figure Brings Its Own Music", main.on_figmusic)
-	plate_vis_btn = _toggle_button(p, "Show the Cymatic Plate  [D]", main.on_plate_vis)
+	_caption(p, "Cymatic Plate  [D]")
+	plate_mode_seg = _segmented(p, ["Off", "Square", "Round"], 2, main.set_plate_mode)
 	figamt_slider = _slider(p, "Figure Strength", 0.0, 1.5, 0.01, 1.0, "%.2f", main.on_figamt)
 	figsize_slider = _slider(p, "Figure Size  (mouse wheel)", 0.4, 1.4, 0.01, 0.86, "%.2f", main.on_figsize)
 	glass_slider = _slider(p, "Glass Plate  (see the figure through it)", 0.0, 1.0, 0.01, 0.6, "%.2f", main.on_glass)
@@ -845,8 +853,6 @@ func _build_page_medium() -> void:
 	for m in main.ATELIER_PRESETS:
 		mats.append(m.name)
 	mat_opt = _option(p, mats, 0, main.on_material)
-	_caption(p, "Plate")
-	plate_seg = _segmented(p, ["Square  ·  Chladni", "Circle  ·  Mandala"], 0, main.on_plate_idx)
 	_caption(p, "Tactile Tool  (left-click)")
 	tool_seg = _segmented(p, ["Brush", "Pour", "Tap", "Orbit"], 0, main.on_tool)
 	_note(p, "Liquid: Pour releases real droplets, Tap throws a crown splash. With Playable Plate on (Music tab), Tap also plays a note chosen by where you touch.")
@@ -969,7 +975,7 @@ func _build_page_sound() -> void:
 	f = _fold(p, "ASMR Textures and Scenes")
 	_note(f, "Soft textures that sit under everything: whispering sand, rain, distant wind. Pouring sand and brushing add their own grain sounds; liquid drops chime as they land.")
 	drift_btn = _toggle_button(f, "Drift: fade the textures in and out in turn", main.on_drift)
-	drift_btn.set_pressed_no_signal(true)
+	drift_btn.set_pressed_no_signal(false)
 	drift_opt = _option(f, ["Every 30 seconds", "Every 60 seconds", "Every 90 seconds"], 1, main.on_drift_interval)
 	sand_slider = _slider(f, "Sand Whisper", 0.0, 1.0, 0.01, 0.0, "%.2f", main.on_sand_bed)
 	rain_slider = _slider(f, "Soft Rain", 0.0, 1.0, 0.01, 0.0, "%.2f", main.on_rain_bed)
@@ -990,6 +996,26 @@ func _build_page_sound() -> void:
 
 func _build_page_journey() -> void:
 	var p = _new_page()
+	_caption(p, "Focus  ·  Binaural Beats")
+	_note(p, "A slow beat your mind hears between two tones, one in each ear, tuned to the chakra you have chosen. Put on headphones; on speakers, switch on speaker mode.")
+	var gnames: Array = []
+	for g in main.FOCUS_GOALS:
+		gnames.append(String(g.label))
+	focus_goal_opt = _option(p, gnames, 1, main.on_focus_goal)
+	focus_note = _note(p, String(main.FOCUS_GOALS[1].note))
+	focus_dur_opt = _option(p, ["25 min", "50 min", "90 min"], 0, func(_i): pass)
+	focus_vol_slider = _slider(p, "Beat Level", 0.0, 1.0, 0.01, 0.5, "%.2f", main.on_focus_vol)
+	focus_spk_btn = _toggle_button(p, "No Headphones: Speaker Mode", main.on_focus_speakers)
+	focus_btn = _button(p, "Begin Focus", "Gold", main.on_focus_toggle)
+	_button(p, "Test Left and Right", "", main.on_focus_test)
+	focus_status = Label.new()
+	focus_status.add_theme_font_size_override("font_size", 13)
+	focus_status.add_theme_color_override("font_color", T.MUTED)
+	focus_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	p.add_child(focus_status)
+	var disc = _note(p, "Svara is for relaxation and focus. It is not a medical treatment, and these frequencies are not shown to heal the body. Do not use it while driving; if you have epilepsy, ask your doctor first.")
+	disc.modulate.a = 0.75
+	p.add_child(HSeparator.new())
 	_caption(p, "Zen Bell")
 	_note(p, "A clear bell rings on the hour, with a positive affirmation on the screen. Svara has to be open for it to ring.")
 	bell_btn = _toggle_button(p, "Ring the Zen Bell on the Hour", main.on_bell_toggle)
@@ -1280,6 +1306,18 @@ func set_session(active: bool, status: String) -> void:
 	sess_btn.text = "End Session" if active else "Begin Session"
 	sess_status.text = status
 
+func set_focus(active: bool, status: String) -> void:
+	focus_btn.text = "End Focus" if active else "Begin Focus"
+	focus_status.text = status
+
+# The rail's Focus chip: show the Calm tab, scrolled to the top where Focus is
+func open_focus() -> void:
+	_show_page(2)
+	var pg: Control = pages[2]
+	var sc: Node = pg if pg is ScrollContainer else pg.get_parent()
+	if sc is ScrollContainer:
+		(sc as ScrollContainer).scroll_vertical = 0
+
 func set_sit(active: bool, status: String) -> void:
 	sit_btn.text = "End Stillness" if active else "Begin Stillness"
 	sit_status.text = status
@@ -1307,6 +1345,8 @@ func set_scene_now(i: int) -> void:
 	scene_rail.sync(i)
 
 func set_looks(fig: int, plate_on: bool) -> void:
+	look_rail.get_script().plate_round = main.plate_shown == 2
+	look_rail.focus_on = main.focus_active
 	look_rail.sync(fig, plate_on)
 	if fig_gallery != null and fig_gallery.visible:
 		fig_gallery.refresh(fig, look_rail.pins)

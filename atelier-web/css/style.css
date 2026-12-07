@@ -525,12 +525,16 @@ body.day .look { color: #7a6630; }
 body.day .look[aria-pressed="true"] { color: #5a4413; }
 body.day .look::after { background: rgba(255,250,238,.96); color: var(--ivory); }
 @media (max-width: 860px) and (orientation: portrait) {
-  .looks { right: auto; left: 64px; top: calc(12px + env(safe-area-inset-top)); transform: none; flex-direction: row; max-width: calc(100vw - 64px - 96px); overflow-x: auto; scrollbar-width: none; padding: 3px 10px; gap: 2px; scroll-padding-inline: 10px; -webkit-mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 20px), transparent 100%); mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 20px), transparent 100%); }
-  .looks::-webkit-scrollbar { display: none; }
-  .look { width: 42px; height: 42px; flex: 0 0 auto; }
+  /* phones: the rail gets its own full-width row under the pause and Zen buttons, and wraps so every button shows */
+  .looks { right: 12px; left: 12px; top: calc(64px + env(safe-area-inset-top)); transform: none; flex-direction: row; flex-wrap: wrap; justify-content: center; max-width: none; padding: 3px 8px; gap: 2px 4px; border-radius: 24px; }
+  .look { width: 40px; height: 40px; flex: 0 0 auto; }
+  .look svg { width: 20px; height: 20px; }
   .look::after { display: none; }
-  .look-sep { width: 1px; height: 22px; margin: 0 2px; flex: none; }
-  .scenes, .mrail { right: 12px; left: 12px; top: calc(12px + 54px + env(safe-area-inset-top)); transform: none; flex-direction: row; max-width: none; padding: 4px 10px; border-radius: 999px; justify-content: space-between; }
+  .look-sep { width: 1px; height: 22px; margin: 0 2px; flex: none; align-self: center; }
+  .scenes, .mrail { right: 12px; left: 12px; top: calc(64px + var(--looks-h, 48px) + 8px + env(safe-area-inset-top)); transform: none; flex-direction: row; max-width: none; padding: 4px 10px; border-radius: 999px; justify-content: space-between; }
+  /* all seven chakra orbs fit on the narrowest phones */
+  .orbs { gap: 4px; }
+  .orb { flex: 1 1 0; min-width: 0; max-width: 44px; width: auto; height: auto; aspect-ratio: 1; }
   .scenes-grid { display: flex; overflow-x: auto; scrollbar-width: none; gap: 4px; flex: 1; -webkit-mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 18px), transparent 100%); mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 18px), transparent 100%); }
   .scenes-grid::-webkit-scrollbar { display: none; }
   .scene { width: 42px; height: 42px; flex: 0 0 auto; }

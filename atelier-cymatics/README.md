@@ -141,6 +141,18 @@ Free and open source. Godot is MIT licensed; all shaders, scripts and the synth 
 repository are original to the project.
 
 
+## v3.3
+
+- **Focus (binaural beats):** a Focus section at the top of the Calm tab, and a headphones chip on the look rail. Two tones, carrier - beat/2 left and carrier + beat/2 right, on a low carrier folded from the chakra tone (120-240 Hz), mixed in `audio_synth.gd`. Goals: Deep Focus (12 to 14 Hz), Calm Mind (10), Meditate (10 to 6, over the first third), Sleep (6 to 2, fading to silence), plus Earth Resonance 7.83, Alpha Calm 10.5 and Calm Focus 14.1. 25/50/90 minutes, beat level, speaker mode (monaural), a left/right ear test, a focus-day streak and a slow sand breath. Free: Calm Mind and Earth Resonance at 25 min. `--focus=N` starts goal N.
+- **New icon set:** one finer family for every figure, style and scene, shared with the web app (`scripts/icon_set.gd` is generated from `atelier-web/js/icons.js` by `node tools/gen_icon_set.mjs`; `scripts/svg_icons.gd` renders and tints them).
+- **About:** X and Telegram buttons open a preview page until those accounts open.
+
+## v3.2
+
+- **Round plate first:** the cymatic plate is Off, Square or Round (one control in Look) and opens Round. D and the rail chip step Round, Square, Off. `--plate-off` starts without it.
+- **Quieter by default:** texture drift is off at start, and it never brings in the sand whisper (its grain could sound like static).
+- **Rain City:** the rain falls down instead of rising.
+
 ## v3.1
 
 - **The far future:** six neon figures in cyan and magenta: **Event Horizon** (a black hole, its accretion disk crossing in front and lensed over the top), **Spiral Galaxy**, **Rain City** (towers, lit windows and rain through a round window), **Neon Horizon** (a banded sun behind low hills and a running grid), **Orbital Station** (a turning wheel above a planet) and **Hyperspace**. Event Horizon and Rain City are free. Gallery group "Sci-fi · the far future".

@@ -162,6 +162,56 @@ export class AudioEngine {
   }
   setBeat(hz) { this.beat = hz; this.setFrequency(this.freq, true); }
 
+  /* -------------------------------------------------------------- Focus: binaural beats on a chakra-tuned carrier
+     Two pure tones, carrier - beat/2 in the left ear and carrier + beat/2 in the right; the brain hears the difference
+     as a slow beat. On speakers both tones go to both sides instead (a monaural beat), which works without headphones.
+     The beat can glide (Meditate, Sleep): from `from` to `to` over `ramp` seconds, and it keeps gliding through retunes. */
+  _buildFocus() {
+    const ctx = this.ctx;
+    this.focusOut = ctx.createGain(); this.focusOut.gain.value = 0; this.focusOut.connect(this.master);
+    const m = ctx.createChannelMerger(2); m.connect(this.focusOut);
+    this.fL = ctx.createOscillator(); this.fR = ctx.createOscillator(); this.fL.type = this.fR.type = 'sine';
+    this.fL.frequency.value = 200; this.fR.frequency.value = 200;
+    const g = () => ctx.createGain();
+    this.fLL = g(); this.fLR = g(); this.fRR = g(); this.fRL = g();
+    this.fL.connect(this.fLL); this.fLL.connect(m, 0, 0); this.fL.connect(this.fLR); this.fLR.connect(m, 0, 1);
+    this.fR.connect(this.fRR); this.fRR.connect(m, 0, 1); this.fR.connect(this.fRL); this.fRL.connect(m, 0, 0);
+    this.fL.start(); this.fR.start();
+    this.focusSpeakers(false);
+  }
+  focusSpeakers(on) {
+    this.fSpk = !!on; if (!this.fL) return;
+    const t = this.ctx.currentTime, same = on ? 0.5 : 1, cross = on ? 0.5 : 0;
+    [this.fLL, this.fRR].forEach((x) => x.gain.setTargetAtTime(same, t, 0.05));
+    [this.fLR, this.fRL].forEach((x) => x.gain.setTargetAtTime(cross, t, 0.05));
+  }
+  focusBeatNow() {
+    const f = this._f; if (!f || !this.ctx) return 0;
+    const k = f.ramp > 0 ? Math.min(1, Math.max(0, (this.ctx.currentTime - f.t0) / f.ramp)) : 1;
+    return f.from + (f.to - f.from) * k;
+  }
+  _focusSchedule(carrier) {
+    const f = this._f, t = this.ctx.currentTime, now = this.focusBeatNow(), end = f.t0 + f.ramp;
+    for (const [o, s] of [[this.fL, -0.5], [this.fR, 0.5]]) {
+      o.frequency.cancelScheduledValues(t);
+      o.frequency.setValueAtTime(o.frequency.value, t);
+      o.frequency.linearRampToValueAtTime(carrier + s * now, t + 0.6);           // a soft retune, never a jump
+      if (end > t + 0.6) o.frequency.linearRampToValueAtTime(carrier + s * f.to, end);
+    }
+  }
+  focusStart(carrier, from, to, ramp, level) {
+    if (!this.ctx) return;
+    if (!this.fL) this._buildFocus();
+    this._f = { carrier, from, to, ramp: Math.max(0, ramp), t0: this.ctx.currentTime };
+    const t = this.ctx.currentTime;
+    for (const [o, s] of [[this.fL, -0.5], [this.fR, 0.5]]) { o.frequency.cancelScheduledValues(t); o.frequency.value = carrier + s * from; }
+    this._focusSchedule(carrier);
+    this.focusLevel(level, 6);
+  }
+  focusRetune(carrier) { if (this._f && this.fL) { this._f.carrier = carrier; this._focusSchedule(carrier); } }
+  focusLevel(v, secs = 2) { if (this.focusOut) this.focusOut.gain.setTargetAtTime(Math.max(0, v) * 0.16, this.ctx.currentTime, Math.max(0.05, secs / 3)); }
+  focusStop(secs = 4) { this.focusLevel(0, secs); this._f = null; }
+
   _applyDroneLevel() {
     if (!this.ctx) return;
     const mix = this.style > 0 ? this.droneBed * 0.55 : 1;

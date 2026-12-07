@@ -4,11 +4,13 @@ extends PanelContainer
 
 signal figure_chosen(index: int)
 signal plate_toggled(on: bool)
+signal focus_opened
 signal gallery_toggled()
 signal pins_changed()
 
 const T = preload("res://scripts/atelier_theme.gd")
 const Features = preload("res://scripts/features.gd")
+const SvgIcons = preload("res://scripts/svg_icons.gd")
 
 const LOOKS = [
 	{"fig": 1, "kind": "fol", "tip": "Flower of Life"},
@@ -42,6 +44,20 @@ const DEFAULT_PINS = [1, 2, 3, 4, 5, 0, 6]
 
 var _chips: Array = []          # [Button, fig index]
 var _plate_chip: Button
+var _focus_chip: Button
+var focus_on: bool = false        # a Focus session is playing
+# Which shared icon (atelier-web/js/icons.js) draws each kind of chip.
+static func _icon_key(kind: String) -> String:
+	if kind == "plate":
+		return "plateRound" if plate_round else "plateSquare"
+	if kind == "gallery" or kind == "focus":
+		return kind
+	for L in LOOKS:
+		if String(L.kind) == kind:
+			return "fig" + str(int(L.fig))
+	return ""
+
+static var plate_round: bool = true     # the plate chip draws the shape the plate shows (or comes back as)
 var _gallery_chip: Button
 var pins: Array = []            # the figures pinned to the rail (the active one always shows too)
 var _cur: int = 1
@@ -83,7 +99,10 @@ func _ready() -> void:
 	sep.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	sep.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(sep)
-	_plate_chip = _chip("plate", "Cymatic plate: sand that forms the sound  [D]", -1)
+	_focus_chip = _chip("focus", "Focus: binaural beats", -3)
+	col.add_child(_focus_chip)
+	_focus_chip.pressed.connect(func(): focus_opened.emit())
+	_plate_chip = _chip("plate", "Cymatic plate: off, round or square  [D]", -1)
 	col.add_child(_plate_chip)
 	_plate_chip.pressed.connect(func(): plate_toggled.emit(_plate_chip.button_pressed))
 	sync(1, false)
@@ -147,6 +166,9 @@ func sync(fig: int, plate_on: bool) -> void:
 		cb.set_pressed_no_signal(int(c[1]) == fig)
 		cb.visible = int(c[1]) == fig or pins.has(int(c[1]))
 		cb.queue_redraw()
+	if _focus_chip != null:
+		_focus_chip.set_pressed_no_signal(focus_on)
+		_focus_chip.queue_redraw()
 	if _plate_chip != null:
 		_plate_chip.set_pressed_no_signal(plate_on)
 		_plate_chip.queue_redraw()
@@ -174,6 +196,8 @@ func _draw_icon(b: Button, kind: String, fig: int) -> void:
 
 # The icon for each figure, drawn into any control (the rail's chips and the gallery's cards share it).
 static func draw_kind(b: Control, kind: String, col: Color) -> void:
+	if SvgIcons.draw(b, _icon_key(kind), col, minf(22.0, b.size.x * 0.56)):
+		return                         # the shared SVG icon; the hand-drawn icons below are the fallback
 	var c: Vector2 = b.size * 0.5
 	var w: float = 1.4
 	match kind:
@@ -225,10 +249,16 @@ static func draw_kind(b: Control, kind: String, col: Color) -> void:
 			b.draw_polyline(PackedVector2Array([c + Vector2(6.2, 2.4), c + Vector2(9.4, 5), c + Vector2(6.2, 7.6)]), col, w, true)
 			b.draw_polyline(PackedVector2Array([c + Vector2(6.2, -7.6), c + Vector2(9.4, -5), c + Vector2(6.2, -2.4)]), col, w, true)
 		"plate":
-			b.draw_rect(Rect2(c - Vector2(9, 9), Vector2(18, 18)), col, false, w)
-			b.draw_line(c + Vector2(0, -9), c + Vector2(0, 9), col, w, true)
-			b.draw_line(c + Vector2(-9, 0), c + Vector2(9, 0), col, w, true)
-			b.draw_polyline(PackedVector2Array([c + Vector2(0, -5), c + Vector2(5, 0), c + Vector2(0, 5), c + Vector2(-5, 0), c + Vector2(0, -5)]), col, w, true)
+			if plate_round:
+				b.draw_arc(c, 9.5, 0.0, TAU, 40, col, w, true)
+				b.draw_arc(c, 4.8, 0.0, TAU, 28, Color(col, col.a * 0.6), w, true)
+				b.draw_line(c + Vector2(0, -9.5), c + Vector2(0, 9.5), Color(col, col.a * 0.6), w, true)
+				b.draw_line(c + Vector2(-9.5, 0), c + Vector2(9.5, 0), Color(col, col.a * 0.6), w, true)
+			else:
+				b.draw_rect(Rect2(c - Vector2(9, 9), Vector2(18, 18)), col, false, w)
+				b.draw_line(c + Vector2(0, -9), c + Vector2(0, 9), col, w, true)
+				b.draw_line(c + Vector2(-9, 0), c + Vector2(9, 0), col, w, true)
+				b.draw_polyline(PackedVector2Array([c + Vector2(0, -5), c + Vector2(5, 0), c + Vector2(0, 5), c + Vector2(-5, 0), c + Vector2(0, -5)]), col, w, true)
 		"seed":
 			var rs: float = 4.2
 			b.draw_arc(c, rs, 0.0, TAU, 24, col, w, true)

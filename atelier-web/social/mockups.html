@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Svara · social mock-ups (not live)</title>
+<title>Svara on X and Telegram · coming soon</title>
 <style>
 :root{--gold:#d6b25e;--gold2:#f0d48a;--ivory:#ebe5d6;--mut:#a9a699;--bg:#07080b}
 *{box-sizing:border-box}
@@ -57,17 +57,17 @@ header p{margin:6px auto 0;max-width:760px;color:var(--mut);font-size:14px}
 .notes table{border-collapse:collapse;width:100%}.notes td,.notes th{border:1px solid #2a2c33;padding:7px 10px;text-align:left;vertical-align:top}
 .notes th{color:var(--gold2);font-weight:500}
 </style></head><body>
-<header><h1>SVARA</h1><p>Mock-ups of how the Svara X and Telegram pages could look. Illustrations only: these accounts do not exist yet, and the handles have not been checked for availability.</p><span class="ribbon">MOCK-UP · NOT LIVE</span></header>
+<header><h1>SVARA</h1><p>A first look at Svara on X and Telegram. These pages are coming soon and are not open yet: until then, the best way to hear the news is <a href="../index.html#join" style="color:var(--gold2)">updates by email</a>.</p><span class="ribbon">COMING SOON · PREVIEW</span><p><a href="../index.html?resume=1" style="color:var(--gold)">← Back to Svara</a></p></header>
 
 <div class="wrap">
 <!-- ===================== X -->
-<div class="col x"><h2>X · profile</h2><div class="frame">
+<div class="col x" id="x"><h2>X · profile</h2><div class="frame">
   <div class="banner"><svg width="360" height="360" data-lotus="12" viewBox="-50 -50 100 100" style="color:#d6b25e"></svg><b>SVARA</b></div>
   <div class="top"><div class="avatar"><svg width="62" height="62" data-lotus="12" viewBox="-50 -50 100 100" style="color:#d6b25e"></svg></div><div class="follow">Follow</div></div>
   <div class="meta">
     <div class="name">Svara</div><div class="handle">@svara (handle to be confirmed)</div>
     <div class="bio">स्वर · Sound you can see. Sand, sound and the seven chakras: a free instrument for contemplation. Tone, voice, breath.</div>
-    <div class="links">Free to play · <a href="#">svara.vercel.app</a> · Joined December 2026</div>
+    <div class="links">Free to play · <a href="../index.html">svara-sound.vercel.app</a> · Joined December 2026</div>
     <div class="counts"><b>0</b> Following &nbsp; <b>0</b> Followers</div>
   </div>
   <div class="tabs"><div class="on">Posts</div><div>Replies</div><div>Media</div></div>
@@ -77,7 +77,7 @@ header p{margin:6px auto 0;max-width:760px;color:var(--mut);font-size:14px}
     <p>What does 396 Hz look like?
 Sprinkle sand on a plate, make the plate sing, and the grains draw the standing wave. Higher note, finer figure.
 Play it free in your browser. Headphones help.</p>
-    <div class="card"><div class="plate" data-plate="0"></div><div class="cap">svara.vercel.app</div></div>
+    <div class="card"><div class="plate" data-plate="0"></div><div class="cap">svara-sound.vercel.app</div></div>
     <div class="stats"><span>12 replies</span><span>48 reposts</span><span>310 likes</span></div></div></div>
 
   <div class="post"><div class="av"><svg width="26" height="26" data-lotus="4" viewBox="-50 -50 100 100" style="color:#d64545"></svg></div><div class="who" style="flex:1">
@@ -97,9 +97,9 @@ New: Sleep mode. Twenty to ninety minutes, the sound fades to silence and the sc
 </div></div>
 
 <!-- ===================== Telegram -->
-<div class="col"><h2>Telegram · channel</h2><div class="frame tg">
+<div class="col" id="telegram"><h2>Telegram · channel</h2><div class="frame tg">
   <div class="bar"><div class="av"><svg width="30" height="30" data-lotus="12" viewBox="-50 -50 100 100" style="color:#d6b25e"></svg></div><div><b>Svara · sound you can see</b><small>1,284 subscribers (example)</small></div></div>
-  <div class="pinned"><span>Pinned message</span>Welcome. Play free at svara.vercel.app · A new chakra every day · Not a medical device.</div>
+  <div class="pinned"><span>Pinned message</span>Welcome. Play free at svara-sound.vercel.app · A new chakra every day · Not a medical device.</div>
   <div class="feed">
     <div class="bub"><div class="plate" data-plate="2"></div><div class="t"><b>Today · Anahata · अनाहत</b>
 Seed sound: यं YAM · 12 petals · Air · F
@@ -139,19 +139,5 @@ Press K to pause. Press H to hide everything but the sand.</div><div class="m">2
 <p>Say what Svara is: an instrument for contemplation, not a medical device. Make no health claims. Credit the traditions the chakras come from. Use only your own images (share cards and screen captures). Check that the handles are free before you build the artwork around them. Link to the free web app, never to a download from anywhere else.</p>
 </div>
 
-<script>
-// self-contained lotus drawing (same petal counts as the app)
-function petal(r0,r1,w){const a=r0+(r1-r0)*.28,b=r0+(r1-r0)*.72;return `M0,${-r0} C${w},${-a} ${w},${-b} 0,${-r1} C${-w},${-b} ${-w},${-a} 0,${-r0} Z`}
-function ring(n,r0,r1,rot,fa){const circ=2*Math.PI*((r0+r1)/2*.62),w=Math.max(2.2,Math.min(10,circ/n*.46)),d=petal(r0,r1,w);let o='';for(let k=0;k<n;k++)o+=`<path d="${d}" transform="rotate(${(rot+360/n*k).toFixed(1)})" fill="currentColor" fill-opacity="${fa}" stroke="currentColor" stroke-width="1.2"/>`;return o}
-const tri=(r,down)=>{const s=down?1:-1;return `M0,${s*r} L${(r*.866).toFixed(1)},${(-s*r*.5).toFixed(1)} L${(-r*.866).toFixed(1)},${(-s*r*.5).toFixed(1)} Z`};
-document.querySelectorAll('svg[data-lotus]').forEach(s=>{const n=+s.dataset.lotus;let p=n>=24?ring(24,25,48,0,.12)+ring(12,19,39,15,.22):n===2?ring(2,11,47,90,.22):ring(n,19,47,0,.2);
- const st='fill="none" stroke="currentColor" stroke-width="1.2" stroke-opacity=".85"';let i;
- if(n===4)i=`<rect x="-12" y="-12" width="24" height="24" ${st}/><path d="${tri(9,1)}" ${st}/>`;else if(n===12)i=`<path d="${tri(14,0)}" ${st}/><path d="${tri(14,1)}" ${st}/>`;else if(n===10)i=`<path d="${tri(14,1)}" ${st}/>`;else i=`<circle r="14" ${st}/><path d="${tri(9,1)}" ${st}/>`;
- s.innerHTML=p+i});
-// sand plates: simple Chladni-like figures drawn with a few lines
-document.querySelectorAll('.plate[data-plate]').forEach((p,k)=>{const c=['#d6b25e','#e8893a','#4caf78'][+p.dataset.plate%3];
- let g='';for(let i=1;i<9;i++){g+=`<path d="M${i*14},0 C${i*14+22*Math.sin(i)},40 ${i*14-24*Math.cos(i)},80 ${i*14},120" stroke="${c}" stroke-width="2" fill="none" opacity=".8"/>`;}
- const svg=`<svg viewBox="0 0 120 120" style="width:64%;position:relative;filter:drop-shadow(0 0 6px ${c})"><rect x="1" y="1" width="118" height="118" fill="#131316" stroke="#b48f3e" stroke-width="3"/>${g}<g transform="translate(60 60)"><circle r="26" fill="none" stroke="${c}" stroke-width="2" opacity=".9"/></g></svg>`;
- p.style.background=`radial-gradient(circle at 50% 55%, ${c}33, #07080b 70%)`;p.insertAdjacentHTML('beforeend',svg)});
-</script>
+<script src="mockups.js"></script>
 </body></html>

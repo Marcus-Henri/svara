@@ -16,7 +16,7 @@ export const OVERRIDE = q === 'free' || q === 'pro' ? q : null;
 // 'free' features are always available; 'pro' features need the full plan.
 export const FEATURES = {
   tones: 'free',            // chakra tones and free sweep
-  sand: 'free',             // square plate, brush
+  sand: 'free',             // the sand plate, square or round, and the brush
   lore: 'free',             // the reading room
   breath: 'free',           // breath guide
   stillness5: 'free',       // stillness timer up to 10 minutes
@@ -25,7 +25,7 @@ export const FEATURES = {
   music: 'pro',             // every composer style and instrument
   asmr: 'pro',              // rain, wind, sand beds, drops and scenes
   pour: 'pro',              // pour all the sand
-  circle: 'pro',            // circular mandala plate
+  circle: 'free',           // round mandala plate (the default plate since v3.2)
   journey: 'pro',           // guided chakra journey
   sessions: 'pro',          // guided sessions beyond the free Grounding session
   hypnoticBackdrop: 'free', // reactive backdrop is part of the brand
@@ -43,6 +43,7 @@ export const FEATURES = {
   loops: 'pro',             // layered loops: one layer is free, four are Pro
   voice: 'free',            // sing to the sand (the share-worthy hook, so it stays free)
   chakraSessions: 'pro',    // the seven guided chakra sessions
+  focus: 'pro',              // every Focus goal and 50/90-minute sessions (Calm Mind and Earth Resonance, 25 min, are free)
   figures: 'pro',           // Metatron's Cube, Infinity, Golden tunnel, Gold filigree (the Flower of Life is free)
 };
 
