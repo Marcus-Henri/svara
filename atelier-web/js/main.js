@@ -1,4 +1,4 @@
-import { SandPlate, modeForHz } from './sand.js';
+import { SandPlate, FallbackPlate, modeForHz } from './sand.js';
 import { AudioEngine, SCALES, KEYS, STYLES, INSTRUMENTS, TIMBRES } from './audio.js';
 import { can, planName, OVERRIDE } from './features.js';
 import { chakraSVG, ORB_FACTS } from './symbols.js';
@@ -8,6 +8,7 @@ import { detectPitch, noteName } from './voice.js';
 const PETALS = [4, 6, 10, 12, 16, 2, 24];
 const SCAPES = ['Off', 'Rain and thunderstorm', 'Ocean waves', 'Quiet forest', 'Summer night crickets', 'Warm fireplace', 'Gentle stream', 'Deep night hum'];
 const CHAKRA_CSS = ['#d64545', '#e8893a', '#e6c84a', '#4caf78', '#3f88dd', '#6a58c9', '#a97ee0'];
+const CHAKRA_TEXT = ['#e36464', '#f09b52', '#ebd059', '#5cc48a', '#5da0ed', '#9a8af5', '#bc96f0'];
 const CHAKRA_HUE = [0.0, 0.072, 0.15, 0.36, 0.585, 0.69, 0.775];
 const SEMI_AT = [0, 2, 4, 5, 7, 9, 11, 12];
 const TUNINGS = {
@@ -81,7 +82,7 @@ function openPro(feature) {
   $('#pro-pro').innerHTML = PRO_LIST.pro.map((x) => `<li>${x}</li>`).join('');
   const sw = $('#pro-switch'); sw.hidden = !OVERRIDE;
   if (OVERRIDE) sw.textContent = OVERRIDE === 'free' ? 'Preview the Pro edition' : 'Preview the Free edition';
-  $('#pro').hidden = false; $('#pro-close').focus();
+  openModal($('#pro'), $('#pro-close'));
 }
 function markLocks() {
   // PRO marks beside anything the current plan does not include
@@ -96,20 +97,54 @@ function markLocks() {
     } else if (c.wrap) lock(c.wrap);
     else if (c.el) lock(c.el.closest('.field'));
   }
-  const btnLocks = { 'Pour all sand': 'pour', 'Begin journey': 'journey', 'Begin sleep mode': 'sleep', 'Save 4K still  [P]': 'export', 'Record audio  [R]': 'export', 'Save current scene': 'presets' };
-  document.querySelectorAll('#pages button').forEach((b) => { const f = btnLocks[b.textContent.trim()]; if (f && !can(f)) b.classList.add('lockwrap'); });
+  document.querySelectorAll('#pages button[data-lock]').forEach((b) => { if (!can(b.dataset.lock)) b.classList.add('lockwrap'); });
   if (!can('asmr') && ctl.scene) [...ctl.scene.el.options].forEach((o) => { o.textContent += '  \u00B7  PRO'; });
   if (!can('wander')) { S.wander = false; ctl.wander.set(false, true); }
   if (!can('drift')) { S.asmrAuto = false; ctl.asmrauto.set(false, true); }
   const chip = $('#planchip');
   if (OVERRIDE) { chip.textContent = OVERRIDE === 'free' ? 'Free \u00B7 upgrade' : 'Pro'; chip.className = 'ver planchip ' + OVERRIDE; }
-  else chip.style.display = planName() === 'pro' ? '' : 'none';
+  else { chip.textContent = planName() === 'pro' ? 'Free \u00B7 Pro' : 'Plans'; chip.className = 'ver planchip'; chip.style.display = ''; }
   if (typeof syncLooks === 'function' && ctl.fig) syncLooks();
 }
 /* ================================================================== helpers */
 const $ = (s, r = document) => r.querySelector(s);
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const kb = (k) => `<span class="kb">[${k}]</span>`;
+
+/* ---------- accessible modal focus trap + restore */
+const modalStack = [];
+function modalFocusables(root) {
+  return [...root.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]):not(.hp), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')]
+    .filter((n) => !n.hidden && n.offsetParent !== null);
+}
+function openModal(overlay, focusTarget) {
+  if (!overlay) return;
+  const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  const idx = modalStack.findIndex((m) => m.el === overlay);
+  if (idx >= 0) modalStack.splice(idx, 1);
+  modalStack.push({ el: overlay, opener });
+  overlay.hidden = false;
+  const target = focusTarget || modalFocusables(overlay)[0];
+  if (target) setTimeout(() => target.focus(), 20);
+}
+function closeModal(overlay) {
+  if (!overlay || overlay.hidden) return;
+  overlay.hidden = true;
+  const idx = modalStack.findIndex((m) => m.el === overlay);
+  const entry = idx >= 0 ? modalStack.splice(idx, 1)[0] : null;
+  if (entry && entry.opener && entry.opener.isConnected) setTimeout(() => entry.opener.focus(), 10);
+}
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Tab' || !modalStack.length) return;
+  const top = modalStack[modalStack.length - 1].el;
+  if (top.hidden) return;
+  const list = modalFocusables(top);
+  if (!list.length) return;
+  const first = list[0], last = list[list.length - 1];
+  if (e.shiftKey && (document.activeElement === first || !top.contains(document.activeElement))) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && (document.activeElement === last || !top.contains(document.activeElement))) { e.preventDefault(); first.focus(); }
+});
 
 function chakraHue(pos) {
   const p = clamp(pos, 0, 6), i = Math.min(5, Math.floor(p));
@@ -446,11 +481,11 @@ function pourAll() {
   slider(p, 'grain', 'Grain size', 0.5, 2, 0.01, 1, (v) => v.toFixed(2), (v) => { plate.grain = v; });
   select(p, 'tint', 'Sand', Object.keys(TINTS), 0, (v) => { plate.tint = TINTS[Object.keys(TINTS)[v]]; });
   rule(p);
-  cap(p, 'Pour all the sand  [G]');
+  cap(p, `Pour all the sand ${kb('G')}`);
   note(p, 'Empties the plate into a golden hopper and pours every grain back with gravity: falling, bouncing, slumping and settling into the standing wave.');
   seg(p, 'pourkind', POUR_KINDS, 0, () => {});
   slider(p, 'poursec', 'Pouring time', 6, 60, 1, 20, (v) => v + ' s', () => {});
-  button(p, 'Pour all sand', 'gold', pourAll);
+  const pb = button(p, 'Pour all sand', 'gold', pourAll); pb.dataset.lock = 'pour';
   button(p, 'Scatter dust', '', () => plate.scatter());
 }
 
@@ -855,7 +890,7 @@ document.addEventListener('visibilitychange', bellCheck);
   cap(p, 'Chakra journey');
   note(p, 'A guided ascent through all seven chakras with slow glissandi between each tone. Contemplations appear below the plate.');
   select(p, 'jdur', null, ['30 s per chakra', '60 s per chakra', '180 s per chakra'], 1, () => {});
-  const jb = button(p, 'Begin journey', 'gold', () => { if (!gate('journey')) return; S.journey ? stopJourney() : startJourney(); }); jb.id = 'jbtn';
+  const jb = button(p, 'Begin journey', 'gold', () => { if (!gate('journey')) return; S.journey ? stopJourney() : startJourney(); }); jb.id = 'jbtn'; jb.dataset.lock = 'journey';
   const js = el('div', 'small'); js.id = 'jstat'; p.appendChild(js);
   rule(p);
   cap(p, 'Breath-paced resonance');
@@ -872,7 +907,7 @@ document.addEventListener('visibilitychange', bellCheck);
   cap(p, 'Sleep mode');
   note(p, 'Drift off to a soundscape. The sound fades slowly to silence, the screen dims, and everything rests when the time is up.');
   select(p, 'sleepdur', null, ['20 min', '30 min', '45 min', '60 min', '90 min', '2 hours', '4 hours', '8 hours (all night)'], 1, () => {});
-  const slb = button(p, 'Begin sleep mode', 'gold', () => { S.sleep ? sleepStop(false) : sleepStart(); }); slb.id = 'sleepbtn';
+  const slb = button(p, 'Begin sleep mode', 'gold', () => { S.sleep ? sleepStop(false) : sleepStart(); }); slb.id = 'sleepbtn'; slb.dataset.lock = 'sleep';
   const sls = el('div', 'small'); sls.id = 'sleepstat'; p.appendChild(sls);
   rule(p);
   cap(p, 'Atmosphere');
@@ -1006,7 +1041,7 @@ async function shareCard() {
   download(blob, name);
   try { await navigator.clipboard.writeText(link); toast('Card saved \u00B7 link copied'); } catch (e) { toast('Card saved'); }
 }
-window.__shareCard = makeShareCard;
+if (new URLSearchParams(location.search).get('debug') === '1') window.__shareCard = makeShareCard;
 /* ---------- loop studio: play for one loop, Svara repeats it, then layer more on top */
 const LOOP_LENS = [8, 12, 16, 24, 32];
 S.loop = { layers: [], rec: null, t: 0, len: 12 };
@@ -1136,10 +1171,10 @@ function voiceTick(dt) {
 
 {
   const p = pageEls[3];
-  cap(p, 'Loop studio  [O]');
+  cap(p, `Loop studio ${kb('O')}`);
   note(p, 'Play the plate, the notes and the chakras for one loop. Svara repeats it, and you can layer more on top, one pass at a time.');
   select(p, 'looplen', null, LOOP_LENS.map((s) => s + ' second loop'), 1, () => {});
-  const lb = button(p, 'Record a layer  [O]', 'gold', loopRecToggle); lb.id = 'loopbtn';
+  const lb = button(p, `Record a layer ${kb('O')}`, 'gold', loopRecToggle); lb.id = 'loopbtn';
   const lr = el('div', 'row'); p.appendChild(lr);
   button(lr, 'Mute last', '', loopMuteLast);
   button(lr, 'Undo layer', '', loopUndo);
@@ -1147,7 +1182,7 @@ function voiceTick(dt) {
   const ls = el('div', 'small'); ls.id = 'loopstat'; ls.textContent = 'No layers yet.'; p.appendChild(ls);
   note(p, 'Tip: choose Tap in the Look tab (with the plate shown) and switch on Playable plate in the Sound tab to loop melodies.');
   rule(p);
-  cap(p, 'Sing to the sand  [V]');
+  cap(p, `Sing to the sand ${kb('V')}`);
   note(p, 'Hum or sing and the sand answers: the pattern follows your pitch and the colours follow your note. Headphones are best. Your voice is analysed live in your browser and is never recorded or sent anywhere.');
   const vb = button(p, 'Start singing', 'gold', toggleVoice); vb.id = 'voicebtn';
   const vs = el('div', 'small'); vs.id = 'voicestat'; p.appendChild(vs);
@@ -1156,18 +1191,18 @@ function voiceTick(dt) {
 {
   const p = pageEls[3];
   cap(p, 'Capture');
-  button(p, 'Share card  [C]', 'gold', shareCard);
-  button(p, 'Save 4K still  [P]', '', capturePng);
-  const rb = button(p, 'Record audio  [R]', '', toggleRecord); rb.id = 'recbtn';
+  button(p, `Share card ${kb('C')}`, 'gold', shareCard);
+  const capb = button(p, `Save 4K still ${kb('P')}`, '', capturePng); capb.dataset.lock = 'export';
+  const rb = button(p, `Record audio ${kb('R')}`, '', toggleRecord); rb.id = 'recbtn'; rb.dataset.lock = 'export';
   const rs = el('div', 'small'); rs.id = 'recstat'; p.appendChild(rs);
   rule(p);
   cap(p, 'Presets and sharing');
   const nm = el('input'); nm.type = 'text'; nm.placeholder = 'Name this scene…'; nm.setAttribute('aria-label', 'Scene name'); p.appendChild(nm);
-  button(p, 'Save current scene', 'gold', () => {
+  const saveb = button(p, 'Save current scene', 'gold', () => {
     if (!gate('presets')) return;
     const n = nm.value.trim() || 'Scene ' + new Date().toLocaleTimeString(); const all = loadPresets(); all[n] = getState();
     localStorage.setItem(PRESET_KEY, JSON.stringify(all)); refreshPresets(); ctl.preset.el.value = n; nm.value = ''; toast('Saved ' + n);
-  });
+  }); saveb.dataset.lock = 'presets';
   select(p, 'preset', null, ['(no saved scenes)'], 0, () => {});
   const r = el('div', 'row'); p.appendChild(r);
   button(r, 'Load', '', () => { const a = loadPresets()[ctl.preset.el.value]; if (a) { applyState(a); toast('Loaded'); } });
@@ -1184,8 +1219,8 @@ function voiceTick(dt) {
   button(p, 'Install Svara on this device', '', () => installApp());
   rule(p);
   cap(p, 'Display and access');
-  button(p, 'Zen fullscreen  [H]', '', () => toggleZen());
-  button(p, 'Browser fullscreen  [F]', '', toggleFullscreen);
+  button(p, `Zen fullscreen ${kb('H')}`, '', () => toggleZen());
+  button(p, `Browser fullscreen ${kb('F')}`, '', toggleFullscreen);
   toggle(p, 'contrast', 'High contrast interface', false, (v) => document.body.classList.toggle('contrast', v));
   toggle(p, 'bigtext', 'Larger text', false, (v) => document.body.classList.toggle('bigtext', v));
   note(p, 'Tab moves between controls; arrow keys adjust sliders. Svara is an instrument for contemplation, not a medical device.');
@@ -1195,7 +1230,7 @@ async function toggleRecord() {
   const b = $('#recbtn');
   if (audio.startRecording()) { b.textContent = 'Stop recording'; S.recT0 = performance.now(); return; }
   const blob = await audio.stopRecording();
-  b.textContent = 'Record audio  [R]'; $('#recstat').textContent = '';
+  b.innerHTML = `Record audio ${kb('R')}`; $('#recstat').textContent = '';
   if (blob) { const ext = blob.type.includes('mp4') ? 'm4a' : 'webm'; download(blob, `svara_${Math.round(S.freq)}Hz_${Date.now()}.${ext}`); toast('Recording saved'); }
 }
 function toggleZen(force) {
@@ -1214,8 +1249,8 @@ function buildLore() {
   const mark = (i) => btns.forEach((b, k) => b.setAttribute('aria-pressed', k === i ? 'true' : 'false'));
   const addBtn = (label, color, fn) => { const b = el('button', null, label); b.type = 'button'; if (color) b.style.color = color; b.addEventListener('click', () => { mark(btns.indexOf(b)); fn(); txt.scrollTop = 0; }); nav.appendChild(b); btns.push(b); return b; };
   const showChakra = (i) => {
-    const c = L.chakras[i], col = CHAKRA_CSS[i];
-    txt.innerHTML = `<div class="lore-head"><div class="lore-sym" style="color:${col}">${chakraSVG(c, 108)}</div><div><h3 style="color:${col}">${c.sanskrit}</h3><p class="mean">${c.meaning} · ${c.name} chakra</p></div></div>
+    const c = L.chakras[i], col = CHAKRA_TEXT[i] || CHAKRA_CSS[i];
+    txt.innerHTML = `<div class="lore-head"><div class="lore-sym" style="color:${col}">${chakraSVG(c, 108)}</div><div><h3 class="ch-${i}" style="color:${col}">${c.sanskrit}</h3><p class="mean">${c.meaning} · ${c.name} chakra</p></div></div>
       <div class="facts"><div><b>COLOUR</b>${c.colour}</div><div><b>NOTE</b>${c.note} (${c.ratio})</div><div><b>ELEMENT</b>${c.element_modern}</div>
       <div><b>PLACE</b>${c.location}</div><div><b>LOTUS</b>${c.petals}</div><div><b>SEED SOUND</b>${c.bija}  ${c.bija_deva}</div>
       <div><b>TRADITIONAL ELEMENT</b>${c.element}</div></div>
@@ -1223,7 +1258,7 @@ function buildLore() {
       <h4>THEMES</h4><p>${c.themes}</p><h4>CONTEMPLATION</h4>${c.contemplation.map((l) => `<p><em>${l}</em></p>`).join('')}`;
   };
   const showChart = () => {
-    const rows = L.chakras.map((c, i) => `<tr><td style="color:${CHAKRA_CSS[i]}">${chakraSVG(c, 54)}</td><td><b style="color:${CHAKRA_CSS[i]}">${i + 1}. ${c.name}</b></td><td><i>${c.sanskrit}</i></td><td>${c.place_short}</td><td>${c.colour_short}</td><td>${c.bija}<br><span class="deva">${c.bija_deva}</span></td><td>${c.element_modern}</td><td>${c.note}</td></tr>`).join('');
+    const rows = L.chakras.map((c, i) => `<tr><td style="color:${CHAKRA_TEXT[i]}">${chakraSVG(c, 54)}</td><td><b class="ch-${i}" style="color:${CHAKRA_TEXT[i]}">${i + 1}. ${c.name}</b></td><td><i>${c.sanskrit}</i></td><td>${c.place_short}</td><td>${c.colour_short}</td><td>${c.bija}<br><span class="deva">${c.bija_deva}</span></td><td>${c.element_modern}</td><td>${c.note}</td></tr>`).join('');
     txt.innerHTML = `<h3 style="color:var(--gold-bright)">The seven chakras</h3><p class="mean">At a glance</p>
       <div class="chart-wrap"><table class="chart"><thead><tr><th>Symbol</th><th>Name</th><th>Sanskrit</th><th>Location</th><th>Colour</th><th>Seed sound</th><th>Element</th><th>Note</th></tr></thead><tbody>${rows}</tbody></table></div>
       <p class="chart-note">${L.chart_note}</p>`;
@@ -1231,7 +1266,7 @@ function buildLore() {
   };
   const showTopic = (k, title) => { const t = L[k]; txt.innerHTML = `<h3 style="color:var(--gold-bright)">${title || t.title}</h3>` + t.body.split('\n\n').map((x) => { const ls = x.split('\n'); return ls.length === 2 && ls[0].length < 40 ? `<h4 style="margin-top:20px">${ls[0].toUpperCase()}</h4><p>${ls[1]}</p>` : `<p style="margin-top:14px">${x}</p>`; }).join(''); };
   addBtn('Overview chart', 'var(--gold-bright)', showChart);
-  L.chakras.forEach((c, i) => addBtn(`${c.note} · ${c.name}`, CHAKRA_CSS[i], () => showChakra(i)));
+  L.chakras.forEach((c, i) => { const b = addBtn(`${c.note} · ${c.name}`, CHAKRA_TEXT[i], () => showChakra(i)); b.dataset.ch = String(i); });
   nav.appendChild(el('hr'));
   addBtn('About the name', 'var(--gold-bright)', () => showTopic('svara'));
   addBtn('Legal and rights', null, () => showTopic('legal'));
@@ -1244,8 +1279,8 @@ function buildLore() {
   $('#lore-foot').textContent = L.disclaimer;
   S.loreShow = (i) => { mark(i + 1); showChakra(i); };
 }
-function openLore() { if (!S.lore) return; $('#lore').hidden = false; S.loreShow(S.free ? 2 : S.chakra); $('#lore-close').focus(); }
-function closeLore() { $('#lore').hidden = true; }
+function openLore() { if (!S.lore) return; S.loreShow(S.free ? 2 : S.chakra); openModal($('#lore'), $('#lore-close')); }
+function closeLore() { closeModal($('#lore')); }
 $('#lore-open').addEventListener('click', openLore);
 $('#lore-close').addEventListener('click', closeLore);
 $('#lore').addEventListener('click', (e) => { if (e.target.id === 'lore') closeLore(); });
@@ -1256,12 +1291,12 @@ function togglePause(force) {
   if (on === S.paused) return;
   S.paused = on; document.body.classList.toggle('paused', on);
   $('#pause').setAttribute('aria-pressed', on ? 'true' : 'false'); $('#pause').setAttribute('aria-label', on ? 'Resume' : 'Pause');
-  $('#d-pause').textContent = on ? 'Resume' : 'Pause';
+  const dp = $('#d-pause'); if (dp) dp.textContent = on ? 'Resume' : 'Pause';
   if (audio.ctx) { on ? audio.ctx.suspend() : audio.ctx.resume(); }
   toast(on ? 'Paused  ·  tap or press K to resume' : 'Resumed');
 }
 $('#pause').addEventListener('click', () => togglePause());
-$('#d-pause').addEventListener('click', () => togglePause());
+if ($('#d-pause')) $('#d-pause').addEventListener('click', () => togglePause());
 
 function updateMotif(i) {
   const col = CHAKRA_CSS[i] || '#d6b25e';
@@ -1312,10 +1347,10 @@ function renderAbout() {
 }
 function openAbout() {
   if (!renderAbout()) return;
-  $('#about').hidden = false; updateMotif(S.chakra); $('#about-close').focus();
+  updateMotif(S.chakra); openModal($('#about'), $('#about-close'));
   try { localStorage.setItem(ABOUT_KEY, '1'); } catch (e) { /* private mode */ }
 }
-function closeAbout() { $('#about').hidden = true; }
+function closeAbout() { closeModal($('#about')); }
 $('#about-close').addEventListener('click', closeAbout);
 $('#about').addEventListener('click', (e) => { if (e.target.id === 'about') closeAbout(); });
 $('#about-splash').addEventListener('click', (e) => { e.preventDefault(); openAbout(); });
@@ -1326,10 +1361,10 @@ $('#about-legal').addEventListener('click', () => { closeAbout(); openLore(); S.
 function aboutFirstVisit() { let seen = ''; try { seen = localStorage.getItem(ABOUT_KEY) || ''; } catch (e) { seen = 'x'; } if (!seen) setTimeout(openAbout, 2200); }
 const JOIN_KEY = 'atelier-join';
 function openJoin(src) {
-  $('#join').hidden = false; $('#join').dataset.src = src || 'app'; $('#join-status').textContent = ''; $('#join-status').className = 'join-status';
-  updateMotif(S.chakra); setTimeout(() => $('#join-email').focus(), 50);
+  $('#join').dataset.src = src || 'app'; $('#join-status').textContent = ''; $('#join-status').className = 'join-status';
+  updateMotif(S.chakra); openModal($('#join'), $('#join-email'));
 }
-function closeJoin() { $('#join').hidden = true; }
+function closeJoin() { closeModal($('#join')); }
 $('#join-close').addEventListener('click', closeJoin);
 $('#join').addEventListener('click', (e) => { if (e.target.id === 'join') closeJoin(); });
 $('#join-splash').addEventListener('click', (e) => { e.preventDefault(); openJoin('splash'); });
@@ -1388,7 +1423,7 @@ addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT' && (e.target.type === 'text' || e.target.type === 'email')) return;
   if (e.target.tagName === 'SELECT') return;
   if (e.ctrlKey || e.metaKey || e.altKey) return;
-  if (e.key === 'Escape') { hideLoreCard(); if (!$('#pro').hidden) $('#pro').hidden = true; else if (!$('#about').hidden) closeAbout(); else if (!$('#join').hidden) closeJoin(); else if (!$('#lore').hidden) closeLore(); else if (S.zen) toggleZen(false); return; }
+  if (e.key === 'Escape') { hideLoreCard(); if (!$('#pro').hidden) closeModal($('#pro')); else if (!$('#about').hidden) closeAbout(); else if (!$('#join').hidden) closeJoin(); else if (!$('#lore').hidden) closeLore(); else if (!gal.hidden || !$('#mrail').hidden || !$('#scenes').hidden) closeDrawers(); else if (S.zen) toggleZen(false); return; }
   if (!plate || $('#splash').classList.contains('gone') === false) return;
   switch (e.key.toLowerCase()) {
     case ' ': if (e.target.tagName !== 'BUTTON') { e.preventDefault(); if (S.paused) togglePause(false); else strike(); } break;
@@ -1416,7 +1451,7 @@ let drag = null;
 const sheetMQ = matchMedia('(max-width: 860px) and (orientation: portrait)');
 const panelEl = $('#panel');
 let sheetState = 1;         // 0 peek, 1 half, 2 full
-const sheetPx = (st) => st === 0 ? 212 + 12 : Math.round(innerHeight * (st === 1 ? 0.52 : 0.90));
+const sheetPx = (st) => st === 0 ? 222 + 10 : Math.round(st === 1 ? innerHeight * 0.45 : Math.max(320, innerHeight - 72));
 function applySheet(st, animate = true) {
   sheetState = st; document.body.dataset.sheet = String(st);
   panelEl.classList.remove('dragging');
@@ -1433,10 +1468,15 @@ function updatePanelShift() {
     plate.panelShiftY += (target - plate.panelShiftY) * 0.25;
     const h = Math.round(S.zen ? 0 : visible);
     if (Math.abs(h - (S._sheetH || 0)) > 1) { S._sheetH = h; document.documentElement.style.setProperty('--sheet-h', h + 'px'); }
+    document.documentElement.style.setProperty('--stage-cx', '50%');
   } else {
     plate.panelShiftY = 0;
-    plate.panelShift = S.zen || r.width === 0 ? 0 : (r.right + 8) / innerWidth;
+    const lr = looksEl.getBoundingClientRect();
+    const leftW = S.zen || r.width === 0 ? 0 : (r.right + 8);
+    const rightW = S.zen || lr.width === 0 ? 0 : (innerWidth - lr.left + 8);
+    plate.panelShift = (leftW - rightW) / innerWidth;
     document.documentElement.style.setProperty('--sheet-h', '0px');
+    document.documentElement.style.setProperty('--stage-cx', Math.round((leftW + (innerWidth - rightW)) / 2) + 'px');
   }
 }
 // drag the sheet by its handle (or tap to cycle, Enter on the keyboard)
@@ -1610,10 +1650,27 @@ const LOOKS = [
   { fig: 18, label: 'Gothic rose window', svg: ICON('<circle cx="12" cy="12" r="8.6"/><circle cx="12" cy="12" r="2"/><path d="M12 3.4v6.6M12 14v6.6M3.4 12H10M14 12h6.6M6 6l4.6 4.6M13.4 13.4 18 18M18 6l-4.6 4.6M10.6 13.4 6 18"/>') },
   { gallery: true, label: 'All sacred figures', svg: ICON('<rect x="4" y="4" width="6.4" height="6.4" rx="1.3"/><rect x="13.6" y="4" width="6.4" height="6.4" rx="1.3"/><rect x="4" y="13.6" width="6.4" height="6.4" rx="1.3"/><rect x="13.6" y="13.6" width="6.4" height="6.4" rx="1.3"/>') },
   { sep: true },
+  { mrail: true, label: 'Music styles', svg: ICON('<path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/>') },
+  { scenes: true, label: 'Sound scenes', svg: ICON('<path d="M3 13c2-3.2 4-3.2 6 0s4 3.2 6 0 4-3.2 6 0"/><path d="M3 18c2-3.2 4-3.2 6 0s4 3.2 6 0 4-3.2 6 0" stroke-opacity=".6"/><path d="M12 4v3M8.5 5.5l1.5 1.8M15.5 5.5 14 7.3"/>') },
   { plate: true, label: 'Cymatic plate: sand that forms the sound', svg: ICON('<rect x="4" y="4" width="16" height="16" rx="2.5"/><path d="M12 4v16M4 12h16"/><path d="m12 7.2 4.8 4.8-4.8 4.8L7.2 12Z"/>') },
 ];
 const looksEl = $('#looks');
+const mrailEl = $('#mrail');
+const scenesEl = $('#scenes');
 const lookBtns = [];
+function closeDrawers(except) {
+  if (except !== gal && !gal.hidden) gal.hidden = true;
+  if (except !== mrailEl && !mrailEl.hidden) mrailEl.hidden = true;
+  if (except !== scenesEl && !scenesEl.hidden) scenesEl.hidden = true;
+  syncLooks();
+}
+function toggleDrawer(drawer) {
+  const open = drawer.hidden;
+  closeDrawers(open ? drawer : null);
+  drawer.hidden = !open;
+  if (open && drawer === gal) renderGallery();
+  syncLooks();
+}
 LOOKS.forEach((L) => {
   if (L.sep) { looksEl.appendChild(el('span', 'look-sep')); return; }
   const b = el('button', 'look', L.svg); b.type = 'button'; b.dataset.label = L.label; b.setAttribute('aria-label', L.label);
@@ -1621,10 +1678,12 @@ LOOKS.forEach((L) => {
   b.addEventListener('click', () => {
     if (fired) { fired = false; return; }
     if (L.gallery) { toggleGallery(); return; }
+    if (L.mrail) { toggleDrawer(mrailEl); return; }
+    if (L.scenes) { toggleDrawer(scenesEl); return; }
     if (L.plate) { ctl.plate.set(!ctl.plate.get(), false); toast(ctl.plate.get() ? 'Cymatic plate shown' : 'Sacred figure view', 1800); return; }
     chooseFigure(L.fig);
   });
-  if (!L.plate && !L.gallery) {                       // right-click or long-press: pin to, or unpin from, the rail
+  if (!L.plate && !L.gallery && !L.mrail && !L.scenes) {                       // right-click or long-press: pin to, or unpin from, the rail
     b.addEventListener('contextmenu', (e) => { e.preventDefault(); togglePin(L.fig); });
     b.addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse') return; fired = false; lp = setTimeout(() => { fired = true; togglePin(L.fig); }, 600); });
     ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => b.addEventListener(ev, () => clearTimeout(lp)));
@@ -1650,6 +1709,8 @@ function syncLooks() {
   const f = ctl.fig.get(), on = ctl.plate.get();
   lookBtns.forEach(([b, L]) => {
     if (L.gallery) { b.setAttribute('aria-pressed', gal && !gal.hidden ? 'true' : 'false'); return; }
+    if (L.mrail) { b.setAttribute('aria-pressed', mrailEl && !mrailEl.hidden ? 'true' : 'false'); return; }
+    if (L.scenes) { b.setAttribute('aria-pressed', scenesEl && !scenesEl.hidden ? 'true' : 'false'); return; }
     const active = L.plate ? on : L.fig === f;
     b.setAttribute('aria-pressed', active ? 'true' : 'false');
     if (!L.plate) {
@@ -1724,12 +1785,13 @@ function renderGallery() {
   });
 }
 function toggleGallery() {
-  gal.hidden = !gal.hidden;
-  if (!gal.hidden) renderGallery();
-  syncLooks();
+  toggleDrawer(gal);
 }
-document.addEventListener('pointerdown', (e) => { if (!gal.hidden && !gal.contains(e.target) && !looksEl.contains(e.target)) toggleGallery(); });
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !gal.hidden) toggleGallery(); });
+document.addEventListener('pointerdown', (e) => {
+  if (!gal.hidden && !gal.contains(e.target) && !looksEl.contains(e.target)) closeDrawers();
+  else if (!mrailEl.hidden && !mrailEl.contains(e.target) && !looksEl.contains(e.target)) closeDrawers();
+  else if (!scenesEl.hidden && !scenesEl.contains(e.target) && !looksEl.contains(e.target)) closeDrawers();
+});
 
 /* ================================================================== scene and music rails: the sounds, always one tap away */
 const SCENE_FIG = [1, 2, 5, 3, 0, 4, 2, 3, 1, 0, 5, 4];     // the sacred figure each scene brings with it
@@ -1870,15 +1932,21 @@ function sceneDriftNext() {
 }
 
 /* ================================================================== boot */
+if (new URLSearchParams(location.search).get('resume') === '1') {
+  const sp = $('#splash'); sp.style.transition = 'none'; sp.classList.add('gone');
+  document.body.classList.remove('on-splash');
+}
 async function boot() {
   try {
     plate = new SandPlate(canvas);
   } catch (err) {
-    $('#enter').disabled = true;
-    $('#splash-fine').textContent = String(err.message || err).split('\n')[0] + ' Please try a recent version of Chrome, Edge, Firefox or Safari on a desktop or recent phone.';
-    console.error(err); return;
+    console.warn('WebGL2 float plate unavailable, using 2D canvas fallback:', err);
+    plate = new FallbackPlate(canvas);
+    $('#splash-fine').textContent = 'Running in lightweight 2D visual mode on this device — full audio, tones and sessions are ready.';
   }
-  window.__atelier = { plate, audio, S, ctl, V, tick: (dt) => tick(dt), voiceSim: (hz) => { V.sim = hz; if (hz && !V.on) voiceBegin(); }, loop: { rec: loopRecToggle, clear: loopClear } };   // handy for debugging and automation
+  if (new URLSearchParams(location.search).get('debug') === '1') {
+    window.__atelier = { plate, audio, S, ctl, V, tick: (dt) => tick(dt), voiceSim: (hz) => { V.sim = hz; if (hz && !V.on) voiceBegin(); }, loop: { rec: loopRecToggle, clear: loopClear } };
+  }
   try { S.lore = await (await fetch('data/lore.json?v=5')).json(); buildLore(); renderDaily(); } catch (e) { console.warn('lore unavailable', e); }
   try { S.quotes = await (await fetch('data/quotes.json?v=1')).json(); } catch (e) { console.warn('quotes unavailable', e); }
   try { S.affirm = (await (await fetch('data/affirmations.json?v=1')).json()).affirmations; } catch (e) { console.warn('affirmations unavailable', e); }
@@ -1894,7 +1962,29 @@ async function boot() {
   if (location.hash.startsWith('#s=')) {
     try { const o = JSON.parse(decodeURIComponent(escape(atob(location.hash.slice(3))))); S.pendingShare = cleanState(o); } catch (e) { /* ignore bad link */ }
   }
+  // returning from changelog/legal: resume audio on the first gesture
+  if (new URLSearchParams(location.search).get('resume') === '1') {
+    const wake = () => {
+      removeEventListener('pointerdown', wake); removeEventListener('keydown', wake);
+      if (!audio.ready) startStudioAudio(false);
+    };
+    addEventListener('pointerdown', wake, { once: true });
+    addEventListener('keydown', wake, { once: true });
+    setTimeout(() => toast('Welcome back · tap anywhere or press Space to start sound', 3600), 300);
+  }
   requestAnimationFrame(loop);
+}
+function startStudioAudio(showWelcome = true) {
+  return audio.start().then(() => {
+    audio.setAmp(S.amp); audio.setTimbre(0); audio.setFrequency(S.freq, true);
+    if (S.pendingShare) { applyState(S.pendingShare); S.pendingShare = null; }
+    else {
+      const qc = parseInt(new URLSearchParams(location.search).get('c'), 10);      // ?c=3 opens in the Heart (used by the weekly email)
+      ctl.style.set(1, true); audio.setStyle(1); selectChakra(qc >= 0 && qc <= 6 ? qc : 0, true);   // begin with the Arpeggio Garden
+    }
+    setTimeout(() => strike(), 250);
+    if (showWelcome) aboutFirstVisit();
+  }).catch((e) => { console.warn('audio unavailable', e); toast('Audio could not start in this browser'); });
 }
 /* ---------- install on the home screen, and a calm note when the network drops */
 let installEvt = null;
@@ -1910,23 +2000,16 @@ addEventListener('online', () => toast('Back online', 2000));
 const APP_VERSION = 'v3.0';
 $('#appver').textContent = APP_VERSION;
 $('#planchip').addEventListener('click', () => openPro());
-$('#pro-close').addEventListener('click', () => { $('#pro').hidden = true; });
-$('#pro').addEventListener('click', (e) => { if (e.target.id === 'pro') $('#pro').hidden = true; });
-$('#pro-join').addEventListener('click', () => { $('#pro').hidden = true; openJoin('pro'); });
+$('#pro-close').addEventListener('click', () => closeModal($('#pro')));
+$('#pro').addEventListener('click', (e) => { if (e.target.id === 'pro') closeModal($('#pro')); });
+$('#pro-join').addEventListener('click', () => { closeModal($('#pro')); openJoin('pro'); });
 $('#pro-switch').addEventListener('click', () => { const u = new URL(location.href); u.searchParams.set('plan', OVERRIDE === 'free' ? 'pro' : 'free'); location.href = u.toString(); });
 $('#enter').addEventListener('click', () => {
   $('#splash').classList.add('gone');
+  document.body.classList.remove('on-splash');
+  try { sessionStorage.setItem('svara.entered', '1'); } catch (e) { /* ignore */ }
   // audio may only start from a user gesture: do it here, but never block the visuals on it
-  audio.start().then(() => {
-    audio.setAmp(S.amp); audio.setTimbre(0); audio.setFrequency(S.freq, true);
-    if (S.pendingShare) { applyState(S.pendingShare); S.pendingShare = null; }
-    else {
-      const qc = parseInt(new URLSearchParams(location.search).get('c'), 10);      // ?c=3 opens in the Heart (used by the weekly email)
-      ctl.style.set(1, true); audio.setStyle(1); selectChakra(qc >= 0 && qc <= 6 ? qc : 0, true);   // begin with the Arpeggio Garden
-    }
-    setTimeout(() => strike(), 250);
-    aboutFirstVisit();
-  }).catch((e) => { console.warn('audio unavailable', e); toast('Audio could not start in this browser'); });
+  startStudioAudio(true);
 });
 if (matchMedia('(prefers-reduced-motion: reduce)').matches) setTimeout(() => ctl.reduce && ctl.reduce.set(true), 0);
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {

@@ -1,7 +1,14 @@
 // Svara service worker: lets the app open offline once it has loaded once.
 // Strategy: network first (so updates arrive), falling back to the cache. Navigations fall back to the app shell.
-const CACHE = 'svara-v22';
-const ASSETS = ['index.html', 'legal.html', 'changelog.html', 'css/style.css', 'js/main.js', 'js/sand.js', 'js/audio.js', 'js/features.js', 'js/voice.js', 'js/symbols.js', 'data/lore.json?v=5', 'data/quotes.json?v=1', 'data/affirmations.json?v=1', 'icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'manifest.webmanifest'];
+const CACHE = 'svara-v23';
+const ASSETS = [
+  'index.html', 'legal.html', 'changelog.html',
+  'css/style.css',
+  'fonts/cormorant-garamond-400.woff2', 'fonts/cormorant-garamond-400-italic.woff2', 'fonts/cormorant-garamond-500.woff2',
+  'js/main.js', 'js/sand.js', 'js/audio.js', 'js/features.js', 'js/voice.js', 'js/symbols.js',
+  'data/lore.json?v=5', 'data/quotes.json?v=1', 'data/affirmations.json?v=1',
+  'icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/og-card.png', 'manifest.webmanifest',
+];
 self.addEventListener('install', (e) => {
   // cache what we can: one missing file must not stop the app from installing
   e.waitUntil(caches.open(CACHE).then((c) => Promise.all(ASSETS.map((a) => c.add(a).catch(() => {})))).then(() => self.skipWaiting()));

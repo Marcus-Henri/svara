@@ -1370,6 +1370,99 @@ export class SandPlate {
   }
 }
 
+export class FallbackPlate {
+  constructor(canvas) {
+    this.canvas = canvas;
+    this.ctx = canvas.getContext('2d');
+    this.shape = 0; this.amp = 0; this.hue = 0.07; this.hueTarget = 0.07;
+    this.energy = 0; this.breath = 0; this.sat = 0.8; this.motion = 1; this.hypno = 1;
+    this.paused = false; this.mandala = 1; this.day = 0; this._day = 0;
+    this.petalTarget = 12; this._petA = 12; this._petB = 12; this._petMix = 1;
+    this.resonance = 0.6; this.glass = 0.6; this.figSize = 0.86;
+    this.plateOn = false; this._plateVis = 0;
+    this.figAmt = 1; this.stars = 0.6; this._figA = 1; this._figB = 1; this._figMix = 0;
+    this.reactive = true; this.orbit = false; this.orbitSpeed = 0.05;
+    this.yaw = 0; this.pitch = 0.92; this.dist = 4.2;
+    this.panelShiftY = 0; this.panelShift = 0;
+    this.tint = [0.95, 0.74, 0.30]; this.grain = 1.0; this.tool = 'brush';
+    this.modeA = [2, 5]; this.modeB = [2, 5]; this.blend = 1;
+    this.shock = { x: 0, y: 0, age: 9, strength: 0 };
+    this.cursor = { x: 0, y: 0, vx: 0, vy: 0, active: 0, radius: 0.16, lx: 0, ly: 0 };
+    this.pour = { mode: 0, time: 0, dur: 20, active: false, dropH: 0.95, settle: 0, cmd: 0 };
+    this.time = 0; this.frames = 0; this.isFallback = true;
+    this.resize();
+  }
+  resize() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = this.forceSize ? this.forceSize[0] : Math.max(2, Math.floor(this.canvas.clientWidth * dpr));
+    const h = this.forceSize ? this.forceSize[1] : Math.max(2, Math.floor(this.canvas.clientHeight * dpr));
+    if (this.canvas.width !== w || this.canvas.height !== h) { this.canvas.width = w; this.canvas.height = h; }
+    this.dpr = dpr;
+  }
+  setFigure(i) { this._figA = this._figB; this._figB = i; this._figMix = 0; }
+  scatter() { this.shock = { x: 0, y: 0, age: 0, strength: 0.8 }; }
+  setShape(s) { this.shape = s; }
+  setModeForHz(hz) { this._lastHz = hz; this.modeB = modeForHz(hz, this.shape); }
+  setMode(m) { this.modeA = m.slice(); this.modeB = m.slice(); this.blend = 1; }
+  strike(x = 0, y = 0, strength = 1) { this.shock = { x, y, age: 0, strength }; }
+  startPour(mode, dur) { this.pour = { mode, time: 0, dur, active: true, dropH: 0.95, settle: 1, cmd: 0 }; }
+  pourProgress() { return this.pour.active ? Math.min(1, this.pour.time / this.pour.dur) : 1; }
+  isPouring() { return this.pour.active && this.pour.time < this.pour.dur; }
+  pickPlate() { return null; }
+  setCursor() {}
+  frame(dt) {
+    dt = Math.min(dt, 0.05);
+    if (!this.paused) { this.time += dt; if (this.shock.age < 3) this.shock.age += dt; if (this.pour.active) { this.pour.time += dt; if (this.pour.time > this.pour.dur) this.pour.active = false; } }
+    this.resize();
+    const g = this.ctx; if (!g) return;
+    const W = this.canvas.width, H = this.canvas.height;
+    const target = this.reactive ? this.hueTarget : 0.09;
+    let dh = target - this.hue; if (dh > 0.5) dh -= 1; if (dh < -0.5) dh += 1;
+    this.hue = (this.hue + dh * Math.min(1, dt * 1.6) + 1) % 1;
+    this._day += (this.day - this._day) * 0.08;
+    const [r, gr, b] = hsv2rgb(this.hue, this._day > 0.5 ? 0.35 : 0.65, this._day > 0.5 ? 0.85 : 0.72);
+    const R = Math.round(r * 255), G = Math.round(gr * 255), B = Math.round(b * 255);
+    g.fillStyle = this._day > 0.5 ? '#f1e9d6' : '#07080b';
+    g.fillRect(0, 0, W, H);
+    const cx = W * (0.5 + this.panelShift * 0.5), cy = H * (0.48 - this.panelShiftY * 0.5);
+    const base = Math.min(W, H) * 0.36 * this.figSize;
+    const pulse = 1 + this.energy * 0.14 + this.breath * 0.08;
+    const aura = g.createRadialGradient(cx, cy, base * 0.05, cx, cy, base * 1.45);
+    aura.addColorStop(0, `rgba(${R},${G},${B},${this._day > 0.5 ? 0.22 : 0.30})`);
+    aura.addColorStop(0.6, `rgba(${R},${G},${B},${this._day > 0.5 ? 0.08 : 0.10})`);
+    aura.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = aura; g.fillRect(0, 0, W, H);
+    g.save(); g.translate(cx, cy);
+    const gold = this._day > 0.5 ? 'rgba(134,97,15,' : 'rgba(214,178,94,';
+    const petals = Math.max(6, Math.round(this.petalTarget || 12));
+    const rot = this.motion ? this.time * 0.08 : 0;
+    g.rotate(rot);
+    for (let k = 0; k < petals; k++) {
+      const a = (k / petals) * Math.PI * 2;
+      g.beginPath();
+      g.ellipse(Math.cos(a) * base * 0.38 * pulse, Math.sin(a) * base * 0.38 * pulse, base * 0.36 * pulse, base * 0.15 * pulse, a, 0, Math.PI * 2);
+      g.strokeStyle = gold + (0.28 + this.energy * 0.25) + ')';
+      g.lineWidth = Math.max(1.2, this.dpr * 1.1);
+      g.stroke();
+    }
+    for (let ring = 1; ring <= 4; ring++) {
+      g.beginPath();
+      g.arc(0, 0, base * (ring * 0.26) * pulse, 0, Math.PI * 2);
+      g.strokeStyle = gold + (0.24 / ring + this.energy * 0.12) + ')';
+      g.lineWidth = Math.max(1, this.dpr);
+      g.stroke();
+    }
+    if (this.shock.age < 1.6) {
+      const u = this.shock.age / 1.6;
+      g.beginPath(); g.arc(0, 0, base * (0.15 + u * 1.25), 0, Math.PI * 2);
+      g.strokeStyle = gold + ((1 - u) * 0.65 * this.shock.strength) + ')';
+      g.lineWidth = Math.max(1.5, this.dpr * 2);
+      g.stroke();
+    }
+    g.restore();
+  }
+}
+
 export function hsv2rgb(h, s, v) {
   const k = (n) => { const x = (h * 6 + n) % 6; return v * (1 - s * Math.max(0, Math.min(x, 4 - x, 1))); };
   return [k(5), k(3), k(1)];

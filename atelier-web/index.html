@@ -7,9 +7,17 @@
 <title>Svara · sound you can see</title>
 <meta name="description" content="Watch sound become form. A quiet instrument for cymatics, chakra tones and meditation: 262,144 grains of gold sand on a vibrating plate, generative music and ASMR textures, live in your browser.">
 <meta name="theme-color" content="#07080b">
-<meta property="og:title" content="Svara">
+<meta property="og:title" content="Svara · sound you can see">
 <meta property="og:description" content="Sound you can see. Chladni sand, chakra tones, generative music and a calm, hypnotic studio.">
 <meta property="og:type" content="website">
+<meta property="og:image" content="icons/og-card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Svara — Sound you can see: golden cymatics sand and sacred geometry">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Svara · sound you can see">
+<meta name="twitter:description" content="Watch sound become form: 262,144 grains of gold sand on a vibrating plate, generative music, and calm stillness.">
+<meta name="twitter:image" content="icons/og-card.png">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
@@ -17,10 +25,10 @@
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="stylesheet" href="css/style.css">
 </head>
-<body>
+<body class="on-splash">
 <canvas id="stage" aria-label="Vibrating plate with golden sand forming a Chladni pattern" role="img"></canvas>
 
-<div id="splash" role="dialog" aria-labelledby="splash-title">
+<div id="splash" role="dialog" aria-modal="true" aria-labelledby="splash-title">
   <div class="motif" aria-hidden="true"></div>
   <div class="splash-card">
     <div class="splash-mark" aria-hidden="true">
@@ -44,7 +52,7 @@
       <div class="brand-title">SVARA<span id="appver" class="brand-ver">v3.0</span></div>
       <div class="brand-sub">SOUND YOU CAN SEE</div>
     </div>
-    <button id="planchip" class="ver planchip" type="button" title="Svara plans">web</button>
+    <button id="planchip" class="ver planchip" type="button" title="Compare Free and Svara Pro">Plans</button>
   </div>
   <div class="readout">
     <div class="hz"><span id="hz">528.0</span><i>Hz</i></div>
@@ -76,11 +84,10 @@
 <nav id="looks" class="looks" aria-label="Choose what you see"></nav>
 <div id="nowplaying" class="nowplaying" aria-live="polite"></div>
 <div id="affirm" class="affirm" aria-live="polite"><div id="affirm-hour" class="ah"></div><div id="affirm-text" class="at"></div></div>
-<nav id="mrail" class="scenes mrail" aria-label="Choose the music"></nav>
-<nav id="scenes" class="scenes" aria-label="Choose a sound scene"></nav>
+<nav id="mrail" class="scenes mrail" aria-label="Choose the music" hidden></nav>
+<nav id="scenes" class="scenes" aria-label="Choose a sound scene" hidden></nav>
 
 <nav id="dock" class="dock" aria-label="Quick actions">
-  <button id="d-pause" type="button">Pause</button>
   <button id="d-strike" type="button">Strike</button>
   <button id="d-loop" type="button">Loop</button>
   <button id="d-voice" type="button">Sing</button>
@@ -94,10 +101,10 @@
 <button id="panel-toggle" class="panel-toggle" type="button" aria-label="Show or hide controls">Zen</button>
 
 <div id="lore" class="overlay" hidden>
-  <div class="overlay-card">
-    <div class="overlay-head"><h2>Lore</h2><button id="lore-close" class="gold" type="button">Close</button></div>
+  <div class="overlay-card" role="dialog" aria-modal="true" aria-labelledby="lore-title">
+    <div class="overlay-head"><h2 id="lore-title">Lore</h2><button id="lore-close" class="gold" type="button">Close</button></div>
     <div class="lore-body">
-      <nav id="lore-nav" class="lore-nav"></nav>
+      <nav id="lore-nav" class="lore-nav" aria-label="Lore topics"></nav>
       <article id="lore-text" class="lore-text"></article>
     </div>
     <div class="overlay-foot" id="lore-foot"></div>
@@ -105,16 +112,16 @@
 </div>
 
 <div id="about" class="overlay" hidden>
-  <div class="overlay-card about-card" role="dialog" aria-labelledby="about-title">
+  <div class="overlay-card about-card" role="dialog" aria-modal="true" aria-labelledby="about-title">
     <div class="motif" aria-hidden="true"></div>
-    <div class="overlay-head"><h2 id="about-title">Welcome to Svara</h2><button id="about-close" class="gold" type="button">Begin</button></div>
+    <div class="overlay-head"><h2 id="about-title">Welcome to Svara</h2><button id="about-close" class="gold" type="button">Close</button></div>
     <div id="about-body" class="about-body"></div>
     <div class="about-actions"><button id="about-lore" type="button">Read the lore</button><button id="about-legal" type="button">Legal and rights</button></div>
     <div class="overlay-foot" id="about-foot-note"></div>
   </div>
 </div>
 <div id="pro" class="overlay" hidden>
-  <div class="overlay-card pro-card" role="dialog" aria-labelledby="pro-title">
+  <div class="overlay-card pro-card" role="dialog" aria-modal="true" aria-labelledby="pro-title">
     <div class="motif" aria-hidden="true"></div>
     <div class="overlay-head"><h2 id="pro-title">Svara Pro</h2><button id="pro-close" class="gold" type="button">Close</button></div>
     <p id="pro-lead" class="pro-lead"></p>
@@ -127,7 +134,7 @@
   </div>
 </div>
 <div id="join" class="overlay" hidden>
-  <div class="overlay-card join-card" role="dialog" aria-labelledby="join-title">
+  <div class="overlay-card join-card" role="dialog" aria-modal="true" aria-labelledby="join-title">
     <div class="motif" aria-hidden="true"></div>
     <div class="overlay-head"><h2 id="join-title">Stay in touch</h2><button id="join-close" class="gold" type="button">Close</button></div>
     <p class="join-copy">New scenes, sessions and instruments arrive often. Leave your email and we will send a short note when something beautiful is ready. No spam, and one click to leave.</p>

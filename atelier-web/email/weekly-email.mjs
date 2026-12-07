@@ -5,13 +5,20 @@
 //
 // Paste the output into Buttondown (or any provider) and schedule it. The chakra of the week simply
 // walks round the seven centres, so the series never runs out of material.
-// Set SITE to your real address before the first send.
+// Set SVARA_SITE to your real production URL before the first send, e.g.:
+//   SVARA_SITE=https://your-svara-domain.example node email/weekly-email.mjs
 
 import { readFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
-const SITE = process.env.SVARA_SITE || 'https://svara.vercel.app';
+const rawSite = (process.env.SVARA_SITE || '').trim().replace(/\/+$/, '');
+if (!rawSite || !/^https?:\/\/.+/.test(rawSite)) {
+  console.error('Error: Please set SVARA_SITE to your live Svara URL before generating an email, e.g.:');
+  console.error('  SVARA_SITE=https://your-svara-domain.example node email/weekly-email.mjs');
+  process.exit(1);
+}
+const SITE = rawSite;
 const here = dirname(fileURLToPath(import.meta.url));
 const lore = JSON.parse(readFileSync(join(here, '..', 'data', 'lore.json'), 'utf8'));
 

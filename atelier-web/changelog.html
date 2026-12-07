@@ -1,15 +1,25 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>What is new · Svara</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
 <style>
+@font-face{font-family:"Cormorant Garamond";font-style:normal;font-weight:400;font-display:swap;src:url("fonts/cormorant-garamond-400.woff2") format("woff2")}
+@font-face{font-family:"Cormorant Garamond";font-style:italic;font-weight:400;font-display:swap;src:url("fonts/cormorant-garamond-400-italic.woff2") format("woff2")}
+:root{color-scheme:dark}
+html{scrollbar-width:thin;scrollbar-color:rgba(214,178,94,.32) #07080b}
 body{margin:0;background:#07080b;color:#efe8d8;font:16px/1.65 "Segoe UI",system-ui,sans-serif}
-main{max-width:640px;margin:0 auto;padding:48px 24px 80px}
-h1{font:400 34px Georgia,serif;letter-spacing:.2em;color:#d6b25e;margin:0 0 4px}
-.sub{color:#8d8b86;font-size:13px;letter-spacing:.14em;margin-bottom:36px}
-h2{font:italic 400 22px Georgia,serif;color:#f0d48a;margin:34px 0 4px}
-ul{padding-left:20px;color:#cfc9bb} li{margin:4px 0}
+main{max-width:680px;margin:0 auto;padding:32px 24px 80px}
+.top-nav{display:flex;align-items:center;justify-content:space-between;margin-bottom:28px;padding-bottom:14px;border-bottom:1px solid rgba(214,178,94,.2)}
+.back{display:inline-flex;align-items:center;gap:6px;padding:7px 14px;border-radius:999px;border:1px solid rgba(214,178,94,.35);background:rgba(214,178,94,.08);color:#f0d48a;text-decoration:none;font-size:14px;transition:background .2s,border-color .2s}
+.back:hover,.back:focus-visible{background:rgba(214,178,94,.18);border-color:#d6b25e;outline:none}
+h1{font:400 36px/1.1 "Cormorant Garamond","Palatino Linotype",Georgia,serif;letter-spacing:.22em;color:#d6b25e;margin:0 0 4px}
+.sub{color:#b09a5c;font-size:12.5px;letter-spacing:.18em;margin-bottom:32px}
+h2{font:italic 400 24px "Cormorant Garamond","Palatino Linotype",Georgia,serif;color:#f0d48a;margin:34px 0 6px}
+ul{padding-left:20px;color:#d8d2c4} li{margin:5px 0}
 a{color:#d6b25e}
+.foot-nav{margin-top:42px;padding-top:20px;border-top:1px solid rgba(214,178,94,.2)}
 </style></head><body><main>
+<nav class="top-nav" aria-label="Back navigation"><a class="back" href="index.html?resume=1">← Back to Svara</a><a href="legal.html">Legal and rights</a></nav>
 <h1>SVARA</h1><div class="sub">WHAT IS NEW</div>
 <h2>v3.0 · Christian symbols and sacred music</h2>
 <ul>
@@ -162,5 +172,5 @@ a{color:#d6b25e}
 <ul>
 <li>Pour all the sand with gravity, bounce and settling; a circular mandala plate; five instruments; five generative styles; rain, wind and sand textures.</li>
 </ul>
-<p><a href="index.html">Back to the instrument</a></p>
+<div class="foot-nav"><a class="back" href="index.html?resume=1">← Back to Svara</a></div>
 </main></body></html>
