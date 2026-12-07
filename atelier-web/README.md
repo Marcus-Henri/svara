@@ -30,15 +30,13 @@ Then open <http://127.0.0.1:8765>.
 
 The folder is a static site; `vercel.json` only adds security and cache headers.
 
-```powershell
-npm i -g vercel        # once
-cd atelier-web
-vercel                 # preview deployment (asks you to log in the first time)
-vercel --prod          # production
-```
+The Vercel project is connected to the GitHub repository with **Root Directory `atelier-web`**
+(Framework preset: **Other**, no build command):
 
-Or push the folder to a Git repository and import it in the Vercel dashboard
-(Framework preset: **Other**, no build command, output directory `.`).
+- a push to any other branch makes a preview deployment;
+- a push to `main` deploys to production.
+
+Because of the Root Directory setting, running `vercel deploy` from inside this folder no longer works.
 
 ## Freemium
 

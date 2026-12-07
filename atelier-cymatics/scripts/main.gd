@@ -1,7 +1,7 @@
 extends Node3D
 const Features = preload("res://scripts/features.gd")
 
-const APP_VERSION: String = "v3.3"
+const APP_VERSION: String = "v3.4"
 const UIScript = preload("res://scripts/atelier_ui.gd")
 
 enum CursorTool { BRUSH_SAND, POUR_DUST, ACOUSTIC_TAP, ORBIT_CAMERA }
@@ -283,10 +283,14 @@ const SCENE_FIG = [1, 2, 5, 3, 0, 4, 2, 3, 1, 0, 5, 4]     # the sacred figure e
 const SCENE_PART = [[1, 2], [3], [0, 1], [0, 1], [0], [2], [2, 3], [3, 2], [1, 3], [0, 1], [2, 3], [3]]   # dayparts: 0 morning, 1 day, 2 evening, 3 night
 var _rail_key: String = ""
 var quotes_data: Dictionary = {}
-var quote_t: float = 25.0
-var quote_age: float = -1.0
-var quote_len: float = 0.0
+var quote_t: float = 0.0
+var quote_cur: Dictionary = {}
+var quote_hold: float = 90.0
+var quote_chakra: int = -1
+var quote_aff_until: float = 0.0        # ticks (seconds) until the affirmation has gone
+var quote_test: bool = false
 var quote_seen: Array = []
+const QUOTE_EVERY = [0.0, 240.0, 90.0, 45.0]
 const WANDER_SECS = [60.0, 120.0, 180.0, 300.0, 600.0]
 const DRIFT_SECS = [30.0, 60.0, 90.0]
 const DRIFT_PEAK = [0.5, 0.5, 0.45]                    # rain, wind, sand
@@ -1729,7 +1733,7 @@ func _ring_bell(with_aff: bool) -> void:
 			_aff_seen.pop_back()
 		var h: int = int(Time.get_datetime_dict_from_system().hour)
 		ui.show_affirmation("%d %s" % [h % 12 if h % 12 != 0 else 12, "AM" if h < 12 else "PM"], t)
-		quote_t = -30.0                      # no quote on top of it
+		quote_aff_until = Time.get_ticks_msec() / 1000.0 + 16.5     # no quote on top of it; a fresh line returns after
 
 func _bell_tick(delta: float) -> void:
 	if ui == null or music == null:
@@ -2447,7 +2451,8 @@ func on_stars(v: float) -> void:
 	backdrop.stars = v
 
 func on_quotes(_i: int) -> void:
-	quote_t = 0.0
+	if not quote_cur.is_empty():
+		quote_hold = _quote_hold(quote_cur)
 
 func _fig_tick(delta: float) -> void:
 	if ui.fig_opt.selected != 6:
@@ -2477,29 +2482,38 @@ func _pick_quote() -> Dictionary:
 		quote_seen.pop_back()
 	return pick
 
+# A line is always on screen while Quotes is on; it changes after the chosen time (longer lines stay longer).
+func _quote_hold(q: Dictionary) -> float:
+	var every: float = QUOTE_EVERY[ui.quotes_opt.selected] if ui.quotes_opt.selected > 0 else 90.0
+	return maxf(every, 10.0 + String(q.t).split(" ", false).size() * 0.45)
+
+func _show_quote(q: Dictionary) -> void:
+	ui.show_quote(String(q.t), "\u2014 " + String(q.by))
+	quote_cur = q
+	quote_t = 0.0
+	quote_hold = 5.0 if quote_test else _quote_hold(q)
+
 func _quote_tick(delta: float) -> void:
 	var mode: int = ui.quotes_opt.selected
-	if mode == 0 or quotes_data.is_empty() or paused or sleep_active or sess_active or journey_active:
-		quote_t = 0.0
-		if quote_age >= 0.0:
-			quote_age = -1.0
-			ui.set_quote("", "", 0.0)
+	var now: float = Time.get_ticks_msec() / 1000.0
+	var a: float = ui.quote_box.modulate.a
+	if mode == 0 or quotes_data.is_empty() or sleep_active or sess_active or journey_active or now < quote_aff_until:
+		ui.set_quote_alpha(move_toward(a, 0.0, delta / 2.5))
+		quote_cur = {}
 		return
-	if quote_age >= 0.0:
-		quote_age += delta
-		ui.set_quote_alpha(clampf(minf(quote_age / 3.0, (quote_len - quote_age) / 3.0), 0.0, 1.0) * 0.92)
-		if quote_age >= quote_len:
-			quote_age = -1.0
-			ui.set_quote("", "", 0.0)
+	ui.set_quote_alpha(move_toward(a, 0.92, delta / 2.5))
+	if quote_cur.is_empty():
+		_show_quote(_pick_quote())
+		return
+	if paused:
 		return
 	quote_t += delta
-	var every: float = [0.0, 240.0, 90.0, 45.0][mode]
-	if quote_t >= every and ui.caption_label.text == "":
-		quote_t = 0.0
-		var q: Dictionary = _pick_quote()
-		ui.set_quote(String(q.t), "\u2014 " + String(q.by), 0.0)
-		quote_age = 0.0
-		quote_len = 8.0 + minf(14.0, float(String(q.t).length()) * 0.12)
+	if current_chakra_idx != quote_chakra:          # a new chakra brings its own line soon, not straight away
+		if quote_chakra >= 0 and not free_mode_active and quote_t > 15.0:
+			quote_t = maxf(quote_t, quote_hold - 4.0)
+		quote_chakra = current_chakra_idx
+	if quote_t >= quote_hold:
+		_show_quote(_pick_quote())
 
 func _load_lore() -> void:
 	var f = FileAccess.open("res://data/lore.json", FileAccess.READ)
@@ -2867,7 +2881,7 @@ func _apply_cmdline_args() -> void:
 			_start_focus()
 			open_focus()
 		elif a == "--quote-now":
-			quote_t = 1000.0
+			quote_test = true                  # test: each line holds 5 seconds, to see the change-over
 		elif a == "--wander-test":
 			wander_test_delay = 900
 		elif a == "--kiosk":

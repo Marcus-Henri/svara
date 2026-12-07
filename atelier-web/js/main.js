@@ -172,7 +172,7 @@ const S = {
   sit: null, capT: 0, capI: 0, capChakra: -1,
   lastNoteHz: 528, playable: false, lore: null, zen: false, shapeIsCircle: 0,
   reduce: false, poured: false, paused: false,
-  wander: true, wanderT: 0, wanderI: 0, driftT: 0, recent: [], figT: 0, qT: 25, qSeen: [], quotes: null, qTO: 0,
+  wander: true, wanderT: 0, wanderI: 0, driftT: 0, recent: [], figT: 0, qT: 0, qSeen: [], quotes: null, qCur: null, qHold: 90, qChakra: -1, affUntil: 0,
   asmrAuto: false, asmrT: 0, asmrI: 0, asmrLvl: [0, 0, 0, 0], asmrPush: 0,
   sceneDrift: false, sdT: 0, sceneNow: null,
 };
@@ -496,7 +496,7 @@ function pourAll() {
   slider(p, 'glass', 'Glass plate  (see the figure through the plate)', 0, 1, 0.01, 0.6, (v) => Math.round(v * 100) + '%', (v) => { plate.glass = v; });
   slider(p, 'reson', 'Resonance in the figure', 0, 1, 0.01, 0.6, (v) => v.toFixed(2), (v) => { plate.resonance = v; });
   slider(p, 'stars', 'Stars', 0, 1.5, 0.01, 0.6, (v) => v.toFixed(2), (v) => { plate.stars = v; });
-  select(p, 'quotes', 'Quotes', ['Off', 'Rarely (every 4 minutes)', 'Gently (every 90 seconds)', 'Often (every 45 seconds)'], 2, () => { S.qT = 0; });
+  select(p, 'quotes', 'Quotes', ['Off', 'Slowly (a new line every 4 minutes)', 'Gently (every 90 seconds)', 'Often (every 45 seconds)'], 2, () => { if (S.qCur) S.qHold = quoteHold(S.qCur); });
   rule(p);
   cap(p, 'Tactile tool');
   seg(p, 'tool', ['Brush', 'Tap'], 0, (v) => { plate.tool = v === 0 ? 'brush' : 'tap'; });
@@ -745,19 +745,40 @@ function pickQuote() {
   S.qSeen = [q.t, ...S.qSeen].slice(0, 10);
   return q;
 }
+/* A line is always on screen while Quotes is on. When it changes, the old words lift and dissolve while the new ones
+   settle in one by one, arriving warm gold and cooling to ivory; a hairline draws in under them and a glint crosses it. */
+const QUOTE_EVERY = [0, 240, 90, 45];
+const quoteHold = (q) => Math.max(QUOTE_EVERY[ctl.quotes ? ctl.quotes.get() : 2] || 90, 10 + q.t.split(/\s+/).length * 0.45);
 function showQuote(q) {
   if (!q) return;
-  const el = $('#quote'); el.innerHTML = '';
-  const t = document.createElement('div'); t.className = 'qt'; t.textContent = q.t;
-  const b = document.createElement('div'); b.className = 'qb'; b.textContent = '\u2014 ' + q.by;
-  el.append(t, b); el.classList.add('on');
-  clearTimeout(S.qTO); S.qTO = setTimeout(() => el.classList.remove('on'), 5000 + Math.min(14000, q.t.length * 120));
+  const el = $('#quote');
+  const leaving = el.querySelectorAll('.qline:not(.out)');
+  leaving.forEach((old) => { old.classList.remove('in'); old.classList.add('out'); setTimeout(() => old.remove(), 6000); });
+  const line = document.createElement('div'); line.className = 'qline';
+  line.style.setProperty('--delay', leaving.length ? '1.9s' : '0s');
+  const t = document.createElement('div'); t.className = 'qt';
+  const words = q.t.split(/\s+/).filter(Boolean);
+  words.forEach((w, i) => { if (i) t.append(' '); const s = document.createElement('span'); s.className = 'w'; s.style.setProperty('--i', i); s.textContent = w; t.append(s); });
+  const r = document.createElement('div'); r.className = 'qr'; r.style.setProperty('--i', words.length + 1);
+  const b = document.createElement('div'); b.className = 'qb'; b.style.setProperty('--i', words.length + 3); b.textContent = '\u2014 ' + q.by;
+  line.append(t, r, b); el.append(line);
+  requestAnimationFrame(() => requestAnimationFrame(() => line.classList.add('in')));
+  S.qCur = q; S.qT = 0; S.qHold = quoteHold(q);
 }
 function quoteTick(dt) {
+  const el = $('#quote'); if (!el) return;
   const mode = ctl.quotes ? ctl.quotes.get() : 0;
-  if (!mode || !S.quotes || S.paused || S.sleep || S.sess || S.journey) { S.qT = 0; return; }
+  const hide = !mode || !S.quotes || S.sleep || S.sess || S.journey || performance.now() < S.affUntil || document.body.classList.contains('on-splash');
+  if (hide) { if (el.classList.contains('on')) { el.classList.remove('on'); S.qCur = null; } return; }
+  el.classList.add('on');
+  if (!S.qCur) { showQuote(pickQuote()); return; }
+  if (S.paused) return;
   S.qT += dt;
-  if (S.qT >= [0, 240, 90, 45][mode]) { S.qT = 0; if (!$('#caption').textContent) showQuote(pickQuote()); }
+  if (S.chakra !== S.qChakra) {                      // a new chakra brings its own line soon, not straight away
+    if (S.qChakra >= 0 && !S.free && S.qT > 15) S.qT = Math.max(S.qT, S.qHold - 4);
+    S.qChakra = S.chakra;
+  }
+  if (S.qT >= S.qHold) showQuote(pickQuote());
 }
 function sleepShift() {          // all-night variety: a gentle change every 7 to 12 minutes, never a jolt
   if (!audio.ready) return;
@@ -875,7 +896,7 @@ function showAffirmation() {
   $('#affirm-hour').textContent = `${h % 12 || 12} ${h < 12 ? 'AM' : 'PM'}`;
   $('#affirm-text').textContent = t;
   box.classList.add('on'); clearTimeout(S.affTO); S.affTO = setTimeout(() => box.classList.remove('on'), 15000);
-  S.qT = -30; const q = $('#quote'); if (q) q.classList.remove('on');      // no quote on top of it
+  S.affUntil = performance.now() + 16500;      // no quote on top of it; a fresh line returns once it has gone
 }
 function ringBell(withAffirmation) {
   if (!audio.ready) { toast('Press Enter first so Svara can make sound'); return; }
@@ -2142,7 +2163,7 @@ function installApp() {
 }
 addEventListener('offline', () => toast('You are offline \u00B7 Svara keeps working', 4000));
 addEventListener('online', () => toast('Back online', 2000));
-const APP_VERSION = 'v3.3';
+const APP_VERSION = 'v3.4';
 $('#appver').textContent = APP_VERSION;
 $('#planchip').addEventListener('click', () => openPro());
 $('#pro-close').addEventListener('click', () => closeModal($('#pro')));

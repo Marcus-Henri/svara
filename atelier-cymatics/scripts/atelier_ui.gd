@@ -5,6 +5,7 @@ extends CanvasLayer
 const T = preload("res://scripts/atelier_theme.gd")
 const Orb = preload("res://scripts/chakra_orb.gd")
 const Lotus = preload("res://scripts/lotus.gd")
+const QuoteLine = preload("res://scripts/quote_line.gd")
 
 const CHAKRA_COLORS = [
 	Color(0.74, 0.24, 0.22), Color(0.84, 0.48, 0.20), Color(0.92, 0.76, 0.28),
@@ -137,7 +138,7 @@ var fig_opt: OptionButton
 var figamt_slider: HSlider
 var stars_slider: HSlider
 var quotes_opt: OptionButton
-var quote_box: VBoxContainer
+var quote_box: Control
 var look_rail: PanelContainer
 var fig_gallery: PanelContainer
 var scene_rail: PanelContainer
@@ -160,8 +161,6 @@ var scene_drift_opt: OptionButton
 var reson_slider: HSlider
 var glass_slider: HSlider
 var figsize_slider: HSlider
-var quote_text: Label
-var quote_by: Label
 var orbit_btn: Button
 var orbit_slider: HSlider
 var kiosk_btn: Button
@@ -462,29 +461,16 @@ func _build_hud(parent: Control) -> void:
 	caption_label.modulate.a = 0.0
 	parent.add_child(caption_label)
 
-	# A line to read, fading in and out near the top of the stage
-	quote_box = VBoxContainer.new()
+	# A line to read near the top of the stage, always there while Quotes is on (quote_line.gd animates each one)
+	quote_box = Control.new()
 	quote_box.anchor_left = 0.5
 	quote_box.anchor_right = 0.5
 	quote_box.offset_left = -330.0 + 190.0
 	quote_box.offset_right = 330.0 + 190.0
 	quote_box.offset_top = 56.0
+	quote_box.offset_bottom = 56.0 + 220.0
 	quote_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	quote_box.modulate.a = 0.0
-	quote_text = Label.new()
-	quote_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	quote_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	quote_text.add_theme_font_override("font", T.serif_italic())
-	quote_text.add_theme_font_size_override("font_size", 24)
-	quote_text.add_theme_color_override("font_color", T.IVORY)
-	quote_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	quote_by = Label.new()
-	quote_by.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	quote_by.add_theme_font_size_override("font_size", 12)
-	quote_by.add_theme_color_override("font_color", T.GOLD)
-	quote_by.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	quote_box.add_child(quote_text)
-	quote_box.add_child(quote_by)
 	parent.add_child(quote_box)
 
 	# The look rail: figures and the plate, always one click away
@@ -844,7 +830,7 @@ func _build_page_medium() -> void:
 	glass_slider = _slider(p, "Glass Plate  (see the figure through it)", 0.0, 1.0, 0.01, 0.6, "%.2f", main.on_glass)
 	reson_slider = _slider(p, "Resonance in the Figure", 0.0, 1.0, 0.01, 0.6, "%.2f", main.on_reson)
 	stars_slider = _slider(p, "Stars", 0.0, 1.5, 0.01, 0.6, "%.2f", main.on_stars)
-	quotes_opt = _option(p, ["Quotes: Off", "Quotes: Rarely (every 4 minutes)", "Quotes: Gently (every 90 seconds)", "Quotes: Often (every 45 seconds)"], 2, main.on_quotes)
+	quotes_opt = _option(p, ["Quotes: Off", "Quotes: Slowly (a new line every 4 minutes)", "Quotes: Gently (every 90 seconds)", "Quotes: Often (every 45 seconds)"], 2, main.on_quotes)
 	p.add_child(HSeparator.new())
 	_caption(p, "Medium")
 	medium_seg = _segmented(p, ["Kinetic Sand", "Liquid Faraday"], 0, main.on_medium_idx)
@@ -1364,10 +1350,16 @@ func close_gallery() -> void:
 	fig_gallery.visible = false
 	look_rail.set_gallery_open(false)
 
-func set_quote(text: String, by: String, alpha: float) -> void:
-	quote_text.text = text
-	quote_by.text = by.to_upper()
-	quote_box.modulate.a = alpha
+# The current line dissolves while the new one settles in its place.
+func show_quote(text: String, by: String) -> void:
+	var delay: float = 0.0
+	for c in quote_box.get_children():
+		if not c.leaving:
+			c.leave()
+			delay = 1.9
+	var line := QuoteLine.new()
+	quote_box.add_child(line)
+	line.setup(text, by, delay)
 
 func set_quote_alpha(a: float) -> void:
 	quote_box.modulate.a = a

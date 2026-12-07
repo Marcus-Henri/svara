@@ -141,6 +141,10 @@ Free and open source. Godot is MIT licensed; all shaders, scripts and the synth 
 repository are original to the project.
 
 
+## v3.4
+
+- **Quotes stay on screen:** while Quotes is on, a line is always shown; it changes after 4 min / 90 s / 45 s (longer lines stay longer), and a new chakra brings its own line soon. Each line is a `quote_line.gd` (text, gold hairline with a glint, by-line); the `[settle]` RichTextEffect in `quote_settle.gd` lets the words rise in one by one, warm gold cooling to ivory, and lift away when the line leaves, while the next one settles in the same place. `--quote-now` holds each line 5 s to watch the change-over. Same look as the web app.
+
 ## v3.3
 
 - **Focus (binaural beats):** a Focus section at the top of the Calm tab, and a headphones chip on the look rail. Two tones, carrier - beat/2 left and carrier + beat/2 right, on a low carrier folded from the chakra tone (120-240 Hz), mixed in `audio_synth.gd`. Goals: Deep Focus (12 to 14 Hz), Calm Mind (10), Meditate (10 to 6, over the first third), Sleep (6 to 2, fading to silence), plus Earth Resonance 7.83, Alpha Calm 10.5 and Calm Focus 14.1. 25/50/90 minutes, beat level, speaker mode (monaural), a left/right ear test, a focus-day streak and a slow sand breath. Free: Calm Mind and Earth Resonance at 25 min. `--focus=N` starts goal N.
