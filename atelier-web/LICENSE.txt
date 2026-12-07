@@ -1,0 +1,16 @@
+© Svara. All rights reserved.
+
+Svara (the software, source code, artwork, text, sound and scene designs, and the
+Svara name and wordmark) is proprietary. No part of it may be copied, modified,
+redistributed, sold, sublicensed or used to build derivative works without prior
+written permission, except as the Legal and rights notice in the app allows
+(personal, non-commercial use, and sharing the cards, stills and recordings you make).
+
+"Svara" is claimed as an unregistered trademark.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND. See the in-app
+Legal and rights notice for the full terms.
+
+Third-party: the desktop edition is built with the Godot Engine (MIT licence,
+Copyright (c) 2014-present Godot Engine contributors, Copyright (c) 2007-2014 Juan Linietsky,
+Ariel Manzur). Their notices remain with their owners.

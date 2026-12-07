@@ -1,0 +1,188 @@
+{
+ "version": 1,
+ "note": "Seven guided chakra sessions, six minutes each. Generated from the web edition so the two stay identical.",
+ "stages_secs": [
+  75,
+  105,
+  120,
+  60
+ ],
+ "sessions": [
+  {
+   "name": "Root · 6 min",
+   "chakra": 0,
+   "bija": "LAM",
+   "blurb": "Safety, weight and the ground. A red light at the base of the spine, and the seed sound LAM hummed low.",
+   "stages": [
+    [
+     "Sit or lie down. Let the surface take your weight.",
+     "Feel the base of the spine and the soles of the feet."
+    ],
+    [
+     "Imagine a warm red light at the base of the spine.",
+     "With each exhale let it sink a little deeper into the earth.",
+     "Safety is not something to earn. It is already here."
+    ],
+    [
+     "The seed sound is LAM. Breathe in, then hum \"lahm\" on the exhale, low in the belly.",
+     "Let the sound travel through the hips and into the floor.",
+     "Or only imagine the syllable, written in gold."
+    ],
+    [
+     "Fall silent and notice what has changed.",
+     "Stay with the ground a little longer."
+    ]
+   ]
+  },
+  {
+   "name": "Sacral · 6 min",
+   "chakra": 1,
+   "bija": "VAM",
+   "blurb": "Flow, feeling and pleasure. Warm orange water below the navel, and the seed sound VAM.",
+   "stages": [
+    [
+     "Soften the lower belly and the hips.",
+     "Let the breath move like a slow tide."
+    ],
+    [
+     "Imagine orange light, a pool of warm water below the navel.",
+     "Let feeling move without needing a name for it.",
+     "Nothing here needs fixing. It only needs to flow."
+    ],
+    [
+     "The seed sound is VAM. Hum \"vahm\", softly, from the low belly.",
+     "Let the sound ripple outward like water."
+    ],
+    [
+     "Let the sound settle like a pond after rain.",
+     "Rest in the quiet that is left."
+    ]
+   ]
+  },
+  {
+   "name": "Solar Plexus · 6 min",
+   "chakra": 2,
+   "bija": "RAM",
+   "blurb": "Will, warmth and quiet strength. A steady golden sun above the navel, and the seed sound RAM.",
+   "stages": [
+    [
+     "Rest attention just above the navel.",
+     "Let the belly be soft and the back be tall."
+    ],
+    [
+     "Imagine a small golden sun, steady and warm.",
+     "Strength here is calm, not forced.",
+     "Let it light the next small thing you choose to do."
+    ],
+    [
+     "The seed sound is RAM. Hum \"rahm\", bright and steady.",
+     "Feel the sound warm the centre of the body."
+    ],
+    [
+     "Let the warmth stay without any effort.",
+     "You are enough as you are."
+    ]
+   ]
+  },
+  {
+   "name": "Heart · 6 min",
+   "chakra": 3,
+   "bija": "YAM",
+   "blurb": "Love, ease and connection. Green light in the chest, kind wishes, and the seed sound YAM.",
+   "stages": [
+    [
+     "Place a hand on the centre of the chest if you like.",
+     "Feel the heart keeping its quiet time."
+    ],
+    [
+     "Imagine green light, soft and spacious as a meadow.",
+     "Breathe as if the breath moves through the heart.",
+     "Let someone you care about come to mind, and wish them ease."
+    ],
+    [
+     "The seed sound is YAM. Hum \"yahm\", gentle and open.",
+     "Let the sound widen the chest."
+    ],
+    [
+     "Let the wishes go out, and let the quiet come back.",
+     "Rest in the warmth of the chest."
+    ]
+   ]
+  },
+  {
+   "name": "Throat · 6 min",
+   "chakra": 4,
+   "bija": "HAM",
+   "blurb": "Voice and truth. Clear blue light at the throat, and the seed sound HAM.",
+   "stages": [
+    [
+     "Soften the jaw, the tongue and the throat.",
+     "Let the shoulders fall away from the ears."
+    ],
+    [
+     "Imagine clear blue light at the throat, like open sky.",
+     "Notice what wants to be said, and what does not.",
+     "Truth can be quiet."
+    ],
+    [
+     "The seed sound is HAM. Hum \"hahm\" and feel it in the throat.",
+     "Let the voice be honest and unhurried."
+    ],
+    [
+     "Let the voice rest. Silence is also speech.",
+     "Stay in the open sky."
+    ]
+   ]
+  },
+  {
+   "name": "Third Eye · 6 min",
+   "chakra": 5,
+   "bija": "OM",
+   "blurb": "Insight and stillness. Deep indigo between the brows, and the seed sound OM.",
+   "stages": [
+    [
+     "Close the eyes and rest attention between the brows.",
+     "Let thoughts pass like clouds."
+    ],
+    [
+     "Imagine deep indigo, a still night sky.",
+     "See clearly without needing to grasp.",
+     "Whatever appears, let it be seen and let it go."
+    ],
+    [
+     "The seed sound is OM. Hum \"ohm\" and let it end in a long \"mm\".",
+     "Feel the vibration in the forehead and the crown of the head."
+    ],
+    [
+     "Let the night sky hold the last of the sound.",
+     "Rest in the clear, quiet mind."
+    ]
+   ]
+  },
+  {
+   "name": "Crown · 6 min",
+   "chakra": 6,
+   "bija": "OM",
+   "blurb": "Openness and silence. Violet-white light above the head, OM, and the silence after it.",
+   "stages": [
+    [
+     "Sit tall and let the crown of the head feel light.",
+     "Let the body be quiet around you."
+    ],
+    [
+     "Imagine violet-white light opening above the head.",
+     "There is nothing to attain. Only room.",
+     "Let the sense of a separate self loosen, just a little."
+    ],
+    [
+     "The seed sound is OM, and then the silence after it.",
+     "Chant once, softly, and listen as it fades into stillness."
+    ],
+    [
+     "Rest in the quiet. There is nothing to do.",
+     "When you are ready, take a deeper breath and return slowly."
+    ]
+   ]
+  }
+ ]
+}

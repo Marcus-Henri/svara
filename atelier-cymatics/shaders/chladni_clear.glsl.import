@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://m5unwkmfu1og"
+path="res://.godot/imported/chladni_clear.glsl-f187baa9c2c9a36116429b4a9dbaf0a1.res"
+
+[deps]
+
+source_file="res://shaders/chladni_clear.glsl"
+dest_files=["res://.godot/imported/chladni_clear.glsl-f187baa9c2c9a36116429b4a9dbaf0a1.res"]
+
+[params]
+

@@ -1,0 +1,59 @@
+// Feature flags for the freemium edition.
+//
+// Today every feature is unlocked (PREVIEW_ALL = true): this is the full product.
+// When it is time to charge, flip PREVIEW_ALL to false and set PLAN from your billing
+// provider (Stripe Payment Links, Paddle, Lemon Squeezy...). The UI then locks the "pro"
+// features, shows a PRO mark beside them and offers the upgrade dialog.
+//
+// To look at either edition without changing anything, open the app with ?plan=free or ?plan=pro.
+
+export const PREVIEW_ALL = true;
+export const PLAN = 'full';            // 'free' | 'full'
+
+const q = (() => { try { return new URLSearchParams(location.search).get('plan'); } catch (e) { return null; } })();
+export const OVERRIDE = q === 'free' || q === 'pro' ? q : null;
+
+// 'free' features are always available; 'pro' features need the full plan.
+export const FEATURES = {
+  tones: 'free',            // chakra tones and free sweep
+  sand: 'free',             // square plate, brush
+  lore: 'free',             // the reading room
+  breath: 'free',           // breath guide
+  stillness5: 'free',       // stillness timer up to 10 minutes
+  stillnessLong: 'pro',     // 15 to 60 minute sessions
+  musicBasic: 'free',       // Arpeggio Garden with the crystal bowl
+  music: 'pro',             // every composer style and instrument
+  asmr: 'pro',              // rain, wind, sand beds, drops and scenes
+  pour: 'pro',              // pour all the sand
+  circle: 'pro',            // circular mandala plate
+  journey: 'pro',           // guided chakra journey
+  sessions: 'pro',          // guided sessions beyond the free Grounding session
+  hypnoticBackdrop: 'free', // reactive backdrop is part of the brand
+  export: 'pro',            // high-resolution PNG and audio recording
+  presets: 'pro',           // saving scenes
+  shareLink: 'free',        // share links and share cards (the growth loop; free cards carry a small mark)
+  shareCardClean: 'pro',    // share cards without the mark, at 4K
+  wander: 'pro',            // music that wanders through styles and chakra keys
+  drift: 'pro',             // ASMR textures that drift in and out
+  soundscapesBasic: 'free', // rain and thunderstorm, and summer crickets
+  soundscapesAll: 'pro',    // ocean, forest and birdsong, fireplace
+  sleep: 'pro',             // sleep mode with a gentle fade-out
+  daily: 'free',            // chakra of the day and the streak
+  packs: 'pro',             // Night and Nature scene pack
+  loops: 'pro',             // layered loops: one layer is free, four are Pro
+  voice: 'free',            // sing to the sand (the share-worthy hook, so it stays free)
+  chakraSessions: 'pro',    // the seven guided chakra sessions
+  figures: 'pro',           // Metatron's Cube, Infinity, Golden tunnel, Gold filigree (the Flower of Life is free)
+};
+
+// What the edition is right now: 'free' or 'pro'.
+export function planName() {
+  if (OVERRIDE) return OVERRIDE;
+  return PREVIEW_ALL || PLAN === 'full' ? 'pro' : 'free';
+}
+
+export function can(feature) {
+  if (!OVERRIDE && PREVIEW_ALL) return true;
+  const tier = FEATURES[feature] || 'pro';
+  return tier === 'free' || planName() === 'pro';
+}

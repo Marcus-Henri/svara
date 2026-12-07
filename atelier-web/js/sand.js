@@ -1,0 +1,1376 @@
+// Svara (web): GPU sand on a Chladni plate, hypnotic backdrop, pouring physics.
+// WebGL2 only. 512x512 = 262,144 grains simulated in fragment shaders (ping-pong float textures).
+
+export const SIM = 512;
+const COUNT = SIM * SIM;
+
+/* ------------------------------------------------------------------ small matrix helpers */
+const M = {
+  persp(fovy, aspect, near, far) {
+    const f = 1 / Math.tan(fovy / 2), nf = 1 / (near - far);
+    return new Float32Array([f / aspect, 0, 0, 0, 0, f, 0, 0, 0, 0, (far + near) * nf, -1, 0, 0, 2 * far * near * nf, 0]);
+  },
+  lookAt(e, c, u) {
+    let zx = e[0] - c[0], zy = e[1] - c[1], zz = e[2] - c[2];
+    let l = Math.hypot(zx, zy, zz); zx /= l; zy /= l; zz /= l;
+    let xx = u[1] * zz - u[2] * zy, xy = u[2] * zx - u[0] * zz, xz = u[0] * zy - u[1] * zx;
+    l = Math.hypot(xx, xy, xz); xx /= l; xy /= l; xz /= l;
+    const yx = zy * xz - zz * xy, yy = zz * xx - zx * xz, yz = zx * xy - zy * xx;
+    return new Float32Array([xx, yx, zx, 0, xy, yy, zy, 0, xz, yz, zz, 0,
+      -(xx * e[0] + xy * e[1] + xz * e[2]), -(yx * e[0] + yy * e[1] + yz * e[2]), -(zx * e[0] + zy * e[1] + zz * e[2]), 1]);
+  },
+  mul(a, b) {
+    const o = new Float32Array(16);
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
+      let s = 0; for (let k = 0; k < 4; k++) s += a[k * 4 + j] * b[i * 4 + k];
+      o[i * 4 + j] = s;
+    }
+    return o;
+  },
+  inv(m) {
+    const a = m, o = new Float32Array(16);
+    const a00 = a[0], a01 = a[1], a02 = a[2], a03 = a[3], a10 = a[4], a11 = a[5], a12 = a[6], a13 = a[7],
+      a20 = a[8], a21 = a[9], a22 = a[10], a23 = a[11], a30 = a[12], a31 = a[13], a32 = a[14], a33 = a[15];
+    const b00 = a00 * a11 - a01 * a10, b01 = a00 * a12 - a02 * a10, b02 = a00 * a13 - a03 * a10,
+      b03 = a01 * a12 - a02 * a11, b04 = a01 * a13 - a03 * a11, b05 = a02 * a13 - a03 * a12,
+      b06 = a20 * a31 - a21 * a30, b07 = a20 * a32 - a22 * a30, b08 = a20 * a33 - a23 * a30,
+      b09 = a21 * a32 - a22 * a31, b10 = a21 * a33 - a23 * a31, b11 = a22 * a33 - a23 * a32;
+    let d = b00 * b11 - b01 * b10 + b02 * b09 + b03 * b08 - b04 * b07 + b05 * b06;
+    if (!d) return o; d = 1 / d;
+    o[0] = (a11 * b11 - a12 * b10 + a13 * b09) * d; o[1] = (a02 * b10 - a01 * b11 - a03 * b09) * d;
+    o[2] = (a31 * b05 - a32 * b04 + a33 * b03) * d; o[3] = (a22 * b04 - a21 * b05 - a23 * b03) * d;
+    o[4] = (a12 * b08 - a10 * b11 - a13 * b07) * d; o[5] = (a00 * b11 - a02 * b08 + a03 * b07) * d;
+    o[6] = (a32 * b02 - a30 * b05 - a33 * b01) * d; o[7] = (a20 * b05 - a22 * b02 + a23 * b01) * d;
+    o[8] = (a10 * b10 - a11 * b08 + a13 * b06) * d; o[9] = (a01 * b08 - a00 * b10 - a03 * b06) * d;
+    o[10] = (a30 * b04 - a31 * b02 + a33 * b00) * d; o[11] = (a21 * b02 - a20 * b04 - a23 * b00) * d;
+    o[12] = (a11 * b07 - a10 * b09 - a12 * b06) * d; o[13] = (a00 * b09 - a01 * b07 + a02 * b06) * d;
+    o[14] = (a31 * b01 - a30 * b03 - a32 * b00) * d; o[15] = (a20 * b03 - a21 * b01 + a22 * b00) * d;
+    return o;
+  },
+};
+
+/* ------------------------------------------------------------------ shaders */
+const FIELD_GLSL = `
+const float PI = 3.14159265359;
+uniform vec2 uModeA;   // square: (n, m)   circle: (m, radial order)
+uniform vec2 uModeB;
+uniform float uBlend;
+uniform float uShape;  // 0 square, 1 circle
+
+float besselJ(float m, float x) {
+  x = abs(x);
+  if (x > 11.0) {
+    float mu = 4.0 * m * m;
+    float chi = x - m * PI * 0.5 - PI * 0.25;
+    float P = 1.0 - (mu - 1.0) * (mu - 9.0) / (2.0 * 64.0 * x * x);
+    float Q = (mu - 1.0) / (8.0 * x);
+    return sqrt(2.0 / (PI * x)) * (P * cos(chi) - Q * sin(chi));
+  }
+  float h = x * 0.5;
+  float term = (m < 0.5) ? 1.0 : pow(max(h, 1e-6), m);
+  float f = 1.0;
+  for (int i = 2; i <= 6; i++) { if (float(i) <= m) f *= float(i); }
+  term /= f;
+  float sum = term;
+  for (int k = 1; k < 16; k++) {
+    term *= -h * h / (float(k) * (float(k) + m));
+    sum += term;
+  }
+  return sum;
+}
+
+float fieldOne(vec2 p, vec2 md) {
+  if (uShape < 0.5) {
+    vec2 u = p * 0.5 + 0.5;
+    return cos(md.x * PI * u.x) * cos(md.y * PI * u.y) - cos(md.y * PI * u.x) * cos(md.x * PI * u.y);
+  }
+  float r = length(p);
+  float th = atan(p.y, p.x);
+  float k = PI * (md.y + md.x * 0.5 - 0.25);
+  return besselJ(md.x, k * r) * cos(md.x * th) * 2.2;
+}
+
+float field(vec2 p) {
+  return mix(fieldOne(p, uModeA), fieldOne(p, uModeB), uBlend);
+}
+`;
+
+const VS_QUAD = `#version 300 es
+void main() {
+  vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2);
+  gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
+}`;
+
+const FS_SIM = `#version 300 es
+precision highp float;
+precision highp int;
+uniform sampler2D uS0;   // x y vx vy
+uniform sampler2D uS1;   // z vz state aux
+uniform float uDt, uTime, uAmp, uSimW;
+uniform vec4 uShock;     // x y age strength
+uniform vec4 uCursor;    // x y radius active
+uniform vec2 uCursorVel;
+uniform float uScatter;
+uniform float uPourCmd;  // 1 on the frame the pour starts
+uniform vec4 uPour;      // mode, time, duration, dropH
+uniform float uSettle;
+uniform float uGravity;
+${FIELD_GLSL}
+layout(location = 0) out vec4 o0;
+layout(location = 1) out vec4 o1;
+
+float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+vec2 hash2(vec2 p) { return vec2(hash(p), hash(p + 17.31)); }
+
+vec2 hopperPos(float u, float mode, vec2 rnd) {
+  if (mode < 1.5) {                       // stream: an inward spiral
+    float a = u * 6.2831853 * 6.0;
+    float r = 0.78 * (1.0 - 0.92 * u);
+    return vec2(cos(a), sin(a)) * r + (rnd - 0.5) * 0.035;
+  } else if (mode < 2.5) {                // heap: one point above the middle
+    return (rnd - 0.5) * 0.10;
+  }
+  return (rnd - 0.5) * 1.84;              // shower: everywhere
+}
+
+void main() {
+  ivec2 ip = ivec2(gl_FragCoord.xy);
+  vec4 a = texelFetch(uS0, ip, 0);
+  vec4 b = texelFetch(uS1, ip, 0);
+  vec2 pos = a.xy, vel = a.zw;
+  float z = b.x, vz = b.y, state = b.z, aux = b.w;
+  float id = float(ip.y * ${SIM} + ip.x);
+  vec2 seed = vec2(id * 0.0173, uTime * 1.7 + id * 0.00031);
+  vec2 rnd = hash2(seed);
+  vec2 rnd2 = hash2(seed + 3.7);
+
+  if (uScatter > 0.5) {
+    vec2 q = hash2(vec2(id * 0.011, 7.7) + uTime);
+    pos = (uShape < 0.5) ? (q * 2.0 - 1.0) * 0.98 : (vec2(cos(q.x * 6.2831853), sin(q.x * 6.2831853)) * sqrt(q.y)) * 0.98;
+    vel = vec2(0.0); z = 0.0; vz = 0.0; state = 0.0;
+  }
+  if (uPourCmd > 0.5) {
+    state = 1.0;                          // into the bag
+    aux = hash(vec2(id * 0.0071, 3.3)) * 0.92 * uPour.z;   // release time
+    z = 0.0; vz = 0.0; vel = vec2(0.0);
+  }
+
+  if (state > 0.5 && state < 1.5) {
+    // in the hopper: released when the pour clock passes this grain's slot
+    if (uPour.y >= aux) {
+      float u = clamp(aux / max(uPour.z, 0.001), 0.0, 1.0);
+      pos = hopperPos(u, uPour.x, rnd);
+      z = uPour.w + rnd2.x * 0.12;
+      vz = -0.15;
+      vel = (rnd2 - 0.5) * 0.16;
+      state = 2.0;
+      aux = 0.0;
+    }
+  } else if (state > 1.5) {
+    // airborne: gravity, drag, little flutter, inelastic bounces
+    vz -= uGravity * uDt;
+    vz *= exp(-0.35 * uDt);
+    vel *= exp(-0.9 * uDt);
+    vel += (rnd - 0.5) * 0.9 * uDt;
+    pos += vel * uDt;
+    z += vz * uDt;
+    if (z <= 0.0) {
+      z = 0.0;
+      if (aux > 1.5 || -vz < 0.22) {
+        state = 0.0; vz = 0.0; vel *= 0.25;
+      } else {
+        vz = -vz * 0.30;
+        vel += (rnd2 - 0.5) * 0.55;
+        aux += 1.0;
+      }
+    }
+  } else {
+    // resting on the plate: the standing wave shakes sand toward the quiet nodal lines
+    float e = 0.004;
+    float w  = field(pos);
+    float wx = field(pos + vec2(e, 0.0)) - field(pos - vec2(e, 0.0));
+    float wy = field(pos + vec2(0.0, e)) - field(pos - vec2(0.0, e));
+    vec2 g = vec2(wx, wy) / (2.0 * e);
+    float amp = uAmp;
+    float jit = (0.012 + abs(w) * 0.42) * amp * (1.0 + uSettle * 0.6);
+    vec2 push = -w * g * 0.022 * amp;
+    pos += push * uDt * 60.0 * 0.5 + (rnd - 0.5) * jit * uDt * 60.0 * 0.07;
+    // pile slumps outward while it settles (the heap spreads like real sand)
+    if (uSettle > 0.0) {
+      float rl = length(pos);
+      pos += normalize(pos + 1e-4) * 0.004 * uSettle * exp(-rl * 5.0) * uDt * 60.0;
+    }
+    // strike shock: an expanding ring flings sand
+    if (uShock.w > 0.0) {
+      vec2 d = pos - uShock.xy;
+      float dl = length(d);
+      float ring = exp(-pow((dl - uShock.z * 1.6) * 7.0, 2.0));
+      pos += normalize(d + 1e-4) * ring * uShock.w * 0.03 + (rnd - 0.5) * ring * uShock.w * 0.03;
+    }
+    // brush: a soft finger that drags sand
+    if (uCursor.w > 0.5) {
+      vec2 d = pos - uCursor.xy;
+      float f = smoothstep(uCursor.z, 0.0, length(d));
+      pos += uCursorVel * f * 0.9 + normalize(d + 1e-4) * f * 0.006 + (rnd - 0.5) * f * 0.01;
+    }
+  }
+
+  // keep inside the plate
+  if (uShape < 0.5) {
+    pos = clamp(pos, vec2(-0.985), vec2(0.985));
+  } else {
+    float r = length(pos);
+    if (r > 0.985) pos = pos / r * 0.985;
+  }
+  o0 = vec4(pos, vel);
+  o1 = vec4(z, vz, state, aux);
+}`;
+
+const VS_GRAIN = `#version 300 es
+precision highp float;
+uniform sampler2D uS0;
+uniform sampler2D uS1;
+uniform mat4 uVP;
+uniform float uPointSize;
+uniform vec3 uTint;
+out float vShade;
+out float vAir;
+void main() {
+  ivec2 ip = ivec2(gl_VertexID % ${SIM}, gl_VertexID / ${SIM});
+  vec4 a = texelFetch(uS0, ip, 0);
+  vec4 b = texelFetch(uS1, ip, 0);
+  float state = b.z;
+  if (state > 0.5 && state < 1.5) { gl_Position = vec4(3.0, 3.0, 3.0, 1.0); gl_PointSize = 0.0; return; }
+  vec3 wp = vec3(a.x, 0.012 + b.x * 0.9, a.y);
+  vec4 cp = uVP * vec4(wp, 1.0);
+  gl_Position = cp;
+  float h = fract(sin(float(gl_VertexID) * 12.9898) * 43758.5453);
+  vShade = 0.72 + 0.28 * h;
+  vAir = state > 1.5 ? 1.0 : 0.0;
+  gl_PointSize = uPointSize * (1.0 + 0.5 * h) * (state > 1.5 ? 1.25 : 1.0);
+}`;
+
+const FS_GRAIN = `#version 300 es
+precision highp float;
+uniform vec3 uTint;
+in float vShade;
+in float vAir;
+out vec4 o;
+void main() {
+  vec2 c = gl_PointCoord - 0.5;
+  float d = length(c);
+  if (d > 0.5) discard;
+  float a = smoothstep(0.5, 0.15, d);
+  vec3 col = uTint * vShade * (1.0 + 0.45 * vAir) * (1.15 - d);
+  o = vec4(col * a, a);
+}`;
+
+const VS_PLATE = `#version 300 es
+precision highp float;
+uniform mat4 uVP;
+out vec2 vP;
+void main() {
+  vec2 q = vec2(float(gl_VertexID & 1), float((gl_VertexID >> 1) & 1)) * 2.0 - 1.0;
+  vec2 p = q * 1.09;
+  vP = p;
+  gl_Position = uVP * vec4(p.x, 0.0, p.y, 1.0);
+}`;
+
+const FS_PLATE = `#version 300 es
+precision highp float;
+uniform float uShape;
+uniform float uBezel;
+uniform vec3 uAccent;
+uniform float uTime;
+uniform float uGlass;
+in vec2 vP;
+out vec4 o;
+void main() {
+  float r = (uShape < 0.5) ? max(abs(vP.x), abs(vP.y)) : length(vP);
+  if (r > 1.075) discard;
+  vec3 gold = vec3(0.86, 0.66, 0.28);
+  vec3 col;
+  if (r <= 1.0) {
+    float g = 0.19 - 0.05 * r;
+    col = vec3(g * 0.98, g, g * 1.04);
+    col += 0.018 * sin(vP.x * 90.0 + vP.y * 3.0) * 0.5 + 0.0;     // faint machining
+    col += uAccent * 0.045 * (1.0 - r);
+  } else if (r < 1.03) {
+    col = gold * (0.55 + 0.4 * (1.0 - (r - 1.0) / 0.03));
+  } else if (r < 1.045) {
+    col = gold * 0.28;
+  } else {
+    col = gold * (0.6 - (r - 1.045) * 6.0) * (1.0 + uBezel);
+  }
+  col += gold * uBezel * smoothstep(0.95, 1.07, r) * 0.25;
+  // glass: the empty plate lets the sacred figure show through; the gold rim stays solid
+  float a = 1.0;
+  if (r <= 1.0) {
+    float glass = uGlass * (1.0 - smoothstep(0.93, 1.0, r) * 0.6);
+    float sheen = pow(max(0.0, 1.0 - abs(vP.x * 0.8 + vP.y * 0.6 - 0.25) * 2.6), 2.0) * 0.07
+                + smoothstep(0.82, 1.0, r) * 0.05;          // a soft diagonal reflection and a lit edge
+    col = mix(col, vec3(0.62, 0.66, 0.74) * 0.5, glass * 0.35) + vec3(0.8, 0.85, 1.0) * sheen * glass;
+    a = mix(1.0, 0.16, glass) + sheen * glass * 2.0;
+  }
+  o = vec4(col * a, a);
+}`;
+
+const FS_BACKDROP = `#version 300 es
+precision highp float;
+uniform vec2 uRes;
+uniform float uTime, uEnergy, uBreath, uMotion, uHypno, uSat;
+uniform vec3 uHsvHue;     // x = hue
+uniform vec2 uCentre;
+uniform vec3 uPetals;     // x = petals A, y = petals B, z = crossfade
+uniform float uMandala;
+uniform float uDay;
+uniform vec3 uGeo;        // x = figure A, y = figure B, z = crossfade
+uniform float uGeoAmt, uStars, uHero, uFigSize;
+uniform vec4 uModes;      // the plate's two crossfading modes: A.xy, B.xy
+uniform float uModeMix, uReson;
+float resField(vec2 q, vec2 md) {
+  vec2 u = q * 0.5 + 0.5;
+  const float RPI = 3.14159265;
+  return cos(md.x * RPI * u.x) * cos(md.y * RPI * u.y) - cos(md.y * RPI * u.x) * cos(md.x * RPI * u.y);
+}
+out vec4 o;
+
+vec3 hsv(float h, float s, float v) {
+  vec3 k = clamp(abs(fract(h + vec3(0.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0) - 1.0, 0.0, 1.0);
+  return v * mix(vec3(1.0), k, s);
+}
+float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float vnoise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y);
+}
+mat2 rot2(float a) { float c = cos(a), s = sin(a); return mat2(c, -s, s, c); }
+float segd(vec2 p, vec2 a, vec2 b) { vec2 pa = p - a, ba = b - a; float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0); return length(pa - ba * h); }
+float glw(float d, float w) { float x = d / w; return exp(-x * x); }
+
+// Flower of Life: nineteen circles on a hexagonal lattice. The outer ring unfolds and folds back over about two minutes,
+// a wave of light runs out from the seed, and a bead of light circles every petal.
+float flowerOfLife(vec2 d, float ph, float en, float br) {
+  float R = 0.13 * (1.0 + 0.03 * sin(ph * 0.4) + 0.05 * br);
+  vec2 p = rot2(ph * 0.012) * d;
+  float grow = 0.675 + 0.325 * sin(ph * 0.05);
+  float g = 0.0;
+  for (int j = -3; j <= 3; j++) {
+    for (int i = -3; i <= 3; i++) {
+      int hd = max(max(abs(i), abs(j)), abs(i + j));
+      if (hd > 3) continue;
+      vec2 c = R * vec2(float(i) + 0.5 * float(j), 0.8660254 * float(j));
+      float wgt = hd == 3 ? smoothstep(0.30, 0.95, grow) : 1.0;
+      float wave = 0.62 + 0.38 * sin(ph * 0.33 - float(hd) * 1.15);
+      g += glw(abs(length(p - c) - R), 0.0032 + 0.0012 * en) * wgt * wave;
+      float dir = mod(float(i * 3 + j * 5), 2.0) < 1.0 ? 1.0 : -1.0;
+      float ba = ph * 0.22 * dir + float(i * 7 + j * 3);
+      vec2 bp = c + R * vec2(cos(ba), sin(ba));
+      vec2 db = p - bp;
+      g += 0.9 * exp(-dot(db, db) / 0.00005) * wgt;
+    }
+  }
+  float r = length(p);
+  g += 0.9 * glw(r - 4.0 * R, 0.0032) + 0.5 * glw(r - 4.12 * R, 0.0024);
+  g += 0.35 * exp(-r * r / (R * R * 0.6)) * (0.6 + 0.4 * sin(ph * 0.5));
+  return g;
+}
+
+// Metatron's Cube: thirteen circles, every centre joined to every other, inside a glowing ring.
+float metatron(vec2 d, float ph, float en, float br) {
+  float R = 0.15 * (1.0 + 0.025 * sin(ph * 0.37) + 0.04 * br);
+  vec2 p = rot2(-ph * 0.018) * d;
+  vec2 P[13];
+  P[0] = vec2(0.0);
+  for (int k = 0; k < 6; k++) {
+    float a = 1.0471976 * float(k) + 0.5235988;
+    vec2 u = vec2(cos(a), sin(a));
+    P[1 + k] = R * u; P[7 + k] = 2.0 * R * u;
+  }
+  float dm = 1e3, nodes = 0.0;
+  for (int i = 0; i < 13; i++) {
+    for (int j = i + 1; j < 13; j++) dm = min(dm, segd(p, P[i], P[j]));
+    vec2 q = p - P[i];
+    nodes += glw(abs(length(q) - 0.5 * R), 0.003) + 0.8 * exp(-dot(q, q) / 0.00006);
+  }
+  float r = length(p), ang = atan(p.y, p.x);
+  float sweep = 0.6 + 0.4 * sin(ang * 3.0 - ph * 0.4);
+  float g = glw(dm, 0.0030) * 1.2 * sweep + nodes * 0.9;
+  g += 0.9 * glw(r - 3.45 * R, 0.0032) + 0.28 * exp(-pow((r - 3.45 * R) / 0.05, 2.0));
+  return g;
+}
+
+// Infinity: six filaments of light along a figure-eight, each wandering a little, with streaks that travel along them.
+float infinityStreams(vec2 d, float ph, float en) {
+  float g = 0.0;
+  for (int k = 0; k < 6; k++) {
+    float fk = float(k);
+    vec2 p = rot2(0.035 * sin(ph * 0.11 + fk * 1.7)) * d;
+    p.y *= 0.62 * (1.0 + 0.16 * sin(ph * 0.09 + fk * 1.3) + 0.03 * fk);
+    float a = 0.46 * (1.0 + 0.035 * (fk - 2.5)) * (1.0 + 0.02 * sin(ph * 0.4));
+    float r2 = dot(p, p);
+    float f = r2 * r2 - 2.0 * a * a * (p.x * p.x - p.y * p.y);
+    vec2 gr = vec2(4.0 * p.x * (r2 - a * a), 4.0 * p.y * (r2 + a * a));
+    float dist = abs(f) / max(length(gr), 0.05);
+    float t = atan(p.y, abs(p.x));
+    float flow = pow(0.5 + 0.5 * sin(t * 8.0 - ph * 0.4 + fk * 1.1), 3.0);
+    g += glw(dist, 0.0042) * (0.35 + 0.8 * flow) * (0.65 + 0.4 * en) + glw(dist, 0.03) * 0.06;
+  }
+  return g * 0.55;
+}
+
+// A corridor of light: square rings rush away to a bright centre, with points of light at every crossing.
+float tunnelGrid(vec2 d, float ph, float en) {
+  float s = max(max(abs(d.x), abs(d.y)), 0.02);
+  float z = 0.16 / s;
+  float cz = z * 1.6 - ph * 0.035;
+  float lz = 0.5 - abs(fract(cz) - 0.5);
+  float ringD = lz * s * s / 0.256;
+  float u = abs(d.x) > abs(d.y) ? d.y / d.x : d.x / d.y;
+  float cu = u * 10.0 + 5.0;
+  float lu = 0.5 - abs(fract(cu) - 0.5);
+  float rayD = lu * s / 10.0;
+  float fade = smoothstep(0.03, 0.18, s) * exp(-s * 0.9);
+  float g = (glw(ringD, 0.0042) * 0.9 + glw(rayD, 0.0026) * 0.32) * fade;
+  float hsh = h21(vec2(floor(cz), floor(cu)));
+  float pulse = 0.5 + 0.5 * sin(ph * 1.1 + hsh * 6.2832);
+  g += exp(-(ringD * ringD + rayD * rayD) / 0.00007) * step(0.55, hsh) * pulse * (0.7 + en) * 1.4 * fade;
+  g += 0.5 * exp(-s * s * 60.0);
+  return g;
+}
+
+// Gold filigree: a twelve-fold kaleidoscope folded through a lace-making iteration, with glitter on the threads.
+float filigree(vec2 d, float ph, float en) {
+  vec2 p = d * 3.4;
+  float r = length(p);
+  float a = atan(p.y, p.x) + ph * 0.006;
+  float seg = 0.5235988;
+  a = abs(mod(a, seg) - 0.5 * seg);
+  vec2 z = r * vec2(cos(a), sin(a));
+  vec2 c = vec2(0.86 + 0.04 * sin(ph * 0.05), 0.62 + 0.03 * cos(ph * 0.04));
+  float trap = 1e3;
+  for (int i = 0; i < 6; i++) {
+    z = abs(z) / max(dot(z, z), 0.2) - c;
+    trap = min(trap, abs(length(z) - 0.55 - 0.06 * float(i)));
+  }
+  float g = exp(-trap * 14.0) * smoothstep(0.0, 0.25, r) * exp(-r * 0.22);
+  float glit = step(0.985, h21(floor(d * 330.0) + floor(ph * 2.0)));
+  return g * (0.8 + glit * 2.4);
+}
+
+// A lotus-petal ring: pointed arches, n of them, drawn as a thin glowing line.
+float lotus(float n, float ang, float r, float base, float amp, float ph) {
+  float p = abs(cos(n * ang * 0.5 + ph));
+  float rp = base + amp * (1.0 - p);
+  float dd = (r - rp) / (0.0042 + 0.0035 * (1.0 - p));
+  return exp(-dd * dd);
+}
+
+// ---- Wave 1: Sacred Geometry ------------------------------------------------------------------------------------
+
+// Seed of Life: one circle and the six that bloom around it, held inside a ring. The seven days of creation.
+float seedOfLife(vec2 d, float ph, float en, float br) {
+  float R = 0.16 * (1.0 + 0.03 * sin(ph * 0.4) + 0.05 * br);
+  vec2 p = rot2(ph * 0.014) * d;
+  float g = 0.0;
+  for (int k = 0; k < 7; k++) {
+    vec2 c = vec2(0.0);
+    if (k > 0) { float a = 1.0471976 * float(k - 1); c = R * vec2(cos(a), sin(a)); }
+    float wave = 0.62 + 0.38 * sin(ph * 0.35 - float(k) * 0.9);
+    g += glw(abs(length(p - c) - R), 0.0034 + 0.0012 * en) * wave;
+    float dir = mod(float(k), 2.0) < 1.0 ? 1.0 : -1.0;
+    float ba = ph * 0.26 * dir + float(k) * 1.3;
+    vec2 db = p - (c + R * vec2(cos(ba), sin(ba)));
+    g += 0.9 * exp(-dot(db, db) / 0.00005);
+  }
+  float r = length(p);
+  g += 0.9 * glw(r - 2.0 * R, 0.0034) + 0.4 * glw(r - 2.09 * R, 0.0024);
+  for (int k = 0; k < 6; k++) {                        // where the circles meet
+    float a = 1.0471976 * float(k) + 0.5235988;
+    vec2 q = p - R * 1.7320508 * vec2(cos(a), sin(a));
+    g += 0.7 * exp(-dot(q, q) / 0.00007) * (0.6 + 0.4 * sin(ph * 0.5 + float(k)));
+  }
+  g += 0.35 * exp(-r * r / (R * R * 0.5)) * (0.6 + 0.4 * sin(ph * 0.5));
+  return g;
+}
+
+// Vesica Piscis: two circles, each passing through the other's centre. The almond between them is the doorway.
+float vesicaPiscis(vec2 d, float ph, float en, float br) {
+  float R = 0.2 * (1.0 + 0.03 * sin(ph * 0.4) + 0.05 * br);
+  vec2 p = rot2(0.05 * sin(ph * 0.03)) * d;
+  float s = 0.5 * R * (1.0 + 0.05 * sin(ph * 0.17));
+  float h = sqrt(max(R * R - s * s, 0.0));
+  vec2 c1 = vec2(-s, 0.0), c2 = vec2(s, 0.0);
+  float l1 = length(p - c1), l2 = length(p - c2);
+  float in1 = smoothstep(R + 0.006, R - 0.006, l1), in2 = smoothstep(R + 0.006, R - 0.006, l2);
+  float g = glw(l1 - R, 0.0036 + 0.001 * en) * (0.55 + 1.0 * in2) + glw(l2 - R, 0.0036 + 0.001 * en) * (0.55 + 1.0 * in1);
+  g += 0.24 * in1 * in2 * (0.7 + 0.3 * sin(ph * 0.5));                       // light in the almond
+  g += 0.55 * glw(segd(p, vec2(0.0, -h), vec2(0.0, h)), 0.0024);             // the axis
+  g += 0.35 * glw(segd(p, c1, c2), 0.0022);
+  float unf = smoothstep(0.15, 0.85, 0.5 + 0.5 * sin(ph * 0.05));           // the next vesica slowly unfolds
+  for (int k = 0; k < 2; k++) {
+    vec2 c = vec2(0.0, k == 0 ? -h : h);
+    g += glw(abs(length(p - c) - R), 0.0030) * 0.75 * unf;
+  }
+  for (int k = 0; k < 2; k++) {                        // beads travelling the two circles
+    float dir = k == 0 ? 1.0 : -1.0;
+    float ba = ph * 0.24 * dir + float(k) * 3.14159;
+    vec2 db = p - ((k == 0 ? c1 : c2) + R * vec2(cos(ba), sin(ba)));
+    g += 0.9 * exp(-dot(db, db) / 0.00005);
+  }
+  vec2 t1 = p - vec2(0.0, -h), t2 = p - vec2(0.0, h);
+  g += 0.9 * (exp(-dot(t1, t1) / 0.00007) + exp(-dot(t2, t2) / 0.00007));
+  return g;
+}
+
+float triEdge(vec2 p, float apexY, float baseY, float hw) {
+  vec2 A = vec2(0.0, apexY), B = vec2(-hw, baseY), C = vec2(hw, baseY);
+  return min(segd(p, A, B), min(segd(p, B, C), segd(p, C, A)));
+}
+
+// Sri Yantra: nine interlocking triangles, four rising and five falling, round a single point; two rings of lotus petals and a gated square.
+float sriYantra(vec2 d, float ph, float en, float br) {
+  float Rs = 0.27 * (1.0 + 0.02 * sin(ph * 0.4) + 0.04 * br);
+  vec2 p = d / Rs;
+  float r = length(p), ang = atan(p.y, p.x);
+  float w = 0.0036 / Rs + 0.001 * en;
+  float g = 0.0;
+  // apex and base heights (up = positive here, flipped to the screen below)
+  vec2 T[9];
+  T[0] = vec2(0.72, -0.60); T[1] = vec2(0.54, -0.46); T[2] = vec2(0.30, -0.36); T[3] = vec2(0.10, -0.14);
+  T[4] = vec2(-0.78, 0.62); T[5] = vec2(-0.64, 0.42); T[6] = vec2(-0.46, 0.30); T[7] = vec2(-0.30, 0.16); T[8] = vec2(-0.20, 0.04);
+  for (int i = 0; i < 9; i++) {
+    float apex = -T[i].x, base = -T[i].y;
+    float hw = abs(apex - base) * 0.58;
+    float e = triEdge(p, apex, base, hw);
+    float wv = 0.6 + 0.4 * sin(ph * 0.4 - float(i) * 0.8);
+    g += glw(e, w) * wv * 0.9;
+  }
+  g += 0.9 * glw(r - 1.06, w) + 0.4 * glw(r - 1.09, w * 0.8);
+  float rr = r * Rs;
+  g += 0.75 * lotus(8.0, ang + ph * 0.01, rr, 1.12 * Rs, 0.16 * Rs, 0.0);
+  g += 0.60 * lotus(16.0, ang - ph * 0.01, rr, 1.30 * Rs, 0.14 * Rs, 1.5708);
+  float sq = max(abs(p.x), abs(p.y));
+  g += 0.9 * glw(sq - 1.56, w) + 0.55 * glw(sq - 1.62, w * 0.8);
+  vec2 q = p - vec2(0.0, -0.02);
+  g += 1.6 * exp(-dot(q, q) / 0.0016) * (0.7 + 0.3 * sin(ph * 0.6));            // the bindu
+  g += 0.25 * exp(-r * r * 3.0) * (0.6 + 0.4 * sin(ph * 0.5));
+  return g;
+}
+
+// The Bagua and the Yin Yang: eight trigrams of broken and unbroken line around the turning pair.
+float baguaYinYang(vec2 d, float ph, float en, float br) {
+  float S = 1.0 + 0.025 * sin(ph * 0.37) + 0.04 * br;
+  float Rt = 0.115 * S, h = 0.5 * Rt;
+  vec2 p = rot2(ph * 0.05) * d;                         // the taijitu turns slowly
+  float g = 0.0;
+  float r = length(p);
+  vec2 ca = vec2(0.0, -h), cb = vec2(0.0, h);
+  float la = length(p - ca), lb = length(p - cb);
+  float wA = smoothstep(-0.004, 0.004, p.x);
+  g += 1.1 * glw(r - Rt, 0.0036) + 0.8 * glw(la - h, 0.0032) * wA + 0.8 * glw(lb - h, 0.0032) * (1.0 - wA);
+  float inBig = smoothstep(Rt + 0.004, Rt - 0.004, r);
+  float inA = smoothstep(h + 0.004, h - 0.004, la), inB = smoothstep(h + 0.004, h - 0.004, lb);
+  float yin = max((1.0 - wA) * (1.0 - inB), inA) * inBig;
+  g += 0.24 * yin * (0.8 + 0.2 * sin(ph * 0.5));
+  vec2 qa = p - ca;
+  g += 0.9 * exp(-dot(qa, qa) / 0.00022);                // the seed of yang in yin
+  g += 0.85 * glw(length(p - cb) - 0.02 * S, 0.0030);     // and of yin in yang
+  // the eight trigrams, in the Earlier Heaven order, clockwise from the top
+  vec2 q = rot2(-ph * 0.012) * d;
+  float rq = length(q);
+  float a = atan(q.x, -q.y);
+  float t = mod(a + 0.3926991, 6.2831853);
+  float k = floor(t / 0.7853982);
+  float da = t - k * 0.7853982 - 0.3926991;
+  float lx = rq * cos(da), ly = rq * sin(da);
+  float code = 7.0;
+  if (k > 0.5) code = 6.0;
+  if (k > 1.5) code = 2.0;
+  if (k > 2.5) code = 4.0;
+  if (k > 3.5) code = 0.0;
+  if (k > 4.5) code = 1.0;
+  if (k > 5.5) code = 5.0;
+  if (k > 6.5) code = 3.0;
+  float wv = 0.6 + 0.4 * sin(ph * 0.4 - k * 0.785);
+  for (int j = 0; j < 3; j++) {
+    float bit = mod(floor(code / exp2(float(j))), 2.0);
+    float rj = 0.215 + 0.032 * float(j);
+    float dx = abs(lx - rj) - 0.008;
+    float dy = bit > 0.5 ? abs(ly) - 0.055 : abs(abs(ly) - 0.0345) - 0.0205;
+    float dd = length(max(vec2(dx, dy), 0.0)) + min(max(dx, dy), 0.0);
+    g += (smoothstep(0.003, -0.001, dd) * 0.6 + glw(max(dd, 0.0), 0.006) * 0.45) * wv;
+  }
+  g += 0.9 * exp(-((lx - 0.355) * (lx - 0.355) + ly * ly) / 0.00006) * wv;
+  g += 0.7 * glw(rq - 0.19, 0.003) + 0.9 * glw(rq - 0.32, 0.0034) + 0.35 * glw(rq - 0.335, 0.0024);
+  return g;
+}
+
+// A waxing crescent or a waning one: a disc with a bite taken out of it. dir -1 opens left (the ")" waxing moon), +1 opens right.
+float crescent(vec2 p, vec2 c, float R, float off, float dir) {
+  vec2 c2 = c + vec2(dir * off, 0.0);
+  float R2 = R * 0.86;
+  float l1 = length(p - c), l2 = length(p - c2);
+  float outside = smoothstep(R2 - 0.004, R2 + 0.004, l2);
+  float inside = smoothstep(R + 0.004, R - 0.004, l1);
+  float g = glw(l1 - R, 0.0034) * outside + glw(l2 - R2, 0.0034) * inside;
+  g += 0.30 * outside * inside;
+  return g;
+}
+
+// The Triple Moon: waxing, full and waning, held in a ring. Maiden, mother, crone.
+float tripleMoon(vec2 d, float ph, float en, float br) {
+  float S = 1.0 + 0.02 * sin(ph * 0.4) + 0.04 * br;
+  float Rm = 0.075 * S;
+  vec2 p = d;
+  float off = Rm * (0.55 + 0.1 * sin(ph * 0.12));
+  float g = crescent(p, vec2(-0.2 * S, 0.0), Rm, off, -1.0) * (0.75 + 0.25 * sin(ph * 0.3));
+  g += crescent(p, vec2(0.2 * S, 0.0), Rm, off, 1.0) * (0.75 + 0.25 * sin(ph * 0.3 + 3.14));
+  float r = length(p), ang = atan(p.y, p.x);
+  g += 1.1 * glw(r - Rm, 0.0036) + 0.30 * smoothstep(Rm + 0.004, Rm - 0.004, r) * (0.8 + 0.2 * sin(ph * 0.35));
+  g += 0.9 * exp(-r * r / (Rm * Rm * 5.0)) * 0.25 * (0.7 + 0.3 * sin(ph * 0.35));
+  g += 0.5 * glw(r - 1.45 * Rm, 0.0028) * (0.5 + 0.5 * sin(ang * 24.0 + ph * 0.3));
+  float ba = ph * 0.2;
+  vec2 db = p - Rm * vec2(cos(ba), sin(ba));
+  g += 0.9 * exp(-dot(db, db) / 0.00005);
+  g += 0.9 * glw(r - 0.33 * S, 0.0034) + 0.35 * glw(r - 0.345 * S, 0.0024);
+  vec2 q = p - vec2(0.0, -0.33 * S);
+  g += 0.9 * exp(-dot(q, q) / 0.00008) * (0.6 + 0.4 * sin(ph * 0.5));
+  q = p - vec2(0.0, 0.33 * S);
+  g += 0.9 * exp(-dot(q, q) / 0.00008) * (0.6 + 0.4 * sin(ph * 0.5 + 3.14));
+  return g;
+}
+
+// Girih: ten-pointed stars, nested and counter-turned, in the manner of the geometric tilework of Islamic architecture.
+float girihStar(vec2 d, float ph, float en, float br) {
+  float S = 1.0 + 0.02 * sin(ph * 0.4) + 0.04 * br;
+  vec2 p = rot2(ph * 0.008) * d;
+  float r = length(p);
+  float g = 0.0;
+  for (int L = 0; L < 4; L++) {
+    float fl = float(L);
+    float R = (0.095 + 0.075 * fl) * S;
+    float rot = 0.3141593 * mod(fl, 2.0);
+    bool step3 = L == 0 || L == 2;
+    vec2 cs = step3 ? vec2(-0.3090170, 0.9510565) : vec2(-0.8090170, 0.5877853);   // 108 or 144 degrees
+    vec2 v = R * vec2(cos(rot), sin(rot));
+    float dm = 1e3, nodes = 0.0;
+    for (int k = 0; k < 10; k++) {
+      vec2 wv2 = vec2(v.x * cs.x - v.y * cs.y, v.x * cs.y + v.y * cs.x);
+      dm = min(dm, segd(p, v, wv2));
+      vec2 qv = p - v;
+      nodes += exp(-dot(qv, qv) / 0.00006);
+      v = vec2(v.x * 0.8090170 - v.y * 0.5877853, v.x * 0.5877853 + v.y * 0.8090170);   // on to the next point, 36 degrees round
+    }
+    float wave = 0.6 + 0.4 * sin(ph * 0.35 - fl * 1.0);
+    g += (glw(dm, 0.0030) * 0.9 + nodes * 0.7) * wave * (1.0 - 0.1 * fl);
+    g += 0.28 * glw(r - R, 0.0026);
+  }
+  g += 0.9 * glw(r - 0.40 * S, 0.0034) + 0.4 * glw(r - 0.415 * S, 0.0024);
+  g += 0.35 * exp(-r * r / 0.006) * (0.6 + 0.4 * sin(ph * 0.5));
+  return g;
+}
+
+// ---- Wave 2: Christian contemplative --------------------------------------------------------------------------
+
+float boxSd(vec2 p, vec2 b) { vec2 q = abs(p) - b; return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0); }
+float orEll(vec2 p, vec2 c, vec2 ab, float a) {
+  vec2 u = vec2(cos(a), sin(a)); vec2 v = p - c;
+  vec2 q = vec2(dot(v, u), dot(v, vec2(-u.y, u.x)));
+  return (length(q / ab) - 1.0) * min(ab.x, ab.y);
+}
+
+// The Latin Cross: a cross of light with radiance from its heart, light running down the stem, held in a halo.
+float latinCross(vec2 d, float ph, float en, float br) {
+  float S = 1.0 + 0.02 * sin(ph * 0.4) + 0.04 * br;
+  vec2 p = d / S;
+  float w = 0.026, jy = -0.09;
+  vec2 V[12];
+  V[0] = vec2(-w, -0.34); V[1] = vec2(w, -0.34); V[2] = vec2(w, jy - w); V[3] = vec2(0.2, jy - w); V[4] = vec2(0.2, jy + w); V[5] = vec2(w, jy + w);
+  V[6] = vec2(w, 0.34); V[7] = vec2(-w, 0.34); V[8] = vec2(-w, jy + w); V[9] = vec2(-0.2, jy + w); V[10] = vec2(-0.2, jy - w); V[11] = vec2(-w, jy - w);
+  float dm = 1e3;
+  for (int i = 0; i < 12; i++) dm = min(dm, segd(p, V[i], i == 11 ? V[0] : V[i + 1]));
+  float sd = min(boxSd(p, vec2(w, 0.34)), boxSd(p - vec2(0.0, jy), vec2(0.2, w)));
+  float g = glw(dm, 0.0036 + 0.001 * en) * 1.15;
+  g += 0.30 * smoothstep(0.004, -0.004, sd) * (0.75 + 0.25 * sin(ph * 0.4));
+  vec2 J = p - vec2(0.0, jy);
+  float r = length(J), ang = atan(J.y, J.x);
+  float rays = pow(0.5 + 0.5 * sin(ang * 24.0 + ph * 0.12), 8.0);
+  g += rays * exp(-r * 6.0) * 0.6 * (0.7 + 0.3 * sin(ph * 0.3)) * smoothstep(0.04, 0.10, r);
+  g += 0.9 * exp(-dot(J, J) / 0.0006);
+  float yb = mix(-0.34, 0.34, fract(ph * 0.03));
+  g += 0.9 * exp(-(p.y - yb) * (p.y - yb) / 0.0004) * smoothstep(w * 2.2, w * 0.8, abs(p.x));
+  float xb = mix(-0.2, 0.2, fract(ph * 0.04 + 0.5));
+  g += 0.9 * exp(-(p.x - xb) * (p.x - xb) / 0.0004) * smoothstep(w * 2.2, w * 0.8, abs(p.y - jy));
+  float rp = length(p);
+  g += 0.7 * glw(rp - 0.43, 0.0034) + 0.3 * glw(rp - 0.445, 0.0024);
+  for (int k = 0; k < 2; k++) {
+    float ba = ph * 0.15 + float(k) * 3.14159;
+    vec2 db = p - 0.43 * vec2(cos(ba), sin(ba));
+    g += 0.9 * exp(-dot(db, db) / 0.00006);
+  }
+  return g;
+}
+
+// The Ichthys: two arcs that make a fish, with ripples spreading from it as from a still pond.
+float ichthys(vec2 d, float ph, float en, float br) {
+  float S = 1.0 + 0.02 * sin(ph * 0.4) + 0.04 * br;
+  vec2 p = d / S + vec2(0.04, 0.0);
+  float hl = 0.24, R = 0.27;
+  float h = sqrt(R * R - hl * hl);
+  vec2 cu = vec2(0.0, h), cl = vec2(0.0, -h);
+  float lu = length(p - cu), ll = length(p - cl);
+  float upper = glw(lu - R, 0.0036 + 0.001 * en) * smoothstep(0.004, -0.004, p.y);
+  float lower = glw(ll - R, 0.0036 + 0.001 * en) * smoothstep(-0.004, 0.004, p.y);
+  float g = (upper + lower) * 1.15;
+  float in1 = smoothstep(R + 0.004, R - 0.004, lu), in2 = smoothstep(R + 0.004, R - 0.004, ll);
+  g += 0.26 * in1 * in2 * (0.75 + 0.25 * sin(ph * 0.4));
+  vec2 L = vec2(-hl, 0.0);
+  g += glw(segd(p, L, vec2(-hl - 0.13, -0.115)), 0.0036) * 1.1 + glw(segd(p, L, vec2(-hl - 0.13, 0.115)), 0.0036) * 1.1;
+  for (int k = 0; k < 3; k++) {
+    float rr = fract(ph * 0.035 + float(k) / 3.0) * 0.42;
+    g += 0.4 * glw(length(p) - 0.05 - rr, 0.004) * (1.0 - rr / 0.42);
+  }
+  float bx = hl * cos(ph * 0.2);
+  float by = sqrt(max(R * R - bx * bx, 0.0)) - h;
+  vec2 d1 = p - vec2(bx, -by), d2 = p - vec2(-bx, by);
+  g += 0.9 * (exp(-dot(d1, d1) / 0.00006) + exp(-dot(d2, d2) / 0.00006));
+  vec2 dn = p - vec2(hl, 0.0), dt = p - L;
+  g += 0.9 * (exp(-dot(dn, dn) / 0.00008) + exp(-dot(dt, dt) / 0.00008));
+  return g;
+}
+
+// The Dove: wings of light-feathers rising and falling, an olive branch in the beak, glory behind.
+float dove(vec2 d, float ph, float en, float br) {
+  float S = 1.0 + 0.02 * sin(ph * 0.4) + 0.04 * br;
+  vec2 p = d / S + vec2(0.01, -0.02);
+  float fl = 0.12 * sin(ph * 0.5);
+  float sd = 1e3, lines = 0.0;
+  float body = orEll(p, vec2(-0.02, 0.06), vec2(0.165, 0.06), -0.2);
+  float head = length(p - vec2(0.145, -0.012)) - 0.038;
+  float beak = segd(p, vec2(0.175, -0.012), vec2(0.21, 0.004)) - 0.008;
+  sd = min(min(body, head), beak);
+  lines += glw(abs(body), 0.003) * 0.3;
+  // tail
+  for (int k = 0; k < 3; k++) {
+    float a = 3.14159 + 0.02 + 0.2 * float(k) - 0.1 + 0.05 * fl;
+    vec2 u = vec2(cos(a), sin(a));
+    float fe = orEll(p, vec2(-0.17, 0.085) + u * 0.095, vec2(0.105, 0.024), a);
+    sd = min(sd, fe); lines += glw(abs(fe), 0.003) * 0.4;
+  }
+  // near wing
+  float wl[6]; wl[0] = 0.30; wl[1] = 0.34; wl[2] = 0.37; wl[3] = 0.38; wl[4] = 0.34; wl[5] = 0.27;
+  for (int k = 0; k < 6; k++) {
+    float a = -2.75 + 0.26 * float(k) + fl;
+    vec2 u = vec2(cos(a), sin(a));
+    float L = wl[k];
+    float fe = orEll(p, vec2(0.03, 0.0) + u * L * 0.5, vec2(L * 0.5, 0.036), a);
+    sd = min(sd, fe); lines += glw(abs(fe), 0.003) * 0.4;
+  }
+  // far wing, dimmer, behind
+  for (int k = 0; k < 4; k++) {
+    float a = -3.0 + 0.2 * float(k) - 0.5 * fl;
+    vec2 u = vec2(cos(a), sin(a));
+    float L = 0.3 + 0.02 * float(k);
+    float fe = orEll(p, vec2(-0.03, 0.0) + u * L * 0.5, vec2(L * 0.5, 0.03), a);
+    lines += glw(abs(fe), 0.003) * 0.28;
+  }
+  // olive branch
+  vec2 b0 = vec2(0.208, 0.004), b1 = vec2(0.33, 0.065);
+  lines += glw(segd(p, b0, b1), 0.003) * 0.7;
+  for (int k = 0; k < 4; k++) {
+    float s = 0.25 + 0.2 * float(k);
+    vec2 c = mix(b0, b1, s);
+    float side = mod(float(k), 2.0) < 1.0 ? -1.0 : 1.0;
+    float la = 0.46 + side * 0.9;
+    float lf = orEll(p, c + vec2(cos(la), sin(la)) * 0.02, vec2(0.024, 0.009), la);
+    lines += glw(abs(lf), 0.003) * 0.7 + 0.15 * smoothstep(0.003, -0.003, lf);
+  }
+  float g = glw(sd, 0.0042 + 0.001 * en) * 1.15 + 0.22 * smoothstep(0.004, -0.004, sd) * (0.75 + 0.25 * sin(ph * 0.4)) + lines;
+  vec2 hc = p - vec2(0.145, -0.012);
+  g += 0.5 * exp(-dot(hc, hc) / 0.0009) * (0.6 + 0.4 * sin(ph * 0.5));
+  float r = length(p), ang = atan(p.y, p.x);
+  g += 0.5 * glw(r - 0.42, 0.0034) + 0.22 * glw(r - 0.435, 0.0024);
+  g += pow(0.5 + 0.5 * sin(ang * 16.0 - ph * 0.1), 10.0) * smoothstep(0.30, 0.34, r) * exp(-(r - 0.30) * 7.0) * 0.5;
+  return g;
+}
+
+// Chi-Rho: the first two letters of Christ, X and P, in a ring, with alpha and omega beside them.
+float chiRho(vec2 d, float ph, float en, float br) {
+  float S = 1.0 + 0.02 * sin(ph * 0.4) + 0.04 * br;
+  vec2 p = d / S;
+  float w = 0.0036 + 0.001 * en;
+  float g = glw(segd(p, vec2(0.0, -0.31), vec2(0.0, 0.31)), w) * 1.1;
+  g += glw(segd(p, vec2(-0.2, -0.2), vec2(0.2, 0.2)), w) + glw(segd(p, vec2(0.2, -0.2), vec2(-0.2, 0.2)), w);
+  vec2 c = vec2(0.0, -0.215);
+  g += 1.1 * glw(abs(length(p - c) - 0.085), w) * smoothstep(-0.004, 0.004, p.x);
+  vec2 qa = p - vec2(-0.155, 0.0);
+  g += 0.9 * glw(abs(length(qa) - 0.02), 0.0028) + 0.9 * glw(segd(p, vec2(-0.135, -0.02), vec2(-0.135, 0.02)), 0.0028);
+  for (int k = 0; k < 2; k++) {
+    vec2 qo = p - vec2(0.138 + (k == 0 ? 0.0 : 0.034), 0.0);
+    g += 0.9 * glw(abs(length(qo) - 0.017), 0.0028) * smoothstep(0.003, -0.003, qo.y);
+  }
+  g += 0.9 * glw(segd(p, vec2(0.12, 0.0), vec2(0.127, 0.0)), 0.003);
+  float r = length(p), ang = atan(p.y, p.x);
+  g += 0.9 * glw(r - 0.36, 0.0034) + 0.35 * glw(r - 0.375, 0.0024);
+  float a = mod(ang, 0.2617994) - 0.1308997;
+  vec2 q = vec2(r * cos(a) - 0.40, r * sin(a));
+  g += 0.7 * exp(-dot(q, q) / 0.00004) * (0.6 + 0.4 * sin(ph * 0.4 + ang * 3.0));
+  g += 0.9 * exp(-dot(p, p) / 0.0008) * (0.7 + 0.3 * sin(ph * 0.5));
+  g += pow(0.5 + 0.5 * sin(ang * 16.0 + ph * 0.1), 8.0) * exp(-r * 5.0) * 0.4 * smoothstep(0.03, 0.09, r);
+  return g;
+}
+
+vec2 trefoil(float tt) { return vec2(sin(tt) + 2.0 * sin(2.0 * tt), -(cos(tt) - 2.0 * cos(2.0 * tt))); }
+
+// The Triquetra: one unbroken line woven over and under itself, three times, in a ring. The Trinity knot.
+float triquetra(vec2 d, float ph, float en, float br) {
+  float S = 1.0 + 0.02 * sin(ph * 0.4) + 0.04 * br;
+  float sc = 0.108 * S;
+  vec2 p = (rot2(ph * 0.01) * d) / sc;
+  float dm = 1e3;
+  vec2 a = trefoil(0.0);
+  for (int i = 1; i <= 72; i++) {
+    vec2 b = trefoil(6.2831853 * float(i) / 72.0);
+    float tm = 6.2831853 * (float(i) - 0.5) / 72.0;
+    float gap = 1.0;
+    for (int k = 0; k < 3; k++) {
+      float dt = abs(mod(tm - 0.271 - float(k) * 2.0943951 + 3.14159265, 6.2831853) - 3.14159265);
+      gap = min(gap, smoothstep(0.05, 0.13, dt));
+    }
+    dm = min(dm, segd(p, a, b) + (1.0 - gap) * 0.45);
+    a = b;
+  }
+  float w = (0.0036 + 0.001 * en) / sc;
+  float g = glw(dm, w) * 1.7;
+  float r = length(p);
+  g += 0.8 * glw(r - 1.5, w) + 0.45 * glw(r - 3.4, w * 0.8);
+  for (int k = 0; k < 2; k++) {
+    vec2 bp = trefoil(ph * 0.2 + float(k) * 3.14159);
+    vec2 db = p - bp;
+    g += 0.9 * exp(-dot(db, db) / (0.00006 / (sc * sc)));
+  }
+  g += 0.25 * exp(-r * r * 0.5) * (0.6 + 0.4 * sin(ph * 0.5));
+  return g;
+}
+
+// A Gothic rose window: twelve lancets round a flower of twelve petals, in rings of stone. The panes take turns to glow.
+float roseWindow(vec2 d, float ph, float en, float br) {
+  float S = 1.0 + 0.02 * sin(ph * 0.4) + 0.04 * br;
+  vec2 p = (rot2(ph * 0.006) * d) / S;
+  float r = length(p), ang = atan(p.y, p.x);
+  float seg = 0.5235988;
+  float sec = floor(ang / seg);
+  float a = abs(mod(ang, seg) - 0.5 * seg);
+  vec2 z = r * vec2(cos(a), sin(a));
+  float wv = 0.6 + 0.4 * sin(ph * 0.35 - r * 18.0);
+  float g = (glw(r - 0.04, 0.003) + glw(r - 0.125, 0.0032) + glw(r - 0.285, 0.0032) + 0.9 * glw(r - 0.345, 0.0034) + 0.9 * glw(r - 0.372, 0.0034) + 0.4 * glw(r - 0.385, 0.0024)) * (0.7 + 0.3 * wv);
+  float sb = r * sin(0.5 * seg - a);
+  g += glw(sb, 0.0028) * smoothstep(0.125, 0.14, r) * (1.0 - smoothstep(0.28, 0.29, r)) * 0.9;
+  vec2 lc = vec2(0.205, -0.03);
+  float Rl = 0.0762;
+  float ll = length(z - lc);
+  g += glw(abs(ll - Rl), 0.003) * 1.0;
+  vec2 ec = z - vec2(0.205, 0.0);
+  g += 0.9 * glw(length(ec) - 0.022, 0.0028) + 0.8 * exp(-dot(ec, ec) / 0.00003) * (0.6 + 0.4 * sin(ph * 0.3 + sec));
+  g += smoothstep(Rl + 0.003, Rl - 0.003, ll) * (0.07 + 0.10 * (0.5 + 0.5 * sin(ph * 0.3 + sec * 1.3)));
+  vec2 oc = z - vec2(0.315, 0.0);
+  g += 0.9 * glw(length(oc) - 0.017, 0.0026);
+  g += 0.8 * lotus(12.0, ang, r, 0.045, 0.04, 0.0) * smoothstep(0.02, 0.05, r);
+  g += 0.8 * exp(-r * r / 0.0007) * (0.7 + 0.3 * sin(ph * 0.5));
+  return g;
+}
+
+bool isGoldFig(float f) { return (f > 3.5 && f < 5.5) || (f > 8.5 && f < 9.5) || (f > 11.5 && f < 13.5) || (f > 15.5 && f < 16.5); }
+
+float figure(float i, vec2 d, float ph, float en, float br) {
+  if (i < 0.5) return 0.0;
+  if (i < 1.5) return flowerOfLife(d, ph, en, br);
+  if (i < 2.5) return metatron(d, ph, en, br);
+  if (i < 3.5) return infinityStreams(d, ph, en);
+  if (i < 4.5) return tunnelGrid(d, ph, en);
+  if (i < 5.5) return filigree(d, ph, en);
+  if (i < 6.5) return 0.0;
+  if (i < 7.5) return seedOfLife(d, ph, en, br);
+  if (i < 8.5) return vesicaPiscis(d, ph, en, br);
+  if (i < 9.5) return sriYantra(d, ph, en, br);
+  if (i < 10.5) return baguaYinYang(d, ph, en, br);
+  if (i < 11.5) return tripleMoon(d, ph, en, br);
+  if (i < 12.5) return girihStar(d, ph, en, br);
+  if (i < 13.5) return latinCross(d, ph, en, br);
+  if (i < 14.5) return ichthys(d, ph, en, br);
+  if (i < 15.5) return dove(d, ph, en, br);
+  if (i < 16.5) return chiRho(d, ph, en, br);
+  if (i < 17.5) return triquetra(d, ph, en, br);
+  return roseWindow(d, ph, en, br);
+}
+
+// A slow field of stars in three depths, each twinkling at its own pace.
+float starfield(vec2 uv, float aspect, float ph) {
+  float s = 0.0;
+  for (int l = 0; l < 3; l++) {
+    float sc = 22.0 + 17.0 * float(l);
+    vec2 g = vec2(uv.x * aspect, uv.y) * sc + vec2(ph * 0.012 * (1.0 + float(l)), float(l) * 7.3);
+    vec2 id = floor(g), f = fract(g) - 0.5;
+    float h = h21(id + float(l) * 31.7);
+    vec2 off = (vec2(h21(id + 3.1), h21(id + 7.7)) - 0.5) * 0.6;
+    float tw = 0.65 + 0.35 * sin(ph * (0.8 + h) + h * 40.0);
+    vec2 fo = f - off;
+    s += step(0.90 - 0.02 * float(l), h) * exp(-dot(fo, fo) * 90.0) * tw * (0.55 + 0.45 * h);
+  }
+  return s;
+}
+
+void main() {
+  vec2 uv = gl_FragCoord.xy / uRes;
+  uv.y = 1.0 - uv.y;
+  float aspect = uRes.x / uRes.y;
+  vec2 d = (uv - uCentre) * vec2(aspect, 1.0);
+  float r = length(d);
+  float ang = atan(d.y, d.x);
+  float ph = uTime * uMotion;
+  float tt = ph * 0.06;
+  float h = uHsvHue.x;
+  vec3 glow = hsv(h, uSat, 0.25);
+  vec3 veil = hsv(fract(h + 0.04), uSat * 0.9, 0.30);
+  vec3 edge = hsv(h, 0.65, 0.045);
+
+  float halo = exp(-r * r * 3.6);
+  float wide = exp(-r * 1.4);
+  float n1 = vnoise(vec2(uv.x * 2.2 + tt, uv.y * 1.3 - tt * 0.7));
+  float n2 = vnoise(vec2(uv.x * 4.1 - tt * 1.3, uv.y * 2.4 + tt));
+  float curtain = smoothstep(0.35, 0.85, n1 * 0.65 + n2 * 0.35) * (1.0 - uv.y * 0.55);
+
+  float rings = pow(0.5 + 0.5 * sin(r * 22.0 - ph * 0.42 + 0.35 * sin(ang * 6.0 + ph * 0.07)), 7.0);
+  float rings2 = pow(0.5 + 0.5 * sin(r * 9.0 - ph * 0.17), 4.0);
+  float weave = (0.5 + 0.5 * cos(ang * 12.0 + r * 7.0 - ph * 0.09)) * (0.5 + 0.5 * sin(ang * 5.0 - r * 11.0 + ph * 0.06));
+  float breathe = 0.82 + 0.18 * sin(ph * 0.45) + 0.35 * uBreath;
+  float hyp = (rings * 0.20 + rings2 * 0.11 + weave * 0.13) * exp(-r * 1.6) * smoothstep(0.12, 0.30, r) * breathe * uHypno;
+
+  // petal-count mandala: the lotus of the sounding chakra, crossfaded when it changes
+  float rot = ph * 0.012;
+  float petal = 0.0;
+  for (int k = 0; k < 2; k++) {
+    float n = k == 0 ? uPetals.x : uPetals.y;
+    float wgt = k == 0 ? 1.0 - uPetals.z : uPetals.z;
+    float a = ang + rot;
+    float m = lotus(n, a, r, 0.405, 0.075, 0.0) + 0.55 * lotus(n, a, r, 0.47, 0.06, 1.5708) + 0.30 * lotus(n, a, r, 0.34, 0.035, 0.0);
+    petal += m * wgt;
+  }
+  petal *= (0.55 + 0.30 * sin(ph * 0.33) + 0.5 * uBreath) * uMandala;
+
+  // sacred figures (crossfading from one to the next) and the starfield
+  vec2 dg = d / max(uFigSize, 0.2);          // the figure can be sized to the screen
+  float geo = 0.0, gold = 0.0;
+  if (uGeoAmt > 0.001) {
+    float wa = 1.0 - uGeo.z, wb = uGeo.z;
+    if (wa > 0.001) geo += figure(uGeo.x, dg, ph, uEnergy, uBreath) * wa;
+    if (wb > 0.001) geo += figure(uGeo.y, dg, ph, uEnergy, uBreath) * wb;
+    gold = (isGoldFig(uGeo.x) ? wa : 0.0) + (isGoldFig(uGeo.y) ? wb : 0.0);
+    geo *= uGeoAmt * (1.0 + 0.4 * uHero);
+  }
+  // cymatics inside the figure: the lines glow where the standing wave is still (the nodal lines, where sand would gather)
+  float sandLn = 0.0;
+  if (uReson > 0.001) {
+    vec2 q = dg / 0.54;
+    float f = mix(resField(q, uModes.xy), resField(q, uModes.zw), uModeMix) * (0.85 + 0.15 * sin(ph * 0.5 + uBreath));
+    float nod = exp(-abs(f) * 3.4);
+    float msk = smoothstep(1.1, 0.88, length(q));
+    geo *= mix(1.0, 0.22 + 1.7 * nod, clamp(uReson, 0.0, 1.0) * msk);
+    sandLn = pow(nod, 3.0) * msk * uReson * (0.55 + 0.9 * h21(floor(d * 380.0) + floor(ph * 1.5)));
+  }
+  float stars = uStars > 0.001 ? starfield(uv, aspect, ph) * uStars : 0.0;
+
+  vec3 col = edge;
+  col += veil * petal * (0.55 + 0.9 * uEnergy);
+  col += veil * hyp * (1.0 + 1.4 * uEnergy);
+  col += glow * (halo * (0.85 + 0.9 * uEnergy) + wide * 0.22);
+  col += veil * curtain * (0.16 + 0.22 * uEnergy) * wide;
+  col += glow * 0.10 * exp(-abs(uv.y - 0.78) * 9.0) * (0.6 + uEnergy);
+  vec3 lineCol = mix(mix(veil * 1.5 + 0.05, vec3(1.0), 0.35), hsv(0.105, 0.6, 1.0), gold * 0.88);
+  col += lineCol * geo * (0.42 + 0.55 * uEnergy);
+  col += vec3(0.85, 0.9, 1.0) * stars * (0.8 + 0.4 * uEnergy);
+  col += vec3(1.0, 0.8, 0.45) * sandLn * (0.10 + 0.22 * uEnergy);
+  col *= 1.0 - smoothstep(0.45, 1.05, r) * 0.55;
+  // daylight: warm paper with the same figures drawn as soft ink
+  vec3 paper = vec3(0.955, 0.925, 0.855);
+  vec3 tint = hsv(h, 0.50, 0.96);
+  vec3 dayCol = mix(paper, tint, 0.20 * halo + 0.12 * wide);
+  dayCol -= (vec3(1.0) - hsv(h, 0.55, 0.52)) * (petal * (0.20 + 0.25 * uEnergy) + hyp * 0.75) * 0.6;
+  dayCol -= (vec3(1.0) - hsv(h, 0.55, 0.52)) * (geo * 0.34 + sandLn * 0.07);
+  dayCol *= 1.0 - smoothstep(0.55, 1.1, r) * 0.10;
+  col = mix(col, dayCol, uDay);
+  col += (h21(uv * 1733.0 + fract(uTime)) - 0.5) * 0.012;
+  o = vec4(clamp(col, vec3(0.0), vec3(1.0)), 1.0);
+}`;
+
+const VS_FLAT = `#version 300 es
+precision highp float;
+uniform mat4 uVP;
+uniform vec3 uPos;
+uniform float uSize;
+layout(location = 0) in vec3 aP;
+out float vH;
+void main() {
+  vH = aP.y;
+  gl_Position = uVP * vec4(uPos + vec3(aP.x * uSize, aP.y * uSize, aP.z * uSize), 1.0);
+}`;
+const FS_FLAT = `#version 300 es
+precision highp float;
+uniform float uAlpha;
+in float vH;
+out vec4 o;
+void main() {
+  vec3 gold = vec3(0.90, 0.70, 0.30);
+  o = vec4(gold * (0.5 + 0.5 * vH) * uAlpha, uAlpha);
+}`;
+
+/* ------------------------------------------------------------------ mode ladders */
+function buildLadders() {
+  const sq = [];
+  for (let m = 1; m <= 9; m++) for (let n = 0; n < m; n++) sq.push({ a: n, b: m, f: n * n + m * m });
+  sq.sort((p, q) => p.f - q.f);
+  const ci = [];
+  for (let m = 0; m <= 4; m++) for (let n = 1; n <= 3; n++) ci.push({ a: m, b: n, f: Math.PI * (n + m * 0.5 - 0.25) });
+  ci.sort((p, q) => p.f - q.f);
+  return { square: sq, circle: ci };
+}
+const LADDER = buildLadders();
+
+export function modeForHz(hz, shape) {
+  const L = shape ? LADDER.circle : LADDER.square;
+  const lo = Math.log2(110), hi = Math.log2(1100);
+  const u = Math.min(1, Math.max(0, (Math.log2(Math.max(hz, 20)) - lo) / (hi - lo)));
+  const i = Math.round(u * (L.length - 1));
+  return [L[i].a, L[i].b];
+}
+
+/* ------------------------------------------------------------------ main class */
+export class SandPlate {
+  constructor(canvas) {
+    this.canvas = canvas;
+    const gl = canvas.getContext('webgl2', { antialias: true, alpha: false, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
+    if (!gl) throw new Error('WebGL2 is not available in this browser.');
+    if (!gl.getExtension('EXT_color_buffer_float')) throw new Error('This device cannot render to float textures (EXT_color_buffer_float).');
+    gl.getExtension('OES_texture_float_linear');
+    this.gl = gl;
+
+    // public state
+    this.shape = 0;            // 0 square 1 circle
+    this.amp = 0.0;            // vibration amplitude (0..1.4), driven by the audio engine
+    this.hue = 0.07;           // backdrop hue 0..1
+    this.hueTarget = 0.07;
+    this.energy = 0;
+    this.breath = 0;
+    this.sat = 0.8;
+    this.motion = 1;
+    this.hypno = 1;
+    this.paused = false;
+    this.mandala = 1;
+    this.day = 0; this._day = 0;
+    this.petalTarget = 12; this._petA = 12; this._petB = 12; this._petMix = 1;
+    this.resonance = 0.6; this.glass = 0.6; this.figSize = 0.86;     // 0.86 fits the whole figure on screen
+    this.plateOn = false; this._plateVis = 0;          // the sacred figure is the hero; the cymatic plate is optional
+    this.figAmt = 1; this.stars = 0.6; this._figA = 1; this._figB = 1; this._figMix = 0;   // sacred figure and starfield
+    this.reactive = true;
+    this.orbit = false;
+    this.orbitSpeed = 0.05;
+    this.yaw = 0; this.pitch = 0.92; this.dist = 4.2;
+    this.panelShiftY = 0;
+    this.panelShift = 0;       // NDC x-offset so the plate sits right of the control panel
+    this.tint = [0.95, 0.74, 0.30];
+    this.grain = 1.0;
+    this.tool = 'brush';
+
+    this.modeA = [2, 5]; this.modeB = [2, 5]; this.blend = 1; this._pendingMode = null;
+    this.shock = { x: 0, y: 0, age: 9, strength: 0 };
+    this.cursor = { x: 0, y: 0, vx: 0, vy: 0, active: 0, radius: 0.16, lx: 0, ly: 0 };
+    this.pour = { mode: 0, time: 0, dur: 20, active: false, dropH: 0.95, settle: 0, cmd: 0 };
+    this.scatterCmd = 0;
+    this.time = 0;
+    this.frames = 0;
+
+    this._build();
+    this.resize();
+    this.scatter();
+  }
+
+  _compile(type, src) {
+    const gl = this.gl; const s = gl.createShader(type);
+    gl.shaderSource(s, src); gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s) + '\n' + src.split('\n').map((l, i) => (i + 1) + ': ' + l).join('\n'));
+    return s;
+  }
+  _program(vs, fs) {
+    const gl = this.gl; const p = gl.createProgram();
+    gl.attachShader(p, this._compile(gl.VERTEX_SHADER, vs));
+    gl.attachShader(p, this._compile(gl.FRAGMENT_SHADER, fs));
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+    const u = {}; const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+    for (let i = 0; i < n; i++) { const info = gl.getActiveUniform(p, i); u[info.name] = gl.getUniformLocation(p, info.name); }
+    return { p, u };
+  }
+
+  _tex() {
+    const gl = this.gl; const t = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, SIM, SIM, 0, gl.RGBA, gl.FLOAT, null);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    return t;
+  }
+
+  _build() {
+    const gl = this.gl;
+    this.simProg = this._program(VS_QUAD, FS_SIM);
+    this.grainProg = this._program(VS_GRAIN, FS_GRAIN);
+    this.plateProg = this._program(VS_PLATE, FS_PLATE);
+    this.bgProg = this._program(VS_QUAD, FS_BACKDROP);
+    this.flatProg = this._program(VS_FLAT, FS_FLAT);
+    this.vao = gl.createVertexArray();
+
+    this.tex = [[this._tex(), this._tex()], [this._tex(), this._tex()]];   // [set][ping/pong]
+    this.fbo = [0, 1].map(i => {
+      const f = gl.createFramebuffer();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, f);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.tex[0][i], 0);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, this.tex[1][i], 0);
+      gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
+      return f;
+    });
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    this.cur = 0;
+
+    // funnel (hopper) geometry: a cone, unit size, apex at the origin pointing down
+    const seg = 28, v = [];
+    for (let i = 0; i < seg; i++) {
+      const a0 = (i / seg) * Math.PI * 2, a1 = ((i + 1) / seg) * Math.PI * 2;
+      v.push(0, 0, 0, Math.cos(a0) * 0.9, 1.5, Math.sin(a0) * 0.9, Math.cos(a1) * 0.9, 1.5, Math.sin(a1) * 0.9);
+      v.push(Math.cos(a0) * 0.9, 1.5, Math.sin(a0) * 0.9, Math.cos(a1) * 0.9, 1.5, Math.sin(a1) * 0.9, Math.cos(a0) * 0.96, 1.5, Math.sin(a0) * 0.96);
+    }
+    this.coneVerts = v.length / 3;
+    this.coneVao = gl.createVertexArray();
+    gl.bindVertexArray(this.coneVao);
+    const vb = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, vb);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+    gl.bindVertexArray(null);
+  }
+
+  resize() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = this.forceSize ? this.forceSize[0] : Math.max(2, Math.floor(this.canvas.clientWidth * dpr));
+    const h = this.forceSize ? this.forceSize[1] : Math.max(2, Math.floor(this.canvas.clientHeight * dpr));
+    if (this.canvas.width !== w || this.canvas.height !== h) { this.canvas.width = w; this.canvas.height = h; }
+    this.dpr = dpr;
+  }
+
+  /* -------------------------------------------------------------- controls */
+  setFigure(i) {            // 0 none, 1 Flower of Life, 2 Metatron's Cube, 3 Infinity, 4 Golden tunnel, 5 Gold filigree
+    if (i === this._figB) return;
+    this._figA = this._figMix >= 0.5 ? this._figB : this._figA;
+    this._figB = i; this._figMix = 0.0001;
+  }
+  scatter() { this.scatterCmd = 1; this.pour.active = false; this.pour.settle = 0; }
+  setShape(s) { if (s !== this.shape) { this.shape = s; this.setMode(this._lastMode || [2, 5], true); this.scatter(); } }
+  setModeForHz(hz) { this._lastHz = hz; this.setMode(modeForHz(hz, this.shape), false); }
+  setMode(m, instant) {
+    this._lastMode = m;
+    const cur = this.blend >= 0.999 ? this.modeB : this.modeA;
+    if (!instant && cur[0] === m[0] && cur[1] === m[1]) return;
+    if (instant) { this.modeA = m.slice(); this.modeB = m.slice(); this.blend = 1; return; }
+    // crossfade from whatever is showing now
+    this.modeA = this.blend >= 0.5 ? this.modeB.slice() : this.modeA.slice();
+    this.modeB = m.slice(); this.blend = 0;
+  }
+  strike(x = 0, y = 0, strength = 1) { this.shock = { x, y, age: 0, strength }; }
+  startPour(mode, dur) {
+    this.pour = { mode, time: 0, dur, active: true, dropH: 0.95, settle: 1, cmd: 1 };
+  }
+  pourProgress() { return this.pour.active ? Math.min(1, this.pour.time / this.pour.dur) : 1; }
+  isPouring() { return this.pour.active && this.pour.time < this.pour.dur + 1.5; }
+  hopperPos() {
+    const p = this.pour; if (!p.active) return null;
+    const u = Math.min(1, p.time / p.dur);
+    if (p.mode === 1) { const a = u * Math.PI * 12, r = 0.78 * (1 - 0.92 * u); return [Math.cos(a) * r, Math.sin(a) * r]; }
+    if (p.mode === 2) return [0, 0];
+    return [Math.sin(p.time * 0.5) * 0.7, Math.sin(p.time * 0.25) * 0.7];
+  }
+
+  /* pointer interaction: ray against the plate plane */
+  _ray(ndcX, ndcY) {
+    const inv = M.inv(this.vp);
+    const un = (x, y, z) => {
+      const v = [inv[0] * x + inv[4] * y + inv[8] * z + inv[12], inv[1] * x + inv[5] * y + inv[9] * z + inv[13],
+        inv[2] * x + inv[6] * y + inv[10] * z + inv[14], inv[3] * x + inv[7] * y + inv[11] * z + inv[15]];
+      return [v[0] / v[3], v[1] / v[3], v[2] / v[3]];
+    };
+    const a = un(ndcX, ndcY, -1), b = un(ndcX, ndcY, 1);
+    const t = -a[1] / (b[1] - a[1]);
+    return [a[0] + (b[0] - a[0]) * t, a[2] + (b[2] - a[2]) * t];
+  }
+  pickPlate(clientX, clientY) {
+    const r = this.canvas.getBoundingClientRect();
+    const nx = ((clientX - r.left) / r.width) * 2 - 1;
+    const ny = -(((clientY - r.top) / r.height) * 2 - 1);
+    if (!this.vp || this._plateVis < 0.5) return null;
+    const p = this._ray(nx - this.panelShift, ny - this.panelShiftY);
+    const inside = this.shape ? Math.hypot(p[0], p[1]) <= 1.04 : Math.max(Math.abs(p[0]), Math.abs(p[1])) <= 1.04;
+    return { x: p[0], y: p[1], inside };
+  }
+  setCursor(pt, down) {
+    const c = this.cursor;
+    if (pt && pt.inside && down && this.tool === 'brush') {
+      c.vx = (pt.x - c.lx) * 0.9; c.vy = (pt.y - c.ly) * 0.9;
+      c.x = pt.x; c.y = pt.y; c.lx = pt.x; c.ly = pt.y; c.active = 1;
+    } else { c.active = 0; c.vx = 0; c.vy = 0; if (pt) { c.lx = pt.x; c.ly = pt.y; } }
+  }
+
+  /* -------------------------------------------------------------- frame */
+  frame(dt) {
+    const gl = this.gl;
+    dt = Math.min(dt, 0.05);
+    this.time += dt; this.frames++;
+    this.resize();
+    const W = this.canvas.width, H = this.canvas.height;
+
+    // smooth hue (shortest path round the colour wheel)
+    const target = this.reactive ? this.hueTarget : 0.09;
+    let dh = target - this.hue; if (dh > 0.5) dh -= 1; if (dh < -0.5) dh += 1;
+    this.hue = (this.hue + dh * Math.min(1, dt * 1.6) + 1) % 1;
+
+    // petal crossfade
+    if (this.petalTarget !== this._petB) { this._petA = this._petMix >= 0.5 ? this._petB : this._petA; this._petB = this.petalTarget; this._petMix = 0; }
+    if (this._petMix < 1) { this._petMix = Math.min(1, this._petMix + dt / 1.8); if (this._petMix >= 1) this._petA = this._petB; }
+    if (this._figMix > 0) { this._figMix = Math.min(1, this._figMix + dt / 3.5); if (this._figMix >= 1) { this._figA = this._figB; this._figMix = 0; } }
+    { const tgt = this.plateOn ? 1 : 0, dv = tgt - this._plateVis; this._plateVis = Math.abs(dv) < 0.003 ? tgt : this._plateVis + dv * Math.min(1, dt * 2.6); }
+    const pv = this._plateVis, pvs = pv * pv * (3 - 2 * pv);
+    if (this.blend < 1) this.blend = Math.min(1, this.blend + dt * 2.2);
+    if (this.shock.age < 3) this.shock.age += dt;
+    const pr = this.pour;
+    if (pr.active) {
+      pr.time += dt;
+      if (pr.time > pr.dur + 2) pr.settle = Math.max(0, 1 - (pr.time - pr.dur - 2) / 8);
+      if (pr.time > pr.dur + 10) { pr.active = false; pr.settle = 0; }
+    }
+
+    // ---- simulate (fixed 60 Hz substeps keep the physics frame-rate independent)
+    gl.disable(gl.BLEND);
+    gl.bindVertexArray(this.vao);
+    gl.useProgram(this.simProg.p);
+    const U = this.simProg.u;
+    const steps = this.paused || pv < 0.01 ? 0 : Math.max(1, Math.min(3, Math.round(dt * 60)));
+    for (let s = 0; s < steps; s++) {
+      const src = this.cur, dst = 1 - this.cur;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo[dst]);
+      gl.viewport(0, 0, SIM, SIM);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.tex[0][src]); gl.uniform1i(U.uS0, 0);
+      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.tex[1][src]); gl.uniform1i(U.uS1, 1);
+      gl.uniform1f(U.uDt, 1 / 60); gl.uniform1f(U.uTime, this.time + s * 0.017);
+      gl.uniform1f(U.uAmp, this.amp);
+      gl.uniform4f(U.uShock, this.shock.x, this.shock.y, this.shock.age, this.shock.age < 1.4 ? this.shock.strength * (1 - this.shock.age / 1.4) : 0);
+      const c = this.cursor;
+      gl.uniform4f(U.uCursor, c.x, c.y, c.radius, c.active);
+      gl.uniform2f(U.uCursorVel, c.vx, c.vy);
+      gl.uniform1f(U.uScatter, s === 0 ? this.scatterCmd : 0);
+      gl.uniform1f(U.uPourCmd, s === 0 ? pr.cmd : 0);
+      gl.uniform4f(U.uPour, pr.mode, pr.time, pr.dur, pr.dropH);
+      gl.uniform1f(U.uSettle, pr.settle);
+      gl.uniform1f(U.uGravity, 2.4);
+      gl.uniform2f(U.uModeA, this.modeA[0], this.modeA[1]);
+      gl.uniform2f(U.uModeB, this.modeB[0], this.modeB[1]);
+      gl.uniform1f(U.uBlend, this.blend);
+      gl.uniform1f(U.uShape, this.shape);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      this.cur = dst;
+    }
+    if (steps > 0) { this.scatterCmd = 0; pr.cmd = 0; }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, W, H);
+
+    // ---- camera
+    if (this.orbit && !this._dragging) this.yaw += dt * this.orbitSpeed;
+    const cp = Math.cos(this.pitch), sp = Math.sin(this.pitch);
+    const aspect = W / H;
+    const vis = Math.max(0.3, 1 - this.panelShiftY);
+    const dEff = Math.max(this.dist, 3.9 / Math.max(aspect, 0.3), 2.7 / vis);
+    const eye = [Math.sin(this.yaw) * cp * dEff, sp * dEff, Math.cos(this.yaw) * cp * dEff];
+    const proj = M.persp(0.62, aspect, 0.1, 30);
+    const view = M.lookAt(eye, [0, 0, 0], [0, 1, 0]);
+    let vp = M.mul(proj, view);
+    const shift = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, this.panelShift, this.panelShiftY, 0, 1]);
+    vp = M.mul(shift, vp);
+    this.vp = vp;
+
+    // ---- draw: backdrop
+    gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
+    gl.useProgram(this.bgProg.p);
+    const B = this.bgProg.u;
+    gl.uniform2f(B.uRes, W, H);
+    gl.uniform1f(B.uTime, this.time); gl.uniform1f(B.uEnergy, this.energy); gl.uniform1f(B.uBreath, this.breath);
+    gl.uniform1f(B.uMotion, this.motion); gl.uniform1f(B.uHypno, this.hypno); gl.uniform1f(B.uSat, this.reactive ? this.sat : 0.3);
+    gl.uniform3f(B.uHsvHue, this.hue, 0, 0);
+    gl.uniform3f(B.uPetals, this._petA, this._petB, this._petMix * this._petMix * (3 - 2 * this._petMix));
+    this._day += (this.day - this._day) * 0.06;
+    gl.uniform1f(B.uMandala, this.mandala); gl.uniform1f(B.uDay, this._day);
+    const fm = this._figMix; gl.uniform3f(B.uGeo, this._figA, this._figB, fm * fm * (3 - 2 * fm));
+    gl.uniform1f(B.uGeoAmt, this.figAmt); gl.uniform1f(B.uFigSize, this.figSize); gl.uniform4f(B.uModes, this.modeA[0], this.modeA[1], this.modeB[0], this.modeB[1]); gl.uniform1f(B.uModeMix, this.blend); gl.uniform1f(B.uReson, this.resonance * (1 - pvs)); gl.uniform1f(B.uHero, 1 - pvs); gl.uniform1f(B.uStars, this.stars * (1 - this._day));
+    gl.uniform2f(B.uCentre, 0.5 + this.panelShift * 0.5, 0.52 - this.panelShiftY * 0.5);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+    // ---- draw: plate (it grows out of the centre when shown, and is skipped entirely when away)
+    if (pv < 0.01) { gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); return; }
+    const sc = 0.08 + 0.92 * pvs;
+    vp = M.mul(vp, new Float32Array([sc, 0, 0, 0, 0, sc, 0, 0, 0, 0, sc, 0, 0, 0, 0, 1]));
+    gl.useProgram(this.plateProg.p);
+    const P = this.plateProg.u;
+    gl.uniformMatrix4fv(P.uVP, false, vp);
+    gl.uniform1f(P.uShape, this.shape); gl.uniform1f(P.uTime, this.time); gl.uniform1f(P.uGlass, this.glass);
+    gl.uniform1f(P.uBezel, Math.min(1, this.breath * 0.9 + this.energy * 0.25));
+    const hc = hsv2rgb(this.hue, 0.7, 1); gl.uniform3f(P.uAccent, hc[0], hc[1], hc[2]);
+    gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.clear(gl.DEPTH_BUFFER_BIT);
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+
+    // ---- draw: grains (additive-ish)
+    gl.depthMask(false);
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.useProgram(this.grainProg.p);
+    const G = this.grainProg.u;
+    gl.uniformMatrix4fv(G.uVP, false, vp);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.tex[0][this.cur]); gl.uniform1i(G.uS0, 0);
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.tex[1][this.cur]); gl.uniform1i(G.uS1, 1);
+    gl.uniform1f(G.uPointSize, Math.max(1.8, 2.9 * this.dpr * (H / 900)) * this.grain * (0.4 + 0.6 * pvs));
+    gl.uniform3f(G.uTint, this.tint[0], this.tint[1], this.tint[2]);
+    gl.drawArrays(gl.POINTS, 0, COUNT);
+
+    // ---- draw: hopper
+    const hp = this.hopperPos();
+    if (hp) {
+      const fade = Math.min(1, (pr.dur + 1.5 - pr.time) / 1.5, pr.time / 0.6);
+      if (fade > 0) {
+        gl.useProgram(this.flatProg.p);
+        const F = this.flatProg.u;
+        gl.uniformMatrix4fv(F.uVP, false, vp);
+        gl.uniform3f(F.uPos, hp[0], 1.0, hp[1]);
+        gl.uniform1f(F.uSize, 0.085);
+        gl.uniform1f(F.uAlpha, 0.9 * fade);
+        gl.bindVertexArray(this.coneVao);
+        gl.drawArrays(gl.TRIANGLES, 0, this.coneVerts);
+        gl.bindVertexArray(this.vao);
+      }
+    }
+    gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST);
+  }
+}
+
+export function hsv2rgb(h, s, v) {
+  const k = (n) => { const x = (h * 6 + n) % 6; return v * (1 - s * Math.max(0, Math.min(x, 4 - x, 1))); };
+  return [k(5), k(3), k(1)];
+}

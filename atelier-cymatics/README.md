@@ -1,0 +1,218 @@
+# Svara  ·  v1.9
+
+A free, open-source desktop instrument for cymatics and sound healing. A 250,000-grain
+GPU simulation (Vulkan/D3D12 compute) draws Chladni figures on a brass plate while a
+built-in synthesizer plays Solfeggio tones, singing-bowl timbres, binaural beats and
+breath-paced journeys. Switch the plate to **liquid** and the same standing waves lift a
+mirror-bright surface that splashes real 3D droplets.
+
+Stack: Godot 4.7 only. No paid assets, no plugins, no downloads. The DSP reference
+for the bowl voice lives in `audio/atelier_bowl.dsp` (Faust, open source).
+
+## What is new in v1.9
+
+- **Colour follows the chakra and the note:** Root red, Sacral orange, Solar Plexus yellow,
+  Heart green, Throat blue, Third Eye indigo, Crown violet (and C D E F G A B for music
+  and free sweeps). The backdrop now carries slow, breathing, hypnotic rings.
+- **Lore (`L`):** Sanskrit names and meanings, tradition, colour, note and ratio, seed
+  sounds, contemplations, plus honest histories of Solfeggio, colour and cymatics.
+  Text lives in `data/lore.json`.
+- **Stillness timer (Journey tab):** opening bowl, optional interval bells, a 25 second
+  fade into silence and the chakra's contemplation lines under the plate.
+- **Web edition:** see `../atelier-web` (static WebGL2 + Web Audio, ready for Vercel).
+
+## What was new in v1.8
+
+- **Composer (Music tab):** five styles (Arpeggio Garden, Rain of Notes, Chord Pads,
+  Melody Drift, Euclidean Pulse) over five synthesized instruments (crystal bowl,
+  handpan, kalimba, tubular chime, glass pad), eight scales including Solfeggio,
+  equal or just intonation, A = 432 / 440 / 444 and any key. All sounds are
+  synthesized at start-up: no sample files ship.
+- **ASMR bed:** whispering sand, soft rain, distant wind, brush and pour grain
+  sounds, droplet chimes in liquid, a hushed-mix switch and six one-tap scenes.
+- **Pour All the Sand (`G`):** every grain is lifted into a golden hopper and poured
+  back with gravity, drag, bounces and slumping (stream, heap or shower) until it
+  settles into the standing wave.
+- **Backdrop follows frequency:** the room glow shifts hue with pitch (chakra anchors,
+  octave-folded) and breathes with energy. Switch it off in View.
+- **Playable plate and MIDI:** Tap plays notes by position; a MIDI keyboard plays
+  the plate (mod wheel sets amplitude).
+- **Studio:** looping GIF recorder, Sweep Film (GIF + WAV while the pitch glides),
+  in-app Gallery, named presets and shareable text codes (`ATLR1...`).
+- **View:** slow camera orbit, Gallery (kiosk) mode, projector mode, experimental
+  OpenXR (needs `xr/openxr/enabled` in Project Settings and an XR runtime).
+- **Accessibility and languages:** reduce motion, high contrast, text size, a
+  keyboard focus ring, and Spanish, French and German interface text.
+
+Tip: to turn a GIF or the sweep film into MP4, `ffmpeg -i in.gif -movflags faststart out.mp4`.
+
+## Requirements
+
+- Windows 10/11, a GPU with Vulkan 1.2 or Direct3D 12 (compute shaders are required)
+- To run from source: [Godot 4.7.x](https://godotengine.org/download) (standard build, not .NET)
+
+## Run from source
+
+Open `project.godot` in Godot and press F5, or from a terminal:
+
+```powershell
+Godot_v4.7.2-stable_win64.exe --path . 
+```
+
+After editing any `.glsl` compute shader, run `--import` once so the stale compiled
+copy is refreshed:
+
+```powershell
+Godot_v4.7.2-stable_win64.exe --headless --path . --import
+```
+
+## Controls
+
+| Key | Action |
+|-----|--------|
+| `Space` | Strike the plate |
+| `H` | Hide / show the panel (Zen mode) |
+| `M` | Toggle sand / liquid medium |
+| `J` | Start / stop a guided journey |
+| `B` | Nodal blueprint overlay |
+| `P` | Capture a 4K still (HUD is never included) |
+| `R` | Start / stop WAV recording |
+| `G` | Pour all the sand onto the plate (real falling, bouncing, settling) |
+| `L` | Open the Lore reading room |
+| `F` | Projector mode (hides panel and cursor, full-bleed) |
+| `1`-`4` | Tools: Brush, Pour (drops a droplet in liquid), Tap (splash), Orbit camera |
+| `Esc` | Leave Zen mode |
+| Left drag | Use the active tool on the plate (orbits the camera off-plate) |
+| Right drag | Orbit the studio key light |
+| Middle drag / wheel | Orbit camera / zoom |
+
+### Captures
+
+Stills (`atelier_<time>_<Hz>Hz.png`, 3840x2160) and recordings
+(`atelier_<time>_<Hz>Hz.wav`) are written to a `captures/` folder: inside the project
+folder when run from the editor, next to the `.exe` in an export. The dock's folder
+button opens it.
+
+### Audio input
+
+In the Studio tab, switch **Audio In** on to let a microphone or line-in drive the
+plate. The dominant frequency, level and onsets (via `AudioEffectSpectrumAnalyzer`)
+shape the figure; the internal synth is silenced while it listens.
+
+## Exporting a Windows `.exe` for itch.io
+
+1. Install the export templates once: Godot editor, **Editor → Manage Export Templates →
+   Download and Install** (the version must match your editor, 4.7.x).
+2. Open the project, then **Project → Export**. The `Windows Desktop` preset is already
+   configured (`export_presets.cfg`): single-file `.exe` with the PCK embedded,
+   `captures/` excluded, output `build/Svara.exe`.
+3. Click **Export Project** (untick *Export With Debug*).
+4. Zip `build/Svara.exe` as `Svara-v1.9-windows.zip`.
+5. On itch.io: create a project, kind *Downloadable*, upload the zip, tick **Windows**.
+   Optional, with [butler](https://itch.io/docs/butler/):
+
+   ```powershell
+   butler push build/Svara-v1.9-windows.zip yourname/svara:windows
+   ```
+
+Notes:
+
+- The project forces the **Direct3D 12** driver on Windows (`project.godot`). If a
+  player's machine lacks D3D12, launch with `--rendering-driver vulkan`.
+- The exe icon is only embedded when `application/modify_resources` is enabled and
+  `rcedit` is configured in Editor Settings; leaving it off keeps the export
+  dependency-free. The window and taskbar icon still come from `icon.svg`.
+- Fonts use system fonts (Segoe UI, Georgia/Palatino) with automatic fallbacks, so no
+  font files ship in the build.
+
+## Developer flags
+
+Pass after `--`, e.g. `Godot... --path . -- --liquid --zen --preset=1`.
+
+`--liquid --preset=N --circle --poke --poke-at=N --zen --journey --journey-at=S
+--breath=N --dual=N --tab=N --blueprint --energy=X --phase=X --no-jumps
+--capture-test --record-test --pour=N --pour-dur=S --style=N --inst=N --scene=N
+--freq=HZ --orbit --kiosk --lang=es|fr|de --gif-test --sweep-test --gallery-test
+--shot=path.png --shot-frames=N`
+
+## Licence
+
+Free and open source. Godot is MIT licensed; all shaders, scripts and the synth in this
+repository are original to the project.
+
+
+## v3.0
+
+- **Christian figures:** the **Latin Cross**, **Ichthys**, **Dove** with an olive branch, **Chi-Rho** with alpha and omega, **Triquetra** (one line woven over and under itself) and a **Gothic rose window**. The Cross and the Dove are free; the rest belong to the full edition. They have their own gallery group, "Christian · contemplative".
+- **Sacred music:** three new calm styles. **Gregorian Chant** (a sung vowel in the Dorian mode, with an optional voice a fifth below), **Raga Dawn** (a bansuri in Bhoopali gliding over the tanpura) and **Nile Evening** (an oud in Maqam Hijaz with a ney). New pre-rendered instruments: an oud, a cantor on "ah" and "oh", a bansuri and a ney. Held notes can glide between pitches and fade out.
+- **Figures bring their music:** the gallery cards for the Christian figures and the Sri Yantra have a "Hear its music" button. The Look toggle "Each Sacred Figure Brings Its Own Music" switches the music when you choose one of those figures.
+
+## v2.9
+
+- **Sacred Geometry, wave one:** six new figures, each drawn from scratch and breathing with the sound: **Seed of Life**, **Vesica Piscis**, **Sri Yantra** (nine interlocking triangles, two rings of lotus petals, the gated square), **Bagua and Yin Yang** (the eight trigrams round the turning pair), **Triple Moon**, and the **Girih star** (nested ten-pointed stars in the manner of Islamic tilework). Seed of Life and Triple Moon are free; the other four belong to the full edition.
+- **Figure gallery:** a new grid chip at the foot of the look rail opens every figure grouped by tradition (Sacred geometry, Hindu, Taoist, Lunar, Islamic, Light and motion), each with a line of its story and the chakra it pairs with; one click tunes to that chakra. A star pins a figure to the rail (right-click any chip to pin or unpin), so the rail stays short. Drift now wanders through every unlocked figure.
+
+## v2.8
+
+- **Zen bell:** the bell from Icon Dance, ringing on the hour from 8 AM to 10 PM by default. On the Calm tab you can turn it off, choose the first and last hour, set its volume and switch the affirmations off. Each bell brings a positive affirmation that fades in on the screen. It stays quiet during Sleep mode and Stillness sessions.
+
+## v2.7
+
+- **Drift grows up:** scene Drift crossfades slowly (the old scene dims over three seconds, the new one rises over six), follows the time of day when the mood is set to Follow the time of day, and rotates only through your favourites if you have starred any (right-click an icon). Each scene now brings its own sacred figure (switch off on the Look tab), and a soft "now playing" line names the style, scene and chakra whenever something changes.
+
+- **Music rail and Drift:** every music style is now an icon beside the scene rail. Both rails have a Drift pill: on the music rail it lets the music change by itself (the same as Wander); on the scene rail it moves from scene to scene every few minutes, set on the Sound tab.
+
+- **Scene rail:** the sound scenes (Sand & Rain, Midnight Chimes, Ocean Lullaby and the rest) are now a glass grid of icon chips beside the look rail, one click away. Hover for the name; the scene playing is lit.
+
+- **Glass plate:** the cymatic plate is now clear glass, so the sacred figure glows through it while the sand forms on top. A Glass Plate slider on the Look tab sets how clear it is; 0 brings back the solid plate.
+
+- **Figure size:** the sacred figure now fits the screen by default, so its top and bottom are never cut off. A Figure Size slider on the Look tab, or the mouse wheel over the stage, makes it larger or smaller.
+
+- **Gamelan Dream:** a slow, relaxing gamelan style with a matching Gamelan instrument and a Slendro scale. A deep gong closes each long cycle, a smaller gong marks the middle, and a soft melody walks the slendro or pelog notes, with the slow shimmer of paired tones. Wander, Follow the time of day and Sleep mode can all choose it.
+
+## v2.6
+
+- **The sacred figure is now the hero.** Svara opens on a full-size Flower of Life that moves with the sound; the cymatic plate is optional and grows out of the centre when you want it (`D`, or the plate button).
+- **Look rail:** a slim rail on the right of the stage puts every figure (and the plate) one click away. `N` moves to the next figure. The Sand tab is now **Look** and starts with the scene controls.
+- **Resonance in the figure:** the figure's lines glow where the standing wave of the sounding frequency is still, with faint gold sand along the nodal lines, so cymatics lives inside the geometry. Strength is a slider.
+- Softer sounds (no beeps) from v2.5.x: drops, bubbles and crickets are unpitched noise; synthetic birds removed.
+
+## v2.5
+
+- **Sacred figures** (Calm tab, Atmosphere): a dynamic Flower of Life that unfolds and folds back, Metatron's Cube, Infinity streams, a Golden tunnel and Gold filigree, over a slow starfield. Drift changes the figure every few minutes. The Flower of Life is in the free edition.
+- **Quotes:** a line to read fades in and out near the top, matched to the sounding chakra. All are public-domain or ancient texts, and paraphrases or traditional attributions are labelled as such (`data/quotes.json`, shared with the web edition).
+
+## v2.4
+
+- **Endless:** four new styles (Wind Chimes, Bowl Swells, Tanpura Drone, Lullaby Box), five new instruments (Music Box, Soft Harp, Felt Piano, Singing Swell, Tanpura), and two new soundscapes (Gentle stream, Deep night hum).
+- **Wander is smarter:** it never repeats a style straight away, steps to neighbouring chakras, changes instrument, scale, tempo and density, and can follow the time of day (Sound tab). Density also ebbs and flows on its own.
+- **Sleep mode:** picks a soft style, thins and slows the music, shifts gently every few minutes, and offers 2, 4 and 8 hour nights that fade only in the last 45 minutes.
+- **Fix:** the Ocean, Fireplace, Crickets, Thunder and Birdsong sounds were never rendered by the sound bank, so those soundscapes were silent on desktop. They now play.
+
+## v2.3
+
+- **Sing to the Sand** (key V): the microphone drives the plate; pitch shows as a note name and the nearest chakra. Nothing is recorded or sent.
+- **Loop Studio** (key O): record one loop of plate taps and chakra changes, then layer up to four (one layer in the free edition).
+- **Chakra Sessions** (Calm tab): seven six-minute guided sessions, one per chakra. Words come from `data/sessions.json`, shared with the web edition.
+- Copyright line is now "© Svara. All rights reserved."
+
+## v2.2
+
+- Daylight theme (Studio, Atmosphere; key T) and an Auto setting that follows the clock.
+- Welcome pop-up (F1) with the word Svara, cymatics, the seven seed sounds, and a Legal and rights page.
+- Seed sounds (bija) on the chakra hover cards. Larger, brighter text; hover cards no longer stretch.
+
+## v2.1
+
+- Share Card (C): a portrait postcard with the sand pattern, Sanskrit name, frequency and a line of lore, saved to captures/.
+- Sleep Mode (Calm tab): 20 to 90 minutes, the sound fades to silence and the screen dims.
+- Today's chakra and a listening streak (Sound tab).
+- Night & Nature scenes: Moonlit Garden, Rain on Glass, Ocean Lullaby, Forest Morning, Winter Hearth, Thunder Lullaby.
+
+## v2.0
+- Opens in music: the Arpeggio Garden in Root (C). Wander moves through styles and chakra keys every few minutes.
+- Choosing a jewel moves the music into that chakra's key. Jewels carry their lotus symbols; hover one for its lore card.
+- Sanskrit names in Devanagari, a chart overview in the lore reader, and a lotus mandala in the backdrop.
+- Controls are Sound, Sand, Calm and Studio, with advanced options folded away.
+- ASMR Drift fades rain, wind and sand in turn; Soundscapes add storm with thunder, ocean, forest birdsong, crickets and fireplace.
+- Pause: the dock button or K.

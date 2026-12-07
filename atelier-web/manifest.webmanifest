@@ -1,0 +1,23 @@
+{
+  "id": "./",
+  "name": "Svara · sound you can see",
+  "short_name": "Svara",
+  "description": "Sound made visible: Chladni sand, chakra tones, generative music and guided stillness.",
+  "lang": "en",
+  "categories": ["health", "music", "lifestyle"],
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#07080b",
+  "theme_color": "#07080b",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ],
+  "shortcuts": [
+    { "name": "Open in the Heart", "short_name": "Heart", "url": "./index.html?c=3", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Open in the Root", "short_name": "Root", "url": "./index.html?c=0", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] }
+  ]
+}

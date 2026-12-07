@@ -1,0 +1,1936 @@
+import { SandPlate, modeForHz } from './sand.js';
+import { AudioEngine, SCALES, KEYS, STYLES, INSTRUMENTS, TIMBRES } from './audio.js';
+import { can, planName, OVERRIDE } from './features.js';
+import { chakraSVG, ORB_FACTS } from './symbols.js';
+import { detectPitch, noteName } from './voice.js';
+
+/* ================================================================== data */
+const PETALS = [4, 6, 10, 12, 16, 2, 24];
+const SCAPES = ['Off', 'Rain and thunderstorm', 'Ocean waves', 'Quiet forest', 'Summer night crickets', 'Warm fireplace', 'Gentle stream', 'Deep night hum'];
+const CHAKRA_CSS = ['#d64545', '#e8893a', '#e6c84a', '#4caf78', '#3f88dd', '#6a58c9', '#a97ee0'];
+const CHAKRA_HUE = [0.0, 0.072, 0.15, 0.36, 0.585, 0.69, 0.775];
+const SEMI_AT = [0, 2, 4, 5, 7, 9, 11, 12];
+const TUNINGS = {
+  'Solfeggio': { hz: [396, 417, 528, 639, 741, 852, 963], themes: ['Liberating guilt and fear', 'Undoing situations, facilitating change', 'Transformation and clarity', 'Connection and relationships', 'Awakening intuition and expression', 'Returning to spiritual order', 'Pure consciousness'] },
+  'Scientific pitch (C = 256 Hz)': { hz: [256, 288, 320, 341.3, 384, 426.7, 480], themes: ['The tonic: 1 to 1', 'The major second: 9 to 8', 'The major third: 5 to 4', 'The perfect fourth: 4 to 3', 'The perfect fifth: 3 to 2', 'The major sixth: 5 to 3', 'The major seventh: 15 to 8'] },
+  'Concert pitch (A = 440 Hz)': { hz: [261.63, 293.66, 329.63, 349.23, 392.0, 440.0, 493.88], themes: ['C: the home note', 'D', 'E', 'F', 'G', 'A: the orchestra tunes here', 'B'] },
+};
+const TUNING_NAMES = Object.keys(TUNINGS);
+const BREATHS = [
+  { label: 'Breath guide: off', ph: null },
+  { label: 'Box 4-4-4-4', ph: [['Inhale', 4, 1], ['Hold', 4, 1], ['Exhale', 4, 0], ['Hold', 4, 0]] },
+  { label: 'Calm 4-7-8', ph: [['Inhale', 4, 1], ['Hold', 7, 1], ['Exhale', 8, 0]] },
+  { label: 'Coherent 5.5-5.5', ph: [['Inhale', 5.5, 1], ['Exhale', 5.5, 0]] },
+];
+const SCENES = [
+  { name: 'Sand & Rain', style: 2, inst: 2, scale: 0, key: 0, bpm: 48, den: 0.35, rain: 0.5, wind: 0, sand: 0.35, drops: 0, hush: true },
+  { name: 'Midnight Chimes', style: 2, inst: 3, scale: 2, key: 2, bpm: 44, den: 0.3, rain: 0, wind: 0.4, sand: 0, drops: 0, hush: true },
+  { name: 'Crystal Lull', style: 3, inst: 4, scale: 4, key: 0, bpm: 42, den: 0.4, rain: 0, wind: 0.2, sand: 0, drops: 0, hush: true },
+  { name: 'Water Garden', style: 1, inst: 1, scale: 0, key: 7, bpm: 56, den: 0.5, rain: 0.3, wind: 0, sand: 0, drops: 0.6, hush: false },
+  { name: 'Temple Dawn', style: 4, inst: 0, scale: 3, key: 9, bpm: 46, den: 0.4, rain: 0, wind: 0.35, sand: 0, drops: 0, hush: false },
+  { name: 'Handpan Fireside', style: 5, inst: 1, scale: 1, key: 9, bpm: 62, den: 0.5, rain: 0, wind: 0, sand: 0.3, drops: 0, hush: false },
+  // the Night & Nature pack: each pairs a composed mood with one of the soundscapes
+  { name: 'Moonlit Garden', pack: true, style: 2, inst: 4, scale: 2, key: 2, bpm: 40, den: 0.25, rain: 0, wind: 0.15, sand: 0, drops: 0.2, hush: true, scape: 4, scapevol: 0.55 },
+  { name: 'Rain on Glass', pack: true, style: 3, inst: 4, scale: 0, key: 9, bpm: 40, den: 0.25, rain: 0, wind: 0, sand: 0, drops: 0, hush: true, scape: 1, scapevol: 0.55 },
+  { name: 'Ocean Lullaby', pack: true, style: 3, inst: 0, scale: 4, key: 0, bpm: 38, den: 0.25, rain: 0, wind: 0.2, sand: 0, drops: 0, hush: true, scape: 2, scapevol: 0.65 },
+  { name: 'Forest Morning', pack: true, style: 4, inst: 2, scale: 3, key: 7, bpm: 50, den: 0.35, rain: 0, wind: 0.2, sand: 0, drops: 0, hush: false, scape: 3, scapevol: 0.6 },
+  { name: 'Winter Hearth', pack: true, style: 5, inst: 1, scale: 1, key: 9, bpm: 54, den: 0.4, rain: 0, wind: 0, sand: 0, drops: 0, hush: false, scape: 5, scapevol: 0.55 },
+  { name: 'Thunder Lullaby', pack: true, style: 3, inst: 4, scale: 2, key: 2, bpm: 38, den: 0.2, rain: 0, wind: 0, sand: 0, drops: 0, hush: true, scape: 1, scapevol: 0.8 },
+];
+const TINTS = { Gold: [0.95, 0.74, 0.30], Silver: [0.86, 0.88, 0.92], Quartz: [0.97, 0.9, 0.88], Lapis: [0.36, 0.52, 0.98], Ember: [0.98, 0.45, 0.25],
+  Jade: [0.50, 0.86, 0.66], Amethyst: [0.72, 0.58, 0.96], 'Rose Quartz': [1.0, 0.70, 0.76], Moonstone: [0.80, 0.88, 1.0] };
+
+/* ================================================================== day and night */
+const THEME_KEY = 'svara.theme';          // 'auto' follows the clock, or 'night', or 'day'
+let themePref = 'night'; try { themePref = localStorage.getItem(THEME_KEY) || 'night'; } catch (e) { /* private mode */ }
+function isDay() { const h = new Date().getHours(); return themePref === 'day' || (themePref === 'auto' && h >= 7 && h < 19); }
+function applyTheme() {
+  const d = isDay(); document.body.classList.toggle('day', d);
+  if (plate) plate.day = d ? 1 : 0;
+  const b = document.querySelector('#d-theme'); if (b) b.textContent = d ? 'Night' : 'Day';
+  const m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute('content', d ? '#f1e9d6' : '#07080b');
+}
+function setTheme(p) { themePref = p; try { localStorage.setItem(THEME_KEY, p); } catch (e) { /* ignore */ } if (ctl.theme) ctl.theme.set(['auto', 'night', 'day'].indexOf(p), true); applyTheme(); }
+setInterval(() => { if (themePref === 'auto') applyTheme(); }, 60000);
+
+/* ================================================================== plans: what is free, what is pro */
+const GATES = {                 // control id -> the feature it needs, and which values stay free
+  style: { f: 'music', ok: (v) => v <= 1 },
+  inst: { f: 'music', ok: (v) => v === 0 },
+  scape: { f: 'soundscapesAll', ok: (v) => v === 0 || v === 1 || v === 4 },
+  fig: { f: 'figures', ok: (v) => v <= 1 || v === 7 || v === 11 || v === 13 || v === 15 },     // Lotus, Flower of Life, and a taste of each wave (Seed of Life, Triple Moon, Cross, Dove)
+  sand: { f: 'asmr', ok: (v) => v === 0 }, rain: { f: 'asmr', ok: (v) => v === 0 },
+  wind: { f: 'asmr', ok: (v) => v === 0 }, drops: { f: 'asmr', ok: (v) => v === 0 },
+  wander: { f: 'wander', ok: (v) => !v }, scenedrift: { f: 'asmr', ok: (v) => !v }, asmrauto: { f: 'drift', ok: (v) => !v },
+  shape: { f: 'circle', ok: (v) => v === 0 },
+  sitdur: { f: 'stillnessLong', ok: (v) => v <= 1 },
+};
+const PRO_LIST = {
+  free: ['Every chakra tone, free sweep and the sand plate', 'Arpeggio Garden with the crystal bowl', 'Rain and thunderstorm, summer crickets', 'Today\u2019s chakra and your listening streak', 'The full lore and the breath guide', 'Stillness timer up to 10 minutes', 'Sing to the sand: the plate follows your voice', 'Loop studio with one layer', 'Share cards and share links (with a small Svara mark)', 'Grounding session'],
+  pro: ['All composer styles and instruments', 'Wander and Drift: the music and textures move on their own', 'Ocean, forest and birdsong, fireplace, and layered soundscapes', 'Sleep mode with a slow fade and dimming', 'Night and Nature scene pack', 'Pour all the sand, circular mandala plate', 'Guided journey, every session and the seven chakra sessions', 'Every sacred figure: Metatron\u2019s Cube, Infinity, Golden tunnel, Gold filigree', 'Loop studio with four layers', 'Longer stillness sessions up to 60 minutes', '4K stills, audio recording, saved scenes', 'Share cards without the mark'],
+};
+const FEATURE_NAME = { music: 'All styles and instruments', soundscapesAll: 'More soundscapes', asmr: 'Texture beds and scenes', wander: 'Wander', drift: 'Drift', circle: 'The mandala plate', stillnessLong: 'Longer stillness sessions', sleep: 'Sleep mode', packs: 'The Night and Nature scene pack', pour: 'Pour all the sand', journey: 'The guided journey', sessions: 'Guided sessions', chakraSessions: 'The seven chakra sessions', export: '4K stills and recording', presets: 'Saved scenes', loops: 'Layered loops', figures: 'More sacred figures' };
+function gate(feature) {
+  if (can(feature)) return true;
+  openPro(feature); return false;
+}
+function openPro(feature) {
+  const lead = feature && FEATURE_NAME[feature] ? `${FEATURE_NAME[feature]} is part of Svara Pro.` : 'Svara is free to play. Pro adds the full music, soundscapes and sleep tools.';
+  $('#pro-lead').textContent = lead;
+  $('#pro-free').innerHTML = PRO_LIST.free.map((x) => `<li>${x}</li>`).join('');
+  $('#pro-pro').innerHTML = PRO_LIST.pro.map((x) => `<li>${x}</li>`).join('');
+  const sw = $('#pro-switch'); sw.hidden = !OVERRIDE;
+  if (OVERRIDE) sw.textContent = OVERRIDE === 'free' ? 'Preview the Pro edition' : 'Preview the Free edition';
+  $('#pro').hidden = false; $('#pro-close').focus();
+}
+function markLocks() {
+  // PRO marks beside anything the current plan does not include
+  const lock = (node) => node && node.classList.add('lockwrap');
+  for (const [id, g] of Object.entries(GATES)) {
+    if (can(g.f) || !ctl[id]) continue;
+    const c = ctl[id];
+    if (c.el && c.el.tagName === 'SELECT') {
+      [...c.el.options].forEach((o, i) => { if (!g.ok(i)) o.textContent += '  \u00B7  PRO'; });
+    } else if (c.segEls) {
+      c.segEls.forEach((b, i) => { if (!g.ok(i)) b.textContent += '  \u00B7  PRO'; });
+    } else if (c.wrap) lock(c.wrap);
+    else if (c.el) lock(c.el.closest('.field'));
+  }
+  const btnLocks = { 'Pour all sand': 'pour', 'Begin journey': 'journey', 'Begin sleep mode': 'sleep', 'Save 4K still  [P]': 'export', 'Record audio  [R]': 'export', 'Save current scene': 'presets' };
+  document.querySelectorAll('#pages button').forEach((b) => { const f = btnLocks[b.textContent.trim()]; if (f && !can(f)) b.classList.add('lockwrap'); });
+  if (!can('asmr') && ctl.scene) [...ctl.scene.el.options].forEach((o) => { o.textContent += '  \u00B7  PRO'; });
+  if (!can('wander')) { S.wander = false; ctl.wander.set(false, true); }
+  if (!can('drift')) { S.asmrAuto = false; ctl.asmrauto.set(false, true); }
+  const chip = $('#planchip');
+  if (OVERRIDE) { chip.textContent = OVERRIDE === 'free' ? 'Free \u00B7 upgrade' : 'Pro'; chip.className = 'ver planchip ' + OVERRIDE; }
+  else chip.style.display = planName() === 'pro' ? '' : 'none';
+  if (typeof syncLooks === 'function' && ctl.fig) syncLooks();
+}
+/* ================================================================== helpers */
+const $ = (s, r = document) => r.querySelector(s);
+const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+function chakraHue(pos) {
+  const p = clamp(pos, 0, 6), i = Math.min(5, Math.floor(p));
+  return CHAKRA_HUE[i] + (CHAKRA_HUE[i + 1] - CHAKRA_HUE[i]) * (p - i);
+}
+function pitchHue(hz) {
+  const semis = (((12 * Math.log2(Math.max(hz, 20) / 256)) % 12) + 12) % 12;
+  for (let i = 0; i < SEMI_AT.length - 1; i++) {
+    if (semis <= SEMI_AT[i + 1]) {
+      const t = (semis - SEMI_AT[i]) / (SEMI_AT[i + 1] - SEMI_AT[i]);
+      const a = CHAKRA_HUE[i], b = i < 6 ? CHAKRA_HUE[i + 1] : 1;
+      return (a + (b - a) * t) % 1;
+    }
+  }
+  return 0;
+}
+function foldHz(hz, lo = 200, hi = 1000) { while (hz < lo) hz *= 2; while (hz > hi) hz /= 2; return hz; }
+
+/* ================================================================== state */
+const S = {
+  tuning: 0, chakra: 2, free: false, freq: 528, amp: 0.65, kick: 0,
+  journey: null, breath: 0, breathT: 0, breathLevel: 0,
+  sit: null, capT: 0, capI: 0, capChakra: -1,
+  lastNoteHz: 528, playable: false, lore: null, zen: false, shapeIsCircle: 0,
+  reduce: false, poured: false, paused: false,
+  wander: true, wanderT: 0, wanderI: 0, driftT: 0, recent: [], figT: 0, qT: 25, qSeen: [], quotes: null, qTO: 0,
+  asmrAuto: true, asmrT: 0, asmrI: 0, asmrLvl: [0, 0, 0, 0], asmrPush: 0,
+  sceneDrift: false, sdT: 0, sceneNow: null,
+};
+const canvas = $('#stage');
+let plate = null;
+const audio = new AudioEngine();
+const ctl = {};
+
+/* ================================================================== UI builders */
+const pages = $('#pages');
+const tabsEl = $('#tabs');
+const TAB_NAMES = ['Sound', 'Look', 'Calm', 'Studio'];
+function fold(p, title, open) {
+  const d = el('details', 'fold'); if (open) d.open = true;
+  d.appendChild(el('summary', null, title)); const inner = el('div', 'fold-body'); d.appendChild(inner); p.appendChild(d); return inner;
+}
+const pageEls = TAB_NAMES.map(() => { const p = el('div', 'page'); pages.appendChild(p); return p; });
+TAB_NAMES.forEach((n, i) => {
+  const b = el('button', 'tab', n); b.type = 'button'; b.setAttribute('role', 'tab');
+  b.addEventListener('click', () => showTab(i)); tabsEl.appendChild(b);
+});
+function showTab(i) {
+  [...tabsEl.children].forEach((b, k) => b.setAttribute('aria-selected', k === i ? 'true' : 'false'));
+  pageEls.forEach((p, k) => p.classList.toggle('on', k === i));
+  pages.scrollTop = 0;
+}
+const cap = (p, t) => p.appendChild(el('div', 'cap', t));
+const note = (p, t) => p.appendChild(el('p', 'note', t));
+const rule = (p) => p.appendChild(el('hr'));
+
+function slider(p, id, label, min, max, step, val, fmt, cb) {
+  const f = el('div', 'field');
+  const lab = el('div', 'lab', `<span>${label}</span><span></span>`);
+  const inp = el('input'); inp.type = 'range'; inp.min = min; inp.max = max; inp.step = step; inp.value = val;
+  inp.setAttribute('aria-label', label);
+  const upd = () => { lab.lastChild.textContent = fmt(+inp.value); inp.style.setProperty('--p', ((inp.value - min) / (max - min) * 100) + '%'); };
+  let lastOk = +val;
+  inp.addEventListener('input', () => {
+    const g = GATES[id];
+    if (g && !can(g.f) && !g.ok(+inp.value)) { inp.value = lastOk; upd(); gate(g.f); return; }
+    lastOk = +inp.value; upd(); cb(+inp.value, true);
+  });
+  f.append(lab, inp); p.appendChild(f); upd();
+  ctl[id] = { get: () => +inp.value, set: (v, silent) => { inp.value = v; upd(); if (!silent) cb(+inp.value, false); }, el: inp };
+  return ctl[id];
+}
+function select(p, id, label, options, val, cb) {
+  const f = el('div', 'field');
+  if (label) f.appendChild(el('div', 'lab', `<span>${label}</span>`));
+  const s = el('select'); s.setAttribute('aria-label', label || id);
+  options.forEach((o, i) => { const op = el('option'); op.value = i; op.textContent = o; s.appendChild(op); });
+  s.value = val;
+  let lastOk = +val;
+  s.addEventListener('change', () => {
+    const g = GATES[id];
+    if (g && !can(g.f) && !g.ok(+s.value)) { s.value = lastOk; gate(g.f); return; }
+    lastOk = +s.value; cb(+s.value, true);
+  });
+  f.appendChild(s); p.appendChild(f);
+  ctl[id] = { get: () => +s.value, set: (v, silent) => { s.value = v; if (!silent) cb(+s.value, false); }, el: s };
+  return ctl[id];
+}
+function seg(p, id, labels, val, cb) {
+  const w = el('div', 'seg'); const bs = [];
+  labels.forEach((l, i) => {
+    const b = el('button', null, l); b.type = 'button'; b.setAttribute('aria-pressed', i === val ? 'true' : 'false');
+    b.addEventListener('click', () => { const g = GATES[id]; if (g && !can(g.f) && !g.ok(i)) { gate(g.f); return; } set(i, false); }); w.appendChild(b); bs.push(b);
+  });
+  let cur = val;
+  const set = (i, silent) => { cur = i; bs.forEach((b, k) => b.setAttribute('aria-pressed', k === i ? 'true' : 'false')); if (!silent) cb(i); };
+  p.appendChild(w);
+  ctl[id] = { get: () => cur, set, segEls: bs };
+  return ctl[id];
+}
+function toggle(p, id, label, val, cb) {
+  const w = el('div', 'tog', `<span>${label}</span>`); const b = el('button'); b.type = 'button'; b.setAttribute('role', 'switch'); b.setAttribute('aria-label', label);
+  let cur = !!val; b.setAttribute('aria-pressed', cur);
+  const set = (v, silent) => { cur = !!v; b.setAttribute('aria-pressed', cur); b.setAttribute('aria-checked', cur); if (!silent) cb(cur); };
+  b.addEventListener('click', () => { const g = GATES[id]; if (g && !can(g.f) && !g.ok(!cur)) { gate(g.f); return; } set(!cur, false); }); w.appendChild(b); p.appendChild(w);
+  ctl[id] = { get: () => cur, set, wrap: w };
+  return ctl[id];
+}
+function button(p, label, cls, cb) {
+  const b = el('button', 'b' + (cls ? ' ' + cls : ''), label); b.type = 'button'; b.addEventListener('click', cb); p.appendChild(b); return b;
+}
+
+/* ================================================================== toast / caption */
+let toastTimer = 0;
+function toast(msg, ms = 2800, actionable = false) {
+  const t = $('#toast'); t.textContent = msg; t.classList.add('on'); t.classList.toggle('act', actionable);
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.classList.remove('on'); t.classList.remove('act'); }, ms);
+}
+
+/* ================================================================== tone / chakra logic */
+function tuningHz(i) { return TUNINGS[TUNING_NAMES[S.tuning]].hz[i]; }
+function chakraName(i) { return S.lore ? S.lore.chakras[i].name : ['Root', 'Sacral', 'Solar Plexus', 'Heart', 'Throat', 'Third Eye', 'Crown'][i]; }
+
+function setReadout(hz, name, theme) {
+  $('#hz').textContent = hz.toFixed(1);
+  const n = $('#cname'); if (n.textContent !== name) { n.style.opacity = 0; n.textContent = name; requestAnimationFrame(() => { n.style.opacity = 1; }); }
+  $('#ctheme').textContent = theme || '';
+}
+function setOrbs() {
+  updateMotif(S.chakra);
+  [...$('#orbs').children].forEach((o, i) => {
+    const c = S.lore && S.lore.chakras[i];
+    o.classList.toggle('on', !S.free && i === S.chakra);
+    o.title = `${chakraName(i)}${c ? ' · ' + c.sanskrit : ''} · ${tuningHz(i).toFixed(1)} Hz`;
+    o.setAttribute('aria-label', `${chakraName(i)}${c ? ', ' + c.sanskrit : ''}`);
+    o.setAttribute('aria-pressed', (!S.free && i === S.chakra) ? 'true' : 'false');
+  });
+  const sn = $('#csans'), cc = S.lore && S.lore.chakras[S.chakra];
+  sn.innerHTML = cc && !S.free ? `<span class="deva">${cc.sanskrit_deva || ''}</span>${cc.sanskrit}<em>${cc.petals} · ${cc.element_modern}</em>` : '';
+}
+function applyFrequency(hz, instantAudio) {
+  S.freq = hz;
+  audio.setFrequency(hz, instantAudio);
+  if (plate) plate.setModeForHz(hz);
+}
+function selectChakra(i, silent) {
+  stopJourney(); if (S.sess && !silent) sessionStop(false);
+  S.chakra = i; S.free = false;
+  let hz;
+  if (audio.style !== 0) {                              // music keeps playing: move it into this chakra's key
+    const k = KEY_OF_CHAKRA[i]; ctl.key.set(k, true); audio.keyIdx = k; hz = audio.rootHz();
+  } else hz = tuningHz(i);
+  if (!silent) S.wanderT = 0;
+  ctl.freq.set(hz, true);
+  applyFrequency(hz, false);
+  setReadout(hz, chakraName(i), TUNINGS[TUNING_NAMES[S.tuning]].themes[i]);
+  setOrbs();
+  if (!silent) strike();
+}
+function strike(x = 0, y = 0) {
+  if (S.paused) return;
+  audio.strike(); plate.strike(x, y, 1); S.kick = 1;
+  loopCapture({ k: 's', x, y, hz: S.freq });
+}
+
+/* ---------- Sound page: music first, everything else tucked into folds */
+const KEY_OF_CHAKRA = [0, 2, 4, 5, 7, 9, 11];            // C D E F G A B
+/* Endless: a conductor that keeps the music changing for all-day listening and for sleep.
+   It never repeats a style straight away, wanders to neighbouring chakras, changes instrument and scale now and then,
+   and (optionally) the soundscape. Moods follow the time of day so the morning is brighter and the night is softer. */
+const pick = (a) => a[Math.floor(Math.random() * a.length)];
+const rr = (a, b) => a + Math.random() * (b - a);
+const pickAvoid = (arr, recent) => { const c = arr.filter((v) => !recent.includes(v)); return pick(c.length ? c : arr); };
+const DRIFT_POOL = [1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18];      // the figures Drift may wander through
+const MOODS = {
+  morning: { styles: [1, 4, 6, 9, 2, 10], insts: [2, 5, 6, 1], scapes: [3, 6], bpm: [54, 64], den: [0.42, 0.6], hush: false },
+  day: { styles: [1, 4, 2, 5, 6, 3, 10], insts: [1, 6, 7, 0, 2], scapes: [6, 3, 2], bpm: [48, 58], den: [0.35, 0.5], hush: false },
+  evening: { styles: [3, 7, 4, 8, 2, 9, 10], insts: [0, 4, 7, 5, 6], scapes: [5, 2, 1, 6], bpm: [40, 48], den: [0.25, 0.38], hush: false },
+  night: { styles: [7, 8, 3, 9, 6, 10], insts: [0, 4, 5, 7, 6], scapes: [2, 7, 4, 5], bpm: [34, 42], den: [0.18, 0.3], hush: true },
+};
+function moodNow() {
+  const a = ctl.arc ? ctl.arc.get() : 1;
+  if (a === 0) return null;
+  if (a === 2) return MOODS.night;
+  const h = new Date().getHours();
+  return h >= 5 && h < 10 ? MOODS.morning : h >= 10 && h < 17 ? MOODS.day : h >= 17 && h < 21 ? MOODS.evening : MOODS.night;
+}
+function driftNudge() {          // small changes between the big ones, so even a long stretch never sits still
+  const m = moodNow(), d0 = m ? m.den : [0.15, 0.65], b0 = m ? m.bpm : [34, 66];
+  const d = clamp(ctl.den.get() + rr(-0.05, 0.05), d0[0], d0[1]);
+  const b = Math.round(clamp(ctl.bpm.get() + rr(-1.5, 1.5), b0[0], b0[1]));
+  ctl.den.set(d, true); audio.density = d; ctl.bpm.set(b, true); audio.bpm = b;
+  const r = clamp(ctl.rev.get() + rr(-0.03, 0.03), 0.25, 0.6); ctl.rev.set(r, true); audio.setReverb(r);
+}
+function startMusicMode() {
+  if (S.journey) stopJourney();
+  sessionStop(false);
+  S.free = false; setOrbs();
+}
+function wanderNext() {
+  const m = moodNow();
+  const stPool = S.favs.style.length ? S.favs.style : (m ? m.styles : [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+  const st = pickAvoid(stPool, S.recent);
+  S.recent = [st, ...S.recent].slice(0, 3);
+  const ch = (S.chakra + pick([1, 1, 2, -1, -2, 3]) + 7) % 7;
+  if (Math.random() < 0.55) { const ins = pickAvoid(m ? m.insts : [0, 1, 2, 3, 4, 5, 6, 7], [audio.instrument]); ctl.inst.set(ins, true); audio.instrument = ins; }
+  if (Math.random() < 0.25) { const sc = pickAvoid([0, 1, 2, 3, 4, 5], [audio.scaleIdx]); ctl.mscale.set(sc, true); audio.scaleIdx = sc; }
+  if (m) {
+    const b = Math.round(rr(m.bpm[0], m.bpm[1])), d = rr(m.den[0], m.den[1]);
+    ctl.bpm.set(b, true); audio.bpm = b; ctl.den.set(d, true); audio.density = d;
+    if (ctl.hush.get() !== m.hush) { ctl.hush.set(m.hush, true); audio.setHush(m.hush); }
+  }
+  if (ctl.wscape.get()) { const sv = pickAvoid(m ? m.scapes : [1, 2, 3, 4, 5, 6, 7], [audio.scape]); ctl.scape.set(sv, true); audio.setScape(sv); }
+  ctl.style.set(st, true); audio.setStyle(st);
+  selectChakra(ch, true);
+  toast(`${chakraName(ch)}  \u00B7  ${STYLES[st]}`);
+}
+{
+  const p = pageEls[0];
+  const dcard = el('div', 'daily'); dcard.id = 'daily'; p.appendChild(dcard);
+  cap(p, 'Music');
+  select(p, 'style', null, STYLES, 1, (v) => { S.wanderT = 0; audio.setStyle(v); if (v > 0) { startMusicMode(); selectChakra(S.chakra, true); } else { selectChakra(S.chakra, true); } });
+  toggle(p, 'wander', 'Wander: let the music evolve (style, chakra, instrument, scale)', true, (v) => { S.wander = v; S.wanderT = 0; });
+  select(p, 'wandermin', null, ['Every 1 minute', 'Every 2 minutes', 'Every 3 minutes', 'Every 5 minutes', 'Every 10 minutes'], 2, () => { S.wanderT = 0; });
+  select(p, 'arc', null, ['Any mood', 'Follow the time of day', 'Always soft, for sleep'], 1, () => { S.wanderT = 0; });
+  toggle(p, 'wscape', 'Wander also changes the soundscape', false, () => {});
+  select(p, 'inst', null, INSTRUMENTS, 1, (v) => { audio.instrument = v; if (v >= 0 && audio.ready) audio.playNote(audio.scaleHz(0, 0), 0.6, v); });
+  slider(p, 'vol', 'Music volume', 0, 1, 0.01, 0.75, (v) => v.toFixed(2), (v) => audio.setVolume(v));
+  cap(p, 'Soundscape');
+  select(p, 'scape', null, SCAPES, 0, (v) => { audio.setScape(v); if (v) { toast(SCAPES[v]); if (S.asmrAuto) { S.asmrAuto = false; ctl.asmrauto.set(false, true); } } });
+  slider(p, 'scapevol', 'Soundscape volume', 0, 1, 0.01, 0.6, (v) => v.toFixed(2), (v) => audio.setScape(undefined, v));
+  const row = el('div', 'row'); p.appendChild(row);
+  button(row, 'Strike felt mallet', 'gold', () => strike());
+  button(row, 'Scatter dust', '', () => plate.scatter());
+  note(p, 'Choose a jewel above to move the music into that chakra\'s key. The pattern on the plate is the standing wave of the sounding pitch.');
+
+  let f = fold(p, 'Tone and frequency', false);
+  select(f, 'tuning', null, TUNING_NAMES, 0, (v) => { S.tuning = v; if (!S.free && audio.style === 0) selectChakra(S.chakra, true); else setOrbs(); });
+  slider(f, 'freq', 'Free frequency sweep (drone only)', 100, 1100, 0.1, 528, (v) => v.toFixed(1) + ' Hz', (v, user) => {
+    if (user) { S.free = true; stopJourney(); sessionStop(false); if (audio.style !== 0) { ctl.style.set(0, true); audio.setStyle(0); } }
+    applyFrequency(v, false);
+    if (user) { setReadout(v, 'Free Sweep', 'Continuous acoustic resonance'); setOrbs(); }
+  });
+  slider(f, 'amp', 'Vibration energy and drone volume', 0, 1, 0.01, 0.65, (v) => v.toFixed(2), (v) => { S.amp = v; audio.setAmp(v); });
+
+  f = fold(p, 'Voice and space', false);
+  select(f, 'timbre', null, TIMBRES, 0, (v) => audio.setTimbre(v));
+  select(f, 'beat', 'Binaural offset', ['Off', 'Delta 2 Hz', 'Theta 4 Hz', 'Alpha 10 Hz'], 0, (v) => audio.setBeat([0, 2, 4, 10][v]));
+  slider(f, 'rev', 'Room', 0, 0.9, 0.01, 0.35, (v) => v.toFixed(2), (v) => audio.setReverb(v));
+  toggle(f, 'mute', 'Mute audio', false, (v) => audio.setMuted(v));
+
+  f = fold(p, 'Scale, key and feel', false);
+  select(f, 'mscale', null, SCALES.map((s) => s.name), 0, (v) => { audio.scaleIdx = v; });
+  const r = el('div', 'row'); f.appendChild(r);
+  select(r, 'key', null, KEYS.map((k) => 'Key ' + k), 0, (v) => { audio.keyIdx = v; if (audio.style > 0) applyFrequency(audio.rootHz(), false); });
+  select(r, 'refa', null, ['A = 432', 'A = 440', 'A = 444'], 1, (v) => { audio.refA = [432, 440, 444][v]; });
+  seg(f, 'just', ['Equal temperament', 'Just intonation'], 0, (v) => { audio.just = v === 1; });
+  slider(f, 'bpm', 'Tempo', 30, 100, 1, 54, (v) => v + ' BPM', (v) => { audio.bpm = v; });
+  slider(f, 'den', 'Density', 0, 1, 0.01, 0.45, (v) => v.toFixed(2), (v) => { audio.density = v; });
+  slider(f, 'sw', 'Swing', 0, 1, 0.01, 0.1, (v) => v.toFixed(2), (v) => { audio.swing = v; });
+  slider(f, 'bed', 'Drone bed under music', 0, 1, 0.01, 0.55, (v) => v.toFixed(2), (v) => audio.setDroneBed(v));
+  toggle(f, 'playable', 'Playable plate (Tap plays notes)', false, (v) => { S.playable = v; if (v) ctl.tool.set(1); });
+
+  f = fold(p, 'ASMR textures and scenes', false);
+  note(f, 'Soft textures that sit under everything. Pouring sand and brushing add their own grain sounds; drops chime as they fall.');
+  toggle(f, 'asmrauto', 'Drift: fade the textures in and out in turn', true, (v) => { S.asmrAuto = v; S.asmrT = 0; });
+  select(f, 'asmrsec', null, ['Every 30 seconds', 'Every 60 seconds', 'Every 90 seconds'], 1, () => { S.asmrT = 0; });
+  const manual = (user) => { if (user && S.asmrAuto) { S.asmrAuto = false; ctl.asmrauto.set(false, true); } };
+  const beds = (v, user) => { manual(user); audio.setBeds(ctl.rain.get(), ctl.wind.get(), ctl.sand.get()); };
+  slider(f, 'sand', 'Sand whisper', 0, 1, 0.01, 0, (v) => v.toFixed(2), beds);
+  slider(f, 'rain', 'Soft rain', 0, 1, 0.01, 0, (v) => v.toFixed(2), beds);
+  slider(f, 'wind', 'Distant wind', 0, 1, 0.01, 0, (v) => v.toFixed(2), beds);
+  slider(f, 'drops', 'Water drops', 0, 1, 0.01, 0, (v) => v.toFixed(2), (v, user) => { manual(user); audio.setDrops(v); });
+  toggle(f, 'hush', 'Hushed mix (rolls off the highs)', false, (v) => audio.setHush(v));
+  select(f, 'scene', null, SCENES.map((s) => s.name + (s.pack ? '  \u00B7  Night & Nature' : '')), 0, () => {});
+  button(f, 'Begin scene', 'gold', () => { const sc = SCENES[ctl.scene.get()]; if (!gate('asmr')) return; if (sc.pack && !gate('packs')) { toast('Night & Nature scenes are part of the full edition'); return; } applyScene(sc); });
+  toggle(f, 'scenedrift', 'Drift between scenes', false, (v) => { S.sceneDrift = v; S.sdT = 0; if (v && audio.ready) sceneDriftNext(); toast(v ? 'Drift on: the scene will keep changing' : 'Drift off: the scene stays as it is', 2200); });
+  select(f, 'scenemin', null, ['Change scene every 3 minutes', 'Every 5 minutes', 'Every 10 minutes', 'Every 20 minutes'], 1, () => { S.sdT = 0; });
+}
+function applyScene(sc, quiet) {
+  ctl.style.set(sc.style, true); audio.setStyle(sc.style); startMusicMode();
+  ctl.inst.set(sc.inst, true); audio.instrument = sc.inst;
+  ctl.mscale.set(sc.scale, true); audio.scaleIdx = sc.scale;
+  ctl.key.set(sc.key, true); audio.keyIdx = sc.key;
+  ctl.bpm.set(sc.bpm, true); audio.bpm = sc.bpm;
+  ctl.den.set(sc.den, true); audio.density = sc.den;
+  ctl.rain.set(sc.rain, true); ctl.wind.set(sc.wind, true); ctl.sand.set(sc.sand, true);
+  audio.setBeds(sc.rain, sc.wind, sc.sand);
+  ctl.drops.set(sc.drops, true); audio.setDrops(sc.drops);
+  ctl.hush.set(sc.hush, true); audio.setHush(sc.hush);
+  S.asmrAuto = false; ctl.asmrauto.set(false, true);
+  const sv = sc.scape || 0; ctl.scape.set(sv, true); audio.setScape(sv, sc.scapevol); if (sc.scapevol != null) ctl.scapevol.set(sc.scapevol, true);
+  applyFrequency(audio.rootHz(), false);
+  setReadout(audio.scaleHz(0, 1), sc.name, 'ASMR scene'); S.wanderT = 0;
+  S.sceneNow = SCENES.indexOf(sc); S.sceneStyle = sc.style;
+  if (ctl.scenefig && ctl.scenefig.get() && ctl.fig) { const fv = SCENE_FIG[S.sceneNow], g = GATES.fig; if (can(g.f) || g.ok(fv)) ctl.fig.set(fv, false); }
+  syncScenes();
+  if (!quiet) toast('Scene: ' + sc.name);
+}
+
+/* ---------- Plate page */
+const POUR_KINDS = ['Stream', 'Heap', 'Shower'];
+function pourAll() {
+  if (!gate('pour')) return;
+  if (ctl.plate && !ctl.plate.get()) ctl.plate.set(true, false);
+  S.poured = true;
+  plate.startPour(ctl.pourkind.get() + 1, ctl.poursec.get());
+  toast('Pouring the sand  ·  ' + POUR_KINDS[ctl.pourkind.get()].toLowerCase());
+}
+{
+  const p = pageEls[1];
+  cap(p, 'Scene');
+  note(p, 'Choose what you see. The sacred figure moves with the sound; the cymatic plate can sit in front of it.');
+  select(p, 'fig', 'Sacred figure', ['Lotus only', 'Flower of Life', 'Metatron\u2019s Cube', 'Infinity streams', 'Golden tunnel', 'Gold filigree', 'Drift: change every few minutes', 'Seed of Life', 'Vesica Piscis', 'Sri Yantra', 'Bagua and Yin Yang', 'Triple Moon', 'Girih star', 'Latin Cross', 'Ichthys (fish)', 'Dove', 'Chi-Rho', 'Triquetra', 'Gothic rose window'], 1, (v) => {
+    S.figT = 0; plate.setFigure(v === 6 ? pickAvoid(DRIFT_POOL, [plate._figB]) : v); syncLooks();
+  });
+  toggle(p, 'scenefig', 'Each scene brings its own figure', true, () => {});
+  toggle(p, 'figmusic', 'Each sacred figure brings its own music (chant, raga, Nile)', false, () => {});
+  toggle(p, 'plate', 'Show the cymatic plate', false, (v) => { plate.plateOn = v; if (v) plate.scatter(); syncLooks(); });
+  slider(p, 'figamt', 'Figure strength', 0, 1.5, 0.01, 1, (v) => v.toFixed(2), (v) => { plate.figAmt = v; });
+  slider(p, 'figsize', 'Figure size  (mouse wheel, double-click to fit)', 0.4, 1.4, 0.01, 0.86, (v) => Math.round(v * 100) + '%', (v) => { plate.figSize = v; });
+  slider(p, 'glass', 'Glass plate  (see the figure through the plate)', 0, 1, 0.01, 0.6, (v) => Math.round(v * 100) + '%', (v) => { plate.glass = v; });
+  slider(p, 'reson', 'Resonance in the figure', 0, 1, 0.01, 0.6, (v) => v.toFixed(2), (v) => { plate.resonance = v; });
+  slider(p, 'stars', 'Stars', 0, 1.5, 0.01, 0.6, (v) => v.toFixed(2), (v) => { plate.stars = v; });
+  select(p, 'quotes', 'Quotes', ['Off', 'Rarely (every 4 minutes)', 'Gently (every 90 seconds)', 'Often (every 45 seconds)'], 2, () => { S.qT = 0; });
+  rule(p);
+  cap(p, 'Cymatic plate');
+  seg(p, 'shape', ['Square · Chladni', 'Circle · Mandala'], 0, (v) => {
+    if (v === 1 && !gate('circle')) return;
+    plate.setShape(v); plate.setModeForHz(S.freq);
+  });
+  cap(p, 'Tactile tool');
+  seg(p, 'tool', ['Brush', 'Tap'], 0, (v) => { plate.tool = v === 0 ? 'brush' : 'tap'; });
+  slider(p, 'grain', 'Grain size', 0.5, 2, 0.01, 1, (v) => v.toFixed(2), (v) => { plate.grain = v; });
+  select(p, 'tint', 'Sand', Object.keys(TINTS), 0, (v) => { plate.tint = TINTS[Object.keys(TINTS)[v]]; });
+  rule(p);
+  cap(p, 'Pour all the sand  [G]');
+  note(p, 'Empties the plate into a golden hopper and pours every grain back with gravity: falling, bouncing, slumping and settling into the standing wave.');
+  seg(p, 'pourkind', POUR_KINDS, 0, () => {});
+  slider(p, 'poursec', 'Pouring time', 6, 60, 1, 20, (v) => v + ' s', () => {});
+  button(p, 'Pour all sand', 'gold', pourAll);
+  button(p, 'Scatter dust', '', () => plate.scatter());
+}
+
+/* ---------- Guided sessions */
+const L_ = (...a) => a;
+const SESSIONS = [
+  { name: 'Grounding · 10 min', blurb: 'Arrive in the body: root, sacral and heart, with a slow even breath and a low wind.',
+    beds: { rain: 0, wind: 0.25, sand: 0.2 }, breath: 3, fade: 30, stages: [
+      { c: 0, secs: 240, lines: L_('Let the body be heavy. The ground has you.', 'Feel the places where you are supported.', 'There is nowhere else to be.') },
+      { c: 1, secs: 180, lines: L_('Let the breath be soft and wide, like water filling a bowl.', 'Soften the belly. Soften the hips.') },
+      { c: 3, secs: 180, lines: L_('Rest attention in the centre of the chest.', 'Breathe as if the breath moves through the heart.', 'Let that be enough.') } ] },
+  { name: 'Sleep Descent · 20 min', blurb: 'A slow descent from crown to root with a long exhale and soft rain. The sound fades to silence.',
+    beds: { rain: 0.35, wind: 0, sand: 0.15 }, breath: 2, fade: 60, stages: [
+      { c: 6, secs: 240, lines: L_('Let the day finish itself.', 'Nothing is left to solve tonight.') },
+      { c: 5, secs: 240, lines: L_('Let thoughts drift past like slow clouds.', 'You do not have to follow any of them.') },
+      { c: 4, secs: 240, lines: L_('Soften the jaw, the tongue, the throat.', 'Let the exhale be longer than the inhale.') },
+      { c: 3, secs: 240, lines: L_('Warmth gathers in the chest.', 'You are safe to rest.') },
+      { c: 0, secs: 240, lines: L_('Sink into the bed, into the floor, into the earth.', 'Sleep will come when it comes.') } ] },
+  { name: 'Morning Lift · 8 min', blurb: 'An ascending sequence through all seven tones with an even breath. Bright, steady and short.',
+    beds: { rain: 0, wind: 0.2, sand: 0 }, breath: 3, fade: 20, stages: [
+      { c: 0, secs: 70, lines: L_('Feel your weight. Feel the day beneath you.') },
+      { c: 1, secs: 70, lines: L_('Let movement wake up in the hips and the belly.') },
+      { c: 2, secs: 70, lines: L_('A small warm sun behind the navel.') },
+      { c: 3, secs: 70, lines: L_('Open the chest. Take a generous breath.') },
+      { c: 4, secs: 70, lines: L_('Say good morning, silently or aloud.') },
+      { c: 5, secs: 65, lines: L_('Look ahead and choose one thing that matters today.') },
+      { c: 6, secs: 65, lines: L_('Open the crown. Begin.') } ] },
+  { name: 'Heart Opening · 12 min', blurb: 'Gather at the solar plexus, rest long in the heart, and finish at the throat. Rain of notes under the breath.',
+    beds: { rain: 0.15, wind: 0, sand: 0 }, breath: 3, fade: 30, stages: [
+      { c: 2, secs: 150, lines: L_('Settle the will. Nothing to prove.') },
+      { c: 3, secs: 420, lines: L_('Place attention at the centre of the chest.', 'Wish ease for yourself.', 'Wish ease for someone close.', 'Wish ease for everyone, without exception.') },
+      { c: 4, secs: 150, lines: L_('Let the heart find its voice.', 'Nothing needs to be said yet.') } ] },
+];
+/* one guided session per chakra: arrive, feel, the seed sound, rest (6 minutes each) */
+const CHAKRA_SESSIONS = [
+  { c: 0, name: 'Root', bija: 'LAM', beds: { rain: 0, wind: 0.18, sand: 0.22 },
+    blurb: 'Safety, weight and the ground. A red light at the base of the spine, and the seed sound LAM hummed low.',
+    arrive: ['Sit or lie down. Let the surface take your weight.', 'Feel the base of the spine and the soles of the feet.'],
+    feel: ['Imagine a warm red light at the base of the spine.', 'With each exhale let it sink a little deeper into the earth.', 'Safety is not something to earn. It is already here.'],
+    chant: ['The seed sound is LAM. Breathe in, then hum "lahm" on the exhale, low in the belly.', 'Let the sound travel through the hips and into the floor.', 'Or only imagine the syllable, written in gold.'],
+    rest: ['Fall silent and notice what has changed.', 'Stay with the ground a little longer.'] },
+  { c: 1, name: 'Sacral', bija: 'VAM', beds: { rain: 0.18, wind: 0, sand: 0 },
+    blurb: 'Flow, feeling and pleasure. Warm orange water below the navel, and the seed sound VAM.',
+    arrive: ['Soften the lower belly and the hips.', 'Let the breath move like a slow tide.'],
+    feel: ['Imagine orange light, a pool of warm water below the navel.', 'Let feeling move without needing a name for it.', 'Nothing here needs fixing. It only needs to flow.'],
+    chant: ['The seed sound is VAM. Hum "vahm", softly, from the low belly.', 'Let the sound ripple outward like water.'],
+    rest: ['Let the sound settle like a pond after rain.', 'Rest in the quiet that is left.'] },
+  { c: 2, name: 'Solar Plexus', bija: 'RAM', beds: { rain: 0, wind: 0.1, sand: 0 },
+    blurb: 'Will, warmth and quiet strength. A steady golden sun above the navel, and the seed sound RAM.',
+    arrive: ['Rest attention just above the navel.', 'Let the belly be soft and the back be tall.'],
+    feel: ['Imagine a small golden sun, steady and warm.', 'Strength here is calm, not forced.', 'Let it light the next small thing you choose to do.'],
+    chant: ['The seed sound is RAM. Hum "rahm", bright and steady.', 'Feel the sound warm the centre of the body.'],
+    rest: ['Let the warmth stay without any effort.', 'You are enough as you are.'] },
+  { c: 3, name: 'Heart', bija: 'YAM', beds: { rain: 0.12, wind: 0, sand: 0 },
+    blurb: 'Love, ease and connection. Green light in the chest, kind wishes, and the seed sound YAM.',
+    arrive: ['Place a hand on the centre of the chest if you like.', 'Feel the heart keeping its quiet time.'],
+    feel: ['Imagine green light, soft and spacious as a meadow.', 'Breathe as if the breath moves through the heart.', 'Let someone you care about come to mind, and wish them ease.'],
+    chant: ['The seed sound is YAM. Hum "yahm", gentle and open.', 'Let the sound widen the chest.'],
+    rest: ['Let the wishes go out, and let the quiet come back.', 'Rest in the warmth of the chest.'] },
+  { c: 4, name: 'Throat', bija: 'HAM', beds: { rain: 0, wind: 0.15, sand: 0 },
+    blurb: 'Voice and truth. Clear blue light at the throat, and the seed sound HAM.',
+    arrive: ['Soften the jaw, the tongue and the throat.', 'Let the shoulders fall away from the ears.'],
+    feel: ['Imagine clear blue light at the throat, like open sky.', 'Notice what wants to be said, and what does not.', 'Truth can be quiet.'],
+    chant: ['The seed sound is HAM. Hum "hahm" and feel it in the throat.', 'Let the voice be honest and unhurried.'],
+    rest: ['Let the voice rest. Silence is also speech.', 'Stay in the open sky.'] },
+  { c: 5, name: 'Third Eye', bija: 'OM', beds: { rain: 0, wind: 0, sand: 0 },
+    blurb: 'Insight and stillness. Deep indigo between the brows, and the seed sound OM.',
+    arrive: ['Close the eyes and rest attention between the brows.', 'Let thoughts pass like clouds.'],
+    feel: ['Imagine deep indigo, a still night sky.', 'See clearly without needing to grasp.', 'Whatever appears, let it be seen and let it go.'],
+    chant: ['The seed sound is OM. Hum "ohm" and let it end in a long "mm".', 'Feel the vibration in the forehead and the crown of the head.'],
+    rest: ['Let the night sky hold the last of the sound.', 'Rest in the clear, quiet mind.'] },
+  { c: 6, name: 'Crown', bija: 'OM', beds: { rain: 0, wind: 0.08, sand: 0 },
+    blurb: 'Openness and silence. Violet-white light above the head, OM, and the silence after it.',
+    arrive: ['Sit tall and let the crown of the head feel light.', 'Let the body be quiet around you.'],
+    feel: ['Imagine violet-white light opening above the head.', 'There is nothing to attain. Only room.', 'Let the sense of a separate self loosen, just a little.'],
+    chant: ['The seed sound is OM, and then the silence after it.', 'Chant once, softly, and listen as it fades into stillness.'],
+    rest: ['Rest in the quiet. There is nothing to do.', 'When you are ready, take a deeper breath and return slowly.'] },
+];
+SESSIONS.push(...CHAKRA_SESSIONS.map((q) => ({
+  name: q.name + ' \u00B7 6 min', blurb: q.blurb, beds: q.beds, breath: 3, fade: 25, chakraSession: true, free: q.c === 0,
+  stages: [{ c: q.c, secs: 75, lines: q.arrive }, { c: q.c, secs: 105, lines: q.feel }, { c: q.c, secs: 120, lines: q.chant }, { c: q.c, secs: 60, lines: q.rest }],
+})));
+function keepAwake(on) {
+  try {
+    if (on && 'wakeLock' in navigator && !S.wake) navigator.wakeLock.request('screen').then((w) => { S.wake = w; w.addEventListener('release', () => { S.wake = null; }); }).catch(() => {});
+    if (!on && S.wake) { S.wake.release(); S.wake = null; }
+  } catch (e) { /* not supported */ }
+}
+function sessionStart(idx) {
+  if (idx > 0 && !SESSIONS[idx].free && !gate(SESSIONS[idx].chakraSession ? 'chakraSessions' : 'sessions')) { toast('This session is part of the full edition'); return; }
+  stopJourney(); sitStop(false);
+  if (audio.style !== 0) { ctl.style.set(0, true); audio.setStyle(0); }
+  const def = SESSIONS[idx];
+  const total = def.stages.reduce((a, st) => a + st.secs, 0);
+  S.sess = { def, t: 0, total, stage: -1, acc: 0 };
+  S.free = false;
+  ctl.rain.set(def.beds.rain, true); ctl.wind.set(def.beds.wind, true); ctl.sand.set(def.beds.sand, true);
+  audio.setBeds(def.beds.rain, def.beds.wind, def.beds.sand);
+  ctl.breath.set(def.breath, true); S.breath = def.breath; S.breathT = 0;
+  audio.playNote(196, 1, 0, 0);
+  keepAwake(true);
+  $('#sessbtn').textContent = 'End session'; toast(def.name);
+}
+function sessionStop(done) {
+  if (!S.sess) return;
+  S.sess = null; audio.setFade(1); keepAwake(false);
+  S.breath = 0; ctl.breath.set(0, true); setCaption('', 0);
+  $('#sessbtn').textContent = 'Begin session'; $('#sessstat').textContent = '';
+  if (done) toast('Session complete · carry the stillness with you');
+}
+function sessionTick(dt) {
+  const q = S.sess; q.t += dt;
+  const left = q.total - q.t;
+  let acc = 0, idx = 0;
+  for (let i = 0; i < q.def.stages.length; i++) { if (q.t < acc + q.def.stages[i].secs) { idx = i; break; } acc += q.def.stages[i].secs; idx = i; }
+  const st = q.def.stages[idx];
+  const into = q.t - acc;
+  if (idx !== q.stage) {
+    q.stage = idx; S.chakra = idx >= 0 ? st.c : S.chakra; S.capT = 0; S.capI = 0;
+    setReadout(tuningHz(st.c), chakraName(st.c), q.def.name.split(' · ')[0]); setOrbs(); audio.strike(); plate.strike(0, 0, 0.8);
+  }
+  // glide into the next stage's pitch over the last seconds of this one
+  let hz = tuningHz(st.c);
+  const nx = q.def.stages[idx + 1], glide = Math.min(8, st.secs * 0.2);
+  if (nx && into > st.secs - glide) { const k = (into - (st.secs - glide)) / glide, e = k * k * (3 - 2 * k); hz = Math.exp(Math.log(hz) * (1 - e) + Math.log(tuningHz(nx.c)) * e); }
+  q.acc += dt; if (q.acc > 0.1) { q.acc = 0; ctl.freq.set(hz, true); applyFrequency(hz, false); $('#hz').textContent = hz.toFixed(1); }
+  const m = Math.floor(Math.max(left, 0) / 60), sec = Math.floor(Math.max(left, 0) % 60);
+  $('#sessstat').textContent = `${chakraName(st.c)} · ${m}:${String(sec).padStart(2, '0')} remaining`;
+  const fade = q.def.fade;
+  if (left < fade) { audio.setFade(clamp(left / fade, 0.001, 1)); if (!q.closing && left < fade * 0.5) { q.closing = true; audio.playNote(196, 0.8, 0, 0); } }
+  if (left <= 0) sessionStop(true);
+}
+function sessionCaption() {
+  const q = S.sess; const st = q.def.stages[Math.max(0, q.stage)];
+  return st.lines;
+}
+
+/* ---------- Calm page */
+const JOURNEY_SECS = [30, 60, 180];
+function startJourney() {
+  sessionStop(false);
+  if (audio.style !== 0) { ctl.style.set(0, true); audio.setStyle(0); }
+  const dur = JOURNEY_SECS[ctl.jdur.get()];
+  S.journey = { t: 0, dur, last: -1 }; S.free = false;
+  keepAwake(true); $('#jbtn').textContent = 'End journey';
+  toast('Chakra journey begins');
+}
+function stopJourney(done) {
+  if (!S.journey) return;
+  S.journey = null; keepAwake(false); $('#jbtn').textContent = 'Begin journey'; $('#jstat').textContent = '';
+  if (done) toast('Journey complete · rest in the stillness');
+}
+function journeyTick(dt) {
+  const j = S.journey; j.t += dt;
+  const total = j.dur * 7;
+  if (j.t >= total) { stopJourney(true); return; }
+  const idx = Math.min(6, Math.floor(j.t / j.dur));
+  const within = j.t - idx * j.dur;
+  const glide = Math.min(6, j.dur * 0.3);
+  let hz = tuningHz(idx);
+  if (idx < 6 && within > j.dur - glide) {
+    const k = (within - (j.dur - glide)) / glide; const e = k * k * (3 - 2 * k);
+    hz = Math.exp(Math.log(tuningHz(idx)) * (1 - e) + Math.log(tuningHz(idx + 1)) * e);
+  }
+  if (idx !== j.last) { j.last = idx; S.chakra = idx; setOrbs(); setReadout(hz, chakraName(idx), TUNINGS[TUNING_NAMES[S.tuning]].themes[idx]); audio.strike(); plate.strike(0, 0, 0.8); }
+  j._acc = (j._acc || 0) + dt;
+  if (j._acc > 0.1) { j._acc = 0; ctl.freq.set(hz, true); applyFrequency(hz, false); $('#hz').textContent = hz.toFixed(1); }
+  $('#jstat').textContent = `${chakraName(idx)} · ${Math.floor(j.t / 60)}:${String(Math.floor(j.t % 60)).padStart(2, '0')} of ${Math.floor(total / 60)}:${String(Math.floor(total % 60)).padStart(2, '0')}`;
+}
+function sitStart() {
+  sleepStop(false); sessionStop(false);
+  const mins = [5, 10, 15, 20, 30, 45, 60][ctl.sitdur.get()];
+  if (mins > 10 && !gate('stillnessLong')) { toast('Longer sessions are part of the full edition'); return; }
+  S.sit = { total: mins * 60, t: 0, every: [0, 300, 600][ctl.sitbell.get()], nextBell: [0, 300, 600][ctl.sitbell.get()], closing: false };
+  S.capT = 0; S.capI = 0;
+  audio.playNote(196, 1, 0, 0);
+  keepAwake(true); $('#sitbtn').textContent = 'End stillness'; toast(`Stillness begins · ${mins} minutes`);
+}
+function sitStop(done) {
+  if (!S.sit) return;
+  S.sit = null; audio.setFade(1); keepAwake(false);
+  $('#sitbtn').textContent = 'Begin stillness'; $('#sitstat').textContent = '';
+  setCaption('', 0);
+  if (done) toast('Session complete · carry the stillness with you');
+}
+function sitTick(dt) {
+  const s = S.sit; s.t += dt;
+  const left = s.total - s.t;
+  $('#sitstat').textContent = `${Math.floor(Math.max(left, 0) / 60)}:${String(Math.floor(Math.max(left, 0) % 60)).padStart(2, '0')} remaining`;
+  if (s.every > 0 && s.t >= s.nextBell && left > 40) { s.nextBell += s.every; audio.playNote(261.6, 0.55, 0, 0); }
+  if (left < 25) {
+    audio.setFade(clamp(left / 25, 0.001, 1));
+    if (!s.closing && left < 15) { s.closing = true; audio.playNote(196, 0.8, 0, 0); }
+  }
+  if (left <= 0) sitStop(true);
+}
+
+/* ---------- sleep mode: the sound fades slowly to silence while the screen dims, then everything rests */
+function sleepStart() {
+  if (!gate('sleep')) { toast('Sleep mode is part of the full edition'); return; }
+  sitStop(false); sessionStop(false);
+  const mins = [20, 30, 45, 60, 90, 120, 240, 480][ctl.sleepdur.get()];
+  if (!ctl.scape.get()) { ctl.scape.set(2, true); audio.setScape(2, 0.55); }
+  S.wander = false; ctl.wander.set(false, true); S.asmrAuto = false; ctl.asmrauto.set(false, true);
+  audio.setHush(true); ctl.hush.set(true, true);
+  if (![3, 7, 8, 9, 10].includes(audio.style)) { const st = pick([7, 8, 3, 9, 10]); ctl.style.set(st, true); audio.setStyle(st); startMusicMode(); selectChakra(S.chakra, true); }
+  audio.bpm = Math.min(audio.bpm, 40); audio.density = Math.min(audio.density, 0.26);
+  S.sleep = { total: mins * 60, t: 0, last: -1, peek: 0, den0: audio.density, bpm0: audio.bpm, next: 420 + rr(0, 240) };
+  keepAwake(true); toggleZen(true);
+  $('#sleepbtn').textContent = 'End sleep mode'; toast(`Sleep mode \u00B7 ${mins >= 120 ? mins / 60 + ' hours' : mins + ' minutes'} \u00B7 tap the screen to peek`, 5000);
+}
+function sleepStop(done) {
+  if (!S.sleep) return;
+  S.sleep = null; $('#sleepveil').style.opacity = 0; audio.setFade(1); keepAwake(false);
+  audio.density = ctl.den.get(); audio.bpm = ctl.bpm.get();
+  $('#sleepbtn').textContent = 'Begin sleep mode'; $('#sleepstat').textContent = '';
+  if (done) { togglePause(true); toast('Good night', 6000); }
+}
+/* ---------- sacred figures drift, and a line to read fades in and out, matched to the sounding chakra */
+function figTick(dt) {
+  if (!ctl.fig || ctl.fig.get() !== 6) return;
+  S.figT += dt;
+  if (S.figT > 150) { S.figT = 0; plate.setFigure(pickAvoid(DRIFT_POOL, [plate._figB])); }
+}
+function pickQuote() {
+  const Q = S.quotes; if (!Q) return null;
+  let list;
+  if (S.sit) list = Q.rest;
+  else if (!S.free && Math.random() < 0.65) list = Q.chakra[S.chakra] || Q.general;
+  else list = Q.general;
+  const fresh = list.filter((q) => !S.qSeen.includes(q.t));
+  const q = pick(fresh.length ? fresh : list);
+  S.qSeen = [q.t, ...S.qSeen].slice(0, 10);
+  return q;
+}
+function showQuote(q) {
+  if (!q) return;
+  const el = $('#quote'); el.innerHTML = '';
+  const t = document.createElement('div'); t.className = 'qt'; t.textContent = q.t;
+  const b = document.createElement('div'); b.className = 'qb'; b.textContent = '\u2014 ' + q.by;
+  el.append(t, b); el.classList.add('on');
+  clearTimeout(S.qTO); S.qTO = setTimeout(() => el.classList.remove('on'), 5000 + Math.min(14000, q.t.length * 120));
+}
+function quoteTick(dt) {
+  const mode = ctl.quotes ? ctl.quotes.get() : 0;
+  if (!mode || !S.quotes || S.paused || S.sleep || S.sess || S.journey) { S.qT = 0; return; }
+  S.qT += dt;
+  if (S.qT >= [0, 240, 90, 45][mode]) { S.qT = 0; if (!$('#caption').textContent) showQuote(pickQuote()); }
+}
+function sleepShift() {          // all-night variety: a gentle change every 7 to 12 minutes, never a jolt
+  if (!audio.ready) return;
+  const st = pickAvoid([7, 8, 3, 9, 2, 6, 10], [audio.style]); ctl.style.set(st, true); audio.setStyle(st);
+  if (Math.random() < 0.6) { const ins = pickAvoid([0, 4, 5, 6, 7], [audio.instrument]); ctl.inst.set(ins, true); audio.instrument = ins; }
+  selectChakra((S.chakra + pick([1, 2, -1, 3]) + 7) % 7, true);
+}
+function sleepTick(dt) {
+  const s = S.sleep; s.t += dt; if (s.peek > 0) s.peek -= dt;
+  const f = clamp(s.t / s.total, 0, 1);
+  const sec = Math.floor(s.t);
+  if (sec !== s.last) {
+    s.last = sec;
+    const span = Math.min(s.total, 2700), ff = clamp((s.t - (s.total - span)) / span, 0, 1);   // long nights hold steady, then fade over the last 45 minutes
+    audio.setFade(Math.max(0.0005, Math.pow(1 - ff, 1.7)));
+    audio.density = Math.max(0.06, s.den0 * (1 - 0.7 * f)); audio.bpm = Math.max(30, s.bpm0 * (1 - 0.25 * f));
+    if (s.t >= s.next) { s.next = s.t + rr(420, 720); sleepShift(); }
+    const left = Math.max(0, s.total - s.t);
+    $('#sleepstat').textContent = `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')} remaining`;
+  }
+  $('#sleepveil').style.opacity = s.peek > 0 ? 0.12 : Math.min(0.9, 0.2 + f * 1.1);
+  if (f >= 1) sleepStop(true);
+}
+addEventListener('pointerdown', () => { if (S.sleep) S.sleep.peek = 6; });
+
+/* ---------- daily ritual: a chakra for the day, and a quiet streak of days you listened */
+const DAILY_KEY = 'svara.daily';
+const DAILY_GOAL = 180;               // seconds of listening that count as a day
+const WEEKDAY_CHAKRA = [6, 0, 1, 2, 3, 4, 5];   // Sunday: Crown, Monday: Root ... Saturday: Third Eye
+const dayStr = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+const daily = (() => { try { return Object.assign({ days: [], secs: 0, date: '', streak: 0, best: 0 }, JSON.parse(localStorage.getItem(DAILY_KEY) || '{}')); } catch (e) { return { days: [], secs: 0, date: '', streak: 0, best: 0 }; } })();
+const saveDaily = () => { try { localStorage.setItem(DAILY_KEY, JSON.stringify(daily)); } catch (e) { /* ignore */ } };
+const dailyChakra = () => WEEKDAY_CHAKRA[new Date().getDay()];
+function currentStreak() {
+  // count back from today (or yesterday, if today is not done yet)
+  const set = new Set(daily.days); const d = new Date(); if (!set.has(dayStr(d))) d.setDate(d.getDate() - 1);
+  let n = 0; while (set.has(dayStr(d))) { n++; d.setDate(d.getDate() - 1); }
+  return n;
+}
+function renderDaily() {
+  const box = $('#daily'); if (!box) return;
+  const i = dailyChakra(), c = S.lore && S.lore.chakras[i], col = CHAKRA_CSS[i];
+  const st = currentStreak(), done = daily.days.includes(dayStr(new Date()));
+  let dots = ''; const dd = new Date(); dd.setDate(dd.getDate() - 6);
+  for (let k = 0; k < 7; k++) { dots += `<i class="${daily.days.includes(dayStr(dd)) ? 'on' : ''}"></i>`; dd.setDate(dd.getDate() + 1); }
+  box.style.setProperty('--c', col);
+  box.innerHTML = `<div class="dl-top"><span class="dl-k">TODAY</span><span class="dl-dots" aria-hidden="true">${dots}</span></div>
+    <div class="dl-name">${c ? c.sanskrit : chakraName(i)} <span>${c ? c.sanskrit_deva : ''}</span></div>
+    <div class="dl-sub">${chakraName(i)} chakra \u00B7 ${c ? c.note : ''} \u00B7 ${st > 0 ? st + (st === 1 ? ' day' : '-day streak') : 'begin a streak today'}${done ? ' \u00B7 done for today' : ''}</div>`;
+  const b = el('button', 'dl-go', "Tune to today's chakra"); b.type = 'button';
+  b.addEventListener('click', () => { if (S.free) S.free = false; selectChakra(i, false); toast(`Today: ${chakraName(i)}`); });
+  box.appendChild(b);
+}
+let dailySave = 0;
+function dailyTick(dt) {
+  if (S.paused || !audio.ready) return;
+  const today = dayStr(new Date());
+  if (daily.date !== today) { daily.date = today; daily.secs = 0; }
+  const before = daily.secs; daily.secs += dt; dailySave += dt;
+  if (before < DAILY_GOAL && daily.secs >= DAILY_GOAL && !daily.days.includes(today)) {
+    daily.days.push(today); daily.days = daily.days.slice(-60);
+    const st = currentStreak(); daily.streak = st; daily.best = Math.max(daily.best, st);
+    saveDaily(); renderDaily();
+    toast(st > 1 ? `Day ${st} \u00B7 your daily listening is complete` : 'Your daily listening is complete', 6000);
+  } else if (dailySave > 20) { dailySave = 0; saveDaily(); }
+}
+function setCaption(text, a) { const c = $('#caption'); if (c.textContent !== text) c.textContent = text; c.style.opacity = clamp(a, 0, 1); }
+function captionTick(dt) {
+  if (S.sess) {
+    const lines = sessionCaption();
+    S.capT += dt; if (S.capT >= 22) { S.capT = 0; S.capI = (S.capI + 1) % lines.length; }
+    setCaption(lines[S.capI % lines.length], Math.min(S.capT / 3, (22 - S.capT) / 3) * 0.92);
+    return;
+  }
+  if (!(S.sit || S.journey) || !S.lore) { if (S.capT !== 0) { S.capT = 0; setCaption('', 0); } return; }
+  const idx = S.journey && S.journey.last >= 0 ? S.journey.last : S.chakra;
+  if (idx !== S.capChakra) { S.capChakra = idx; S.capT = 0; S.capI = 0; }
+  const lines = S.lore.chakras[idx].contemplation;
+  S.capT += dt; if (S.capT >= 24) { S.capT = 0; S.capI = (S.capI + 1) % lines.length; }
+  setCaption(lines[S.capI % lines.length], Math.min(S.capT / 3, (24 - S.capT) / 3) * 0.9);
+}
+function breathTick(dt) {
+  const b = BREATHS[S.breath];
+  if (!b.ph) { S.breathLevel = 0; $('#breath').style.opacity = 0; return; }
+  const total = b.ph.reduce((a, p) => a + p[1], 0);
+  S.breathT = (S.breathT + dt) % total;
+  let t = S.breathT, acc = 0;
+  for (let i = 0; i < b.ph.length; i++) {
+    const [name, len, to] = b.ph[i];
+    if (t < acc + len) {
+      const k = (t - acc) / len; const prev = b.ph[(i + b.ph.length - 1) % b.ph.length][2];
+      const e = k * k * (3 - 2 * k);
+      S.breathLevel = prev + (to - prev) * (name === 'Hold' ? 0 : e);
+      if (name === 'Hold') S.breathLevel = to;
+      const el = $('#breath'); el.textContent = `${name}  ${Math.floor(t - acc) + 1}`; el.style.opacity = 0.35 + 0.55 * S.breathLevel;
+      return;
+    }
+    acc += len;
+  }
+}
+/* ================================================================== the zen bell: rings on the hour, with an affirmation */
+const BELL_HOURS = Array.from({ length: 24 }, (_, h) => `${h % 12 || 12} ${h < 12 ? 'AM' : 'PM'}`);
+const FALLBACK_AFF = ['I am exactly where I need to be.', 'I breathe in calm and breathe out tension.', 'This moment is enough, and so am I.', 'Peace begins with this breath.', 'I am kind to myself today.'];
+const bellSaved = (() => { try { return JSON.parse(localStorage.getItem('svara.bell') || '{}'); } catch (e) { return {}; } })();
+function bellSave() { try { localStorage.setItem('svara.bell', JSON.stringify({ on: ctl.bell.get(), from: ctl.bellfrom.get(), to: ctl.bellto.get(), vol: ctl.bellvol.get(), aff: ctl.bellaff.get() })); } catch (e) { /* private mode */ } }
+const bellInRange = (h, from, to) => (from <= to ? h >= from && h <= to : h >= from || h <= to);
+const hourKey = (d) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}-${d.getHours()}`;
+let _bellKey = hourKey(new Date());      // loading the page mid-hour never rings
+function showAffirmation() {
+  const box = $('#affirm'); if (!box) return;
+  const list = S.affirm && S.affirm.length ? S.affirm : FALLBACK_AFF;
+  S.affSeen = S.affSeen || [];
+  const t = pickAvoid(list, S.affSeen); S.affSeen = [t, ...S.affSeen].slice(0, 15);
+  const h = new Date().getHours();
+  $('#affirm-hour').textContent = `${h % 12 || 12} ${h < 12 ? 'AM' : 'PM'}`;
+  $('#affirm-text').textContent = t;
+  box.classList.add('on'); clearTimeout(S.affTO); S.affTO = setTimeout(() => box.classList.remove('on'), 15000);
+  S.qT = -30; const q = $('#quote'); if (q) q.classList.remove('on');      // no quote on top of it
+}
+function ringBell(withAffirmation) {
+  if (!audio.ready) { toast('Press Enter first so Svara can make sound'); return; }
+  audio.playZenBell(ctl.bellvol.get());
+  if (withAffirmation && ctl.bellaff.get()) showAffirmation();
+}
+function bellCheck() {
+  if (!ctl.bell) return;
+  const d = new Date(), k = hourKey(d);
+  if (k === _bellKey) return;
+  _bellKey = k;
+  if (d.getMinutes() > 10 || !ctl.bell.get() || !bellInRange(d.getHours(), ctl.bellfrom.get(), ctl.bellto.get())) return;
+  if (!audio.ready || S.paused || S.sleep || S.sit) return;
+  ringBell(true);
+}
+setInterval(bellCheck, 4000);
+document.addEventListener('visibilitychange', bellCheck);
+
+{
+  const p = pageEls[2];
+  cap(p, 'Zen bell');
+  note(p, 'A clear bell rings on the hour, with a positive affirmation on the screen. Svara has to be open for it to ring.');
+  toggle(p, 'bell', 'Ring the zen bell on the hour', bellSaved.on !== false, bellSave);
+  select(p, 'bellfrom', 'From', BELL_HOURS, bellSaved.from != null ? bellSaved.from : 8, bellSave);
+  select(p, 'bellto', 'Until (the last bell)', BELL_HOURS, bellSaved.to != null ? bellSaved.to : 22, bellSave);
+  slider(p, 'bellvol', 'Bell volume', 0.1, 1, 0.01, bellSaved.vol != null ? bellSaved.vol : 0.8, (v) => Math.round(v * 100) + '%', bellSave);
+  toggle(p, 'bellaff', 'Show an affirmation with each bell', bellSaved.aff !== false, bellSave);
+  button(p, 'Ring the bell now', 'gold', () => ringBell(true));
+  rule(p);
+  cap(p, 'Guided sessions');
+  select(p, 'session', null, SESSIONS.map((q) => q.name), 0, (v) => { $('#sessblurb').textContent = SESSIONS[v].blurb; });
+  const sbl = note(p, SESSIONS[0].blurb); sbl.id = 'sessblurb';
+  const sbt = button(p, 'Begin session', 'gold', () => { S.sess ? sessionStop(false) : sessionStart(ctl.session.get()); }); sbt.id = 'sessbtn';
+  const sst = el('div', 'small'); sst.id = 'sessstat'; p.appendChild(sst);
+  rule(p);
+  cap(p, 'Chakra journey');
+  note(p, 'A guided ascent through all seven chakras with slow glissandi between each tone. Contemplations appear below the plate.');
+  select(p, 'jdur', null, ['30 s per chakra', '60 s per chakra', '180 s per chakra'], 1, () => {});
+  const jb = button(p, 'Begin journey', 'gold', () => { if (!gate('journey')) return; S.journey ? stopJourney() : startJourney(); }); jb.id = 'jbtn';
+  const js = el('div', 'small'); js.id = 'jstat'; p.appendChild(js);
+  rule(p);
+  cap(p, 'Breath-paced resonance');
+  note(p, 'A soft guide that swells and settles the plate, the sound and the bezel glow with your breath.');
+  select(p, 'breath', null, BREATHS.map((b) => b.label), 0, (v) => { S.breath = v; S.breathT = 0; });
+  rule(p);
+  cap(p, 'Stillness timer');
+  note(p, 'Sit with the plate. A bowl opens the session, soft bells can mark the time, and the sound fades into silence at the end.');
+  select(p, 'sitdur', null, ['5 min', '10 min', '15 min', '20 min', '30 min', '45 min', '60 min'], 3, () => {});
+  select(p, 'sitbell', null, ['No interval bells', 'Bell every 5 min', 'Bell every 10 min'], 0, () => {});
+  const sb = button(p, 'Begin stillness', 'gold', () => { S.sit ? sitStop(false) : sitStart(); }); sb.id = 'sitbtn';
+  const ss = el('div', 'small'); ss.id = 'sitstat'; p.appendChild(ss);
+  rule(p);
+  cap(p, 'Sleep mode');
+  note(p, 'Drift off to a soundscape. The sound fades slowly to silence, the screen dims, and everything rests when the time is up.');
+  select(p, 'sleepdur', null, ['20 min', '30 min', '45 min', '60 min', '90 min', '2 hours', '4 hours', '8 hours (all night)'], 1, () => {});
+  const slb = button(p, 'Begin sleep mode', 'gold', () => { S.sleep ? sleepStop(false) : sleepStart(); }); slb.id = 'sleepbtn';
+  const sls = el('div', 'small'); sls.id = 'sleepstat'; p.appendChild(sls);
+  rule(p);
+  cap(p, 'Atmosphere');
+  select(p, 'theme', 'Appearance', ['Auto: day and night by the clock', 'Night', 'Day'], ['auto', 'night', 'day'].indexOf(themePref), (v) => setTheme(['auto', 'night', 'day'][v]));
+  toggle(p, 'bg', 'Backdrop follows frequency', true, (v) => { plate.reactive = v; });
+  slider(p, 'mand', 'Lotus mandala', 0, 1.5, 0.01, 1, (v) => v.toFixed(2), (v) => { plate.mandala = v; });
+  slider(p, 'hyp', 'Hypnotic rings', 0, 1.5, 0.01, 1, (v) => v.toFixed(2), (v) => { plate.hypno = v; });
+  toggle(p, 'orbit', 'Slow camera orbit', false, (v) => { plate.orbit = v && !S.reduce; });
+  toggle(p, 'reduce', 'Reduce motion', false, (v) => { S.reduce = v; plate.motion = v ? 0 : 1; if (v) plate.orbit = false; });
+}
+
+/* ---------- Studio page */
+const PRESET_KEY = 'atelier.web.presets';
+function getState() {
+  const o = {}; Object.keys(ctl).forEach((k) => { if (!['scene', 'bell', 'bellfrom', 'bellto', 'bellvol', 'bellaff', 'session', 'jdur', 'sitdur', 'sitbell', 'sleepdur', 'theme', 'looplen', 'pourkind', 'poursec'].includes(k)) o[k] = ctl[k].get(); });
+  o.chakra = S.chakra; o.free = S.free; o.v = 1; return o;
+}
+function cleanState(raw) {
+  // a share link is untrusted input: keep only known controls with plain numbers or booleans
+  const o = {}; if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return o;
+  for (const k of Object.keys(raw)) {
+    if (k !== 'chakra' && k !== 'free' && !Object.prototype.hasOwnProperty.call(ctl, k)) continue;
+    const v = raw[k];
+    if (typeof v === 'number' && Number.isFinite(v)) o[k] = v; else if (typeof v === 'boolean') o[k] = v; else continue;
+    const g = GATES[k]; if (g && !can(g.f) && !g.ok(o[k])) delete o[k];
+  }
+  if ('style' in o && !can('music') && o.style > 1) delete o.style;
+  if ('chakra' in o) o.chakra = Math.max(0, Math.min(6, Math.round(o.chakra)));
+  return o;
+}
+function applyState(o) {
+  o = cleanState(o);
+  Object.keys(o).forEach((k) => { if (ctl[k] && k !== 'freq') ctl[k].set(o[k], false); });
+  if (o.free) { ctl.freq.set(o.freq, true); S.free = true; applyFrequency(o.freq, false); setReadout(o.freq, 'Free Sweep', 'Continuous acoustic resonance'); setOrbs(); }
+  else if (o.style > 0) { S.free = false; setOrbs(); }
+  else selectChakra(o.chakra, true);
+}
+const loadPresets = () => { try { return JSON.parse(localStorage.getItem(PRESET_KEY) || '{}'); } catch (e) { return {}; } };
+function refreshPresets() {
+  const names = Object.keys(loadPresets()); const s = ctl.preset.el; s.innerHTML = '';
+  if (!names.length) { const o = el('option'); o.value = ''; o.textContent = '(no saved scenes)'; s.appendChild(o); }
+  names.forEach((n) => { const o = el('option'); o.value = n; o.textContent = n; s.appendChild(o); });
+}
+function download(blob, name) {
+  const a = el('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+}
+async function capturePng() {
+  if (!gate('export')) return;
+  plate.forceSize = [3840, 2160]; plate.panelShift = 0; plate.panelShiftY = 0; plate.frame(0.0001);
+  const blob = await new Promise((res) => canvas.toBlob(res, 'image/png'));
+  plate.forceSize = null; updatePanelShift();
+  download(blob, `svara_${Math.round(S.freq)}Hz_${Date.now()}.png`);
+  toast('Saved a 4K still');
+}
+
+/* ---------- share card: a portrait postcard of the sand pattern, with the Sanskrit name, frequency and a line of lore */
+function wrapText(g, text, x, y, maxW, lh, maxLines) {
+  const words = text.split(' '); let line = '', n = 0;
+  for (const w of words) {
+    const t = line ? line + ' ' + w : w;
+    if (g.measureText(t).width > maxW && line) { g.fillText(line, x, y); y += lh; line = w; if (++n >= maxLines) return y; } else line = t;
+  }
+  if (line) { g.fillText(line, x, y); y += lh; }
+  return y;
+}
+function svgToImage(svg) {
+  return new Promise((res) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); });
+}
+async function makeShareCard() {
+  const W = 1080, H = 1440, SQ = 1080;
+  plate.forceSize = [SQ, SQ]; plate.panelShift = 0; plate.panelShiftY = 0; plate.frame(0.0001);
+  const cv = el('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d');
+  g.fillStyle = '#07080b'; g.fillRect(0, 0, W, H);
+  g.drawImage(canvas, 0, 0, SQ, SQ);
+  plate.forceSize = null; updatePanelShift();
+  const idx = S.free ? -1 : S.chakra, c = idx >= 0 && S.lore ? S.lore.chakras[idx] : null;
+  const col = idx >= 0 ? CHAKRA_CSS[idx] : '#d6b25e';
+  // fade the pattern into the base
+  const fg = g.createLinearGradient(0, SQ - 260, 0, SQ + 10); fg.addColorStop(0, 'rgba(7,8,11,0)'); fg.addColorStop(1, 'rgba(7,8,11,1)');
+  g.fillStyle = fg; g.fillRect(0, SQ - 260, W, 270);
+  g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+  const SERIF = '"Cormorant Garamond","Palatino Linotype",Palatino,Georgia,serif';
+  const DEVA = "'Noto Sans Devanagari','Nirmala UI','Kohinoor Devanagari','Mangal',serif";
+  let y = SQ + 10;
+  if (c) {
+    g.fillStyle = col; g.font = `600 64px ${DEVA}`; g.fillText(c.sanskrit_deva || '', W / 2, y + 20);
+    g.fillStyle = '#e9e1cf'; g.font = `italic 40px ${SERIF}`; g.fillText(`${c.sanskrit}  ·  ${c.meaning}`, W / 2, y + 74);
+  } else {
+    g.fillStyle = '#d6b25e'; g.font = `italic 52px ${SERIF}`; g.fillText('Free Sweep', W / 2, y + 44);
+  }
+  g.fillStyle = '#d6b25e'; g.font = `500 30px ${SERIF}`;
+  const hz = Math.round(S.freq * 10) / 10;
+  g.fillText(c ? `${hz} Hz   ·   ${c.note}   ·   ${c.colour}   ·   ${c.name} chakra` : `${hz} Hz   ·   a resonance in sand`, W / 2, y + 128);
+  if (c) {
+    g.fillStyle = 'rgba(233,225,207,.82)'; g.font = `italic 34px ${SERIF}`;
+    wrapText(g, '\u201C' + c.contemplation[0] + '\u201D', W / 2, y + 190, 820, 46, 3);
+  }
+  // hairline frame
+  g.strokeStyle = 'rgba(214,178,94,.35)'; g.lineWidth = 2; g.strokeRect(24, 24, W - 48, H - 48);
+  // mark
+  const clean = can('shareCardClean');
+  g.fillStyle = '#d6b25e'; g.font = `500 ${clean ? 26 : 34}px ${SERIF}`;
+  try { g.letterSpacing = clean ? '10px' : '14px'; } catch (e) { /* older browsers */ }
+  g.fillText('S V A R A', W / 2 + 6, H - (clean ? 62 : 92));
+  g.fillStyle = 'rgba(233,225,207,.6)'; g.font = `400 ${clean ? 18 : 22}px ${SERIF}`;
+  try { g.letterSpacing = '6px'; } catch (e) { /* ignore */ }
+  g.fillText('SOUND YOU CAN SEE', W / 2 + 3, H - (clean ? 34 : 56));
+  if (!clean) { g.font = `400 20px ${SERIF}`; try { g.letterSpacing = '2px'; } catch (e) { /* ignore */ } g.fillText('make your own  \u00B7  ' + location.host, W / 2, H - 28); }
+  // lotus above the mark? small symbol top-left corner
+  if (c) {
+    const im = await svgToImage(chakraSVG(c, 160, { text: false }).replace(/currentColor/g, col).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" '));
+    if (im) { g.globalAlpha = 0.9; g.drawImage(im, 52, 52, 120, 120); g.globalAlpha = 1; }
+  }
+  return new Promise((res) => cv.toBlob(res, 'image/png'));
+}
+async function shareCard() {
+  if (!gate('shareLink') || !plate) return;
+  toast('Making your card\u2026');
+  const blob = await makeShareCard();
+  if (!blob) return;
+  const name = `svara_${Math.round(S.freq)}Hz.png`;
+  const file = new File([blob], name, { type: 'image/png' });
+  const link = location.origin + location.pathname + '#s=' + btoa(unescape(encodeURIComponent(JSON.stringify(getState()))));
+  try {
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({ files: [file], title: 'Svara', text: 'Sound you can see \u2014 ' + Math.round(S.freq) + ' Hz in sand. ' + link });
+      return;
+    }
+  } catch (e) { if (e && e.name === 'AbortError') return; }
+  download(blob, name);
+  try { await navigator.clipboard.writeText(link); toast('Card saved \u00B7 link copied'); } catch (e) { toast('Card saved'); }
+}
+window.__shareCard = makeShareCard;
+/* ---------- loop studio: play for one loop, Svara repeats it, then layer more on top */
+const LOOP_LENS = [8, 12, 16, 24, 32];
+S.loop = { layers: [], rec: null, t: 0, len: 12 };
+function loopMax() { return can('loops') ? 4 : 1; }
+function loopCapture(ev) {
+  const r = S.loop.rec; if (!r || !r.active) return;
+  ev.t = S.loop.t; r.events.push(ev);
+}
+function loopFire(ev, g) {
+  if (!audio.ready) return;
+  if (ev.k === 's') { audio.playNote(ev.hz > 700 ? ev.hz / 2 : ev.hz, 0.8 * g, 0, 0, true); plate.strike(ev.x, ev.y, 0.9 * g); S.kick = Math.max(S.kick, 0.6); plate.setModeForHz(foldHz(ev.hz)); S.lastNoteHz = ev.hz; }
+  else audio.playNote(ev.hz, ev.v * g, -1, ev.pan);
+}
+function loopRecToggle() {
+  const L = S.loop;
+  if (L.rec) { L.rec = null; loopUI(); toast('Recording cancelled'); return; }
+  if (L.layers.length >= loopMax()) { if (!can('loops')) gate('loops'); else toast('Four layers is the limit \u00B7 undo or clear one'); return; }
+  if (S.paused) togglePause(false);
+  if (!L.layers.length) { L.len = LOOP_LENS[ctl.looplen.get()]; L.t = 0; }
+  L.rec = { events: [], active: !L.layers.length, armed: !!L.layers.length };
+  loopUI();
+  toast(L.layers.length ? 'Recording starts at the top of the loop' : 'Recording \u00B7 play the plate, the notes and the chakras');
+}
+function loopFinishRec() {
+  const L = S.loop, r = L.rec; L.rec = null;
+  if (!r.events.length) toast('Nothing was played \u00B7 try again');
+  else { L.layers.push({ events: r.events, muted: false, gain: 0.85 }); toast(`Layer ${L.layers.length} added \u00B7 it repeats now`); }
+  loopUI();
+}
+function loopTick(dt) {
+  const L = S.loop; if (!L.layers.length && !L.rec) return;
+  const prev = L.t; L.t += dt; let wrapped = false;
+  if (L.t >= L.len) { L.t -= L.len; wrapped = true; }
+  for (const ly of L.layers) {
+    if (ly.muted) continue;
+    for (const ev of ly.events) { if (wrapped ? (ev.t >= prev || ev.t < L.t) : (ev.t >= prev && ev.t < L.t)) loopFire(ev, ly.gain); }
+  }
+  const r = L.rec;
+  if (r && wrapped) { if (r.armed) { r.armed = false; r.active = true; loopUI(); } else if (r.active) loopFinishRec(); }
+  const b = $('#loopbadge'); if (b && !b.hidden) b.style.setProperty('--p', (L.t / L.len).toFixed(3));
+}
+function loopUndo() { const L = S.loop; if (L.rec) L.rec = null; else L.layers.pop(); loopUI(); }
+function loopClear() { const L = S.loop; L.layers = []; L.rec = null; L.t = 0; loopUI(); toast('Loop cleared'); }
+function loopMuteLast() { const L = S.loop, l = L.layers[L.layers.length - 1]; if (l) { l.muted = !l.muted; loopUI(); } }
+function loopUI() {
+  const L = S.loop, n = L.layers.length, r = L.rec;
+  const bt = $('#loopbtn'), st = $('#loopstat'), b = $('#loopbadge');
+  if (bt) bt.textContent = r ? (r.armed ? 'Armed \u00B7 starts at the top of the loop (tap to cancel)' : 'Recording\u2026 (tap to cancel)') : 'Record a layer  [O]';
+  if (st) st.textContent = n ? L.layers.map((l, i) => `Layer ${i + 1}${l.muted ? ' (muted)' : ''}: ${l.events.length} ${l.events.length === 1 ? 'note' : 'notes'}`).join('  \u00B7  ') + `  \u00B7  ${L.len} s loop` : 'No layers yet.';
+  if (b) {
+    b.hidden = !(n || r);
+    b.className = 'loopbadge' + (r ? (r.armed ? ' armed' : ' rec') : '');
+    b.textContent = r ? (r.armed ? 'LOOP \u00B7 next pass records' : '\u25CF REC') : `LOOP \u00B7 ${n} layer${n > 1 ? 's' : ''}`;
+  }
+  const db = $('#d-loop'); if (db) db.classList.toggle('live', !!(n || r));
+}
+
+/* ---------- sing to the sand: your pitch drives the plate and the colour. Analysed live, never recorded or sent. */
+const V = { on: false, stream: null, src: null, an: null, buf: null, hz: 0, hold: 0, acc: 0, lvl: 0, sim: 0, simPh: 0, still: 0, was: 0, sung: -1 };
+function nearestChakra(hz) {
+  let best = -1, bd = 9;
+  for (let i = 0; i < 7; i++) { let x = Math.log2(hz / tuningHz(i)); x -= Math.round(x); const d = Math.abs(x); if (d < bd) { bd = d; best = i; } }
+  return { i: best, cents: Math.round(bd * 1200) };
+}
+async function toggleVoice() {
+  if (V.on) { voiceStop(); return; }
+  if (!audio.ready) { toast('Press Enter first, then sing'); return; }
+  try {
+    if (!V.stream) V.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: false, autoGainControl: false } });
+  } catch (e) { toast('The microphone is not available. Allow it in the browser to sing to the sand.'); return; }
+  const ctx = audio.ctx;
+  V.src = ctx.createMediaStreamSource(V.stream);
+  V.an = ctx.createAnalyser(); V.an.fftSize = 2048; V.buf = new Float32Array(2048);
+  V.src.connect(V.an);                                  // analysis only: never routed to the speakers
+  voiceBegin();
+}
+function voiceBegin() {
+  V.on = true; S.voice = true; V.hz = 0; V.lvl = 0;
+  stopJourney();
+  audio.setFade(0.18);                                  // quieten the room so the microphone hears you
+  const b = $('#voicebtn'); if (b) b.textContent = 'Stop singing';
+  const d = $('#d-voice'); if (d) d.classList.add('live');
+  toast('Sing or hum. The sand follows your note.');
+}
+function voiceStop() {
+  V.on = false; S.voice = false; V.sim = 0;
+  try { if (V.src) V.src.disconnect(); } catch (e) { /* ignore */ }
+  if (V.stream) { V.stream.getTracks().forEach((t) => t.stop()); V.stream = null; }
+  if (!S.sess && !S.sit && !S.sleep) audio.setFade(1);
+  [...$('#orbs').children].forEach((o) => o.classList.remove('sung'));
+  const b = $('#voicebtn'); if (b) b.textContent = 'Start singing';
+  const d = $('#d-voice'); if (d) d.classList.remove('live');
+  const vs = $('#voicestat'); if (vs) vs.textContent = '';
+  setReadout(S.freq, S.free ? 'Free Sweep' : chakraName(S.chakra), S.free ? 'Continuous acoustic resonance' : TUNINGS[TUNING_NAMES[S.tuning]].themes[S.chakra]);
+  applyFrequency(S.freq, false); setOrbs();
+}
+function voiceTick(dt) {
+  if (!V.on) return;
+  V.acc += dt; if (V.acc < 0.033) return; V.acc = 0;
+  if (!V.sim && !V.an) return;
+  let r;
+  if (V.sim) {
+    const sr = 48000, b = new Float32Array(2048);
+    for (let i = 0; i < 2048; i++) b[i] = 0.25 * Math.sin(2 * Math.PI * V.sim * (V.simPh + i) / sr);
+    V.simPh += 1600; r = detectPitch(b, sr);
+  } else { V.an.getFloatTimeDomainData(V.buf); r = detectPitch(V.buf, audio.ctx.sampleRate); }
+  V.lvl += (Math.min(1, r.rms * 9) - V.lvl) * 0.35;
+  if (r.hz > 0 && r.conf > 0.8) {
+    if (V.was < 0.2) plate.strike(0, 0, 0.5);
+    V.was = 1; V.hold = 0.4;
+    V.hz = (V.hz && Math.abs(Math.log2(r.hz / V.hz)) < 0.4) ? V.hz * 0.6 + r.hz * 0.4 : r.hz;
+    plate.setModeForHz(foldHz(V.hz)); S.lastNoteHz = V.hz;
+    const ch = nearestChakra(V.hz), inTune = ch.cents < 35;
+    V.still = inTune ? V.still + 0.033 : 0;
+    const note = noteName(V.hz);
+    $('#hz').textContent = V.hz.toFixed(1);
+    const nm = $('#cname'); if (nm.textContent !== 'Your voice') nm.textContent = 'Your voice';
+    $('#ctheme').textContent = inTune ? `${note} \u00B7 you are singing ${chakraName(ch.i)}` : `${note} \u00B7 nearest ${chakraName(ch.i)}`;
+    [...$('#orbs').children].forEach((o, k) => o.classList.toggle('sung', inTune && k === ch.i));
+    const vs = $('#voicestat'); if (vs) vs.textContent = `${note}  \u00B7  ${V.hz.toFixed(1)} Hz  \u00B7  ${inTune ? 'in tune with ' + chakraName(ch.i) : 'nearest ' + chakraName(ch.i)}`;
+    if (V.still > 1.2 && V.sung !== ch.i) { V.sung = ch.i; plate.strike(0, 0, 0.9); toast(`${chakraName(ch.i)} \u00B7 held`); }
+  } else {
+    V.was *= 0.9; V.hold -= 0.033; V.still = 0;
+    if (V.hold <= 0 && V.hz) { V.hz = 0; V.sung = -1; [...$('#orbs').children].forEach((o) => o.classList.remove('sung')); const vs = $('#voicestat'); if (vs) vs.textContent = 'Listening\u2026'; }
+  }
+}
+
+{
+  const p = pageEls[3];
+  cap(p, 'Loop studio  [O]');
+  note(p, 'Play the plate, the notes and the chakras for one loop. Svara repeats it, and you can layer more on top, one pass at a time.');
+  select(p, 'looplen', null, LOOP_LENS.map((s) => s + ' second loop'), 1, () => {});
+  const lb = button(p, 'Record a layer  [O]', 'gold', loopRecToggle); lb.id = 'loopbtn';
+  const lr = el('div', 'row'); p.appendChild(lr);
+  button(lr, 'Mute last', '', loopMuteLast);
+  button(lr, 'Undo layer', '', loopUndo);
+  button(lr, 'Clear', '', loopClear);
+  const ls = el('div', 'small'); ls.id = 'loopstat'; ls.textContent = 'No layers yet.'; p.appendChild(ls);
+  note(p, 'Tip: choose Tap in the Look tab (with the plate shown) and switch on Playable plate in the Sound tab to loop melodies.');
+  rule(p);
+  cap(p, 'Sing to the sand  [V]');
+  note(p, 'Hum or sing and the sand answers: the pattern follows your pitch and the colours follow your note. Headphones are best. Your voice is analysed live in your browser and is never recorded or sent anywhere.');
+  const vb = button(p, 'Start singing', 'gold', toggleVoice); vb.id = 'voicebtn';
+  const vs = el('div', 'small'); vs.id = 'voicestat'; p.appendChild(vs);
+  rule(p);
+}
+{
+  const p = pageEls[3];
+  cap(p, 'Capture');
+  button(p, 'Share card  [C]', 'gold', shareCard);
+  button(p, 'Save 4K still  [P]', '', capturePng);
+  const rb = button(p, 'Record audio  [R]', '', toggleRecord); rb.id = 'recbtn';
+  const rs = el('div', 'small'); rs.id = 'recstat'; p.appendChild(rs);
+  rule(p);
+  cap(p, 'Presets and sharing');
+  const nm = el('input'); nm.type = 'text'; nm.placeholder = 'Name this scene…'; nm.setAttribute('aria-label', 'Scene name'); p.appendChild(nm);
+  button(p, 'Save current scene', 'gold', () => {
+    if (!gate('presets')) return;
+    const n = nm.value.trim() || 'Scene ' + new Date().toLocaleTimeString(); const all = loadPresets(); all[n] = getState();
+    localStorage.setItem(PRESET_KEY, JSON.stringify(all)); refreshPresets(); ctl.preset.el.value = n; nm.value = ''; toast('Saved ' + n);
+  });
+  select(p, 'preset', null, ['(no saved scenes)'], 0, () => {});
+  const r = el('div', 'row'); p.appendChild(r);
+  button(r, 'Load', '', () => { const a = loadPresets()[ctl.preset.el.value]; if (a) { applyState(a); toast('Loaded'); } });
+  button(r, 'Delete', '', () => { const all = loadPresets(); delete all[ctl.preset.el.value]; localStorage.setItem(PRESET_KEY, JSON.stringify(all)); refreshPresets(); });
+  button(p, 'Copy share link', '', async () => {
+    if (!gate('shareLink')) return;
+    const link = location.origin + location.pathname + '#s=' + btoa(unescape(encodeURIComponent(JSON.stringify(getState()))));
+    try { await navigator.clipboard.writeText(link); toast('Share link copied'); } catch (e) { prompt('Copy this link', link); }
+  });
+  rule(p);
+  cap(p, 'Stay in touch');
+  note(p, 'New scenes, sessions and instruments are on the way. Leave your email and we will send one short note when they arrive.');
+  button(p, 'Join the mailing list', 'gold', () => openJoin('panel'));
+  button(p, 'Install Svara on this device', '', () => installApp());
+  rule(p);
+  cap(p, 'Display and access');
+  button(p, 'Zen fullscreen  [H]', '', () => toggleZen());
+  button(p, 'Browser fullscreen  [F]', '', toggleFullscreen);
+  toggle(p, 'contrast', 'High contrast interface', false, (v) => document.body.classList.toggle('contrast', v));
+  toggle(p, 'bigtext', 'Larger text', false, (v) => document.body.classList.toggle('bigtext', v));
+  note(p, 'Tab moves between controls; arrow keys adjust sliders. Svara is an instrument for contemplation, not a medical device.');
+}
+async function toggleRecord() {
+  if (!gate('export')) return;
+  const b = $('#recbtn');
+  if (audio.startRecording()) { b.textContent = 'Stop recording'; S.recT0 = performance.now(); return; }
+  const blob = await audio.stopRecording();
+  b.textContent = 'Record audio  [R]'; $('#recstat').textContent = '';
+  if (blob) { const ext = blob.type.includes('mp4') ? 'm4a' : 'webm'; download(blob, `svara_${Math.round(S.freq)}Hz_${Date.now()}.${ext}`); toast('Recording saved'); }
+}
+function toggleZen(force) {
+  S.zen = force != null ? force : !S.zen; document.body.classList.toggle('zen', S.zen);
+  $('#panel-toggle').textContent = S.zen ? 'Controls' : 'Zen';
+  const h = $('#zenhint'); if (S.zen) { h.classList.add('show'); setTimeout(() => h.classList.remove('show'), 5000); }
+}
+function toggleFullscreen() {
+  if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.();
+}
+
+/* ================================================================== lore overlay */
+function buildLore() {
+  const nav = $('#lore-nav'), txt = $('#lore-text'), L = S.lore; if (!L) return;
+  const btns = [];
+  const mark = (i) => btns.forEach((b, k) => b.setAttribute('aria-pressed', k === i ? 'true' : 'false'));
+  const addBtn = (label, color, fn) => { const b = el('button', null, label); b.type = 'button'; if (color) b.style.color = color; b.addEventListener('click', () => { mark(btns.indexOf(b)); fn(); txt.scrollTop = 0; }); nav.appendChild(b); btns.push(b); return b; };
+  const showChakra = (i) => {
+    const c = L.chakras[i], col = CHAKRA_CSS[i];
+    txt.innerHTML = `<div class="lore-head"><div class="lore-sym" style="color:${col}">${chakraSVG(c, 108)}</div><div><h3 style="color:${col}">${c.sanskrit}</h3><p class="mean">${c.meaning} · ${c.name} chakra</p></div></div>
+      <div class="facts"><div><b>COLOUR</b>${c.colour}</div><div><b>NOTE</b>${c.note} (${c.ratio})</div><div><b>ELEMENT</b>${c.element_modern}</div>
+      <div><b>PLACE</b>${c.location}</div><div><b>LOTUS</b>${c.petals}</div><div><b>SEED SOUND</b>${c.bija}  ${c.bija_deva}</div>
+      <div><b>TRADITIONAL ELEMENT</b>${c.element}</div></div>
+      <h4>TRADITION</h4><p>${c.tradition}</p><h4>COLOUR</h4><p>${c.colour_note}</p><h4>SOUND</h4><p>${c.sound_note}</p>
+      <h4>THEMES</h4><p>${c.themes}</p><h4>CONTEMPLATION</h4>${c.contemplation.map((l) => `<p><em>${l}</em></p>`).join('')}`;
+  };
+  const showChart = () => {
+    const rows = L.chakras.map((c, i) => `<tr><td style="color:${CHAKRA_CSS[i]}">${chakraSVG(c, 54)}</td><td><b style="color:${CHAKRA_CSS[i]}">${i + 1}. ${c.name}</b></td><td><i>${c.sanskrit}</i></td><td>${c.place_short}</td><td>${c.colour_short}</td><td>${c.bija}<br><span class="deva">${c.bija_deva}</span></td><td>${c.element_modern}</td><td>${c.note}</td></tr>`).join('');
+    txt.innerHTML = `<h3 style="color:var(--gold-bright)">The seven chakras</h3><p class="mean">At a glance</p>
+      <div class="chart-wrap"><table class="chart"><thead><tr><th>Symbol</th><th>Name</th><th>Sanskrit</th><th>Location</th><th>Colour</th><th>Seed sound</th><th>Element</th><th>Note</th></tr></thead><tbody>${rows}</tbody></table></div>
+      <p class="chart-note">${L.chart_note}</p>`;
+    txt.querySelectorAll('tbody tr').forEach((tr, i) => { tr.style.cursor = 'pointer'; tr.addEventListener('click', () => { mark(i + 1); showChakra(i); txt.scrollTop = 0; }); });
+  };
+  const showTopic = (k, title) => { const t = L[k]; txt.innerHTML = `<h3 style="color:var(--gold-bright)">${title || t.title}</h3>` + t.body.split('\n\n').map((x) => { const ls = x.split('\n'); return ls.length === 2 && ls[0].length < 40 ? `<h4 style="margin-top:20px">${ls[0].toUpperCase()}</h4><p>${ls[1]}</p>` : `<p style="margin-top:14px">${x}</p>`; }).join(''); };
+  addBtn('Overview chart', 'var(--gold-bright)', showChart);
+  L.chakras.forEach((c, i) => addBtn(`${c.note} · ${c.name}`, CHAKRA_CSS[i], () => showChakra(i)));
+  nav.appendChild(el('hr'));
+  addBtn('About the name', 'var(--gold-bright)', () => showTopic('svara'));
+  addBtn('Legal and rights', null, () => showTopic('legal'));
+  S.loreTopic = (k) => showTopic(k);
+  addBtn('Frequencies', null, () => showTopic('frequencies'));
+  addBtn('Colour', null, () => showTopic('colour'));
+  addBtn('Patterns', null, () => showTopic('cymatics'));
+  addBtn('Breath', null, () => showTopic('breath'));
+  addBtn('Introduction', null, () => { txt.innerHTML = `<h3 style="color:var(--gold-bright)">The seven wheels</h3><p style="margin-top:14px">${L.intro}</p>`; });
+  $('#lore-foot').textContent = L.disclaimer;
+  S.loreShow = (i) => { mark(i + 1); showChakra(i); };
+}
+function openLore() { if (!S.lore) return; $('#lore').hidden = false; S.loreShow(S.free ? 2 : S.chakra); $('#lore-close').focus(); }
+function closeLore() { $('#lore').hidden = true; }
+$('#lore-open').addEventListener('click', openLore);
+$('#lore-close').addEventListener('click', closeLore);
+$('#lore').addEventListener('click', (e) => { if (e.target.id === 'lore') closeLore(); });
+
+/* ================================================================== pause, lotus motif, hover lore cards, mailing list */
+function togglePause(force) {
+  const on = force != null ? force : !S.paused;
+  if (on === S.paused) return;
+  S.paused = on; document.body.classList.toggle('paused', on);
+  $('#pause').setAttribute('aria-pressed', on ? 'true' : 'false'); $('#pause').setAttribute('aria-label', on ? 'Resume' : 'Pause');
+  $('#d-pause').textContent = on ? 'Resume' : 'Pause';
+  if (audio.ctx) { on ? audio.ctx.suspend() : audio.ctx.resume(); }
+  toast(on ? 'Paused  ·  tap or press K to resume' : 'Resumed');
+}
+$('#pause').addEventListener('click', () => togglePause());
+$('#d-pause').addEventListener('click', () => togglePause());
+
+function updateMotif(i) {
+  const col = CHAKRA_CSS[i] || '#d6b25e';
+  document.querySelectorAll('.motif').forEach((m) => {
+    m.style.setProperty('--mc', col);
+    if (m.dataset.k !== String(i)) { m.dataset.k = i; m.innerHTML = chakraSVG(ORB_FACTS[i], 600, { text: false }); }
+  });
+}
+
+const lcard = $('#lorecard');
+let lcTimer = 0;
+function showLoreCard(i, anchor) {
+  if (!S.lore) return;
+  const c = S.lore.chakras[i], col = CHAKRA_CSS[i];
+  clearTimeout(lcTimer);
+  const first = (c.tradition || '').split('. ')[0].replace(/\.$/, '') + '.';
+  lcard.style.setProperty('--lc2', col); lcard.style.setProperty('--lc', col + '40');
+  lcard.innerHTML = `<div class="lc-head"><div class="lc-sym">${chakraSVG(c, 84)}</div><div><h4 class="deva">${c.sanskrit_deva || c.sanskrit}</h4><div class="lc-sub">${c.sanskrit} · ${c.meaning}</div><div class="lc-sub">${c.name} chakra</div></div></div>
+    <div class="lc-facts"><span>${c.colour}</span><span>${c.note}  ${c.ratio}</span><span>${c.element_modern}</span><span>${c.petals}</span></div>
+    <div class="lc-seed"><span class="k">SEED SOUND</span><span class="deva" lang="sa">${c.bija_deva || ''}</span><span class="rom">${c.bija || ''}</span></div>
+    <p>${first}</p><p class="lc-quote">“${c.contemplation[0]}”</p><div class="lc-hint">TAP THE JEWEL TO TUNE  ·  L FOR THE FULL LORE</div>`;
+  const mobile = matchMedia('(max-width: 860px) and (orientation: portrait)').matches;
+  if (mobile) { lcard.style.bottom = (sheetPx(sheetState) + 10) + 'px'; lcard.style.top = ''; }
+  else {
+    const pr = $('#panel').getBoundingClientRect(), ar = anchor.getBoundingClientRect();
+    lcard.style.left = Math.min(innerWidth - 360, pr.right + 14) + 'px';
+    lcard.style.top = Math.max(12, Math.min(innerHeight - 360, ar.top - 24)) + 'px'; lcard.style.bottom = '';
+  }
+  lcard.classList.add('on'); lcard.setAttribute('aria-hidden', 'false');
+}
+function hideLoreCard() { clearTimeout(lcTimer); lcard.classList.remove('on'); lcard.setAttribute('aria-hidden', 'true'); }
+
+/* ---------- about pop-up: the word, cymatics, and how to begin */
+const ABOUT_KEY = 'svara.about';
+function seedStrip() {
+  const cs = S.lore && S.lore.chakras; if (!cs) return '';
+  const items = cs.map((c, i) => `<div class="seed" style="color:${CHAKRA_CSS[i]}">${chakraSVG(c, 58)}<b>${c.bija.split(',')[0]}</b><small>${c.name}</small></div>`).join('');
+  return `<h3>The seven seed sounds</h3><p>Each chakra has a bija, a one-syllable seed sound, chanted or imagined at its centre. They are the sounds written inside the symbols.</p><div class="about-seeds">${items}</div>`;
+}
+function renderAbout() {
+  const A = S.lore && S.lore.about; if (!A) return false;
+  $('#about-title').textContent = A.title;
+  const sec = A.sections.map((x) => `<h3>${x.h}</h3><p>${x.p}</p>`).join('');
+  const steps = A.steps.map((x) => `<li>${x}</li>`).join('');
+  $('#about-body').innerHTML = `<div class="about-word"><span class="deva" lang="sa">${A.deva}</span><span class="rom">${A.roman}<i>${A.say}</i></span></div><p class="about-gloss">${A.gloss}</p>${sec}${seedStrip()}<h3>How to begin</h3><ol>${steps}</ol>`;
+  $('#about-foot-note').textContent = A.note + '  © Svara. All rights reserved.';
+  return true;
+}
+function openAbout() {
+  if (!renderAbout()) return;
+  $('#about').hidden = false; updateMotif(S.chakra); $('#about-close').focus();
+  try { localStorage.setItem(ABOUT_KEY, '1'); } catch (e) { /* private mode */ }
+}
+function closeAbout() { $('#about').hidden = true; }
+$('#about-close').addEventListener('click', closeAbout);
+$('#about').addEventListener('click', (e) => { if (e.target.id === 'about') closeAbout(); });
+$('#about-splash').addEventListener('click', (e) => { e.preventDefault(); openAbout(); });
+$('#about-foot').addEventListener('click', (e) => { e.preventDefault(); openAbout(); });
+$('#about-lore').addEventListener('click', () => { closeAbout(); openLore(); });
+$('#about-legal').addEventListener('click', () => { closeAbout(); openLore(); S.loreTopic && S.loreTopic('legal'); });
+// once, a little after the first Enter
+function aboutFirstVisit() { let seen = ''; try { seen = localStorage.getItem(ABOUT_KEY) || ''; } catch (e) { seen = 'x'; } if (!seen) setTimeout(openAbout, 2200); }
+const JOIN_KEY = 'atelier-join';
+function openJoin(src) {
+  $('#join').hidden = false; $('#join').dataset.src = src || 'app'; $('#join-status').textContent = ''; $('#join-status').className = 'join-status';
+  updateMotif(S.chakra); setTimeout(() => $('#join-email').focus(), 50);
+}
+function closeJoin() { $('#join').hidden = true; }
+$('#join-close').addEventListener('click', closeJoin);
+$('#join').addEventListener('click', (e) => { if (e.target.id === 'join') closeJoin(); });
+$('#join-splash').addEventListener('click', (e) => { e.preventDefault(); openJoin('splash'); });
+$('#join-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const st = $('#join-status'), email = $('#join-email').value.trim();
+  const say = (t, err) => { st.textContent = t; st.className = 'join-status' + (err ? ' err' : ''); };
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return say('Please check the email address.', true);
+  if (!$('#join-consent').checked) return say('Please tick the box so we know you would like to hear from us.', true);
+  $('#join-go').disabled = true; say('One moment…');
+  try {
+    const r = await fetch('/api/subscribe', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, consent: true, website: $('#join-hp').value, source: $('#join').dataset.src }) });
+    if (r.ok) { say('Thank you. You are on the list.'); try { localStorage.setItem(JOIN_KEY, 'joined'); } catch (x) { /* private mode */ } setTimeout(closeJoin, 2600); }
+    else if (r.status === 503 || r.status === 404) say('Signups are not switched on yet. Please check back soon.', true);
+    else say('Something went wrong. Please try again in a moment.', true);
+  } catch (err) { say('You appear to be offline. Please try again later.', true); }
+  $('#join-go').disabled = false;
+});
+// a single, gentle invitation after a few quiet minutes of listening
+let listenSecs = 0;
+function joinPromptTick(dt) {
+  if (S.paused || !audio.ready) return;
+  let seen = ''; try { seen = localStorage.getItem(JOIN_KEY) || ''; } catch (e) { seen = 'x'; }
+  if (seen) return;
+  listenSecs += dt;
+  if (listenSecs > 420 && $('#join').hidden && $('#lore').hidden && !S.sess && !S.sit) {
+    try { localStorage.setItem(JOIN_KEY, 'asked'); } catch (e) { /* ignore */ }
+    toast('Enjoying this? Leave your email for new scenes  ·  tap here', 9000, true);
+    $('#toast').onclick = () => { openJoin('prompt'); $('#toast').onclick = null; };
+  }
+}
+
+/* ================================================================== orbs, dock, keys */
+CHAKRA_CSS.forEach((c, i) => {
+  const b = el('button', 'orb'); b.type = 'button'; b.style.setProperty('--c', c); b.setAttribute('aria-label', 'Chakra ' + (i + 1)); b.innerHTML = chakraSVG(ORB_FACTS[i], 30, { text: false, bold: true });
+  b.addEventListener('click', () => { hideLoreCard(); selectChakra(i); }); $('#orbs').appendChild(b);
+  b.addEventListener('mouseenter', () => { if (matchMedia('(hover: hover)').matches) showLoreCard(i, b); });
+  b.addEventListener('mouseleave', hideLoreCard); b.addEventListener('focus', () => showLoreCard(i, b)); b.addEventListener('blur', hideLoreCard);
+  let lp = 0; b.addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') lp = setTimeout(() => { showLoreCard(i, b); lcTimer = setTimeout(hideLoreCard, 5000); }, 450); });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach((ev) => b.addEventListener(ev, () => clearTimeout(lp)));
+});
+$('#d-strike').addEventListener('click', () => strike());
+$('#d-capture').addEventListener('click', capturePng);
+$('#d-theme').addEventListener('click', () => setTheme(document.body.classList.contains('day') ? 'night' : 'day'));
+$('#d-share').addEventListener('click', shareCard);
+$('#d-loop').addEventListener('click', loopRecToggle);
+$('#d-voice').addEventListener('click', toggleVoice);
+$('#d-hide').addEventListener('click', () => toggleZen());
+$('#panel-toggle').addEventListener('click', () => toggleZen());
+$('#q-strike').addEventListener('click', () => strike());
+$('#q-pour').addEventListener('click', () => pourAll());
+$('#q-lore').addEventListener('click', () => openLore());
+$('#q-zen').addEventListener('click', () => toggleZen());
+addEventListener('keydown', (e) => {
+  if (e.target.tagName === 'INPUT' && (e.target.type === 'text' || e.target.type === 'email')) return;
+  if (e.target.tagName === 'SELECT') return;
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === 'Escape') { hideLoreCard(); if (!$('#pro').hidden) $('#pro').hidden = true; else if (!$('#about').hidden) closeAbout(); else if (!$('#join').hidden) closeJoin(); else if (!$('#lore').hidden) closeLore(); else if (S.zen) toggleZen(false); return; }
+  if (!plate || $('#splash').classList.contains('gone') === false) return;
+  switch (e.key.toLowerCase()) {
+    case ' ': if (e.target.tagName !== 'BUTTON') { e.preventDefault(); if (S.paused) togglePause(false); else strike(); } break;
+    case 'h': toggleZen(); break;
+    case 'k': togglePause(); break;
+    case 'g': pourAll(); break;
+    case 'l': $('#lore').hidden ? openLore() : closeLore(); break;
+    case 'p': capturePng(); break;
+    case 'c': shareCard(); break;
+    case 'r': toggleRecord(); break;
+    case 'o': loopRecToggle(); break;
+    case 'v': toggleVoice(); break;
+    case 'f': toggleFullscreen(); break;
+    case 'n': nextLook(); break;
+    case 'd': ctl.plate.set(!ctl.plate.get(), false); toast(ctl.plate.get() ? 'Cymatic plate shown' : 'Sacred figure view'); break;
+    case 'j': S.journey ? stopJourney() : (gate('journey') && startJourney()); break;
+    case '1': ctl.tool.set(0); break;
+    case '2': ctl.tool.set(1); break;
+    default:
+  }
+});
+
+/* ================================================================== pointer */
+let drag = null;
+const sheetMQ = matchMedia('(max-width: 860px) and (orientation: portrait)');
+const panelEl = $('#panel');
+let sheetState = 1;         // 0 peek, 1 half, 2 full
+const sheetPx = (st) => st === 0 ? 212 + 12 : Math.round(innerHeight * (st === 1 ? 0.52 : 0.90));
+function applySheet(st, animate = true) {
+  sheetState = st; document.body.dataset.sheet = String(st);
+  panelEl.classList.remove('dragging');
+  if (sheetMQ.matches) panelEl.style.height = st === 0 ? '' : sheetPx(st) + 'px';
+  else panelEl.style.height = '';
+}
+function updatePanelShift() {
+  if (!plate) return;
+  const r = panelEl.getBoundingClientRect();
+  if (sheetMQ.matches) {
+    plate.panelShift = 0;
+    const visible = S.zen ? 0 : Math.max(0, innerHeight - r.top);
+    const target = visible / innerHeight;
+    plate.panelShiftY += (target - plate.panelShiftY) * 0.25;
+    const h = Math.round(S.zen ? 0 : visible);
+    if (Math.abs(h - (S._sheetH || 0)) > 1) { S._sheetH = h; document.documentElement.style.setProperty('--sheet-h', h + 'px'); }
+  } else {
+    plate.panelShiftY = 0;
+    plate.panelShift = S.zen || r.width === 0 ? 0 : (r.right + 8) / innerWidth;
+    document.documentElement.style.setProperty('--sheet-h', '0px');
+  }
+}
+// drag the sheet by its handle (or tap to cycle, Enter on the keyboard)
+{
+  const g = $('#grab'); let d = null;
+  g.addEventListener('pointerdown', (e) => { g.setPointerCapture(e.pointerId); d = { y0: e.clientY, h0: panelEl.getBoundingClientRect().height, t0: performance.now(), moved: 0, last: e.clientY }; panelEl.classList.add('dragging'); });
+  g.addEventListener('pointermove', (e) => {
+    if (!d) return; d.moved = Math.max(d.moved, Math.abs(e.clientY - d.y0)); d.v = (e.clientY - d.last); d.last = e.clientY;
+    const h = clamp(d.h0 + (d.y0 - e.clientY), 150, innerHeight * 0.92); panelEl.style.height = h + 'px'; document.body.dataset.sheet = h > 260 ? '1' : '0';
+  });
+  const end = (e) => {
+    if (!d) return; const h = panelEl.getBoundingClientRect().height; const moved = d.moved; const flick = d.v || 0; d = null;
+    let st;
+    if (moved < 8) st = (sheetState + 1) % 3;
+    else {
+      const cands = [sheetPx(0), sheetPx(1), sheetPx(2)]; const target = h - flick * 8;
+      st = cands.reduce((best, c, i) => Math.abs(c - target) < Math.abs(cands[best] - target) ? i : best, 0);
+    }
+    applySheet(st);
+  };
+  g.addEventListener('pointerup', end); g.addEventListener('pointercancel', end);
+  g.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); applySheet((sheetState + 1) % 3); } });
+  sheetMQ.addEventListener('change', () => applySheet(sheetState));
+  addEventListener('resize', () => applySheet(sheetState));
+}
+canvas.addEventListener('pointerdown', (e) => {
+  if (!plate) return;
+  canvas.setPointerCapture(e.pointerId);
+  if (e.button === 0 && plate._plateVis < 0.5) { strike(0, 0); drag = { kind: 'none' }; return; }
+  const pt = plate.pickPlate(e.clientX, e.clientY);
+  const toolBrush = plate.tool === 'brush';
+  if (e.button === 0 && pt && pt.inside && toolBrush) { drag = { kind: 'brush' }; plate.setCursor(pt, true); }
+  else if (e.button === 0 && pt && pt.inside && !toolBrush) {
+    strike(pt.x, pt.y);
+    if (S.playable) {
+      const deg = Math.floor((clamp((pt.x + 1) / 2, 0, 0.999)) * 10) + Math.floor((1 - clamp((pt.y + 1) / 2, 0, 0.999)) * 3);
+      const nhz = audio.scaleHz(deg - 3, 0); audio.playNote(nhz, 0.7, -1, pt.x * 0.8);
+      loopCapture({ k: 'n', hz: nhz, v: 0.7, pan: pt.x * 0.8 });
+    }
+    drag = { kind: 'none' };
+  } else { drag = { kind: 'orbit', x: e.clientX, y: e.clientY }; plate._dragging = true; canvas.classList.add('dragging'); }
+  if (sheetMQ.matches && sheetState > 0 && !S.zen) applySheet(0);
+});
+canvas.addEventListener('pointermove', (e) => {
+  if (!plate) return;
+  if (drag && drag.kind === 'brush') plate.setCursor(plate.pickPlate(e.clientX, e.clientY), true);
+  else if (drag && drag.kind === 'orbit') {
+    plate.yaw -= (e.clientX - drag.x) * 0.006; plate.pitch = clamp(plate.pitch + (e.clientY - drag.y) * 0.005, 0.25, 1.5);
+    drag.x = e.clientX; drag.y = e.clientY;
+  }
+});
+const endDrag = () => { if (plate) { plate.setCursor(null, false); plate._dragging = false; } drag = null; canvas.classList.remove('dragging'); };
+canvas.addEventListener('pointerup', endDrag); canvas.addEventListener('pointercancel', endDrag);
+canvas.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  if (plate._plateVis < 0.5) { ctl.figsize.set(clamp(ctl.figsize.get() * (1 - e.deltaY * 0.0012), 0.4, 1.4), false); return; }   // no plate: the wheel sizes the figure
+  plate.dist = clamp(plate.dist * (1 + e.deltaY * 0.001), 2.2, 6); }, { passive: false });
+canvas.addEventListener('dblclick', () => { if (plate._plateVis < 0.5) { ctl.figsize.set(0.86, false); toast('Figure fitted to the screen', 1500); } });
+canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+/* ================================================================== audio hooks */
+audio.onNote = (hz, vel) => {
+  S.lastNoteHz = hz;
+  const f = foldHz(hz);
+  plate.setModeForHz(f);
+  if (vel > 0.3) plate.strike((Math.random() - 0.5) * 1.2, (Math.random() - 0.5) * 1.2, 0.45 * vel);
+};
+
+/* ================================================================== main loop */
+let last = performance.now();
+function backdropHue() {
+  if (S.voice && V.hz) return pitchHue(V.hz);
+  if (audio.style > 0 && !S.journey) return pitchHue(S.lastNoteHz);
+  if (S.free && !S.journey) return pitchHue(S.freq);
+  const hz = TUNINGS[TUNING_NAMES[S.tuning]].hz; const f = S.freq; let pos = S.chakra;
+  if (f <= hz[0]) pos = 0; else if (f >= hz[6]) pos = 6;
+  else for (let i = 0; i < 6; i++) if (f <= hz[i + 1]) { pos = i + (f - hz[i]) / (hz[i + 1] - hz[i]); break; }
+  return chakraHue(S.journey ? pos : S.chakra);
+}
+function loop(now) {
+  const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  tick(dt);
+  requestAnimationFrame(loop);
+}
+function tick(dt) {
+  updatePanelShift();
+  if (S.paused) { plate.paused = true; plate.frame(0); return; }
+  plate.paused = false;
+  if (S.journey) journeyTick(dt);
+  if (S.sit) sitTick(dt);
+  if (S.sleep) sleepTick(dt);
+  figTick(dt); quoteTick(dt);
+  if (S.sess) sessionTick(dt);
+  loopTick(dt); voiceTick(dt);
+  captionTick(dt);
+  joinPromptTick(dt); dailyTick(dt);
+  breathTick(dt);
+  S.kick = Math.max(0, S.kick - dt / 1.4);
+  if (S.asmrAuto && audio.ready && !S.sess) {                // textures drift: rain, wind, sand, drops, quiet, then round again
+    S.asmrT += dt;
+    if (S.asmrT >= [30, 60, 90][ctl.asmrsec.get()]) { S.asmrT = 0; S.asmrI = (S.asmrI + 1) % 5; }
+    const PEAK = [0.5, 0.5, 0.45, 0.4];                         // rain, wind, sand, drops
+    const w = [S.asmrI === 0, S.asmrI === 1, S.asmrI === 2, S.asmrI === 3];
+    S.asmrLvl = S.asmrLvl.map((v, k) => v + ((w[k] ? PEAK[k] : 0) - v) * Math.min(1, dt / 5));
+    S.asmrPush += dt;
+    if (S.asmrPush > 0.2) {
+      S.asmrPush = 0; const [rain, wind, sand, drops] = S.asmrLvl;
+      ctl.rain.set(rain, true); ctl.wind.set(wind, true); ctl.sand.set(sand, true); ctl.drops.set(drops, true);
+      audio.setBeds(rain, wind, sand); audio.setDrops(drops);
+    }
+  }
+  if (S.wander && audio.ready && audio.style > 0 && !S.journey && !S.sess && !S.sit && !S.sleep && !drag) {
+    S.wanderT += dt;
+    if (S.wanderT >= [60, 120, 180, 300, 600][ctl.wandermin.get()]) { S.wanderT = 0; wanderNext(); }
+    S.driftT += dt; if (S.driftT >= 20) { S.driftT = 0; driftNudge(); }
+  }
+  if (S.sceneDrift && audio.ready && !S.journey && !S.sess && !S.sit && !S.sleep && !drag) {
+    S.sdT += dt;
+    if (S.sdT >= [180, 300, 600, 1200][ctl.scenemin.get()]) { S.sdT = 0; sceneDriftNext(); }
+  }
+  railSync();
+  const breathF = S.breath ? 0.3 + 0.7 * S.breathLevel : 1;
+  const music = audio.style > 0 && !S.journey;
+  const e = audio.ready ? audio.getEnergy() : 0.2;
+  let amp;
+  if (music) amp = clamp(0.12 + e * 0.9, 0, 1.2) * breathF;
+  else amp = S.amp * (0.62 + 0.55 * S.kick + 0.5 * Math.min(1, e)) * breathF;
+  if (S.voice) amp = clamp(0.08 + V.lvl * 1.25, 0, 1.2) * breathF;
+  plate.amp = lerp(plate.amp, amp, Math.min(1, dt * 6));
+  plate.energy = lerp(plate.energy, Math.max(e * 0.7, S.amp * 0.2) * breathF, 0.1);
+  plate.breath = lerp(plate.breath, S.breath ? S.breathLevel : 0, 0.1);
+  plate.hueTarget = backdropHue();
+  plate.petalTarget = S.free || audio.style > 0 ? 12 : PETALS[S.chakra] || 12;
+  // grain sounds: pouring and brushing
+  const pouring = plate.isPouring() && plate.pour.time < plate.pour.dur;
+  const brushing = drag && drag.kind === 'brush' ? Math.min(1, Math.hypot(plate.cursor.vx, plate.cursor.vy) * 40) : 0;
+  S.flow = lerp(S.flow || 0, Math.max(pouring ? 1 : 0, brushing * 0.7), Math.min(1, dt * 4));
+  if (audio.ready) { audio.setFlow(S.flow * 0.9); if (audio.style > 0) audio._applyDroneLevel(); }
+  if (S.recT0 && audio._rec) { const s = (performance.now() - S.recT0) / 1000; $('#recstat').textContent = `Recording ${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`; }
+  plate.frame(dt);
+}
+const lerp = (a, b, t) => a + (b - a) * t;
+
+/* ================================================================== look rail: what you see, always one tap away */
+const ICON = (body) => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
+const ring6 = (r, rr0, cx = 12, cy = 12) => Array.from({ length: 6 }, (_, k) => `<circle cx="${(cx + r * Math.cos(k * Math.PI / 3)).toFixed(2)}" cy="${(cy + r * Math.sin(k * Math.PI / 3)).toFixed(2)}" r="${rr0}"/>`).join('');
+const ring8 = Array.from({ length: 8 }, (_, k) => `<circle cx="${(12 + 6.6 * Math.cos(k * Math.PI / 4)).toFixed(2)}" cy="${(12 + 6.6 * Math.sin(k * Math.PI / 4)).toFixed(2)}" r="2.1"/>`).join('');
+const trefoilPath = () => { let d = ''; for (let k = 0; k <= 60; k++) { const t = k / 60 * Math.PI * 2; d += (k ? 'L' : 'M') + (12 + (Math.sin(t) + 2 * Math.sin(2 * t)) * 2.7).toFixed(2) + ' ' + (12 - (Math.cos(t) - 2 * Math.cos(2 * t)) * 2.7).toFixed(2); } return d + 'Z'; };
+const starPath = (n, r1, r2) => { let d = ''; for (let k = 0; k < 2 * n; k++) { const a = -Math.PI / 2 + k * Math.PI / n, r = k % 2 ? r2 : r1; d += (k ? 'L' : 'M') + (12 + r * Math.cos(a)).toFixed(2) + ' ' + (12 + r * Math.sin(a)).toFixed(2); } return d + 'Z'; };
+S.pins = (() => { try { const a = JSON.parse(localStorage.getItem('svara.pins') || 'null'); if (Array.isArray(a)) return a; } catch (e) { /* none saved */ } return [1, 2, 3, 4, 5, 0, 6]; })();
+const savePins = () => { try { localStorage.setItem('svara.pins', JSON.stringify(S.pins)); } catch (e) { /* private mode */ } };
+const LOOKS = [
+  { fig: 1, label: 'Flower of Life', svg: ICON(`<circle cx="12" cy="12" r="4.2"/>${ring6(4.2, 4.2)}`) },
+  { fig: 2, label: 'Metatron\u2019s Cube', svg: ICON('<path d="M12 3.5 19.4 7.75v8.5L12 20.5l-7.4-4.25v-8.5Z"/><path d="M12 3.5v17M4.6 7.75l14.8 8.5M19.4 7.75l-14.8 8.5"/><circle cx="12" cy="12" r="2.4"/>') },
+  { fig: 3, label: 'Infinity streams', svg: ICON('<path d="M12 12C9.6 8 4 7.4 4 12s5.6 4 8 0 8.4-4 8 0-5.6 4-8 0Z"/>') },
+  { fig: 4, label: 'Golden tunnel', svg: ICON('<rect x="3.5" y="3.5" width="17" height="17" rx="1"/><rect x="7.4" y="7.4" width="9.2" height="9.2"/><rect x="10.3" y="10.3" width="3.4" height="3.4"/><path d="M3.5 3.5l3.9 3.9M20.5 3.5l-3.9 3.9M3.5 20.5l3.9-3.9M20.5 20.5l-3.9-3.9"/>') },
+  { fig: 5, label: 'Gold filigree', svg: ICON(`<circle cx="12" cy="12" r="2"/>${ring8}`) },
+  { fig: 0, label: 'Lotus only', svg: ICON('<path d="M12 19.5C7 17 6.6 10.4 12 5c5.4 5.4 5 12-0 14.5Z"/><path d="M12 19.5C6.6 19.6 3.4 15.4 3.6 10.2 8 10.6 11 13.6 12 19.5ZM12 19.5c5.4.1 8.6-4.1 8.4-9.3C16 10.6 13 13.6 12 19.5Z"/>') },
+  { fig: 6, label: 'Drift: the figure changes every few minutes', svg: ICON('<path d="M3.5 8h3.2c2.6 0 3.6 1.4 5.2 4s2.6 4 5.2 4h3.4M3.5 16h3.2c1.3 0 2.2-.4 3-1.2M13.3 9.2c.8-.8 1.7-1.2 3-1.2h3.4"/><path d="m17.6 5.4 2.9 2.6-2.9 2.6M17.6 13.4l2.9 2.6-2.9 2.6"/>') },
+  { fig: 7, label: 'Seed of Life', svg: ICON(`<circle cx="12" cy="12" r="3.3"/>${ring6(3.3, 3.3)}<circle cx="12" cy="12" r="8.4" stroke-opacity=".5"/>`) },
+  { fig: 8, label: 'Vesica Piscis', svg: ICON('<circle cx="9" cy="12" r="5.6"/><circle cx="15" cy="12" r="5.6"/>') },
+  { fig: 9, label: 'Sri Yantra', svg: ICON('<path d="M12 4 19.4 17H4.6Z"/><path d="M12 20 4.2 7.6h15.6Z"/><path d="M12 7.4 16.2 14.6H7.8Z"/><circle cx="12" cy="11.6" r=".9"/>') },
+  { fig: 10, label: 'Bagua and Yin Yang', svg: ICON('<circle cx="12" cy="12" r="8"/><path d="M12 4a4 4 0 0 1 0 8 4 4 0 0 0 0 8"/><circle cx="12" cy="8" r=".9"/><circle cx="12" cy="16" r=".9"/>') },
+  { fig: 11, label: 'Triple Moon', svg: ICON('<circle cx="12" cy="12" r="2.6"/><path d="M5.6 7.2A5.2 5.2 0 0 1 5.6 16.8 8 8 0 0 0 5.6 7.2Z"/><path d="M18.4 7.2A5.2 5.2 0 0 0 18.4 16.8 8 8 0 0 1 18.4 7.2Z"/>') },
+  { fig: 12, label: 'Girih star', svg: ICON(`<path d="${starPath(10, 8.8, 4.6)}"/><circle cx="12" cy="12" r="1.6"/>`) },
+  { fig: 13, label: 'Latin Cross', svg: ICON('<path d="M12 3.5v17M6.5 9h11"/><path d="M12 9m-3.2 0a3.2 3.2 0 1 0 6.4 0 3.2 3.2 0 1 0-6.4 0" stroke-opacity=".35"/>') },
+  { fig: 14, label: 'Ichthys, the fish', svg: ICON('<path d="M6 12C9 6 16 6 19.5 12 16 18 9 18 6 12Z"/><path d="M6 12 2.5 8.5M6 12l-3.5 3.5"/>') },
+  { fig: 15, label: 'Dove', svg: ICON('<path d="M4 15.5c3 1 6 .6 8-1.6 1.5-1.6 2.6-1.6 4-.6l3.4-1-1.6 2.4c-.8 2.2-3 4-6.3 4.2-3.2.1-5.5-1-7.5-3.4Z"/><path d="M11 12.5C9.6 8.6 10.4 5.6 13.6 3.4c.5 3.2-.2 6-2.2 9"/><circle cx="17.4" cy="12" r=".6"/>') },
+  { fig: 16, label: 'Chi-Rho', svg: ICON('<path d="M12 3.5v17M6 9l12 9M18 9 6 18"/><path d="M12 3.5h1.6a2.6 2.6 0 0 1 0 5.2H12"/>') },
+  { fig: 17, label: 'Triquetra, the Trinity knot', svg: ICON(`<path d="${trefoilPath()}"/>`) },
+  { fig: 18, label: 'Gothic rose window', svg: ICON('<circle cx="12" cy="12" r="8.6"/><circle cx="12" cy="12" r="2"/><path d="M12 3.4v6.6M12 14v6.6M3.4 12H10M14 12h6.6M6 6l4.6 4.6M13.4 13.4 18 18M18 6l-4.6 4.6M10.6 13.4 6 18"/>') },
+  { gallery: true, label: 'All sacred figures', svg: ICON('<rect x="4" y="4" width="6.4" height="6.4" rx="1.3"/><rect x="13.6" y="4" width="6.4" height="6.4" rx="1.3"/><rect x="4" y="13.6" width="6.4" height="6.4" rx="1.3"/><rect x="13.6" y="13.6" width="6.4" height="6.4" rx="1.3"/>') },
+  { sep: true },
+  { plate: true, label: 'Cymatic plate: sand that forms the sound', svg: ICON('<rect x="4" y="4" width="16" height="16" rx="2.5"/><path d="M12 4v16M4 12h16"/><path d="m12 7.2 4.8 4.8-4.8 4.8L7.2 12Z"/>') },
+];
+const looksEl = $('#looks');
+const lookBtns = [];
+LOOKS.forEach((L) => {
+  if (L.sep) { looksEl.appendChild(el('span', 'look-sep')); return; }
+  const b = el('button', 'look', L.svg); b.type = 'button'; b.dataset.label = L.label; b.setAttribute('aria-label', L.label);
+  let lp = 0, fired = false;
+  b.addEventListener('click', () => {
+    if (fired) { fired = false; return; }
+    if (L.gallery) { toggleGallery(); return; }
+    if (L.plate) { ctl.plate.set(!ctl.plate.get(), false); toast(ctl.plate.get() ? 'Cymatic plate shown' : 'Sacred figure view', 1800); return; }
+    chooseFigure(L.fig);
+  });
+  if (!L.plate && !L.gallery) {                       // right-click or long-press: pin to, or unpin from, the rail
+    b.addEventListener('contextmenu', (e) => { e.preventDefault(); togglePin(L.fig); });
+    b.addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse') return; fired = false; lp = setTimeout(() => { fired = true; togglePin(L.fig); }, 600); });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => b.addEventListener(ev, () => clearTimeout(lp)));
+  }
+  looksEl.appendChild(b); lookBtns.push([b, L]);
+});
+function chooseFigure(fig) {
+  const g = GATES.fig; if (!can(g.f) && !g.ok(fig)) { gate(g.f); return false; }
+  ctl.fig.set(fig, false);
+  const info = FIG_INFO[fig];
+  if (info && info.m != null && ctl.figmusic && ctl.figmusic.get() && can('music') && audio.style !== info.m) ctl.style.set(info.m, false);
+  toast(fig === 6 ? 'Drift: the figure will change every few minutes' : (info ? info.n + '  ·  ' + info.lore : LOOKS.find((L) => L.fig === fig).label), fig === 6 ? 1800 : 3600);
+  return true;
+}
+function togglePin(fig) {
+  const k = S.pins.indexOf(fig), name = FIG_INFO[fig].n;
+  if (k >= 0) S.pins.splice(k, 1); else S.pins.push(fig);
+  savePins(); syncLooks(); if (!gal.hidden) renderGallery();
+  toast(k >= 0 ? `${name} unpinned from the rail` : `${name} pinned to the rail  ★`, 2200);
+}
+function syncLooks() {
+  if (!ctl.fig || !ctl.plate) return;
+  const f = ctl.fig.get(), on = ctl.plate.get();
+  lookBtns.forEach(([b, L]) => {
+    if (L.gallery) { b.setAttribute('aria-pressed', gal && !gal.hidden ? 'true' : 'false'); return; }
+    const active = L.plate ? on : L.fig === f;
+    b.setAttribute('aria-pressed', active ? 'true' : 'false');
+    if (!L.plate) {
+      b.hidden = !(active || S.pins.includes(L.fig));
+      b.classList.toggle('pro', !can('figures') && !GATES.fig.ok(L.fig));
+    }
+  });
+}
+function nextLook() {
+  const order = S.pins.filter((v) => v !== 6), cur = order.indexOf(plate._figB);
+  if (!order.length) return;
+  for (let k = 1; k <= order.length; k++) {
+    const v = order[(cur + k + order.length) % order.length], g = GATES.fig;
+    if (can(g.f) || g.ok(v)) { ctl.fig.set(v, false); toast(LOOKS.find((L) => L.fig === v).label, 1800); return; }
+  }
+}
+
+/* ================================================================== the gallery: every figure, by tradition, with its story */
+const FIG_INFO = {
+  0: { n: 'Lotus only', lore: 'Just the lotus, and the sound.' },
+  6: { n: 'Drift', lore: 'Let the figure change itself, every few minutes.' },
+  1: { n: 'Flower of Life', lore: 'Nineteen overlapping circles, drawn by many traditions to hold the unity of all things.', c: 6 },
+  2: { n: 'Metatron’s Cube', lore: 'Thirteen circles joined by straight lines; in it, the old teachers found every Platonic solid.', c: 5 },
+  7: { n: 'Seed of Life', lore: 'Seven circles from one: the pattern said to hold the seven days of creation.', c: 1 },
+  8: { n: 'Vesica Piscis', lore: 'Two circles, each through the other’s centre. The almond between them is an ancient doorway of form.', c: 3 },
+  9: { n: 'Sri Yantra', m: 12, lore: 'Nine interlocking triangles round a single point: in the Shakta tradition, all of creation drawn on one plane.', c: 6 },
+  10: { n: 'Bagua and Yin Yang', lore: 'The turning pair and the eight trigrams of the I Ching: change, held in balance.', c: 2 },
+  11: { n: 'Triple Moon', lore: 'Waxing, full and waning: the three faces of the moon, long taken as maiden, mother and crone.', c: 1 },
+  13: { n: 'Latin Cross', lore: 'A cross of light, held in a halo: for many, the plainest sign of love given freely.', c: 3, m: 11 },
+  14: { n: 'Ichthys, the fish', lore: 'Two arcs that make a fish: the quiet sign the first Christians drew in the sand to know one another.', c: 1, m: 11 },
+  15: { n: 'Dove', lore: 'The dove with an olive branch: peace after the flood, and the descending Spirit.', c: 6, m: 11 },
+  16: { n: 'Chi-Rho', lore: 'The first two Greek letters of Christ laid one on the other, with alpha and omega, the beginning and the end.', c: 5, m: 11 },
+  17: { n: 'Triquetra', lore: 'One unbroken line, woven over and under itself three times: an old Celtic and Christian knot of the Trinity.', c: 2, m: 11 },
+  18: { n: 'Gothic rose window', lore: 'Twelve lancets round a flower of stone, as in the great cathedrals, where light itself is the sermon.', c: 6, m: 11 },
+  12: { n: 'Girih star', lore: 'Ten-pointed stars nested and counter-turning, as in the tilework of Islamic architecture, made for contemplation without images.', c: 4 },
+  3: { n: 'Infinity streams', lore: 'One unbroken loop, with no start and no end.', c: 3 },
+  4: { n: 'Golden tunnel', lore: 'A corridor of light that draws the eye to a still point.', c: 5 },
+  5: { n: 'Gold filigree', lore: 'Lace of gold, folded twelve ways, like the screen of a quiet courtyard.', c: 2 },
+};
+const FIG_GROUPS = [['Essentials', [0, 6]], ['Sacred geometry', [1, 2, 7, 8]], ['Hindu · Tantric', [9]], ['Taoist', [10]], ['Lunar · Pagan', [11]], ['Islamic geometric', [12]], ['Christian · contemplative', [13, 14, 15, 16, 17, 18]], ['Light and motion', [3, 4, 5]]];
+const gal = el('div', 'figgal'); gal.id = 'figgal'; gal.hidden = true; gal.setAttribute('role', 'dialog'); gal.setAttribute('aria-label', 'Sacred figures');
+document.body.appendChild(gal);
+function renderGallery() {
+  const f = ctl.fig.get(), free = !can('figures');
+  gal.innerHTML = '';
+  const head = el('div', 'fg-head', '<b>Sacred figures</b><span>Tap to show · ★ pins to the rail</span>');
+  const x = el('button', 'fg-x', '×'); x.type = 'button'; x.setAttribute('aria-label', 'Close'); x.addEventListener('click', toggleGallery);
+  head.appendChild(x); gal.appendChild(head);
+  FIG_GROUPS.forEach(([title, ids]) => {
+    gal.appendChild(el('div', 'fg-group', title));
+    ids.forEach((id) => {
+      const info = FIG_INFO[id], L = LOOKS.find((q) => q.fig === id);
+      const card = el('div', 'fg-card'); card.classList.toggle('on', id === f); card.classList.toggle('pro', free && !GATES.fig.ok(id));
+      const main = el('button', 'fg-main', `<span class="fg-ic">${L.svg}</span><span class="fg-t"><b>${info.n}</b><i>${info.lore}</i></span>`); main.type = 'button';
+      main.addEventListener('click', () => { if (chooseFigure(id)) toggleGallery(); });
+      const pin = el('button', 'fg-pin', '★'); pin.type = 'button'; pin.title = S.pins.includes(id) ? 'Unpin from the rail' : 'Pin to the rail';
+      pin.setAttribute('aria-label', pin.title); pin.classList.toggle('on', S.pins.includes(id));
+      pin.addEventListener('click', () => togglePin(id));
+      card.append(main, pin);
+      if (info.c !== undefined) {
+        const tune = el('button', 'fg-tune', `Pairs with ${chakraName(info.c)} · ${tuningHz(info.c).toFixed(0)} Hz — tune to it`); tune.type = 'button';
+        tune.addEventListener('click', () => { selectChakra(info.c); chooseFigure(id); toggleGallery(); });
+        card.appendChild(tune);
+      }
+      if (info.m != null) {
+        const mus = el('button', 'fg-tune fg-music', `♪ Hear its music: ${STYLES[info.m]}`); mus.type = 'button';
+        mus.addEventListener('click', () => { if (!can('music')) { gate('music'); return; } chooseFigure(id); ctl.style.set(info.m, false); toggleGallery(); });
+        card.appendChild(mus);
+      }
+      gal.appendChild(card);
+    });
+  });
+}
+function toggleGallery() {
+  gal.hidden = !gal.hidden;
+  if (!gal.hidden) renderGallery();
+  syncLooks();
+}
+document.addEventListener('pointerdown', (e) => { if (!gal.hidden && !gal.contains(e.target) && !looksEl.contains(e.target)) toggleGallery(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !gal.hidden) toggleGallery(); });
+
+/* ================================================================== scene and music rails: the sounds, always one tap away */
+const SCENE_FIG = [1, 2, 5, 3, 0, 4, 2, 3, 1, 0, 5, 4];     // the sacred figure each scene brings with it
+const SCENE_PART = [[1, 2], [3], [0, 1], [0, 1], [0], [2], [2, 3], [3, 2], [1, 3], [0, 1], [2, 3], [3]];   // dayparts: 0 morning, 1 day, 2 evening, 3 night
+function dayPart() { const h = new Date().getHours(); return h >= 5 && h < 10 ? 0 : h >= 10 && h < 17 ? 1 : h >= 17 && h < 21 ? 2 : 3; }
+function partNow() { const a = ctl.arc ? ctl.arc.get() : 1; return a === 2 ? 3 : a === 0 ? null : dayPart(); }
+S.favs = (() => { try { const o = JSON.parse(localStorage.getItem('svara.favs') || '{}'); return { scene: o.scene || [], style: o.style || [] }; } catch (e) { return { scene: [], style: [] }; } })();
+function toggleFav(kind, i, label) {
+  const a = S.favs[kind], k = a.indexOf(i);
+  if (k >= 0) a.splice(k, 1); else a.push(i);
+  try { localStorage.setItem('svara.favs', JSON.stringify(S.favs)); } catch (e) { /* private mode */ }
+  toast(k >= 0 ? `${label} removed from your Drift favourites` : `${label} is now a Drift favourite  \u2605  Drift will rotate only through your favourites`, 2800);
+  syncScenes();
+}
+const SCENE_ICONS = [
+  ICON('<path d="M3 18c3-3 6-3 9 0s6 3 9 0"/><path d="M8 5l-1 3M12 4l-1 3M16 5l-1 3"/>'),                                                       // Sand & Rain
+  ICON('<path d="M5 4h14"/><path d="M8 4v9M12 4v12M16 4v7"/><circle cx="8" cy="15" r="1.2"/><circle cx="12" cy="18" r="1.2"/><circle cx="16" cy="13" r="1.2"/>'), // Midnight Chimes
+  ICON('<path d="M12 3.5 19 10l-7 10.5L5 10Z"/><path d="M5 10h14M9 10l3-6.5 3 6.5-3 10.5Z"/>'),                                                   // Crystal Lull
+  ICON('<circle cx="12" cy="12" r="2"/><circle cx="12" cy="12" r="5.5"/><circle cx="12" cy="12" r="9" stroke-opacity=".6"/>'),                    // Water Garden
+  ICON('<path d="M3 17h18"/><path d="M7 17a5 5 0 0 1 10 0"/><path d="M12 6v2.5M5.5 9l1.8 1.8M18.5 9l-1.8 1.8"/>'),                              // Temple Dawn
+  ICON('<path d="M12 3c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2 1-3.2 2-4.2.2 1.4.9 2 1.7 2.4C10.2 8 11 5.5 12 3Z"/>'),                               // Handpan Fireside
+  ICON('<path d="M17.5 14.5A7 7 0 0 1 9.5 6.5a7 7 0 1 0 8 8Z"/>'),                                                                              // Moonlit Garden
+  ICON('<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M9 8c1 1.6 1.4 2.4 0 3.4-1.4-1-1-1.8 0-3.4ZM15 11c1 1.6 1.4 2.4 0 3.4-1.4-1-1-1.8 0-3.4Z"/>'), // Rain on Glass
+  ICON('<path d="M3 11c2-4 4-4 6 0s4 4 6 0 4-4 6 0"/><path d="M3 17c2-4 4-4 6 0s4 4 6 0 4-4 6 0"/>'),                                           // Ocean Lullaby
+  ICON('<path d="M5 19C5 10 10 5 19 5c0 9-5 14-14 14Z"/><path d="M5 19 14 10"/>'),                                                              // Forest Morning
+  ICON('<path d="M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9"/><path d="M9.5 4.5 12 7l2.5-2.5M9.5 19.5 12 17l2.5 2.5"/>'),                         // Winter Hearth
+  ICON('<path d="M13 3 6 13.5h5L10 21l8-11h-5.5Z"/>'),                                                                                          // Thunder Lullaby
+];
+const MUSIC_ICONS = [
+  ICON('<path d="M3.5 12h17"/><circle cx="12" cy="12" r="3.2"/>'),                                                                              // Off: the pure drone
+  ICON('<circle cx="5" cy="17" r="1.4"/><circle cx="9.7" cy="13" r="1.4"/><circle cx="14.4" cy="9" r="1.4"/><circle cx="19" cy="5.5" r="1.4"/><path d="M5 17l4.7-4 4.7-4 4.6-3.5" stroke-opacity=".5"/>'), // Arpeggio Garden
+  ICON('<circle cx="7" cy="17" r="1.6"/><circle cx="14" cy="19" r="1.6"/><circle cx="17.5" cy="13" r="1.6"/><path d="M8.6 17V6M15.6 19V10M19 13V4" /><path d="M8.6 6l3-1.5"/>'), // Rain of Notes
+  ICON('<circle cx="12" cy="6.5" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="12" cy="17.5" r="2.2"/>'),                                  // Chord Pads
+  ICON('<path d="M3 15c3-8 5-8 7 0s4 8 7-1c.8-2.4 1.8-3.6 4-4"/><circle cx="20.5" cy="10" r="1"/>'),                                             // Melody Drift
+  ICON('<circle cx="12" cy="12" r="7.5" stroke-opacity=".5"/><circle cx="12" cy="4.5" r="1.4"/><circle cx="19.1" cy="9.7" r="1.4"/><circle cx="16.4" cy="18.1" r="1.4"/><circle cx="7.6" cy="18.1" r="1.4"/><circle cx="4.9" cy="9.7" r="1.4"/>'), // Euclidean Pulse
+  ICON('<path d="M12 4c-3.6 0-5.5 2.6-5.5 6.4V15l-1.8 2.4h14.6L17.5 15v-4.6C17.5 6.6 15.6 4 12 4Z"/><path d="M10.2 19.4a2 2 0 0 0 3.6 0"/>'),    // Wind Chimes
+  ICON('<path d="M4 11h16a8 8 0 0 1-16 0Z"/><path d="M8 7.5c1-1 1-2 0-3M12 7.5c1-1 1-2 0-3M16 7.5c1-1 1-2 0-3" stroke-opacity=".6"/>'),         // Bowl Swells
+  ICON('<circle cx="9" cy="17" r="3.8"/><path d="M11.8 14.3 20 5.5"/><path d="M13 12.5l2.2 2.2" stroke-opacity=".6"/>'),                          // Tanpura Drone
+  ICON('<rect x="4" y="9" width="16" height="10" rx="2"/><path d="M4 9l2-3h12l2 3"/><circle cx="12" cy="14" r="2"/>'),                           // Lullaby Box
+  ICON('<path d="M4 4h16M6 4v16M18 4v16"/><circle cx="12" cy="13" r="4.4"/><circle cx="12" cy="13" r="1.4"/>'),                                   // Gamelan Dream
+  ICON('<path d="M3 7h18M3 10.5h18M3 14h18M3 17.5h18" stroke-opacity=".55"/><rect x="6" y="9" width="3.4" height="3.4" fill="currentColor" stroke="none"/><rect x="12" y="12.4" width="3.4" height="3.4" fill="currentColor" stroke="none"/><rect x="17" y="8.6" width="3" height="3" fill="currentColor" stroke="none"/>'),   // Gregorian Chant
+  ICON('<path d="M4 18c0-6 3-10 8-10s8 4 8 10"/><circle cx="12" cy="5" r="1.4"/><path d="M12 8v3M9 18h6" stroke-opacity=".6"/>'),                                         // Raga Dawn
+  ICON('<path d="M3.5 16 12 5l8.5 11Z"/><path d="M3 19.5h18" stroke-opacity=".6"/><circle cx="12" cy="3.2" r=".5"/>'),                                                       // Nile Evening
+];
+function makeRail(root, cfg) {
+  const grid = el('div', 'scenes-grid'), cap = el('div', 'scenes-cap'), btns = [];
+  let now = -1, drift = false;
+  const paint = () => {
+    btns.forEach((b, i) => { b.setAttribute('aria-pressed', i === now ? 'true' : 'false'); b.classList.toggle('pro', !!cfg.items[i].pro()); b.classList.toggle('fav', cfg.favs().includes(i)); });
+    dr.setAttribute('aria-pressed', drift ? 'true' : 'false');
+    cap.textContent = now >= 0 ? cfg.items[now].label : cfg.title;
+  };
+  cfg.items.forEach((it, i) => {
+    const b = el('button', 'scene', it.svg); b.type = 'button'; b.title = it.label; b.setAttribute('aria-label', it.label);
+    let lp = 0, fired = false;
+    b.addEventListener('click', () => { if (fired) { fired = false; return; } cfg.onPick(i); });
+    b.addEventListener('contextmenu', (e) => { e.preventDefault(); cfg.onFav(i); });
+    b.addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse') return; fired = false; lp = setTimeout(() => { fired = true; cfg.onFav(i); }, 600); });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => b.addEventListener(ev, () => clearTimeout(lp)));
+    b.addEventListener('mouseenter', () => { cap.textContent = it.label; }); b.addEventListener('focus', () => { cap.textContent = it.label; });
+    b.addEventListener('mouseleave', paint); b.addEventListener('blur', paint);
+    grid.appendChild(b); btns.push(b);
+  });
+  const dr = el('button', 'rail-drift', LOOKS.find((L) => L.fig === 6).svg + '<span>Drift</span>'); dr.type = 'button'; dr.title = cfg.driftTip; dr.setAttribute('aria-label', cfg.driftTip);
+  dr.addEventListener('click', cfg.onDrift);
+  dr.addEventListener('mouseenter', () => { cap.textContent = cfg.driftShort; }); dr.addEventListener('focus', () => { cap.textContent = cfg.driftShort; });
+  dr.addEventListener('mouseleave', paint); dr.addEventListener('blur', paint);
+  root.append(grid, dr, cap);
+  return { sync(n, d) { now = n; drift = !!d; paint(); } };
+}
+const sceneRail = makeRail($('#scenes'), {
+  title: 'Scenes',
+  items: SCENES.map((sc, i) => ({ label: sc.name, svg: SCENE_ICONS[i] || SCENE_ICONS[0], pro: () => !can('asmr') || (sc.pack && !can('packs')) })),
+  onPick: (i) => {
+    const sc = SCENES[i];
+    if (!gate('asmr')) return;
+    if (sc.pack && !gate('packs')) { toast('Night & Nature scenes are part of the full edition'); return; }
+    ctl.scene.set(i, true); applyScene(sc);
+  },
+  favs: () => S.favs.scene, onFav: (i) => toggleFav('scene', i, SCENES[i].name),
+  driftTip: 'Drift: move from scene to scene on its own. Right-click or long-press an icon to favourite it; Drift then rotates only through your favourites.', driftShort: 'Drift between scenes',
+  onDrift: () => {
+    const nv = !S.sceneDrift;
+    if (nv && !gate('asmr')) return;
+    ctl.scenedrift.set(nv, false);
+  },
+});
+const musicRail = makeRail($('#mrail'), {
+  title: 'Music',
+  items: STYLES.map((name, i) => ({ label: name.replace(' (drone only)', ': pure tone'), svg: MUSIC_ICONS[i] || MUSIC_ICONS[0], pro: () => i > 1 && !can('music') })),
+  onPick: (i) => {
+    const g = GATES.style;
+    if (!can(g.f) && !g.ok(i)) { gate(g.f); return; }
+    ctl.style.set(i, false);
+  },
+  favs: () => S.favs.style, onFav: (i) => { if (i === 0) { toast('Choose a style to favourite'); return; } toggleFav('style', i, STYLES[i]); },
+  driftTip: 'Drift: let the music change by itself, style, key and instrument. Right-click or long-press an icon to favourite it; Drift then rotates only through your favourites.', driftShort: 'Drift the music',
+  onDrift: () => {
+    const nv = !S.wander;
+    if (nv && !can('wander')) { gate('wander'); return; }
+    ctl.wander.set(nv, false); toast(nv ? 'Drift on: the music will keep changing' : 'Drift off: the music stays as it is', 2200);
+  },
+});
+let _railKey = '', _railMusicKey = null, _npTO = 0;
+function showNowPlaying() {
+  const np = $('#nowplaying'); if (!np || !audio.ready || audio.style < 1) return;
+  const scene = S.sceneNow != null && S.sceneStyle === audio.style ? SCENES[S.sceneNow].name : '';
+  np.textContent = [STYLES[audio.style], scene, chakraName(S.chakra)].filter(Boolean).join('  \u00B7  ');
+  np.classList.add('on'); clearTimeout(_npTO); _npTO = setTimeout(() => np.classList.remove('on'), 7000);
+}
+function railSync() {
+  const k = [audio.style, S.wander, S.sceneNow, S.sceneDrift, can('music'), can('asmr'), can('packs'), S.favs.scene.join(','), S.favs.style.join(',')].join('|');
+  if (k === _railKey) return;
+  _railKey = k;
+  const mk = audio.style + '|' + S.sceneNow;
+  if (_railMusicKey !== null && mk !== _railMusicKey) showNowPlaying();
+  _railMusicKey = mk;
+  musicRail.sync(audio.style, S.wander);
+  sceneRail.sync(S.sceneNow == null ? -1 : S.sceneNow, S.sceneDrift);
+}
+function syncScenes() { _railKey = ''; railSync(); }
+function crossfadeScene(i) {           // the old scene dims over a few seconds, the new one rises slowly
+  const sc = SCENES[i];
+  if (!audio.ready || !audio.ctx || !audio.musicGain) { ctl.scene.set(i, true); applyScene(sc, true); return; }
+  const g = audio.musicGain.gain, t = audio.ctx.currentTime;
+  g.cancelScheduledValues(t); g.setTargetAtTime(audio.volume * 0.1, t, 0.9);
+  setTimeout(() => {
+    ctl.scene.set(i, true); applyScene(sc, true);
+    const t2 = audio.ctx.currentTime; g.cancelScheduledValues(t2); g.setTargetAtTime(audio.volume, t2, 2.0);
+  }, 3200);
+}
+function sceneDriftNext() {
+  let ok = SCENES.map((s, i) => i).filter((i) => can('asmr') && (!SCENES[i].pack || can('packs')));
+  if (!ok.length) return;
+  const fav = ok.filter((i) => S.favs.scene.includes(i)); if (fav.length) ok = fav;          // favourites win
+  const part = partNow(); if (part !== null) { const f = ok.filter((i) => SCENE_PART[i].includes(part)); if (f.length) ok = f; }   // then the time of day
+  crossfadeScene(pickAvoid(ok, [S.sceneNow]));
+}
+
+/* ================================================================== boot */
+async function boot() {
+  try {
+    plate = new SandPlate(canvas);
+  } catch (err) {
+    $('#enter').disabled = true;
+    $('#splash-fine').textContent = String(err.message || err).split('\n')[0] + ' Please try a recent version of Chrome, Edge, Firefox or Safari on a desktop or recent phone.';
+    console.error(err); return;
+  }
+  window.__atelier = { plate, audio, S, ctl, V, tick: (dt) => tick(dt), voiceSim: (hz) => { V.sim = hz; if (hz && !V.on) voiceBegin(); }, loop: { rec: loopRecToggle, clear: loopClear } };   // handy for debugging and automation
+  try { S.lore = await (await fetch('data/lore.json?v=5')).json(); buildLore(); renderDaily(); } catch (e) { console.warn('lore unavailable', e); }
+  try { S.quotes = await (await fetch('data/quotes.json?v=1')).json(); } catch (e) { console.warn('quotes unavailable', e); }
+  try { S.affirm = (await (await fetch('data/affirmations.json?v=1')).json()).affirmations; } catch (e) { console.warn('affirmations unavailable', e); }
+  refreshPresets();
+  syncLooks(); syncScenes();
+  showTab(0);
+  applySheet(sheetMQ.matches ? 1 : 1); updatePanelShift();
+  selectChakra(2, true);
+  plate.setModeForHz(528);
+  applyTheme();
+  markLocks();
+  // restore a shared scene
+  if (location.hash.startsWith('#s=')) {
+    try { const o = JSON.parse(decodeURIComponent(escape(atob(location.hash.slice(3))))); S.pendingShare = cleanState(o); } catch (e) { /* ignore bad link */ }
+  }
+  requestAnimationFrame(loop);
+}
+/* ---------- install on the home screen, and a calm note when the network drops */
+let installEvt = null;
+addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvt = e; });
+addEventListener('appinstalled', () => { installEvt = null; toast('Svara is installed'); });
+function installApp() {
+  if (matchMedia('(display-mode: standalone)').matches) { toast('Svara is already installed'); return; }
+  if (installEvt) { installEvt.prompt(); installEvt.userChoice.finally(() => { installEvt = null; }); return; }
+  toast(/iphone|ipad|ipod/i.test(navigator.userAgent) ? 'Tap Share, then Add to Home Screen' : 'Use the browser menu: Install Svara, or Add to Home Screen', 6000);
+}
+addEventListener('offline', () => toast('You are offline \u00B7 Svara keeps working', 4000));
+addEventListener('online', () => toast('Back online', 2000));
+const APP_VERSION = 'v3.0';
+$('#appver').textContent = APP_VERSION;
+$('#planchip').addEventListener('click', () => openPro());
+$('#pro-close').addEventListener('click', () => { $('#pro').hidden = true; });
+$('#pro').addEventListener('click', (e) => { if (e.target.id === 'pro') $('#pro').hidden = true; });
+$('#pro-join').addEventListener('click', () => { $('#pro').hidden = true; openJoin('pro'); });
+$('#pro-switch').addEventListener('click', () => { const u = new URL(location.href); u.searchParams.set('plan', OVERRIDE === 'free' ? 'pro' : 'free'); location.href = u.toString(); });
+$('#enter').addEventListener('click', () => {
+  $('#splash').classList.add('gone');
+  // audio may only start from a user gesture: do it here, but never block the visuals on it
+  audio.start().then(() => {
+    audio.setAmp(S.amp); audio.setTimbre(0); audio.setFrequency(S.freq, true);
+    if (S.pendingShare) { applyState(S.pendingShare); S.pendingShare = null; }
+    else {
+      const qc = parseInt(new URLSearchParams(location.search).get('c'), 10);      // ?c=3 opens in the Heart (used by the weekly email)
+      ctl.style.set(1, true); audio.setStyle(1); selectChakra(qc >= 0 && qc <= 6 ? qc : 0, true);   // begin with the Arpeggio Garden
+    }
+    setTimeout(() => strike(), 250);
+    aboutFirstVisit();
+  }).catch((e) => { console.warn('audio unavailable', e); toast('Audio could not start in this browser'); });
+});
+if (matchMedia('(prefers-reduced-motion: reduce)').matches) setTimeout(() => ctl.reduce && ctl.reduce.set(true), 0);
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+boot();
+if (location.hash === '#join') setTimeout(() => openJoin('link'), 600);

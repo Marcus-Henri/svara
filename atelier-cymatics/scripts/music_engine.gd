@@ -1,0 +1,695 @@
+extends Node
+# Musicality layer: polyphonic sample-based instruments, scales and tunings, a small
+# generative sequencer (arpeggios, chord pads, drifting melodies, euclidean pulses,
+# rain of notes) and the ASMR bed (sand, rain, wind, brush, grain ticks, water drops).
+
+signal note_played(freq: float, vel: float)
+
+const SoundBank = preload("res://scripts/sound_bank.gd")
+
+enum Inst { BOWL, HANDPAN, KALIMBA, CHIME, PAD, MUSICBOX, HARP, PIANO, SWELL, TANPURA, GAMELAN, GONG, OUD }
+const INST_NAMES = ["Crystal Bowl", "Handpan", "Kalimba", "Tubular Chime", "Glass Pad", "Music Box", "Soft Harp", "Felt Piano", "Singing Swell", "Tanpura", "Gamelan"]     # the gong (index 11) is played only by Gamelan Dream
+const INST_KEYS = ["bowl", "pan", "kal", "chime", "pad", "box", "harp", "piano", "swell", "tanp", "gam", "gong", "oud"]
+const INST_GAIN = [0.85, 0.95, 0.9, 0.55, 0.60, 0.9, 0.9, 0.85, 0.55, 0.7, 0.8, 0.8, 0.85]
+
+const STYLES = ["Off  (drone only)", "Arpeggio Garden", "Rain of Notes", "Chord Pads", "Melody Drift", "Euclidean Pulse",
+	"Wind Chimes", "Bowl Swells", "Tanpura Drone", "Lullaby Box", "Gamelan Dream", "Gregorian Chant", "Raga Dawn", "Nile Evening"]
+
+const SCALE_DEFS = [
+	{"name": "Major Pentatonic", "st": [0, 2, 4, 7, 9]},
+	{"name": "Minor Pentatonic", "st": [0, 3, 5, 7, 10]},
+	{"name": "Hirajoshi  (Japanese)", "st": [0, 2, 3, 7, 8]},
+	{"name": "Lydian", "st": [0, 2, 4, 6, 7, 9, 11]},
+	{"name": "Dorian", "st": [0, 2, 3, 5, 7, 9, 10]},
+	{"name": "Pelog  (Gamelan)", "st": [0, 1, 3, 7, 8]},
+	{"name": "Whole Tone", "st": [0, 2, 4, 6, 8, 10]},
+	{"name": "Solfeggio Frequencies", "st": []},
+	{"name": "Slendro  (Gamelan)", "st": [0, 2.4, 4.8, 7.2, 9.6]},
+]
+const SOLFEGGIO = [396.0, 417.0, 528.0, 639.0, 741.0, 852.0, 963.0]
+const KEY_NAMES = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"]
+const JUST = [1.0, 1.0666667, 1.125, 1.2, 1.25, 1.3333333, 1.40625, 1.5, 1.6, 1.6666667, 1.8, 1.875]
+const PROGRESSION = [0, 5, 3, 4]   # scale degrees of the chord roots, one chord per bar
+
+var bank: RefCounted
+var ready_flag: bool = false
+
+# --- musical state (all of it is saved in presets / share codes)
+var style: int = 0
+var instrument: int = Inst.BOWL
+var scale_idx: int = 0
+var key_idx: int = 0
+var just_tuning: bool = false
+var ref_a: float = 440.0
+var bpm: float = 60.0
+var density: float = 0.5
+var swing: float = 0.0
+var volume: float = 0.75
+var softness: float = 0.0          # 0..1: rolls off the highs for a hushed, ASMR-friendly mix
+var wander: bool = true            # random stereo placement of notes
+
+# --- ASMR bed levels (0..1)
+var sand_level: float = 0.0
+var rain_level: float = 0.0
+var wind_level: float = 0.0
+var brush_level: float = 0.0       # driven by the brush tool
+var sand_flow: float = 0.0         # driven by the sand pour
+var drop_rate: float = 0.0         # ambient water-drop rate (liquid)
+
+var energy: float = 0.0            # decaying measure of recent note energy (drives visuals)
+var last_freq: float = 528.0
+
+var _voices: Array[AudioStreamPlayer] = []
+var _voice_i: int = 0
+var _ticks: Array[AudioStreamPlayer] = []
+var _tick_i: int = 0
+var _drops: Array[AudioStreamPlayer] = []
+var _drop_i: int = 0
+var _bed: Dictionary = {}
+var _bus_l: String = "AtelierMusicL"
+var _bus_c: String = "AtelierMusicC"
+var _bus_r: String = "AtelierMusicR"
+var _bus_main: String = "AtelierMusic"
+var _lp: AudioEffectLowPassFilter
+
+var _accum: float = 0.0
+var _step: int = 0
+var _bar: int = 0
+var _walk: int = 0
+var _tick_timer: float = 0.0
+var _drop_timer: float = 0.0
+var _rng = RandomNumberGenerator.new()
+var _bed_vol: Dictionary = {"sand": 0.0, "rain": 0.0, "wind": 0.0, "brush": 0.0, "ocean": 0.0, "fire": 0.0, "crickets": 0.0, "stream": 0.0, "hum": 0.0}
+# Soundscapes: 0 off, 1 rain and thunderstorm, 2 ocean waves, 3 forest and birdsong, 4 summer night, 5 fireplace
+var scape: int = 0
+var scape_level: float = 0.6
+var _event_players: Array[AudioStreamPlayer] = []
+var _event_i: int = 0
+var _event_t: float = 0.0
+var _event_armed: bool = false
+var _clock: float = 0.0
+var _gust_cool: int = 0
+var _swell_cool: int = 0
+var _lull_a: Array = []
+var _lull_b: Array = []
+var _gam_deg: int = 2
+var _gam_tun: int = 0
+var _gam_cyc: int = 0
+const GAM_SL = [[0.0, 2.4, 4.8, 7.2, 9.6], [0.0, 1.2, 2.7, 6.7, 8.0]]
+const DORIAN = [0, 2, 3, 5, 7, 9, 10]
+const BHOOPALI = [0, 2, 4, 7, 9]
+const HIJAZ = [0, 1, 4, 5, 7, 8, 10]
+var _ch_n: int = 0
+var _ch_deg: int = 0
+var _ch_next: float = 0.0
+var _ch_vowel: int = 0
+var _ch_org: bool = false
+var _rg_n: int = 0
+var _rg_deg: int = 0
+var _rg_next: float = 0.0
+var _nl_n: int = 0
+var _nl_deg: int = 4
+var _nl_next: float = 0.0
+var _nl_ney: bool = false
+
+func _ready() -> void:
+	_rng.randomize()
+	_build_buses()
+	for i in range(28):
+		var p = AudioStreamPlayer.new()
+		p.bus = _bus_c
+		p.volume_db = -80.0
+		add_child(p)
+		_voices.append(p)
+	for i in range(12):
+		var t = AudioStreamPlayer.new()
+		t.bus = _bus_main
+		add_child(t)
+		_ticks.append(t)
+	for i in range(6):
+		var d = AudioStreamPlayer.new()
+		d.bus = _bus_c
+		add_child(d)
+		_drops.append(d)
+	for i in range(4):
+		var ev = AudioStreamPlayer.new()
+		ev.bus = _bus_c
+		add_child(ev)
+		_event_players.append(ev)
+	bank = SoundBank.new()
+	bank.start_async()
+
+func _build_buses() -> void:
+	_add_bus(_bus_main, "Master")
+	var main_idx: int = AudioServer.get_bus_index(_bus_main)
+	_lp = AudioEffectLowPassFilter.new()
+	_lp.cutoff_hz = 4200.0
+	AudioServer.add_bus_effect(main_idx, _lp)
+	var lim = AudioEffectHardLimiter.new()
+	lim.ceiling_db = -1.5
+	AudioServer.add_bus_effect(main_idx, lim)
+	for pair in [[_bus_l, -0.7], [_bus_c, 0.0], [_bus_r, 0.7]]:
+		_add_bus(pair[0], _bus_main)
+		var pan = AudioEffectPanner.new()
+		pan.pan = pair[1]
+		AudioServer.add_bus_effect(AudioServer.get_bus_index(pair[0]), pan)
+
+func _add_bus(bus_name: String, send: String) -> void:
+	if AudioServer.get_bus_index(bus_name) >= 0:
+		return
+	AudioServer.add_bus()
+	var idx: int = AudioServer.bus_count - 1
+	AudioServer.set_bus_name(idx, bus_name)
+	AudioServer.set_bus_send(idx, send)
+
+# ------------------------------------------------------------------ tuning
+func root_hz() -> float:
+	var c4: float = ref_a * pow(2.0, -9.0 / 12.0)
+	return c4 * pow(2.0, float(key_idx) / 12.0)
+
+# Frequency of scale degree `deg` (may be negative / above the scale) shifted by `oct` octaves
+func scale_hz(deg: int, oct: int = 0) -> float:
+	var def = SCALE_DEFS[scale_idx]
+	if def.st.is_empty():
+		var n: int = SOLFEGGIO.size()
+		var o: int = floori(float(deg) / float(n))
+		return SOLFEGGIO[posmod(deg, n)] * (ref_a / 440.0) * pow(2.0, float(o + oct - 1))
+	var st: Array = def.st
+	var n2: int = st.size()
+	var o2: int = floori(float(deg) / float(n2))
+	var semis_f: float = float(st[posmod(deg, n2)])
+	var semis: int = int(semis_f)
+	var oct_total: int = o2 + oct
+	if just_tuning:
+		if is_equal_approx(semis_f, float(semis)):
+			return root_hz() * JUST[semis % 12] * pow(2.0, float(oct_total) + floorf(float(semis) / 12.0))
+	return root_hz() * pow(2.0, (semis_f + 12.0 * float(oct_total)) / 12.0)
+
+func midi_to_hz(note: int) -> float:
+	return ref_a * pow(2.0, float(note - 69) / 12.0)
+
+# ------------------------------------------------------------------ playing
+func play_note(freq: float, vel: float = 0.7, inst: int = -1, pan: float = 0.0) -> void:
+	if not ready_flag:
+		return
+	if inst < 0:
+		inst = instrument
+	var shown: float = freq
+	while freq > 660.0:               # keep every note in a soft register: no thin, high beeps
+		freq *= 0.5
+	var hi: bool = freq >= 440.0
+	var s: AudioStreamWAV = bank.get_stream(INST_KEYS[inst] + ("_hi" if hi else "_lo"))
+	if s == null:
+		return
+	var v: AudioStreamPlayer = _next_voice()
+	v.stream = s
+	v.pitch_scale = clampf(freq / (bank.HI_HZ if hi else bank.LO_HZ), 0.2, 6.0)
+	v.volume_db = linear_to_db(maxf(0.0001, pow(clampf(vel, 0.0, 1.0), 1.4) * INST_GAIN[inst] * volume))
+	v.bus = _bus_l if pan < -0.3 else (_bus_r if pan > 0.3 else _bus_c)
+	v.play()
+	energy = minf(1.6, energy + vel * 0.55)
+	last_freq = shown
+	note_played.emit(shown, vel)
+
+func _next_voice() -> AudioStreamPlayer:
+	var v: AudioStreamPlayer = null
+	for k in range(_voices.size()):
+		var idx: int = (_voice_i + k) % _voices.size()
+		if not _voices[idx].playing:
+			_voice_i = (idx + 1) % _voices.size()
+			v = _voices[idx]
+			break
+	if v == null:
+		_voice_i = (_voice_i + 1) % _voices.size()
+		v = _voices[_voice_i]
+	if v.has_meta("tw"):                 # a held note's fade must not touch the next note on this voice
+		var old = v.get_meta("tw")
+		if old is Tween and old.is_valid():
+			old.kill()
+		v.remove_meta("tw")
+	return v
+
+# A held note (a sung vowel, a flute): it can glide in from another pitch, then fades away when its time is up.
+func play_held(key: String, base_hz: float, freq: float, vel: float, dur: float, pan: float = 0.0, from_hz: float = 0.0, gain: float = 0.62) -> void:
+	if not ready_flag:
+		return
+	var s: AudioStreamWAV = bank.get_stream(key)
+	if s == null:
+		return
+	var v: AudioStreamPlayer = _next_voice()
+	v.stream = s
+	var target: float = clampf(freq / base_hz, 0.25, 4.0)
+	var glide: float = minf(0.8, dur * 0.6) if from_hz > 0.0 else 0.0
+	v.pitch_scale = clampf(from_hz / base_hz, 0.25, 4.0) if from_hz > 0.0 else target
+	v.volume_db = linear_to_db(maxf(0.0001, pow(clampf(vel, 0.0, 1.0), 1.4) * gain * volume))
+	v.bus = _bus_l if pan < -0.3 else (_bus_r if pan > 0.3 else _bus_c)
+	v.play()
+	var tw = create_tween()
+	if glide > 0.0:
+		tw.tween_property(v, "pitch_scale", target, glide).set_trans(Tween.TRANS_SINE)
+	tw.tween_interval(maxf(0.1, dur - glide))
+	tw.tween_property(v, "volume_db", -60.0, 1.0)
+	tw.tween_callback(v.stop)
+	v.set_meta("tw", tw)
+	energy = minf(1.6, energy + vel * 0.4)
+	last_freq = freq
+	note_played.emit(freq, vel)
+
+# A mode laid on the key's root, kept in a comfortable register for a voice or a flute.
+func _mode_hz(steps: Array, deg: int, lo: float = 147.0, hi: float = 294.0) -> float:
+	var b: float = root_hz()
+	while b >= hi:
+		b *= 0.5
+	while b < lo:
+		b *= 2.0
+	var n: int = steps.size()
+	var o: int = floori(float(deg) / float(n))
+	return b * pow(2.0, (float(steps[posmod(deg, n)]) + 12.0 * float(o)) / 12.0)
+
+func _play_chant(hz: float, vel: float, dur: float, pan: float, vowel: int) -> void:
+	var lo: bool = hz < 150.0
+	play_held("chant_%s_%s" % ["a" if vowel == 0 else "o", "lo" if lo else "hi"], 110.0 if lo else 196.0, hz, vel, dur, pan, 0.0, 0.55)
+
+# Gregorian Chant: a cantor in the Dorian mode, mostly by step, each phrase settling on the final; now and then a second
+# voice follows a fifth below, as in the earliest organum. Long rests between phrases.
+func _chant_style() -> void:
+	if _clock < _ch_next:
+		return
+	if _ch_n == 0:
+		_ch_n = 5 + _rng.randi_range(0, 4)
+		_ch_deg = [0, 2, 4][_rng.randi_range(0, 2)]
+		_ch_vowel = _rng.randi_range(0, 1)
+		_ch_org = _rng.randf() < 0.55
+	var last: bool = _ch_n == 1
+	var walk = [-1, -1, 0, 1, 1, 2, -2]
+	_ch_deg = 0 if last else clampi(_ch_deg + int(walk[_rng.randi_range(0, 6)]), 0, 6)
+	var dur: float = _rng.randf_range(5.0, 7.0) if last else _rng.randf_range(1.4, 3.0) * (1.6 if _rng.randf() < 0.2 else 1.0)
+	var hz: float = _mode_hz(DORIAN, _ch_deg, 98.0, 196.0)
+	_play_chant(hz, _rng.randf_range(0.5, 0.62), dur, -0.15, _ch_vowel)
+	if _ch_org:
+		_play_chant(hz * 2.0 / 3.0, 0.36, dur, 0.18, 1 - _ch_vowel)
+	_ch_n -= 1
+	_ch_next = _clock + dur * 0.95 + (_rng.randf_range(5.0, 10.0) if last else 0.0)
+
+# Raga Dawn: a tanpura turning round, and a bansuri finding its way through Bhoopali in slow phrases that glide from note
+# to note and settle on Sa, with a temple bowl at the close.
+func _raga() -> void:
+	if _step % 4 == 0:
+		var c: int = (_step >> 2) % 4
+		var mult = [0.75, 1.0, 1.0, 0.5]
+		play_note(root_hz() * float(mult[c]), 0.3 if c == 3 else 0.26, Inst.TANPURA, -0.25 if c % 2 == 0 else 0.25)
+	if _clock < _rg_next:
+		return
+	if _rg_n == 0:
+		_rg_n = 3 + _rng.randi_range(0, 3)
+		_rg_deg = [0, 2, 4][_rng.randi_range(0, 2)]
+	var prev: int = _rg_deg
+	var last: bool = _rg_n == 1
+	var walk = [-2, -1, -1, 1, 1, 2]
+	_rg_deg = [0, 0, 2][_rng.randi_range(0, 2)] if last else clampi(_rg_deg + int(walk[_rng.randi_range(0, 5)]), 0, 6)
+	var dur: float = _rng.randf_range(4.0, 6.5) if last else _rng.randf_range(1.6, 3.2)
+	play_held("flute", 294.0, _mode_hz(BHOOPALI, _rg_deg), _rng.randf_range(0.42, 0.55), dur, 0.1, _mode_hz(BHOOPALI, prev), 0.55)
+	if last and _rng.randf() < 0.5 + density * 0.3:
+		get_tree().create_timer(dur * 0.8).timeout.connect(play_note.bind(root_hz() * 0.5, 0.3, Inst.BOWL, -0.2))
+	_rg_n -= 1
+	_rg_next = _clock + dur * 0.92 + (_rng.randf_range(4.0, 8.0) if last else 0.0)
+
+# Nile Evening: a slow oud in Maqam Hijaz, its low tonic and fifth like a heartbeat, runs that descend home,
+# and now and then a ney breathing over them.
+func _nile() -> void:
+	if _step % 8 == 0:
+		play_note(_mode_hz(HIJAZ, 0) * 0.5, 0.34, Inst.OUD, -0.2)
+	if _step % 8 == 4 and _rng.randf() < 0.6:
+		play_note(_mode_hz(HIJAZ, 4) * 0.5, 0.24, Inst.OUD, 0.2)
+	if _clock < _nl_next:
+		return
+	if _nl_n == 0:
+		_nl_n = 4 + _rng.randi_range(0, 3)
+		_nl_deg = [4, 5, 6][_rng.randi_range(0, 2)]
+		_nl_ney = _rng.randf() < 0.55
+	var last: bool = _nl_n == 1
+	var walk = [-1, -1, -1, 0, 1]
+	_nl_deg = 0 if last else clampi(_nl_deg + int(walk[_rng.randi_range(0, 4)]), 0, 7)
+	play_note(_mode_hz(HIJAZ, _nl_deg), _rng.randf_range(0.34, 0.5), Inst.OUD, _rng.randf_range(-0.3, 0.3))
+	if _nl_n == 3 and _nl_ney:
+		play_held("ney", 294.0, _mode_hz(HIJAZ, [0, 4][_rng.randi_range(0, 1)]), 0.42, _rng.randf_range(4.0, 6.0), 0.1, 0.0, 0.5)
+	_nl_n -= 1
+	_nl_next = _clock + (_rng.randf_range(5.0, 9.0) if last else _rng.randf_range(0.7, 1.5))
+
+func _pan() -> float:
+	return _rng.randf_range(-0.8, 0.8) if wander else 0.0
+
+func play_drop(size: float = 0.5) -> void:
+	if not ready_flag:
+		return
+	var s: AudioStreamWAV = bank.get_stream("drop%d" % _rng.randi_range(0, 5))
+	var p: AudioStreamPlayer = _drops[_drop_i]
+	_drop_i = (_drop_i + 1) % _drops.size()
+	p.stream = s
+	p.pitch_scale = _rng.randf_range(0.8, 1.5) * (1.3 - clampf(size, 0.0, 1.0) * 0.6)
+	p.volume_db = linear_to_db(clampf(0.25 + size * 0.5, 0.05, 0.9) * volume)
+	p.bus = [_bus_l, _bus_c, _bus_r][_rng.randi_range(0, 2)] if wander else _bus_c
+	p.play()
+
+func play_tick(vol: float = 0.5) -> void:
+	if not ready_flag:
+		return
+	var t: AudioStreamPlayer = _ticks[_tick_i]
+	_tick_i = (_tick_i + 1) % _ticks.size()
+	t.stream = bank.get_stream("tick%d" % _rng.randi_range(0, 5))
+	t.pitch_scale = _rng.randf_range(0.8, 1.35)
+	t.volume_db = linear_to_db(clampf(vol * _rng.randf_range(0.5, 1.0), 0.01, 1.0) * volume)
+	t.play()
+
+# A single bright strike whose pitch follows where the plate was tapped (x, y in -1..1)
+func play_at(x: float, y: float, vel: float = 0.8) -> void:
+	var deg: int = int(floor((x * 0.5 + 0.5) * 8.0)) - 1
+	var oct: int = 0 if y > 0.15 else 1
+	play_note(scale_hz(deg, oct), vel, -1, clampf(x, -0.8, 0.8) if wander else 0.0)
+
+# ------------------------------------------------------------------ sequencer
+func _step_len(step: int) -> float:
+	var base: float = 60.0 / maxf(bpm, 20.0) * 0.5
+	return base * (1.0 + swing * 0.5) if step % 2 == 0 else base * (1.0 - swing * 0.5)
+
+func _chord_root() -> int:
+	return PROGRESSION[_bar % PROGRESSION.size()]
+
+func _tick_step() -> void:
+	var s: int = _step % 8
+	if s == 0:
+		_bar += 1
+	# density ebbs and flows on two slow, unrelated cycles, so a phrase never repeats the same way twice
+	var user_density: float = density
+	density = clampf(density * (0.82 + 0.3 * sin(_clock / 41.0) * sin(_clock / 97.0 + 1.3)), 0.0, 1.0)
+	match style:
+		1: _arp(s)
+		2: _rain_notes(s)
+		3: _pads(s)
+		4: _melody(s)
+		5: _euclid(_step % 16)
+		6: _chimes()
+		7: _swells()
+		8: _tanpura()
+		9: _lullaby()
+		10: _gamelan()
+		11: _chant_style()
+		12: _raga()
+		13: _nile()
+	density = user_density
+	_step += 1
+
+func _arp(s: int) -> void:
+	var root: int = _chord_root()
+	var tones = [root, root + 2, root + 4, root + 7, root + 4, root + 2, root + 9, root + 2]
+	if s == 0:
+		play_note(scale_hz(root, -1), 0.40, Inst.PAD, 0.0)
+	if _rng.randf() < 0.55 + 0.45 * density:
+		var deg: int = tones[s]
+		play_note(scale_hz(deg, 0), _rng.randf_range(0.42, 0.7), -1, _pan())
+	elif _rng.randf() < density * 0.4:
+		play_note(scale_hz(root + 4 + _rng.randi_range(0, 4), 1), _rng.randf_range(0.2, 0.4), Inst.CHIME, _pan())
+
+func _rain_notes(s: int) -> void:
+	if _rng.randf() < 0.10 + 0.55 * density:
+		var deg: int = _rng.randi_range(0, 9)
+		var oct: int = 1 if _rng.randf() < 0.6 else 0
+		var v: float = _rng.randf_range(0.25, 0.65)
+		var p: float = _pan()
+		play_note(scale_hz(deg, oct), v, -1, p)
+		if _rng.randf() < 0.22:
+			play_note(scale_hz(deg + 2, oct + 1), v * 0.45, Inst.CHIME, -p)
+	if s == 0 and _rng.randf() < 0.5:
+		play_note(scale_hz(_chord_root(), -1), 0.30, Inst.PAD, 0.0)
+
+func _pads(s: int) -> void:
+	if s == 0:
+		var root: int = _chord_root()
+		play_note(scale_hz(root, -1), 0.50, Inst.PAD, -0.4)
+		play_note(scale_hz(root + 2, -1), 0.40, Inst.PAD, 0.4)
+		play_note(scale_hz(root + 4, 0), 0.34, Inst.PAD, 0.0)
+		play_note(scale_hz(root, 0), 0.50, Inst.BOWL, 0.0)
+	elif _rng.randf() < 0.10 + 0.30 * density:
+		play_note(scale_hz(_chord_root() + _rng.randi_range(2, 8), 1), _rng.randf_range(0.2, 0.45), Inst.CHIME, _pan())
+
+func _melody(s: int) -> void:
+	if (_bar % 4) == 3 and s >= 4:
+		return   # breathe at the end of each four-bar phrase
+	if _rng.randf() < 0.28 + 0.55 * density:
+		var d: float = _rng.randf()
+		_walk += (-2 if d < 0.15 else (-1 if d < 0.45 else (1 if d < 0.85 else 2)))
+		_walk = clampi(_walk, -3, 9)
+		play_note(scale_hz(_walk, 0), _rng.randf_range(0.4, 0.75), -1, _pan())
+	if s == 0:
+		play_note(scale_hz(_chord_root(), -1), 0.32, Inst.PAD, 0.0)
+
+func _euclid(s: int) -> void:
+	var pulses: int = clampi(int(round(density * 9.0)) + 2, 2, 12)
+	if (s * pulses) % 16 < pulses:
+		var idx: int = int(float(s * pulses) / 16.0)
+		var seq = [0, 2, 4, 2, 5, 4, 1, 3]
+		var deg: int = int(seq[idx % seq.size()]) + _chord_root()
+		play_note(scale_hz(deg, 0), 0.75 if idx == 0 else _rng.randf_range(0.35, 0.6), -1, _pan())
+	if s == 0:
+		play_note(scale_hz(_chord_root(), -1), 0.45, Inst.BOWL, 0.0)
+
+# Wind Chimes: a breeze sets a few chimes ringing, then a long quiet.
+func _chimes() -> void:
+	if _gust_cool > 0:
+		_gust_cool -= 1
+		return
+	if _rng.randf() > 0.07 + density * 0.2:
+		return
+	var n: int = 2 + _rng.randi_range(0, 5)
+	var w: float = 0.0
+	var v: float = _rng.randf_range(0.35, 0.6)
+	var pan0: float = _rng.randf_range(-0.8, 0.8)
+	var ins: int = Inst.CHIME if _rng.randf() < 0.75 else Inst.MUSICBOX
+	for k in range(n):
+		var hz: float = scale_hz(_rng.randi_range(5, 13), 0)
+		var pn: float = clampf(pan0 + _rng.randf_range(-0.25, 0.25), -1.0, 1.0)
+		if w <= 0.01:
+			play_note(hz, v, ins, pn)
+		else:
+			get_tree().create_timer(w).timeout.connect(play_note.bind(hz, v, ins, pn))
+		w += _rng.randf_range(0.12, 0.55)
+		v *= _rng.randf_range(0.75, 0.95)
+	_gust_cool = int((w + _rng.randf_range(3.0, 9.0)) / maxf(_step_len(0), 0.1))
+
+# Bowl Swells: long, overlapping singing bowls that rise and fall like breath.
+func _swells() -> void:
+	if _swell_cool > 0:
+		_swell_cool -= 1
+		return
+	var n: int = 1 + (1 if _rng.randf() < 0.45 else 0) + (1 if _rng.randf() < 0.15 else 0)
+	var degs = [0, 0, 2, 3, 4]
+	var lead: float = 0.0
+	for k in range(n):
+		var hz: float = scale_hz(int(degs[_rng.randi_range(0, 4)]), -1 if _rng.randf() < 0.35 else 0)
+		var v: float = _rng.randf_range(0.4, 0.7)
+		var pn: float = _rng.randf_range(-0.6, 0.6)
+		if k == 0:
+			play_note(hz, v, Inst.SWELL, pn)
+		else:
+			lead += _rng.randf_range(1.5, 3.5)
+			get_tree().create_timer(lead).timeout.connect(play_note.bind(hz, v, Inst.SWELL, pn))
+	_swell_cool = int(_rng.randf_range(8.0, 18.0) / (0.5 + density) / maxf(_step_len(0), 0.1))
+
+# Tanpura Drone: Pa, Sa, Sa, low Sa, round and round, with a rare soft note above.
+func _tanpura() -> void:
+	if _step % 2 != 0:
+		return
+	var c: int = (_step >> 1) % 4
+	var mult = [0.75, 1.0, 1.0, 0.5]
+	play_note(root_hz() * float(mult[c]), 0.5 if c == 3 else 0.42, Inst.TANPURA, -0.25 if c % 2 == 0 else 0.25)
+	if c == 3 and _rng.randf() < 0.16 + density * 0.25:
+		var degs = [2, 3, 4, 5, 7]
+		var hz: float = scale_hz(int(degs[_rng.randi_range(0, 4)]), 0)
+		var delay: float = _step_len(0) * _rng.randf_range(0.6, 1.8)
+		get_tree().create_timer(delay).timeout.connect(play_note.bind(hz, _rng.randf_range(0.2, 0.35), Inst.HARP, _rng.randf_range(-0.5, 0.5)))
+
+# Gamelan Dream: a slow colotomic cycle. A deep gong closes each 32-step cycle, a smaller gong marks the middle,
+# a kenong answers on the half-phrases, a soft melody walks the slendro or pelog notes, and the players now and then
+# echo it an octave higher.
+func _gam_hz(deg: int, oct: int) -> float:
+	var st: Array = GAM_SL[_gam_tun]
+	var n: int = st.size()
+	var o: int = floori(float(deg) / float(n))
+	return root_hz() * pow(2.0, (float(st[posmod(deg, n)]) + 12.0 * float(o + oct)) / 12.0)
+
+func _gamelan() -> void:
+	var slot: int = _step % 32
+	if slot == 0:
+		play_note(_gam_hz(0, -2), 0.5, Inst.GONG, 0.0)
+		_gam_cyc += 1
+		if _gam_cyc % 4 == 0 and _rng.randf() < 0.3:
+			_gam_tun = 1 - _gam_tun
+	elif slot == 16:
+		play_note(_gam_hz(3, -2), 0.32, Inst.GONG, -0.2)
+	if slot % 8 == 4:
+		var kn = [1, 2, 4]
+		play_note(_gam_hz(int(kn[_rng.randi_range(0, 2)]), -1), 0.26, Inst.GAMELAN, 0.3)
+	if slot % 4 == 0:
+		if slot == 0:
+			_gam_deg = 0
+		elif slot == 28:
+			_gam_deg = 0 if _rng.randf() < 0.5 else 4
+		else:
+			var walk = [-2, -1, -1, 0, 1, 1, 2]
+			_gam_deg = clampi(_gam_deg + int(walk[_rng.randi_range(0, 6)]), 0, 9)
+		if slot == 0 or _rng.randf() < 0.9:
+			play_note(_gam_hz(_gam_deg, -1), _rng.randf_range(0.34, 0.5), Inst.GAMELAN, _rng.randf_range(-0.15, 0.15))
+	elif slot % 2 == 0 and _rng.randf() < 0.12 + density * 0.35:
+		var up: int = 5 if _rng.randf() < 0.5 else 0
+		play_note(_gam_hz(_gam_deg + up, 0), _rng.randf_range(0.14, 0.26), Inst.GAMELAN, _rng.randf_range(-0.7, 0.7))
+	if slot == 24 and _rng.randf() < density * 0.5:
+		for k in range(4):
+			var hz: float = _gam_hz(_gam_deg + 4 - k, 0)
+			var pn: float = _rng.randf_range(-0.5, 0.5)
+			var v: float = _rng.randf_range(0.12, 0.2)
+			if k == 0:
+				play_note(hz, v, Inst.GAMELAN, pn)
+			else:
+				get_tree().create_timer(_step_len(0) * 0.5 * float(k)).timeout.connect(play_note.bind(hz, v, Inst.GAMELAN, pn))
+
+func _lull_phrase() -> Array:
+	var out: Array = []
+	var steps = [-2, -1, -1, 0, 1, 1, 2]
+	var d: int = [2, 4, 4, 5][_rng.randi_range(0, 3)]
+	for i in range(16):
+		if i == 15 or (i % 4 == 3 and _rng.randf() < 0.55) or (i > 0 and _rng.randf() < 0.14):
+			out.append(-99)
+			continue
+		d = clampi(d + int(steps[_rng.randi_range(0, 6)]), 0, 9)
+		out.append(d)
+	out[14] = [0, 2, 4][_rng.randi_range(0, 2)]
+	return out
+
+# Lullaby Box: a small tune on a music box, four phrases A A' B A, remade every so often.
+func _lullaby() -> void:
+	if _step % 2 != 0:
+		return
+	var slot: int = (_step >> 1) % 16
+	var bar4: int = (_step >> 5) % 4
+	if _lull_a.is_empty() or _step % 128 == 0:
+		_lull_a = _lull_phrase()
+		_lull_b = _lull_phrase()
+	var ph: Array = _lull_b if bar4 == 2 else _lull_a
+	var deg: int = int(ph[slot])
+	if bar4 == 1 and deg != -99 and _rng.randf() < 0.3:
+		deg += [-1, 1][_rng.randi_range(0, 1)]
+	if slot % 8 == 0 and _rng.randf() < 0.7:
+		play_note(scale_hz(0, -1), 0.3, Inst.HARP, -0.3)
+	if deg == -99:
+		return
+	play_note(scale_hz(deg, 1), _rng.randf_range(0.32, 0.5), Inst.MUSICBOX, _rng.randf_range(-0.3, 0.3))
+
+# ------------------------------------------------------------------ frame
+func _process(delta: float) -> void:
+	if not ready_flag:
+		if bank != null and bank.poll():
+			_on_bank_ready()
+		return
+
+	energy = maxf(0.0, energy - delta * (0.30 + energy * 0.55))
+	_clock += delta
+
+	if style > 0:
+		_accum += delta
+		var guard: int = 0
+		while _accum >= _step_len(_step) and guard < 4:
+			_accum -= _step_len(_step)
+			_tick_step()
+			guard += 1
+	else:
+		_accum = 0.0
+
+	_update_bed(delta)
+
+	# Grain ticks scale with the sand flow and with the brush
+	var tick_rate: float = sand_flow * 48.0 + brush_level * 18.0
+	if tick_rate > 0.5:
+		_tick_timer -= delta
+		while _tick_timer <= 0.0:
+			play_tick(0.25 + 0.45 * maxf(sand_flow, brush_level))
+			_tick_timer += _rng.randf_range(0.4, 1.6) / tick_rate
+	# Ambient water drops
+	if drop_rate > 0.01:
+		_drop_timer -= delta
+		if _drop_timer <= 0.0:
+			play_drop(_rng.randf_range(0.1, 0.8))
+			_drop_timer = _rng.randf_range(0.5, 1.5) / (0.3 + drop_rate * 2.2)
+
+	_lp.cutoff_hz = lerpf(_lp.cutoff_hz, lerpf(4200.0, 2600.0, softness), clampf(delta * 4.0, 0.0, 1.0))
+
+func _on_bank_ready() -> void:
+	ready_flag = true
+	for key in ["sand", "rain", "wind", "brush", "ocean", "fire", "crickets", "stream", "hum"]:
+		var p = AudioStreamPlayer.new()
+		p.stream = bank.get_stream(key)
+		p.bus = _bus_main
+		p.volume_db = -80.0
+		add_child(p)
+		p.play()
+		_bed[key] = p
+
+func _update_bed(delta: float) -> void:
+	var L: float = scape_level
+	var sc_rain: float = 0.75 * L if scape == 1 else 0.0
+	var sc_wind: float = [0.0, 0.4, 0.12, 0.16, 0.08, 0.0, 0.04, 0.0][scape] * L
+	var target = {
+		"sand": clampf(sand_level + sand_flow * 0.9, 0.0, 1.0),
+		"rain": maxf(rain_level, sc_rain),
+		"wind": maxf(wind_level, sc_wind),
+		"brush": brush_level,
+		"ocean": 1.1 * L if scape == 2 else 0.0,
+		"fire": 0.9 * L if scape == 5 else 0.0,
+		"crickets": 0.9 * L if scape == 4 else 0.0,
+		"stream": 1.0 * L if scape == 6 else 0.0,
+		"hum": 0.85 * L if scape == 7 else 0.0,
+	}
+	var gain = {"sand": 0.55, "rain": 0.60, "wind": 0.70, "brush": 0.45, "ocean": 0.80, "fire": 0.70, "crickets": 0.28, "stream": 0.60, "hum": 0.55}
+	for key in target.keys():
+		_bed_vol[key] = lerpf(_bed_vol[key], target[key], clampf(delta * 1.2, 0.0, 1.0))
+		var lin: float = _bed_vol[key] * gain[key] * volume
+		(_bed[key] as AudioStreamPlayer).volume_db = -80.0 if lin < 0.003 else linear_to_db(lin)
+	_scape_events(delta)
+
+# One-shot sounds of the soundscape: distant thunder in the storm, birdsong in the forest.
+func _scape_events(delta: float) -> void:
+	if scape == 6:                       # the odd bubble in the stream
+		_event_t -= delta
+		if _event_t <= 0.0:
+			if _event_armed:
+				play_drop(_rng.randf_range(0.0, 0.25))
+			_event_t = _rng.randf_range(0.3, 2.6) / (0.4 + scape_level)
+			_event_armed = true
+		return
+	if scape != 1 and scape != 3:
+		_event_armed = false
+		return
+	_event_t -= delta
+	if _event_t > 0.0:
+		return
+	var L: float = scape_level
+	if scape == 1:
+		if _event_armed:
+			_play_event("thunder%d" % _rng.randi_range(0, 1), 0.5 + 0.5 * L, _rng.randf_range(0.85, 1.1))
+		_event_t = _rng.randf_range(11.0, 34.0) / (0.6 + L)
+	else:
+		if _event_armed:
+			pass                             # synthetic chirps sounded like a droid, so the forest keeps only wind and rustle
+		_event_t = _rng.randf_range(0.7, 5.5) / (0.5 + L)
+	_event_armed = true
+
+func _play_event(key: String, vol: float, pitch: float) -> void:
+	var s: AudioStreamWAV = bank.get_stream(key)
+	if s == null:
+		return
+	var p: AudioStreamPlayer = _event_players[_event_i]
+	_event_i = (_event_i + 1) % _event_players.size()
+	p.stream = s
+	p.pitch_scale = pitch
+	p.volume_db = linear_to_db(clampf(vol, 0.02, 1.0) * volume)
+	p.bus = [_bus_l, _bus_c, _bus_r][_rng.randi_range(0, 2)]
+	p.play()

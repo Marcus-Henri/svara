@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://dphwqw00gmmxv"
+path="res://.godot/imported/chladni_sim.glsl-29f54cfdbedc514148d02d763c80874c.res"
+
+[deps]
+
+source_file="res://shaders/chladni_sim.glsl"
+dest_files=["res://.godot/imported/chladni_sim.glsl-29f54cfdbedc514148d02d763c80874c.res"]
+
+[params]
+

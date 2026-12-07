@@ -1,0 +1,141 @@
+extends CanvasLayer
+# Studio backdrop whose colour follows the sounding frequency (low = ember red,
+# high = violet, like the chakra scale). Lives behind the 3D scene via BG_CANVAS.
+
+
+var rect: ColorRect
+var mat: ShaderMaterial
+var hue: float = 0.09
+var target_hue: float = 0.09
+var sat: float = 0.80
+var breath: float = 0.0
+var energy: float = 0.0
+var reactive: bool = true
+var reduced_motion: bool = false
+var mandala: float = 1.0
+var day: float = 0.0               # target: 0 night, 1 daylight
+var _day_cur: float = 0.0
+var petal_target: float = 12.0   # petals of the sounding chakra's lotus (4, 6, 10, 12, 16, 2, 24)
+var _pet_a: float = 12.0
+var _pet_b: float = 12.0
+var _pet_mix: float = 1.0
+var _time: float = 0.0
+var fig_amt: float = 1.0           # strength of the sacred figure
+var fig_size: float = 0.86
+var hero: float = 1.0              # 1 while the cymatic plate is away
+var reson: float = 0.0
+var modes: Vector4 = Vector4(2.0, 5.0, 2.0, 5.0)
+var mode_mix: float = 0.0
+var stars: float = 0.6
+var _fig_a: int = 1                # 0 none, 1 Flower of Life, 2 Metatron's Cube, 3 Infinity, 4 Golden tunnel, 5 Gold filigree
+var _fig_b: int = 1
+var _fig_mix: float = 0.0
+
+func set_figure(i: int) -> void:
+	if i == _fig_b:
+		return
+	if _fig_mix >= 0.5:
+		_fig_a = _fig_b
+	_fig_b = i
+	_fig_mix = 0.0001
+
+func _init() -> void:
+	layer = -5
+	rect = ColorRect.new()
+	rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mat = ShaderMaterial.new()
+	mat.shader = load("res://shaders/backdrop.gdshader")
+	rect.material = mat
+	add_child(rect)
+	_apply(0.0)
+
+# Colour language: the seven chakra colours, red to violet, matched to the seven notes
+# C D E F G A B (C = 256 Hz, scientific pitch). Chakra selections use their jewel
+# colour directly; free sweeps and music use the pitch-class colour of the sounding note.
+const CHAKRA_HUE = [0.000, 0.072, 0.150, 0.360, 0.585, 0.690, 0.775]
+const SEMI_AT = [0.0, 2.0, 4.0, 5.0, 7.0, 9.0, 11.0, 12.0]
+const REF_C_HZ: float = 256.0
+
+static func chakra_hue(pos: float) -> float:
+	# pos is a fractional chakra index 0..6 (blends between neighbouring jewels)
+	var p: float = clampf(pos, 0.0, 6.0)
+	var i: int = mini(int(floorf(p)), 5)
+	return lerpf(CHAKRA_HUE[i], CHAKRA_HUE[i + 1], p - float(i))
+
+static func pitch_hue(hz: float) -> float:
+	var semis: float = fposmod(12.0 * log(maxf(hz, 20.0) / REF_C_HZ) / log(2.0), 12.0)
+	for i in range(SEMI_AT.size() - 1):
+		if semis <= SEMI_AT[i + 1]:
+			var t: float = (semis - SEMI_AT[i]) / (SEMI_AT[i + 1] - SEMI_AT[i])
+			var a: float = CHAKRA_HUE[i]
+			var b: float = CHAKRA_HUE[i + 1] if i < 6 else 1.0
+			return fposmod(lerpf(a, b, t), 1.0)
+	return 0.0
+
+func set_hue(h: float) -> void:
+	target_hue = fposmod(h, 1.0)
+
+func set_breath(b: float) -> void:
+	breath = lerpf(breath, clampf(b, 0.0, 1.0), 0.1)
+
+func set_energy(e: float) -> void:
+	energy = lerpf(energy, clampf(e, 0.0, 1.5), 0.12)
+
+func clone_for(vp: SubViewport) -> void:
+	var c = CanvasLayer.new()
+	c.layer = -5
+	var r = ColorRect.new()
+	r.set_anchors_preset(Control.PRESET_FULL_RECT)
+	r.material = mat
+	c.add_child(r)
+	vp.add_child(c)
+	return
+
+func _process(delta: float) -> void:
+	_time += delta
+	var dh: float = target_hue - hue
+	if dh > 0.5:
+		dh -= 1.0
+	elif dh < -0.5:
+		dh += 1.0
+	hue = fposmod(hue + dh * clampf(delta * 1.6, 0.0, 1.0), 1.0)
+	# crossfade between lotus petal counts
+	if not is_equal_approx(petal_target, _pet_b):
+		if _pet_mix >= 0.5:
+			_pet_a = _pet_b
+		_pet_b = petal_target
+		_pet_mix = 0.0
+	if _pet_mix < 1.0:
+		_pet_mix = minf(1.0, _pet_mix + delta / 1.8)
+		if _pet_mix >= 1.0:
+			_pet_a = _pet_b
+	if _fig_mix > 0.0:
+		_fig_mix = minf(1.0, _fig_mix + delta / 3.5)
+		if _fig_mix >= 1.0:
+			_fig_a = _fig_b
+			_fig_mix = 0.0
+	_apply(delta)
+
+func _apply(_delta: float) -> void:
+	var h: float = hue if reactive else 0.09
+	var s: float = sat if reactive else 0.30
+	mat.set_shader_parameter("glow_color", Color.from_hsv(h, s, 0.25))
+	mat.set_shader_parameter("veil_color", Color.from_hsv(fposmod(h + 0.04, 1.0), s * 0.9, 0.30))
+	mat.set_shader_parameter("edge_color", Color.from_hsv(h, 0.65, 0.045))
+	mat.set_shader_parameter("energy", energy * (0.4 if reduced_motion else 1.0))
+	mat.set_shader_parameter("t", _time)
+	mat.set_shader_parameter("motion", 0.0 if reduced_motion else 1.0)
+	mat.set_shader_parameter("breath", breath)
+	mat.set_shader_parameter("petals", Vector3(_pet_a, _pet_b, _pet_mix * _pet_mix * (3.0 - 2.0 * _pet_mix)))
+	mat.set_shader_parameter("mandala", 0.0 if reduced_motion else mandala)
+	_day_cur = lerpf(_day_cur, day, clampf(_delta * 2.5, 0.0, 1.0))
+	mat.set_shader_parameter("day", _day_cur)
+	mat.set_shader_parameter("geo", Vector3(float(_fig_a), float(_fig_b), _fig_mix * _fig_mix * (3.0 - 2.0 * _fig_mix)))
+	mat.set_shader_parameter("geo_amt", 0.0 if reduced_motion else fig_amt)
+	mat.set_shader_parameter("stars_amt", stars * (1.0 - _day_cur))
+	mat.set_shader_parameter("hero", hero)
+	mat.set_shader_parameter("fig_size", fig_size)
+	mat.set_shader_parameter("reson", 0.0 if reduced_motion else reson)
+	mat.set_shader_parameter("modes", modes)
+	mat.set_shader_parameter("mode_mix", mode_mix)

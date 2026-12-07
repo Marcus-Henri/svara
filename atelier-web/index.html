@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="copyright" content="© Svara. All rights reserved.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Svara · sound you can see</title>
+<meta name="description" content="Watch sound become form. A quiet instrument for cymatics, chakra tones and meditation: 262,144 grains of gold sand on a vibrating plate, generative music and ASMR textures, live in your browser.">
+<meta name="theme-color" content="#07080b">
+<meta property="og:title" content="Svara">
+<meta property="og:description" content="Sound you can see. Chladni sand, chakra tones, generative music and a calm, hypnotic studio.">
+<meta property="og:type" content="website">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="stage" aria-label="Vibrating plate with golden sand forming a Chladni pattern" role="img"></canvas>
+
+<div id="splash" role="dialog" aria-labelledby="splash-title">
+  <div class="motif" aria-hidden="true"></div>
+  <div class="splash-card">
+    <div class="splash-mark" aria-hidden="true">
+      <svg viewBox="0 0 64 64" width="64" height="64"><circle cx="32" cy="32" r="29" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M32 6 L32 58 M6 32 L58 32 M14 14 L50 50 M50 14 L14 50" stroke="currentColor" stroke-width="1" opacity=".55"/><circle cx="32" cy="32" r="10" fill="none" stroke="currentColor" stroke-width="1.2"/></svg>
+    </div>
+    <h1 id="splash-title">SVARA</h1>
+    <p class="splash-sub">SOUND YOU CAN SEE</p>
+    <p class="splash-word"><span class="deva">स्वर</span> &nbsp;svara &nbsp;·&nbsp; tone, voice, breath</p>
+    <p class="splash-copy">Sound made visible. Headphones recommended, and a few quiet minutes.</p>
+    <button id="enter" class="gold big" type="button">Enter</button>
+    <p class="splash-fine" id="splash-fine"></p>
+    <p class="splash-fine"><a href="#about" id="about-splash">What is Svara?</a> &nbsp;·&nbsp; <a href="changelog.html">What is new</a> &nbsp;·&nbsp; <a href="#join" id="join-splash">Get updates by email</a> &nbsp;·&nbsp; <a href="legal.html">Legal</a></p>
+  </div>
+</div>
+
+<aside id="panel" aria-label="Controls">
+  <div class="motif" aria-hidden="true"></div>
+  <div id="grab" class="grab" role="button" tabindex="0" aria-label="Resize controls: drag or press Enter"><span></span></div>
+  <div class="brand">
+    <div class="brand-text">
+      <div class="brand-title">SVARA<span id="appver" class="brand-ver">v3.0</span></div>
+      <div class="brand-sub">SOUND YOU CAN SEE</div>
+    </div>
+    <button id="planchip" class="ver planchip" type="button" title="Svara plans">web</button>
+  </div>
+  <div class="readout">
+    <div class="hz"><span id="hz">528.0</span><i>Hz</i></div>
+    <div id="cname" class="cname">Solar Plexus</div>
+    <div id="csans" class="csans"></div>
+    <div id="ctheme" class="ctheme"></div>
+    <button id="lore-open" class="linklike" type="button">Read the lore  <kbd>L</kbd></button>
+  </div>
+  <div id="orbs" class="orbs" role="group" aria-label="Chakra tones"></div>
+  <div class="quick" id="quick">
+    <button id="q-strike" type="button">Strike</button>
+    <button id="q-pour" type="button">Pour</button>
+    <button id="q-lore" type="button">Lore</button>
+    <button id="q-zen" type="button">Zen</button>
+  </div>
+  <div id="tabs" class="tabs" role="tablist"></div>
+  <div id="pages" class="pages"></div>
+  <div class="foot">Space strike · K pause · H hide · N next figure · D plate · G pour · L lore · P capture · C share card<br><a href="#about" id="about-foot">About Svara</a> · <a href="legal.html" target="_blank" rel="noopener">Legal</a> · © Svara. All rights reserved.</div>
+</aside>
+
+<div id="breath" class="breath" aria-live="polite"></div>
+<div id="caption" class="caption" aria-live="polite"></div>
+<div id="quote" class="quote" aria-live="polite"></div>
+<div id="sleepveil" class="sleepveil" aria-hidden="true"></div>
+<div id="loopbadge" class="loopbadge" hidden aria-live="polite"></div>
+<div id="toast" class="toast" role="status"></div>
+<div id="zenhint" class="zenhint">H show controls · G pour sand · L lore · F fullscreen</div>
+
+<nav id="looks" class="looks" aria-label="Choose what you see"></nav>
+<div id="nowplaying" class="nowplaying" aria-live="polite"></div>
+<div id="affirm" class="affirm" aria-live="polite"><div id="affirm-hour" class="ah"></div><div id="affirm-text" class="at"></div></div>
+<nav id="mrail" class="scenes mrail" aria-label="Choose the music"></nav>
+<nav id="scenes" class="scenes" aria-label="Choose a sound scene"></nav>
+
+<nav id="dock" class="dock" aria-label="Quick actions">
+  <button id="d-pause" type="button">Pause</button>
+  <button id="d-strike" type="button">Strike</button>
+  <button id="d-loop" type="button">Loop</button>
+  <button id="d-voice" type="button">Sing</button>
+  <button id="d-theme" type="button">Day</button>
+  <button id="d-share" type="button">Share</button>
+  <button id="d-capture" type="button">Capture</button>
+  <button id="d-hide" type="button">Hide Panel</button>
+</nav>
+<button id="pause" class="pause-btn" type="button" aria-label="Pause" aria-pressed="false" title="Pause or resume (K)"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><g class="ic-pause"><rect x="6" y="5" width="4" height="14" rx="1" fill="currentColor"/><rect x="14" y="5" width="4" height="14" rx="1" fill="currentColor"/></g><path class="ic-play" d="M8 5 L19 12 L8 19 Z" fill="currentColor"/></svg></button>
+<div id="lorecard" class="lorecard" role="tooltip" aria-hidden="true"></div>
+<button id="panel-toggle" class="panel-toggle" type="button" aria-label="Show or hide controls">Zen</button>
+
+<div id="lore" class="overlay" hidden>
+  <div class="overlay-card">
+    <div class="overlay-head"><h2>Lore</h2><button id="lore-close" class="gold" type="button">Close</button></div>
+    <div class="lore-body">
+      <nav id="lore-nav" class="lore-nav"></nav>
+      <article id="lore-text" class="lore-text"></article>
+    </div>
+    <div class="overlay-foot" id="lore-foot"></div>
+  </div>
+</div>
+
+<div id="about" class="overlay" hidden>
+  <div class="overlay-card about-card" role="dialog" aria-labelledby="about-title">
+    <div class="motif" aria-hidden="true"></div>
+    <div class="overlay-head"><h2 id="about-title">Welcome to Svara</h2><button id="about-close" class="gold" type="button">Begin</button></div>
+    <div id="about-body" class="about-body"></div>
+    <div class="about-actions"><button id="about-lore" type="button">Read the lore</button><button id="about-legal" type="button">Legal and rights</button></div>
+    <div class="overlay-foot" id="about-foot-note"></div>
+  </div>
+</div>
+<div id="pro" class="overlay" hidden>
+  <div class="overlay-card pro-card" role="dialog" aria-labelledby="pro-title">
+    <div class="motif" aria-hidden="true"></div>
+    <div class="overlay-head"><h2 id="pro-title">Svara Pro</h2><button id="pro-close" class="gold" type="button">Close</button></div>
+    <p id="pro-lead" class="pro-lead"></p>
+    <div class="pro-grid">
+      <div class="pro-col"><h3>Free</h3><ul id="pro-free"></ul></div>
+      <div class="pro-col pro"><h3>Pro</h3><ul id="pro-pro"></ul></div>
+    </div>
+    <div class="about-actions"><button id="pro-join" class="gold" type="button">Tell me when Pro opens</button><button id="pro-switch" type="button" hidden></button></div>
+    <div class="overlay-foot">Pro is not on sale yet. Leave your email and you will be the first to hear. © Svara. All rights reserved.</div>
+  </div>
+</div>
+<div id="join" class="overlay" hidden>
+  <div class="overlay-card join-card" role="dialog" aria-labelledby="join-title">
+    <div class="motif" aria-hidden="true"></div>
+    <div class="overlay-head"><h2 id="join-title">Stay in touch</h2><button id="join-close" class="gold" type="button">Close</button></div>
+    <p class="join-copy">New scenes, sessions and instruments arrive often. Leave your email and we will send a short note when something beautiful is ready. No spam, and one click to leave.</p>
+    <form id="join-form" novalidate>
+      <label class="sr" for="join-email">Email address</label>
+      <input id="join-email" type="email" inputmode="email" autocomplete="email" placeholder="you@example.com" required>
+      <input id="join-hp" class="hp" type="text" tabindex="-1" autocomplete="off" aria-hidden="true" name="website">
+      <label class="join-consent"><input id="join-consent" type="checkbox"> <span>Yes, email me occasional updates. I can unsubscribe at any time.</span></label>
+      <button class="gold big" type="submit" id="join-go">Join the list</button>
+      <p id="join-status" class="join-status" role="status"></p>
+    </form>
+  </div>
+</div>
+
+<noscript><div class="noscript">Svara needs JavaScript and WebGL2.</div></noscript>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

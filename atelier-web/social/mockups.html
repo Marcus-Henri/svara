@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Svara · social mock-ups (not live)</title>
+<style>
+:root{--gold:#d6b25e;--gold2:#f0d48a;--ivory:#ebe5d6;--mut:#a9a699;--bg:#07080b}
+*{box-sizing:border-box}
+body{margin:0;background:#0d0e12;color:var(--ivory);font:15px/1.5 "Segoe UI",system-ui,sans-serif}
+header{padding:26px 24px 8px;text-align:center}
+header h1{font:400 30px "Cormorant Garamond","Palatino Linotype",Georgia,serif;letter-spacing:.3em;color:var(--gold);margin:0}
+header p{margin:6px auto 0;max-width:760px;color:var(--mut);font-size:14px}
+.ribbon{display:inline-block;margin-top:10px;padding:3px 12px;border:1px solid var(--gold);border-radius:99px;color:var(--gold2);font-size:11px;letter-spacing:.2em}
+.wrap{display:flex;flex-wrap:wrap;gap:34px;justify-content:center;padding:26px 18px 60px}
+.col{width:min(520px,100%)}
+.col>h2{font:500 20px "Cormorant Garamond",Georgia,serif;color:var(--gold2);margin:0 0 10px;letter-spacing:.08em}
+.frame{border:1px solid #2a2c33;border-radius:22px;overflow:hidden;background:#000}
+.sym{display:block}
+/* ---------- X-style profile */
+.x .banner{height:150px;background:radial-gradient(ellipse at 50% 120%,#5a3d0c,#1a1306 55%,#07080b);position:relative;overflow:hidden}
+.x .banner svg{position:absolute;right:-60px;top:-70px;opacity:.35}
+.x .banner b{position:absolute;right:18px;bottom:14px;font:400 26px "Cormorant Garamond",Georgia,serif;letter-spacing:.3em;color:var(--gold)}
+.x .avatar{width:92px;height:92px;border-radius:50%;background:#0b0c10;border:4px solid #000;margin:-46px 0 0 16px;display:grid;place-items:center;position:relative}
+.x .top{display:flex;justify-content:space-between;padding:0 16px}
+.x .follow{margin-top:10px;background:#efe8d8;color:#111;border-radius:99px;padding:7px 18px;font-weight:700;height:36px}
+.x .meta{padding:6px 16px 10px}
+.x .name{font-weight:800;font-size:19px}.x .handle{color:#71767b}
+.x .bio{margin:8px 0;color:#e7e9ea}.x .links{color:#71767b;font-size:14px}.x .links a{color:#d6b25e;text-decoration:none}
+.x .counts{margin-top:8px;color:#71767b;font-size:14px}.x .counts b{color:#e7e9ea}
+.x .tabs{display:flex;border-bottom:1px solid #2f3336}.x .tabs div{flex:1;text-align:center;padding:13px 0;color:#71767b;font-weight:600}
+.x .tabs .on{color:#e7e9ea;border-bottom:3px solid var(--gold)}
+.post{padding:14px 16px;border-bottom:1px solid #2f3336;display:flex;gap:12px}
+.post .av{width:42px;height:42px;border-radius:50%;background:#0b0c10;border:1px solid #2f3336;flex:none;display:grid;place-items:center}
+.post .who b{color:#e7e9ea}.post .who span{color:#71767b}
+.post p{margin:3px 0 8px;color:#e7e9ea;white-space:pre-line}
+.post .pin{color:#71767b;font-size:12px;margin-bottom:4px}
+.card{border:1px solid #2f3336;border-radius:16px;overflow:hidden;margin:6px 0}
+.card .plate{aspect-ratio:4/3;display:grid;place-items:center;position:relative}
+.card .plate i{position:absolute;inset:18% 14%;border:3px solid #b48f3e;border-radius:6px;background:#141416;transform:perspective(500px) rotateX(38deg)}
+.card .cap{padding:9px 14px;border-top:1px solid #2f3336;color:#71767b;font-size:13px}
+.stats{display:flex;gap:34px;color:#71767b;font-size:13px}
+/* ---------- Telegram-style channel */
+.tg{background:#0e1621}
+.tg .bar{display:flex;align-items:center;gap:12px;padding:10px 14px;background:#17212b;border-bottom:1px solid #0b121a}
+.tg .bar .av{width:42px;height:42px;border-radius:50%;background:#0b0c10;display:grid;place-items:center;border:1px solid #2b3945}
+.tg .bar b{display:block;color:#fff}.tg .bar small{color:#6c7e8f}
+.tg .pinned{padding:8px 14px;background:#17212b;border-bottom:1px solid #0b121a;border-left:3px solid var(--gold);color:#c7d1da;font-size:13px}
+.tg .pinned span{color:var(--gold2);display:block;font-size:12px}
+.tg .feed{padding:14px;display:flex;flex-direction:column;gap:12px;background:#0e1621 radial-gradient(circle at 80% 10%,#16253a,transparent 60%)}
+.bub{max-width:92%;background:#182533;border-radius:14px 14px 14px 4px;padding:9px 12px;color:#e8eef3;position:relative}
+.bub .t{white-space:pre-line}.bub .m{font-size:11.5px;color:#6c7e8f;text-align:right;margin-top:3px}
+.bub img,.bub .plate{border-radius:10px;margin-bottom:6px}
+.bub .plate{aspect-ratio:3/4;display:grid;place-items:center;position:relative;overflow:hidden;background:#07080b}
+.bub .btnrow{display:flex;gap:6px;margin-top:8px}.bub .btnrow div{flex:1;text-align:center;background:#233649;border-radius:8px;padding:7px;color:#7ec2ff;font-size:13.5px}
+.poll{margin-top:4px}.poll div{background:#233649;border-radius:8px;padding:7px 10px;margin:5px 0;display:flex;justify-content:space-between}
+.bar2{height:4px;border-radius:3px;background:var(--gold);margin-top:5px}
+.notes{max-width:1100px;margin:0 auto;padding:0 22px 70px;color:var(--mut);font-size:14px}
+.notes h3{font:500 22px "Cormorant Garamond",Georgia,serif;color:var(--gold2);margin:26px 0 6px}
+.notes table{border-collapse:collapse;width:100%}.notes td,.notes th{border:1px solid #2a2c33;padding:7px 10px;text-align:left;vertical-align:top}
+.notes th{color:var(--gold2);font-weight:500}
+</style></head><body>
+<header><h1>SVARA</h1><p>Mock-ups of how the Svara X and Telegram pages could look. Illustrations only: these accounts do not exist yet, and the handles have not been checked for availability.</p><span class="ribbon">MOCK-UP · NOT LIVE</span></header>
+
+<div class="wrap">
+<!-- ===================== X -->
+<div class="col x"><h2>X · profile</h2><div class="frame">
+  <div class="banner"><svg width="360" height="360" data-lotus="12" viewBox="-50 -50 100 100" style="color:#d6b25e"></svg><b>SVARA</b></div>
+  <div class="top"><div class="avatar"><svg width="62" height="62" data-lotus="12" viewBox="-50 -50 100 100" style="color:#d6b25e"></svg></div><div class="follow">Follow</div></div>
+  <div class="meta">
+    <div class="name">Svara</div><div class="handle">@svara (handle to be confirmed)</div>
+    <div class="bio">स्वर · Sound you can see. Sand, sound and the seven chakras: a free instrument for contemplation. Tone, voice, breath.</div>
+    <div class="links">Free to play · <a href="#">svara.vercel.app</a> · Joined December 2026</div>
+    <div class="counts"><b>0</b> Following &nbsp; <b>0</b> Followers</div>
+  </div>
+  <div class="tabs"><div class="on">Posts</div><div>Replies</div><div>Media</div></div>
+
+  <div class="post"><div class="av"><svg width="26" height="26" data-lotus="12" viewBox="-50 -50 100 100" style="color:#d6b25e"></svg></div><div class="who" style="flex:1"><div class="pin">Pinned</div>
+    <div><b>Svara</b> <span>@svara · Dec 6</span></div>
+    <p>What does 396 Hz look like?
+Sprinkle sand on a plate, make the plate sing, and the grains draw the standing wave. Higher note, finer figure.
+Play it free in your browser. Headphones help.</p>
+    <div class="card"><div class="plate" data-plate="0"></div><div class="cap">svara.vercel.app</div></div>
+    <div class="stats"><span>12 replies</span><span>48 reposts</span><span>310 likes</span></div></div></div>
+
+  <div class="post"><div class="av"><svg width="26" height="26" data-lotus="4" viewBox="-50 -50 100 100" style="color:#d64545"></svg></div><div class="who" style="flex:1">
+    <div><b>Svara</b> <span>@svara · Mon</span></div>
+    <p>Muladhara · मूलाधार · "root support"
+Seed sound: लं LAM · 4 petals · Earth · the note C
+
+Today: feel the weight of your body given to the ground.</p>
+    <div class="stats"><span>3 replies</span><span>11 reposts</span><span>94 likes</span></div></div></div>
+
+  <div class="post"><div class="av"><svg width="26" height="26" data-lotus="16" viewBox="-50 -50 100 100" style="color:#3f88dd"></svg></div><div class="who" style="flex:1">
+    <div><b>Svara</b> <span>@svara · Fri</span></div>
+    <p>Cymatics in one line: Chladni drew sound in sand in 1787; Hans Jenny named the study in the 1960s, from the Greek kyma, a wave.
+
+New: Sleep mode. Twenty to ninety minutes, the sound fades to silence and the screen dims.</p>
+    <div class="stats"><span>6 replies</span><span>22 reposts</span><span>187 likes</span></div></div></div>
+</div></div>
+
+<!-- ===================== Telegram -->
+<div class="col"><h2>Telegram · channel</h2><div class="frame tg">
+  <div class="bar"><div class="av"><svg width="30" height="30" data-lotus="12" viewBox="-50 -50 100 100" style="color:#d6b25e"></svg></div><div><b>Svara · sound you can see</b><small>1,284 subscribers (example)</small></div></div>
+  <div class="pinned"><span>Pinned message</span>Welcome. Play free at svara.vercel.app · A new chakra every day · Not a medical device.</div>
+  <div class="feed">
+    <div class="bub"><div class="plate" data-plate="2"></div><div class="t"><b>Today · Anahata · अनाहत</b>
+Seed sound: यं YAM · 12 petals · Air · F
+"Place attention at the centre of the chest."
+
+Open the app, tap the green jewel, and stay for three minutes. That keeps your streak.</div>
+      <div class="btnrow"><div>Open Svara</div><div>Read the lore</div></div><div class="m">07:00</div></div>
+
+    <div class="bub"><div class="t"><b>Which sound should we add next?</b></div>
+      <div class="poll"><div><span>Thunder over the sea</span><span>41%</span></div><div><span>Mountain stream</span><span>33%</span></div><div><span>Temple bells at dawn</span><span>26%</span></div></div><div class="m">Sat 18:30</div></div>
+
+    <div class="bub"><div class="t"><b>New this week</b>
+· Share cards: a portrait postcard of your pattern
+· Sleep mode: fade out in 20 to 90 minutes
+· Night and Nature scenes: Moonlit Garden, Rain on Glass, Ocean Lullaby
+
+Reply with the card you make. The best ones go in Friday's post.</div><div class="m">Fri 12:00</div></div>
+
+    <div class="bub"><div class="t"><b>Evening stillness</b>
+Ten minutes. Rain on glass, a low C, and the plate slowly settling.
+Press K to pause. Press H to hide everything but the sand.</div><div class="m">21:00</div></div>
+  </div></div></div>
+</div>
+
+<div class="notes">
+<h3>First 14 days of posts</h3>
+<table><tr><th>Day</th><th>X</th><th>Telegram</th></tr>
+<tr><td>1</td><td>Pinned: what does 396 Hz look like (image + link)</td><td>Pinned welcome, link, "not a medical device"</td></tr>
+<tr><td>2 to 8</td><td>One chakra a day: name, seed sound, petals, one line of contemplation, a share card</td><td>Same card at 07:00 with Open Svara and Read the lore buttons</td></tr>
+<tr><td>9</td><td>Cymatics explainer: Chladni 1787, Jenny 1960s, a 10 second screen recording</td><td>Poll: which soundscape next</td></tr>
+<tr><td>10</td><td>Sleep mode: a clip of the screen dimming while the sand settles</td><td>Evening stillness post at 21:00</td></tr>
+<tr><td>11</td><td>"The word": स्वर svara, tone, voice, breath (the About text)</td><td>Same, with the seven seed sounds image</td></tr>
+<tr><td>12</td><td>User card of the week (ask permission before reposting)</td><td>Reply thread for cards</td></tr>
+<tr><td>13</td><td>Behind the sand: how the plate is simulated (builders love this)</td><td>Short voice note: how to use Svara for a 3 minute reset</td></tr>
+<tr><td>14</td><td>Mailing list invite: "one short note when something beautiful is ready"</td><td>Recap + next poll</td></tr></table>
+<h3>Rules for both accounts</h3>
+<p>Say what Svara is: an instrument for contemplation, not a medical device. Make no health claims. Credit the traditions the chakras come from. Use only your own images (share cards and screen captures). Check that the handles are free before you build the artwork around them. Link to the free web app, never to a download from anywhere else.</p>
+</div>
+
+<script>
+// self-contained lotus drawing (same petal counts as the app)
+function petal(r0,r1,w){const a=r0+(r1-r0)*.28,b=r0+(r1-r0)*.72;return `M0,${-r0} C${w},${-a} ${w},${-b} 0,${-r1} C${-w},${-b} ${-w},${-a} 0,${-r0} Z`}
+function ring(n,r0,r1,rot,fa){const circ=2*Math.PI*((r0+r1)/2*.62),w=Math.max(2.2,Math.min(10,circ/n*.46)),d=petal(r0,r1,w);let o='';for(let k=0;k<n;k++)o+=`<path d="${d}" transform="rotate(${(rot+360/n*k).toFixed(1)})" fill="currentColor" fill-opacity="${fa}" stroke="currentColor" stroke-width="1.2"/>`;return o}
+const tri=(r,down)=>{const s=down?1:-1;return `M0,${s*r} L${(r*.866).toFixed(1)},${(-s*r*.5).toFixed(1)} L${(-r*.866).toFixed(1)},${(-s*r*.5).toFixed(1)} Z`};
+document.querySelectorAll('svg[data-lotus]').forEach(s=>{const n=+s.dataset.lotus;let p=n>=24?ring(24,25,48,0,.12)+ring(12,19,39,15,.22):n===2?ring(2,11,47,90,.22):ring(n,19,47,0,.2);
+ const st='fill="none" stroke="currentColor" stroke-width="1.2" stroke-opacity=".85"';let i;
+ if(n===4)i=`<rect x="-12" y="-12" width="24" height="24" ${st}/><path d="${tri(9,1)}" ${st}/>`;else if(n===12)i=`<path d="${tri(14,0)}" ${st}/><path d="${tri(14,1)}" ${st}/>`;else if(n===10)i=`<path d="${tri(14,1)}" ${st}/>`;else i=`<circle r="14" ${st}/><path d="${tri(9,1)}" ${st}/>`;
+ s.innerHTML=p+i});
+// sand plates: simple Chladni-like figures drawn with a few lines
+document.querySelectorAll('.plate[data-plate]').forEach((p,k)=>{const c=['#d6b25e','#e8893a','#4caf78'][+p.dataset.plate%3];
+ let g='';for(let i=1;i<9;i++){g+=`<path d="M${i*14},0 C${i*14+22*Math.sin(i)},40 ${i*14-24*Math.cos(i)},80 ${i*14},120" stroke="${c}" stroke-width="2" fill="none" opacity=".8"/>`;}
+ const svg=`<svg viewBox="0 0 120 120" style="width:64%;position:relative;filter:drop-shadow(0 0 6px ${c})"><rect x="1" y="1" width="118" height="118" fill="#131316" stroke="#b48f3e" stroke-width="3"/>${g}<g transform="translate(60 60)"><circle r="26" fill="none" stroke="${c}" stroke-width="2" opacity=".9"/></g></svg>`;
+ p.style.background=`radial-gradient(circle at 50% 55%, ${c}33, #07080b 70%)`;p.insertAdjacentHTML('beforeend',svg)});
+</script>
+</body></html>

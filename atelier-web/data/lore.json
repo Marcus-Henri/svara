@@ -1,0 +1,255 @@
+{
+  "version": 1,
+  "intro": "A chakra (Sanskrit cakra, \"wheel\" or \"circle\") is a centre of attention in the subtle body described by Indian yoga and Tantra. The idea is a map for contemplation, not a medical anatomy. Descriptions of the centres appear in Tantric texts from roughly the 8th to 11th centuries; the best-known six-centre account is the Sat-Chakra-Nirupana (1577) by Purnananda Swami, introduced to the West by John Woodroffe as The Serpent Power (1919). The tidy rainbow of seven colours is a modern layer, popularised in the West in the 1970s and 1980s.",
+  "chakras": [
+    {
+      "name": "Root",
+      "sanskrit": "Muladhara",
+      "meaning": "\"root support\"",
+      "colour": "Red",
+      "note": "C",
+      "ratio": "1 : 1",
+      "location": "Base of the spine, the perineum",
+      "element": "Earth (prithvi)",
+      "petals": "4 petals",
+      "bija": "LAM",
+      "tradition": "The Sat-Chakra-Nirupana places a four-petalled crimson lotus here, holding a yellow square, the symbol of earth. It is where the coiled kundalini energy is said to rest.",
+      "colour_note": "Red is the lowest, longest wavelength of visible light (about 700 nm), the colour we meet in embers and blood: warmth, survival, weight.",
+      "sound_note": "C is the tonic, the home note from which every other pitch in the scale is measured. In scientific pitch C is 256 Hz (2 to the 8th power), proposed by Joseph Sauveur around 1700 because it halves cleanly down to 1 Hz.",
+      "themes": "Safety, belonging, the body, home, stability.",
+      "contemplation": [
+        "Feel the weight of your body given to the ground.",
+        "Nothing needs to be done. You are held.",
+        "Breathe down into the base of the spine."
+      ],
+      "bija_deva": "लं",
+      "element_modern": "Earth",
+      "place_short": "Perineum",
+      "petal_n": 4,
+      "petal_draw": 4,
+      "colour_short": "Red",
+      "sanskrit_deva": "मूलाधार"
+    },
+    {
+      "name": "Sacral",
+      "sanskrit": "Svadhisthana",
+      "meaning": "\"one's own abode\"",
+      "colour": "Orange",
+      "note": "D",
+      "ratio": "9 : 8",
+      "location": "Lower abdomen, the sacrum",
+      "element": "Water (apas)",
+      "petals": "6 petals",
+      "bija": "VAM",
+      "tradition": "A six-petalled vermilion lotus enclosing a white crescent moon, the sign of water, tides and flow.",
+      "colour_note": "Orange sits between red and yellow. Its modern association with this centre is about warmth that moves, like firelight on water.",
+      "sound_note": "D is the major second, a ratio of 9 to 8, the interval Pythagorean tuning builds by stacking two perfect fifths and folding back an octave.",
+      "themes": "Flow, pleasure, creativity, feeling, change.",
+      "contemplation": [
+        "Let the breath move like water, rising and falling.",
+        "Allow whatever you feel to move through without holding it.",
+        "Soften the belly."
+      ],
+      "bija_deva": "वं",
+      "element_modern": "Water",
+      "place_short": "Sacrum",
+      "petal_n": 6,
+      "petal_draw": 6,
+      "colour_short": "Orange",
+      "sanskrit_deva": "स्वाधिष्ठान"
+    },
+    {
+      "name": "Solar Plexus",
+      "sanskrit": "Manipura",
+      "meaning": "\"city of jewels\"",
+      "colour": "Yellow",
+      "note": "E",
+      "ratio": "5 : 4",
+      "location": "The navel and upper abdomen",
+      "element": "Fire (agni)",
+      "petals": "10 petals",
+      "bija": "RAM",
+      "tradition": "A ten-petalled lotus described as dark as a rain cloud, holding a red downward triangle, the sign of fire. The yellow of this centre is a modern convention.",
+      "colour_note": "Yellow is the colour the eye sees most brightly: sunlight, gold, clarity. That is why it suits the centre of will and digestion.",
+      "sound_note": "E is the major third, 5 to 4. Renaissance theorists such as Zarlino (1558) made this pure third the sweet heart of just intonation.",
+      "themes": "Will, confidence, transformation, personal power.",
+      "contemplation": [
+        "Imagine a small warm sun behind the navel.",
+        "With each breath it steadies and brightens.",
+        "Rest in quiet confidence."
+      ],
+      "bija_deva": "रं",
+      "element_modern": "Fire",
+      "place_short": "Solar plexus",
+      "petal_n": 10,
+      "petal_draw": 10,
+      "colour_short": "Yellow",
+      "sanskrit_deva": "मणिपूर"
+    },
+    {
+      "name": "Heart",
+      "sanskrit": "Anahata",
+      "meaning": "\"unstruck\"",
+      "colour": "Green",
+      "note": "F",
+      "ratio": "4 : 3",
+      "location": "The centre of the chest",
+      "element": "Air (vayu)",
+      "petals": "12 petals",
+      "bija": "YAM",
+      "tradition": "A twelve-petalled lotus around a six-pointed star of two interlocking triangles. Its name refers to anahata nada, the unstruck sound: a tone not made by two things striking together, heard in deep meditation.",
+      "colour_note": "Green is the middle of the visible spectrum, the balance point between warm and cool colours, and the colour of living leaves.",
+      "sound_note": "F is the perfect fourth, 4 to 3. Pythagoras and his school (6th century BCE) found these simple ratios on a vibrating string, which they felt hinted at the harmony of the cosmos.",
+      "themes": "Compassion, balance, connection, grief and gratitude.",
+      "contemplation": [
+        "Place attention at the centre of the chest.",
+        "Breathe as if the breath enters through the heart.",
+        "Wish ease for yourself, then for someone close, then for everyone."
+      ],
+      "bija_deva": "यं",
+      "element_modern": "Air",
+      "place_short": "Chest",
+      "petal_n": 12,
+      "petal_draw": 12,
+      "colour_short": "Green",
+      "sanskrit_deva": "अनाहत"
+    },
+    {
+      "name": "Throat",
+      "sanskrit": "Vishuddha",
+      "meaning": "\"especially pure\"",
+      "colour": "Blue",
+      "note": "G",
+      "ratio": "3 : 2",
+      "location": "The throat",
+      "element": "Space or ether (akasha)",
+      "petals": "16 petals",
+      "bija": "HAM",
+      "tradition": "A sixteen-petalled lotus of smoky purple with a white circle at its heart. Sixteen matches the sixteen Sanskrit vowels, linking the centre to voice and sacred speech.",
+      "colour_note": "Blue is the colour of clear sky and deep water, the most spacious of the colours.",
+      "sound_note": "G is the perfect fifth, 3 to 2, the most consonant interval after the octave and the basis of Pythagorean tuning.",
+      "themes": "Voice, truth, expression, listening.",
+      "contemplation": [
+        "Soften the throat and the jaw.",
+        "Let a slow hum rise and fade without effort.",
+        "Listen to the silence after the sound."
+      ],
+      "bija_deva": "हं",
+      "element_modern": "Ether / Space",
+      "place_short": "Throat",
+      "petal_n": 16,
+      "petal_draw": 16,
+      "colour_short": "Light blue",
+      "sanskrit_deva": "विशुद्ध"
+    },
+    {
+      "name": "Third Eye",
+      "sanskrit": "Ajna",
+      "meaning": "\"command\" or \"perception\"",
+      "colour": "Indigo",
+      "note": "A",
+      "ratio": "5 : 3",
+      "location": "Between the eyebrows",
+      "element": "Mind (beyond the five elements)",
+      "petals": "2 petals",
+      "bija": "OM",
+      "tradition": "A two-petalled white lotus, the seat of inner guidance, where the practitioner receives the command of the teacher or the inner self.",
+      "colour_note": "Indigo is the colour Isaac Newton added in Opticks (1704) to bring the spectrum to seven named colours, partly by analogy with the seven notes of the scale.",
+      "sound_note": "A is the major sixth, 5 to 3. Modern concert pitch sets the A above middle C at 440 Hz, standardised in the 20th century; some musicians prefer 432 Hz, though no historical or physical evidence shows it to be more natural.",
+      "themes": "Insight, intuition, imagination, seeing clearly.",
+      "contemplation": [
+        "Rest the gaze softly behind closed eyelids.",
+        "Notice thoughts arrive and leave like clouds.",
+        "You are the quiet that watches."
+      ],
+      "bija_deva": "ॐ",
+      "element_modern": "Light",
+      "place_short": "Forehead",
+      "petal_n": 2,
+      "petal_draw": 2,
+      "colour_short": "Indigo",
+      "sanskrit_deva": "आज्ञा"
+    },
+    {
+      "name": "Crown",
+      "sanskrit": "Sahasrara",
+      "meaning": "\"thousand-petalled\"",
+      "colour": "Violet",
+      "note": "B",
+      "ratio": "15 : 8",
+      "location": "The crown of the head",
+      "element": "Beyond element: pure consciousness",
+      "petals": "1000 petals",
+      "bija": "OM, then silence",
+      "tradition": "The thousand-petalled lotus, said to hold the fifty letters of the Sanskrit alphabet repeated twenty times. The text describes it as the place where the kundalini rejoins Shiva.",
+      "colour_note": "Violet is the shortest wavelength we can see, about 400 nm, at the edge of the visible spectrum, which makes it a natural symbol for the threshold of the unseen.",
+      "sound_note": "B is the major seventh, 15 to 8. It is the leading tone: it leans toward the octave above, wanting to return home to C, so the scale is a circle and not a line.",
+      "themes": "Stillness, wholeness, letting go.",
+      "contemplation": [
+        "Let attention widen until it has no centre.",
+        "There is nothing to reach. Rest.",
+        "Return to the breath whenever you wish."
+      ],
+      "bija_deva": "ॐ",
+      "element_modern": "Thought",
+      "place_short": "Top of head",
+      "petal_n": 1000,
+      "petal_draw": 24,
+      "colour_short": "Violet",
+      "sanskrit_deva": "सहस्रार"
+    }
+  ],
+  "frequencies": {
+    "title": "About the frequencies",
+    "body": "The Solfeggio syllables come from Guido of Arezzo (about 991 to after 1033), who took Ut, Re, Mi, Fa, Sol and La from the first syllables of the lines of the hymn Ut queant laxis, a Latin text attributed to Paul the Deacon (8th century), to teach singers pitch. The tones 396, 417, 528, 639, 741 and 852 Hz are a much later numerological proposal from the 1970s and after; there is no evidence that medieval singers used them. Svara offers them as a contemplative palette, as meaningful as the listener finds them, and does not claim that any single frequency heals. Slow, quiet sound together with slow breathing is, however, well supported as a way to feel calmer."
+  },
+  "colour": {
+    "title": "About the colours",
+    "body": "Visible light covers a little less than one octave, roughly 430 to 770 THz, so the spectrum and a musical octave echo each other. That is a pleasing analogy, not a physical equivalence. Svara matches the seven colours, red to violet, to the seven notes C D E F G A B, and the backdrop follows whichever note or chakra is sounding. The pairing of notes with chakras is a modern convention."
+  },
+  "cymatics": {
+    "title": "About the patterns",
+    "body": "Robert Hooke bowed a glass plate scattered with flour in 1680 and saw the nodal lines. Ernst Chladni made the experiment famous with his 1787 book on the theory of sound, using a violin bow and sand. Napoleon, impressed by a 1808 demonstration, funded a prize for the mathematical theory, won in 1816 by Sophie Germain. Michael Faraday described standing waves on vibrating liquids in 1831. In the 1960s the Swiss physician Hans Jenny coined the word cymatics (from the Greek kyma, wave) for the study. Sand gathers where the plate stays still, the nodal lines, while the plate moves everywhere else."
+  },
+  "breath": {
+    "title": "About the breath",
+    "body": "Breathing slowly, near six breaths a minute with a long exhale, has been shown in studies to raise heart-rate variability and to feel calming for most people. The guides in Svara (Box 4-4-4-4 and Calm 4-7-8) are gentle starting points; stop if you feel light-headed."
+  },
+  "disclaimer": "Svara is an instrument for contemplation, not a medical device or treatment. © Svara. All rights reserved.",
+  "chart_note": "This chart follows the modern seven-colour convention. Traditional texts name five elements (earth, water, fire, air, space); Light and Thought for the two upper centres are a later, Western-era addition, and the Sat-Chakra-Nirupana itself gives different lotus colours. Treat it as a contemplative map, not a measurement.",
+  "svara": {
+    "title": "Why Svara",
+    "body": "Svara (Sanskrit स्वर, said roughly SVUH-ruh) means sound, voice, tone and musical note. It comes from the root svṛ, \"to sound\".\n\nIn Indian classical music the seven notes are the saptasvara, Sa Re Ga Ma Pa Dha Ni, the same seven steps that Western ears know as do re mi fa sol la ti. Here they are the seven colours of the backdrop and the seven jewels: C D E F G A B.\n\nIn Sanskrit grammar the vowels are also called svaras, the sounds that can be held and sung on their own. Tradition links the sixteen vowels to the sixteen petals of the throat lotus, Vishuddha, the centre of voice.\n\nIn the tradition of svara yoga the same word names the breath as it moves through the nostrils, something to be watched, slowed and followed.\n\nTone, voice, breath. That is the whole instrument: you make a sound, you watch it become a form in the sand, and you listen. We chose the old word because it says it plainly and has been saying it for a very long time."
+  },
+  "about": {
+    "title": "Welcome to Svara",
+    "deva": "स्वर",
+    "roman": "svara",
+    "say": "SVUH-ruh",
+    "gloss": "Sanskrit for tone, voice and breath",
+    "sections": [
+      {
+        "h": "Why a Sanskrit name",
+        "p": "Svara comes from the root svṛ, \"to sound\". In Indian music the seven notes are the saptasvara, Sa Re Ga Ma Pa Dha Ni, the same seven steps we call do re mi. Here they are the seven colours of the backdrop and the seven jewels. The old word says it plainly: tone, voice, breath."
+      },
+      {
+        "h": "What is cymatics",
+        "p": "Cymatics is sound made visible. Scatter fine sand on a plate and make the plate sing, and the grains slide away from the parts that shake and gather where it is still. They draw the standing wave as a pattern. Higher notes draw finer, more intricate figures."
+      },
+      {
+        "h": "Where it comes from",
+        "p": "Ernst Chladni first drew these figures in 1787 by bowing metal plates. In the 1960s the Swiss doctor Hans Jenny named the study cymatics, from the Greek kyma, a wave."
+      }
+    ],
+    "steps": [
+      "Tap a jewel to tune to a chakra. The music follows it, and wanders on its own.",
+      "Touch the sand to brush it. Press G to pour every grain back into the pattern.",
+      "Press K to pause, H to hide the panel, C to make a share card."
+    ],
+    "note": "Svara is an instrument for contemplation, not a medical device."
+  },
+  "legal": {
+    "title": "Legal and rights",
+    "body": "Copyright and rights\n© Svara. All rights reserved. The Svara name and wordmark, the lotus drawings, the lore and all other text, the sound and scene designs, and the software and its source code are protected by copyright. \"Svara\" is claimed as a trademark of this software and service (unregistered). No licence is granted except as stated below.\n\nYour use\nYou may use Svara for your own personal, non-commercial listening, contemplation and creative play. You may share the cards, stills and recordings you make with it. The Svara mark on a share card should stay on it. You may not copy, sell, rent, republish, scrape, reverse engineer or build derivative products from the software, the lore text or the artwork without our written permission.\n\nNot medical advice\nSvara is an instrument for contemplation and relaxation. It is not a medical device, and it does not diagnose, treat, cure or prevent any condition. It is not a substitute for professional medical, psychological or hearing care. Do not use it while driving or operating machinery, or in any situation where you need to stay alert.\n\nHealth and safety\nThe screen shows moving patterns, colours and slow changes of light. If you have epilepsy or are sensitive to light, use Reduce Motion or do not use Svara. Start at a low volume and raise it slowly: sustained loud sound can harm your hearing. If you feel unwell or uncomfortable, stop.\n\nTraditions and claims\nThe chakras, their colours, seed sounds and associations come from yogic and tantric traditions and from modern wellness practice. They are offered here as culture and as material for contemplation, not as scientific fact or as a promise of any effect on your health. Sanskrit words and yogic ideas belong to living traditions. We use them with respect, and we welcome corrections.\n\nNo warranty\nSvara is provided \"as is\" and \"as available\", without warranties of any kind, express or implied, including fitness for a particular purpose. To the fullest extent the law allows, we are not liable for any indirect, incidental or consequential loss arising from its use. Nothing in this notice limits any right or liability that cannot lawfully be limited.\n\nPrivacy\nSvara has no accounts, no advertising, no analytics and no tracking cookies. Your settings, saved scenes and listening streak stay on your own device (in the browser's local storage, or in the app's user folder). If you join the mailing list, your email address is sent to our email provider and used only to send Svara updates. Every email has a link to unsubscribe. We do not sell or share your address.\n\nThird-party software\nThe web edition uses open web standards (WebGL, Web Audio). The desktop edition is made with the Godot Engine, which is free software under the MIT licence. Their copyright notices remain with their owners.\n\nPermissions and questions\nTo ask for permission to use any part of Svara beyond this notice, or to report a concern, reply to any Svara update email.\n\nLast updated 6 December 2026."
+  }
+}

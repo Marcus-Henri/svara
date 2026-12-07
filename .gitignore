@@ -1,0 +1,19 @@
+# Godot editor cache and test output
+atelier-cymatics/.godot/
+atelier-cymatics/captures/
+atelier-cymatics/android/
+
+# Vercel link and local env files
+atelier-web/.vercel/
+.env*
+!.env.example
+
+# Local tooling notes and stray files
+CLAUDE.md
+*.txt
+!LICENSE.txt
+
+# OS clutter
+Thumbs.db
+desktop.ini
+.DS_Store

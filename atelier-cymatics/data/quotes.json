@@ -1,0 +1,57 @@
+{
+  "note": "Quotes are public-domain or ancient texts. Where a line is a paraphrase or its source is traditional rather than certain, the by-line says so.",
+  "chakra": [
+    [
+      { "t": "Heaven is under our feet as well as over our heads.", "by": "Henry David Thoreau, Walden" },
+      { "t": "A journey of a thousand miles begins with a single step.", "by": "Lao Tzu, Tao Te Ching, chapter 64" },
+      { "t": "The earth, that is sufficient.", "by": "Walt Whitman, Song of Myself" }
+    ],
+    [
+      { "t": "Energy is eternal delight.", "by": "William Blake, The Marriage of Heaven and Hell" },
+      { "t": "Everything flows.", "by": "attributed to Heraclitus" },
+      { "t": "There is nothing in the world more soft and weak than water.", "by": "Lao Tzu, Tao Te Ching, chapter 78" }
+    ],
+    [
+      { "t": "Raise yourself by your own self; do not let yourself sink.", "by": "Bhagavad Gita 6.5, paraphrased" },
+      { "t": "Nothing great was ever achieved without enthusiasm.", "by": "Ralph Waldo Emerson, Circles" },
+      { "t": "Character is destiny.", "by": "Heraclitus, fragment 119" }
+    ],
+    [
+      { "t": "Hatred does not cease by hatred, but only by love; this is the eternal rule.", "by": "Dhammapada, verse 5" },
+      { "t": "Love is an endless mystery, for it has nothing else to explain it.", "by": "Rabindranath Tagore, Stray Birds" },
+      { "t": "Be kind; for everyone you meet is fighting a hard battle.", "by": "Ian Maclaren (John Watson), often misattributed to Plato" }
+    ],
+    [
+      { "t": "In the beginning was the Word.", "by": "Gospel of John 1:1" },
+      { "t": "Nada Brahma: the world is sound.", "by": "Indian musical tradition" },
+      { "t": "Better than a thousand hollow words is one word that brings peace.", "by": "Dhammapada, verse 100, paraphrased" }
+    ],
+    [
+      { "t": "If the doors of perception were cleansed, everything would appear to man as it is, infinite.", "by": "William Blake, The Marriage of Heaven and Hell" },
+      { "t": "The soul is dyed by its thoughts.", "by": "Marcus Aurelius, Meditations 5.16, paraphrased" },
+      { "t": "Lead me from the unreal to the real, from darkness to light.", "by": "Brihadaranyaka Upanishad 1.3.28" }
+    ],
+    [
+      { "t": "Be still, and know that I am God.", "by": "Psalm 46:10" },
+      { "t": "Tat tvam asi: you are That.", "by": "Chandogya Upanishad 6.8.7" },
+      { "t": "Om: this syllable is all of this.", "by": "Mandukya Upanishad 1" },
+      { "t": "As rivers flowing into the sea lose their name and form, so the wise are freed from name and form.", "by": "Mundaka Upanishad 3.2.8, paraphrased" }
+    ]
+  ],
+  "general": [
+    { "t": "There is geometry in the humming of the strings; there is music in the spacing of the spheres.", "by": "attributed to Pythagoras" },
+    { "t": "Music is the universal language of mankind.", "by": "Henry Wadsworth Longfellow, Outre-Mer" },
+    { "t": "Without music, life would be a mistake.", "by": "Friedrich Nietzsche, Twilight of the Idols" },
+    { "t": "The hidden harmony is better than the obvious.", "by": "Heraclitus, fragment 54" },
+    { "t": "Forever is composed of nows.", "by": "Emily Dickinson" },
+    { "t": "Heard melodies are sweet, but those unheard are sweeter.", "by": "John Keats, Ode on a Grecian Urn" }
+  ],
+  "rest": [
+    { "t": "How sweet the moonlight sleeps upon this bank! Here will we sit, and let the sounds of music creep in our ears.", "by": "William Shakespeare, The Merchant of Venice" },
+    { "t": "Let the muddy water stand still, and it will slowly become clear.", "by": "Lao Tzu, Tao Te Ching, chapter 15, paraphrased" },
+    { "t": "Nature does not hurry, yet everything is accomplished.", "by": "attributed to Lao Tzu" },
+    { "t": "Sleep is that golden chain that ties health and our bodies together.", "by": "Thomas Dekker, The Gull's Hornbook" },
+    { "t": "Heard melodies are sweet, but those unheard are sweeter.", "by": "John Keats, Ode on a Grecian Urn" },
+    { "t": "Forever is composed of nows.", "by": "Emily Dickinson" }
+  ]
+}

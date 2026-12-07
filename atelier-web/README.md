@@ -1,0 +1,62 @@
+# Svara · web edition
+
+The same instrument as the desktop app, running in a browser. No build step, no
+dependencies, no third-party code: plain HTML, CSS and ES modules.
+
+- **Sand:** 262,144 grains simulated on the GPU (WebGL2 float textures), Chladni square
+  and Bessel-mode circular mandala, brush and tap tools, and *Pour All the Sand* with
+  falling, bouncing and settling physics.
+- **Sound:** everything is synthesized live with the Web Audio API: crystal bowl, felt,
+  bronze and sine drones with binaural offsets, five instruments, five generative
+  styles, eight scales, just or equal tuning, and rain / wind / sand ASMR beds.
+- **Colour:** the backdrop follows the chakra or the note: C red, D orange, E yellow,
+  F green, G blue, A indigo, B violet, with slow hypnotic rings.
+- **Meditation:** lore reading room, chakra journey, breath guides, a stillness timer
+  with bells and a fade to silence, and contemplations that appear below the plate.
+- **Studio:** 4K PNG, audio recording, saved scenes and share links.
+
+## Run locally
+
+Any static server works (ES modules need `http://`, not `file://`):
+
+```powershell
+cd atelier-web
+python -m http.server 8765
+```
+
+Then open <http://127.0.0.1:8765>.
+
+## Deploy to Vercel
+
+The folder is a static site; `vercel.json` only adds security and cache headers.
+
+```powershell
+npm i -g vercel        # once
+cd atelier-web
+vercel                 # preview deployment (asks you to log in the first time)
+vercel --prod          # production
+```
+
+Or push the folder to a Git repository and import it in the Vercel dashboard
+(Framework preset: **Other**, no build command, output directory `.`).
+
+## Freemium
+
+`js/features.js` is the single switch. Every feature is unlocked today
+(`PREVIEW_ALL = true`). To start charging: set `PREVIEW_ALL = false`, set `PLAN` from
+your billing provider after login (Stripe, Paddle or Lemon Squeezy), and the features
+marked `pro` there lock. Suggested free tier: tones, square sand plate, lore, breath
+guide and 10 minute stillness. Suggested paid tier: composer, ASMR scenes, pouring,
+circular plate, journeys, long sessions, export and saved scenes.
+
+## Browser support
+
+Needs WebGL2 with float render targets (`EXT_color_buffer_float`) and Web Audio:
+current Chrome, Edge, Firefox, Safari 15+, and recent phones. Audio starts after the
+first tap on *Enter* (browsers require a gesture).
+
+## Content and accuracy
+
+Text lives in `data/lore.json` (shared with the desktop app). It separates the Tantric
+tradition from modern conventions and says plainly that the Solfeggio frequency claims
+are a modern proposal, not medieval practice.
