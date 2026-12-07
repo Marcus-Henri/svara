@@ -70,7 +70,7 @@ export class AudioEngine {
 
   async start() {
     if (this.ctx) { if (this.ctx.state === 'suspended') await this.ctx.resume(); return; }
-    const ctx = this.ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
+    const ctx = this.ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'playback' });   // a roomy buffer: no crackle or dropouts when the device is busy (latency does not matter for slow ambient sound)
     const sr = ctx.sampleRate;
 
     this.master = ctx.createGain(); this.master.gain.value = 0.9;
