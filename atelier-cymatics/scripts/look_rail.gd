@@ -30,6 +30,12 @@ const LOOKS = [
 	{"fig": 16, "kind": "chirho", "tip": "Chi-Rho"},
 	{"fig": 17, "kind": "triq", "tip": "Triquetra, the Trinity knot"},
 	{"fig": 18, "kind": "rose", "tip": "Gothic rose window"},
+	{"fig": 19, "kind": "blackhole", "tip": "Event Horizon"},
+	{"fig": 20, "kind": "galaxy", "tip": "Spiral Galaxy"},
+	{"fig": 21, "kind": "city", "tip": "Rain City"},
+	{"fig": 22, "kind": "synthsun", "tip": "Neon Horizon"},
+	{"fig": 23, "kind": "station", "tip": "Orbital Station"},
+	{"fig": 24, "kind": "warp", "tip": "Hyperspace"},
 ]
 const PINS_PATH = "user://look_pins.cfg"
 const DEFAULT_PINS = [1, 2, 3, 4, 5, 0, 6]
@@ -42,7 +48,7 @@ var _cur: int = 1
 
 # Figures free to everyone: the Lotus, the Flower of Life, and a taste of each new wave (Seed of Life, Triple Moon).
 static func fig_free(fig: int) -> bool:
-	return fig <= 1 or fig == 7 or fig == 11 or fig == 13 or fig == 15
+	return fig <= 1 or fig == 7 or fig == 11 or fig == 13 or fig == 15 or fig == 19 or fig == 21
 
 func _ready() -> void:
 	add_theme_stylebox_override("panel", T.box(Color(0.03, 0.034, 0.045, 0.62), Color(T.GOLD, 0.26), 30, 1, 6, 8))
@@ -290,6 +296,49 @@ static func draw_kind(b: Control, kind: String, col: Color) -> void:
 			for k in range(8):
 				var a6: float = float(k) * TAU / 8.0
 				b.draw_line(c + Vector2(cos(a6), sin(a6)) * 2.2, c + Vector2(cos(a6), sin(a6)) * 9.5, Color(col, 0.8), w, true)
+		"blackhole":
+			b.draw_arc(c, 3.8, 0.0, TAU, 18, col, w, true)
+			var ep = PackedVector2Array()
+			for k in range(41):
+				var ea: float = float(k) / 40.0 * TAU
+				ep.append(c + Vector2(cos(ea) * 10.0, sin(ea) * 2.4 + 0.6))
+			b.draw_polyline(ep, col, w, true)
+			b.draw_arc(c, 5.2, PI + 0.35, TAU - 0.35, 14, Color(col, 0.7), w, true)
+		"galaxy":
+			for arm in range(2):
+				var gp = PackedVector2Array()
+				for k in range(30):
+					var gt: float = float(k) / 29.0
+					var gr: float = 1.0 + gt * 9.0
+					var ga: float = float(arm) * PI + gt * 4.2
+					gp.append(c + Vector2(cos(ga), sin(ga) * 0.7) * gr)
+				b.draw_polyline(gp, col, w, true)
+		"city":
+			b.draw_arc(c, 9.8, 0.0, TAU, 32, Color(col, 0.6), w, true)
+			for bx in [[-6.0, 0.0], [-2.5, -4.5], [1.0, -1.5], [4.5, 1.0]]:
+				b.draw_rect(Rect2(c + Vector2(bx[0], bx[1]), Vector2(2.6, 5.0 - bx[1])), col, false, w)
+			b.draw_line(c + Vector2(-7.5, 5), c + Vector2(7.5, 5), col, w, true)
+		"synthsun":
+			b.draw_arc(c, 9.8, 0.0, TAU, 32, Color(col, 0.6), w, true)
+			b.draw_arc(c + Vector2(0, -0.5), 4.5, PI, TAU, 14, col, w, true)
+			b.draw_line(c + Vector2(-9, 0.5), c + Vector2(9, 0.5), col, w, true)
+			for gx in [-6.0, 0.0, 6.0]:
+				b.draw_line(c + Vector2(gx * 0.4, 0.5), c + Vector2(gx, 8.0), Color(col, 0.7), w, true)
+			b.draw_line(c + Vector2(-7, 4), c + Vector2(7, 4), Color(col, 0.7), w, true)
+		"station":
+			var sp = PackedVector2Array()
+			for k in range(41):
+				var sa: float = float(k) / 40.0 * TAU
+				sp.append(c + Vector2(cos(sa) * 9.5, sin(sa) * 3.4 - 1.5))
+			b.draw_polyline(sp, col, w, true)
+			b.draw_arc(c + Vector2(0, -1.5), 1.4, 0.0, TAU, 10, col, w, true)
+			b.draw_line(c + Vector2(0, -6.5), c + Vector2(0, 3.5), col, w, true)
+			b.draw_arc(c + Vector2(0, 21.0), 14.0, -PI * 0.5 - 0.6, -PI * 0.5 + 0.6, 16, Color(col, 0.6), w, true)
+		"warp":
+			b.draw_circle(c, 1.2, col)
+			for k in range(8):
+				var wa: float = float(k) * TAU / 8.0
+				b.draw_line(c + Vector2(cos(wa), sin(wa)) * 4.0, c + Vector2(cos(wa), sin(wa)) * 9.5, col, w, true)
 		"gallery":
 			for gx in [-1.0, 1.0]:
 				for gy in [-1.0, 1.0]:

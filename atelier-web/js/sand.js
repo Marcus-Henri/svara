@@ -882,6 +882,203 @@ float roseWindow(vec2 d, float ph, float en, float br) {
   return g;
 }
 
+// ---- Wave 3: the far future, drawn in neon ---------------------------------------------------------------------
+
+// distance to an ellipse-plane ring: a circle of radius rr in a plane seen at a slant (y squashed by k)
+float slantRing(vec2 p, float rr, float k) {
+  vec2 q = vec2(p.x, p.y / k);
+  float rq = length(q);
+  return abs(rq - rr) * rq / max(length(vec2(q.x, q.y / k)), 1e-4);
+}
+
+// Event Horizon: a black hole. A dark shadow inside a thin photon ring; the accretion disk crosses in front of it
+// and, bent by gravity, arches over the top; bright knots stream round the disk, brighter on the side turning towards us.
+float eventHorizon(vec2 d, float ph, float en, float br) {
+  float R = 0.1 * (1.0 + 0.04 * br);
+  vec2 p = rot2(0.16) * d;
+  float r = length(p);
+  float g = 0.0;
+  g += 1.4 * glw(r - R * 1.2, 0.0032) + 0.3 * exp(-pow((r - R * 1.2) / 0.025, 2.0));
+  float behind = step(p.y, 0.0) * (1.0 - smoothstep(R * 1.05, R * 1.22, r));
+  vec2 q = vec2(p.x, p.y / 0.2);
+  float aq = atan(q.y, q.x);
+  float dop = 0.55 - 0.45 * cos(aq);
+  for (int k = 0; k < 6; k++) {
+    float fk = float(k);
+    float rr = R * (1.75 + 0.42 * fk);
+    float sp = 0.55 / (1.0 + 0.35 * fk);
+    float knot = pow(0.5 + 0.5 * sin(aq * (5.0 + fk) - ph * sp + fk * 1.9), 5.0);
+    g += glw(slantRing(p, rr, 0.2), 0.0024) * (0.32 + 0.9 * knot) * dop * (1.0 - 0.1 * fk) * (1.0 - behind);
+  }
+  float up = smoothstep(0.0, -R * 0.6, p.y);
+  float an = atan(p.y, p.x);
+  float arcK = 0.5 + 0.5 * sin(an * 6.0 + ph * 0.45);
+  g += (glw(r - R * 1.62, 0.003) * 0.9 + glw(r - R * 2.0, 0.0028) * 0.45) * up * (0.5 + 0.6 * arcK);
+  g += glw(r - R * 1.4, 0.0026) * 0.35 * smoothstep(0.0, R * 0.6, p.y);
+  g -= 0.55 * (1.0 - smoothstep(R * 0.95, R * 1.12, r));
+  return g;
+}
+
+// Spiral Galaxy: two arms on a logarithmic spiral, seen at a slant, turning very slowly, with stars caught in the arms.
+float spiralGalaxy(vec2 d, float ph, float en, float br) {
+  vec2 p = rot2(-0.4) * d;
+  p.y /= 0.56;
+  p = rot2(ph * 0.008) * p;
+  float sc = 0.46 * (1.0 + 0.04 * br);
+  float rr = length(p) / sc;
+  float a = atan(p.y, p.x);
+  float th = 2.0 * (a - 2.2 * log(max(rr, 0.03)));
+  float c = 0.5 + 0.5 * cos(th);
+  float fall = exp(-rr * 1.5) * smoothstep(0.04, 0.2, rr) * (1.0 - smoothstep(0.85, 1.05, rr));
+  float g = (pow(c, 16.0) * 1.1 + pow(c, 3.0) * 0.22) * fall * 2.2;
+  vec2 cell = floor(p * 170.0);
+  float hs = h21(cell);
+  vec2 fo = fract(p * 170.0) - 0.5;
+  g += step(0.93, hs) * exp(-dot(fo, fo) * 30.0) * pow(c, 2.0) * smoothstep(1.0, 0.3, rr) * (0.6 + 0.4 * sin(ph * (0.6 + hs) + hs * 30.0)) * 1.4;
+  g += 1.1 * exp(-rr * rr / 0.006) + 0.35 * exp(-rr * rr / 0.05);
+  g += 0.5 * glw(slantRing(rot2(-0.4) * d, sc * 1.0, 0.56), 0.0025) * 0.4;
+  return g;
+}
+
+// Rain City: towers in the rain seen through a round window, lit windows coming and going, a second skyline in the haze
+// behind, the street glowing at their feet, and a pale moon.
+float rainCity(vec2 d, float ph, float en, float br) {
+  vec2 p = d / 0.95;
+  float R = 0.47;
+  float inside = smoothstep(R, R - 0.03, length(p));
+  float base = 0.27;
+  float g = glw(length(p) - R, 0.0032) * 1.1;
+  // the far skyline
+  float cw2 = 0.031;
+  float c2 = floor(p.x / cw2);
+  float h2 = h21(vec2(c2, 1.3));
+  float top2 = base - (0.16 + 0.26 * h2) * (1.0 - 0.55 * smoothstep(0.1, 0.45, abs(p.x)));
+  float sd2 = boxSd(p - vec2((c2 + 0.5) * cw2, (top2 + base) * 0.5), vec2(cw2 * 0.42, (base - top2) * 0.5));
+  // the near towers
+  float cw = 0.047;
+  float ci = floor(p.x / cw);
+  float hs = h21(vec2(ci, 3.7));
+  float mid = 1.0 - smoothstep(0.0, 0.42, abs((ci + 0.5) * cw));
+  float top = base - (0.06 + 0.30 * hs * (0.4 + 0.6 * mid));
+  float inset = 0.06 + 0.12 * h21(vec2(ci, 9.1));
+  vec2 bc = vec2((ci + 0.5) * cw, (top + base) * 0.5);
+  vec2 bh = vec2((0.5 - inset) * cw, (base - top) * 0.5);
+  float sd = boxSd(p - bc, bh);
+  float front = step(sd, 0.0);
+  g += glw(sd, 0.0021) * 0.95 * step(p.y, base - 0.002);
+  g += glw(sd2, 0.0018) * 0.32 * (1.0 - front) * step(p.y, base - 0.002) * step(0.0, sd2 + 0.004);
+  // lit windows
+  vec2 wq = (p - vec2(bc.x - bh.x, top)) / vec2(0.0078, 0.0125);
+  vec2 wc = floor(wq), wf = fract(wq) - 0.5;
+  float lit = step(0.7, h21(wc + vec2(ci * 13.0, floor(ph * 0.04 + h21(wc + ci) * 9.0))));
+  float win = exp(-(wf.x * wf.x * 30.0 + wf.y * wf.y * 22.0));
+  g += front * step(sd, -0.004) * lit * win * 0.5;
+  // a beacon on the tallest towers
+  float spire = step(0.8, hs) * step(0.3, mid);
+  g += spire * (glw(segd(p, vec2(bc.x, top), vec2(bc.x, top - 0.05)), 0.0017) * 0.8 + exp(-dot(p - vec2(bc.x, top - 0.052), p - vec2(bc.x, top - 0.052)) / 0.00003) * (0.5 + 0.5 * sin(ph * 0.5 + ci)));
+  // the street and its haze
+  g += glw(p.y - base, 0.0028) * 0.9 + exp(-pow((p.y - base) / 0.05, 2.0)) * 0.12;
+  g += exp(-pow((p.y - base - 0.06) / 0.05, 2.0)) * 0.05 * step(base, p.y);
+  // the moon, behind everything
+  vec2 mc = vec2(0.17, -0.2);
+  float behindTowers = step(0.0, sd) * step(0.0, sd2);
+  g += (glw(length(p - mc) - 0.075, 0.003) * 0.7 + exp(-dot(p - mc, p - mc) / 0.004) * 0.15) * behindTowers;
+  // rain: thin slanted streaks falling at different speeds
+  vec2 rp = rot2(-0.12) * p;
+  float col = floor(rp.x * 110.0);
+  float rh = h21(vec2(col, 7.7));
+  float fy = fract(rp.y * 2.6 + ph * 0.35 * (0.7 + rh) + rh * 13.0);
+  float xd = (fract(rp.x * 110.0) - 0.5) / 110.0;
+  g += glw(xd, 0.0009) * smoothstep(0.82, 1.0, fy) * step(0.55, rh) * 0.4;
+  return g * inside + glw(length(p) - R, 0.0032) * (1.0 - inside);
+}
+
+// Neon Horizon: a banded sun going down behind low mountains, and a grid of light running out to meet it.
+float neonHorizon(vec2 d, float ph, float en, float br) {
+  vec2 p = d / 0.95;
+  float R = 0.47;
+  float inside = smoothstep(R, R - 0.03, length(p));
+  float hz = 0.07;
+  float g = 0.0;
+  float ridge = hz - (0.05 * abs(sin(p.x * 8.0 + 1.3)) + 0.028 * abs(sin(p.x * 21.0 + 0.4))) * smoothstep(0.06, 0.24, abs(p.x));
+  vec2 sc = vec2(0.0, hz - 0.12);
+  float sr = 0.19 * (1.0 + 0.03 * br);
+  float sd = length(p - sc) - sr;
+  float yy = clamp((p.y - (sc.y - sr)) / (2.0 * sr), 0.0, 1.0);
+  float gap = smoothstep(0.42, 1.0, yy) * 0.62;
+  float cut = step(gap, fract(p.y * 30.0 - ph * 0.04));
+  float sky = step(p.y, ridge);
+  g += (glw(sd, 0.0035) * 1.1 + step(sd, 0.0) * (0.22 + 0.2 * (1.0 - yy))) * cut * sky;
+  g += exp(-pow(max(sd, 0.0) / 0.05, 2.0)) * 0.18 * sky;
+  g += glw(p.y - ridge, 0.0024) * 0.9 * step(p.y, hz + 0.001) * smoothstep(0.06, 0.12, abs(p.x));
+  g += glw(p.y - hz, 0.003) * 1.2;
+  float dy = p.y - hz;
+  if (dy > 0.002) {
+    float S = 0.06;
+    float z = S / dy;
+    float fz = fract(z * 0.9 + ph * 0.06);
+    float hd = min(fz, 1.0 - fz) / 0.9 * dy * dy / S;
+    float u = p.x * S / dy / 0.05;
+    float fu = fract(u);
+    float vd = min(fu, 1.0 - fu) * 0.05 * dy / S;
+    float fade = smoothstep(0.0, 0.035, dy);
+    g += (glw(hd, 0.0024) + glw(vd, 0.0022)) * fade * 0.85;
+  }
+  return g * inside + glw(length(p) - R, 0.0032) * 1.1;
+}
+
+// Orbital Station: a great wheel turning in the dark, its spokes and lit windows going round, above the edge of a planet.
+float orbitalStation(vec2 d, float ph, float en, float br) {
+  vec2 p = rot2(0.22) * d;
+  float k = 0.34;
+  float Rr = 0.34 * (1.0 + 0.03 * br);
+  float g = glw(slantRing(p, Rr, k), 0.0034) * 1.1 + glw(slantRing(p, Rr * 0.92, k), 0.0026) * 0.8 + glw(slantRing(p, Rr * 1.05, k), 0.0022) * 0.4;
+  g += glw(slantRing(p, 0.075, k), 0.0024) * 0.8;
+  float rot = ph * 0.045;
+  for (int i = 0; i < 4; i++) {
+    float a = rot + float(i) * 1.5707963;
+    vec2 e = vec2(cos(a), sin(a) * k) * Rr * 0.92;
+    g += glw(segd(p, vec2(0.0), e), 0.0026) * 1.0;
+  }
+  for (int j = 0; j < 18; j++) {
+    float a = rot + float(j) * 0.3490659 + 0.17;
+    vec2 e = vec2(cos(a), sin(a) * k) * Rr * 0.96;
+    vec2 de = p - e;
+    g += 1.3 * exp(-dot(de, de) / 0.00004) * (0.55 + 0.45 * sin(a * 3.0 + ph * 0.2)) * (0.6 + 0.4 * sin(a));
+  }
+  g += glw(length(p) - 0.036, 0.0025) * 1.1 + 0.5 * exp(-dot(p, p) / 0.0004);
+  g += glw(segd(p, vec2(0.0, -0.11), vec2(0.0, 0.11)), 0.002) * 0.55;
+  vec2 pc = vec2(-0.12, 0.98);
+  float pr = 0.66;
+  float pl = length(d - pc) - pr;
+  float fadeP = 1.0 - smoothstep(0.42, 0.52, length(d));
+  g += (glw(pl, 0.0035) * 1.0 + exp(-pow(max(pl, 0.0) / 0.035, 2.0)) * 0.22 + step(pl, 0.0) * 0.05) * fadeP;
+  return g;
+}
+
+// Hyperspace: stars drawn out into lines, streaming past from a bright point far ahead. Slow, like drifting.
+float hyperspace(vec2 d, float ph, float en, float br) {
+  float r = length(d), a = atan(d.y, d.x);
+  float g = 0.0;
+  for (int l = 0; l < 2; l++) {
+    float fl = float(l);
+    float n = 96.0 + fl * 34.0;
+    float x = a / 6.2831853 * n + fl * 0.5;
+    float ai = floor(x);
+    float h = h21(vec2(ai, fl * 5.3));
+    float dist = abs(fract(x) - 0.5) / n * 6.2831853 * r;
+    float s = fract(ph * 0.05 * (0.6 + h) + h * 9.0);
+    float head = 0.04 + s * s * 0.48;
+    float tail = 0.015 + 0.16 * s;
+    float along = smoothstep(head - tail, head, r) * (1.0 - smoothstep(head, head + 0.004, r));
+    g += glw(dist, 0.0016 + 0.0022 * s) * along * step(0.4, h) * (0.35 + 1.0 * s);
+  }
+  g += 0.7 * exp(-r * r / 0.0015) + 0.3 * glw(r - 0.045, 0.012);
+  return g * (1.0 - smoothstep(0.43, 0.5, r));
+}
+
+bool isNeonFig(float f) { return f > 18.5; }
+
 bool isGoldFig(float f) { return (f > 3.5 && f < 5.5) || (f > 8.5 && f < 9.5) || (f > 11.5 && f < 13.5) || (f > 15.5 && f < 16.5); }
 
 float figure(float i, vec2 d, float ph, float en, float br) {
@@ -903,7 +1100,13 @@ float figure(float i, vec2 d, float ph, float en, float br) {
   if (i < 15.5) return dove(d, ph, en, br);
   if (i < 16.5) return chiRho(d, ph, en, br);
   if (i < 17.5) return triquetra(d, ph, en, br);
-  return roseWindow(d, ph, en, br);
+  if (i < 18.5) return roseWindow(d, ph, en, br);
+  if (i < 19.5) return eventHorizon(d, ph, en, br);
+  if (i < 20.5) return spiralGalaxy(d, ph, en, br);
+  if (i < 21.5) return rainCity(d, ph, en, br);
+  if (i < 22.5) return neonHorizon(d, ph, en, br);
+  if (i < 23.5) return orbitalStation(d, ph, en, br);
+  return hyperspace(d, ph, en, br);
 }
 
 // A slow field of stars in three depths, each twinkling at its own pace.
@@ -962,12 +1165,13 @@ void main() {
 
   // sacred figures (crossfading from one to the next) and the starfield
   vec2 dg = d / max(uFigSize, 0.2);          // the figure can be sized to the screen
-  float geo = 0.0, gold = 0.0;
+  float geo = 0.0, gold = 0.0, neon = 0.0;
   if (uGeoAmt > 0.001) {
     float wa = 1.0 - uGeo.z, wb = uGeo.z;
     if (wa > 0.001) geo += figure(uGeo.x, dg, ph, uEnergy, uBreath) * wa;
     if (wb > 0.001) geo += figure(uGeo.y, dg, ph, uEnergy, uBreath) * wb;
     gold = (isGoldFig(uGeo.x) ? wa : 0.0) + (isGoldFig(uGeo.y) ? wb : 0.0);
+    neon = (isNeonFig(uGeo.x) ? wa : 0.0) + (isNeonFig(uGeo.y) ? wb : 0.0);
     geo *= uGeoAmt * (1.0 + 0.4 * uHero);
   }
   // cymatics inside the figure: the lines glow where the standing wave is still (the nodal lines, where sand would gather)
@@ -989,6 +1193,9 @@ void main() {
   col += veil * curtain * (0.16 + 0.22 * uEnergy) * wide;
   col += glow * 0.10 * exp(-abs(uv.y - 0.78) * 9.0) * (0.6 + uEnergy);
   vec3 lineCol = mix(mix(veil * 1.5 + 0.05, vec3(1.0), 0.35), hsv(0.105, 0.6, 1.0), gold * 0.88);
+  // the far-future figures glow in neon: cyan low down, magenta high up
+  vec3 neonCol = mix(vec3(0.22, 0.92, 1.0), vec3(1.0, 0.30, 0.82), smoothstep(0.22, -0.3, dg.y));
+  lineCol = mix(lineCol, neonCol * 1.1, neon);
   col += lineCol * geo * (0.42 + 0.55 * uEnergy);
   col += vec3(0.85, 0.9, 1.0) * stars * (0.8 + 0.4 * uEnergy);
   col += vec3(1.0, 0.8, 0.45) * sandLn * (0.10 + 0.22 * uEnergy);

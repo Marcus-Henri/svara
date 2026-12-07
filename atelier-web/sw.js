@@ -1,6 +1,6 @@
 // Svara service worker: lets the app open offline once it has loaded once.
 // Strategy: network first (so updates arrive), falling back to the cache. Navigations fall back to the app shell.
-const CACHE = 'svara-v23';
+const CACHE = 'svara-v24';
 const ASSETS = [
   'index.html', 'legal.html', 'changelog.html',
   'css/style.css',

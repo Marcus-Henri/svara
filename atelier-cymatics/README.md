@@ -141,6 +141,12 @@ Free and open source. Godot is MIT licensed; all shaders, scripts and the synth 
 repository are original to the project.
 
 
+## v3.1
+
+- **The far future:** six neon figures in cyan and magenta: **Event Horizon** (a black hole, its accretion disk crossing in front and lensed over the top), **Spiral Galaxy**, **Rain City** (towers, lit windows and rain through a round window), **Neon Horizon** (a banded sun behind low hills and a running grid), **Orbital Station** (a turning wheel above a planet) and **Hyperspace**. Event Horizon and Rain City are free. Gallery group "Sci-fi · the far future".
+- **Neon Nocturne:** a new calm style. Analog brass pads (detuned saws through a resonant lowpass that opens slowly) on a minor progression, a deep bass, a gliding lead and a soft FM electric piano. New pre-rendered instruments: brass (low and lead), bass and electric piano.
+- The "Each Figure Brings Its Own Music" toggle now covers the sci-fi figures too.
+
 ## v3.0
 
 - **Christian figures:** the **Latin Cross**, **Ichthys**, **Dove** with an olive branch, **Chi-Rho** with alpha and omega, **Triquetra** (one line woven over and under itself) and a **Gothic rose window**. The Cross and the Dove are free; the rest belong to the full edition. They have their own gallery group, "Christian · contemplative".

@@ -29,6 +29,12 @@ const INFO = {
 	16: {"n": "Chi-Rho", "kind": "chirho", "c": 5, "m": 11, "lore": "The first two Greek letters of Christ laid one on the other, with alpha and omega, the beginning and the end."},
 	17: {"n": "Triquetra", "kind": "triq", "c": 2, "m": 11, "lore": "One unbroken line, woven over and under itself three times: an old Celtic and Christian knot of the Trinity."},
 	18: {"n": "Gothic rose window", "kind": "rose", "c": 6, "m": 11, "lore": "Twelve lancets round a flower of stone, as in the great cathedrals, where light itself is the sermon."},
+	19: {"n": "Event Horizon", "kind": "blackhole", "c": 6, "m": 14, "lore": "The edge of a black hole, where even light bends home: a dark centre, a ring of fire, and stillness at the heart of motion."},
+	20: {"n": "Spiral Galaxy", "kind": "galaxy", "c": 5, "m": 14, "lore": "Two arms of a hundred billion suns, turning so slowly that a human life is a single breath."},
+	21: {"n": "Rain City", "kind": "city", "c": 1, "m": 14, "lore": "Towers in the rain, seen through a round window late at night: the city as a place to be quiet in."},
+	22: {"n": "Neon Horizon", "kind": "synthsun", "c": 2, "m": 14, "lore": "A banded sun going down behind the hills, and a grid of light running out to meet it."},
+	23: {"n": "Orbital Station", "kind": "station", "c": 3, "m": 14, "lore": "A great wheel turning above the curve of a world, its windows lit, the night all round it."},
+	24: {"n": "Hyperspace", "kind": "warp", "c": 4, "m": 14, "lore": "Stars drawn out into lines as you drift towards a single point of light."},
 	3: {"n": "Infinity streams", "kind": "inf", "c": 3, "lore": "One unbroken loop, with no start and no end."},
 	4: {"n": "Golden tunnel", "kind": "tunnel", "c": 5, "lore": "A corridor of light that draws the eye to a still point."},
 	5: {"n": "Gold filigree", "kind": "fili", "c": 2, "lore": "Lace of gold, folded twelve ways, like the screen of a quiet courtyard."},
@@ -41,6 +47,7 @@ const GROUPS = [
 	["Lunar · Pagan", [11]],
 	["Islamic geometric", [12]],
 	["Christian · contemplative", [13, 14, 15, 16, 17, 18]],
+	["Sci-fi · the far future", [19, 20, 21, 22, 23, 24]],
 	["Light and motion", [3, 4, 5]],
 ]
 
