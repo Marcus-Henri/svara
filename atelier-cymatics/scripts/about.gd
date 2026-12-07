@@ -134,6 +134,11 @@ func build(p_theme: Theme) -> void:
 	tg_b.tooltip_text = "Svara on Telegram: coming soon"
 	tg_b.pressed.connect(func(): OS.shell_open(load("res://scripts/main.gd").TELEGRAM_URL))
 	row.add_child(tg_b)
+	var yt_b = Button.new()
+	yt_b.text = "YouTube  ·  soon"
+	yt_b.tooltip_text = "Svara on YouTube: coming soon"
+	yt_b.pressed.connect(func(): OS.shell_open(load("res://scripts/main.gd").YOUTUBE_URL))
+	row.add_child(yt_b)
 	var foot = Label.new()
 	foot.text = "%s  © Svara. All rights reserved." % a.get("note", "")
 	foot.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

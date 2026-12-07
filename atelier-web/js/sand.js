@@ -1283,7 +1283,7 @@ export class SandPlate {
     this.reactive = true;
     this.orbit = false;
     this.orbitSpeed = 0.05;
-    this.yaw = 0; this.pitch = 0.92; this.dist = 4.2;
+    this.yaw = 0; this.pitch = 1.5; this.dist = 4.2;      // looking down onto the plate, so the round plate reads as a circle
     this.panelShiftY = 0;
     this.panelShift = 0;       // NDC x-offset so the plate sits right of the control panel
     this.tint = [0.95, 0.74, 0.30];
@@ -1589,7 +1589,7 @@ export class FallbackPlate {
     this.plateOn = false; this._plateVis = 0;
     this.figAmt = 1; this.stars = 0.6; this._figA = 1; this._figB = 1; this._figMix = 0;
     this.reactive = true; this.orbit = false; this.orbitSpeed = 0.05;
-    this.yaw = 0; this.pitch = 0.92; this.dist = 4.2;
+    this.yaw = 0; this.pitch = 1.5; this.dist = 4.2;
     this.panelShiftY = 0; this.panelShift = 0;
     this.tint = [0.95, 0.74, 0.30]; this.grain = 1.0; this.tool = 'brush';
     this.modeA = [2, 5]; this.modeB = [2, 5]; this.blend = 1;

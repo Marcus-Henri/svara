@@ -1,7 +1,7 @@
 extends Node3D
 const Features = preload("res://scripts/features.gd")
 
-const APP_VERSION: String = "v3.4"
+const APP_VERSION: String = "v3.5"
 const UIScript = preload("res://scripts/atelier_ui.gd")
 
 enum CursorTool { BRUSH_SAND, POUR_DUST, ACOUSTIC_TAP, ORBIT_CAMERA }
@@ -243,7 +243,8 @@ const MOODS = {
 	"night": {"styles": [7, 8, 3, 9, 6, 10], "insts": [0, 4, 5, 7, 6], "scapes": [2, 7, 4, 5], "bpm": [34.0, 42.0], "den": [0.18, 0.3], "soft": 0.5},
 }
 var arc_mode: int = 1
-var wander_scape: bool = false
+var wander_scape: bool = true       # Drift is on from the start: the soundscape changes with the music
+const CAM_HOME := Vector3(0.0, 4.95, 0.35)   # nearly straight above the plate
 var wander_recent: Array = []
 var nudge_t: float = 0.0
 var fig_t: float = 0.0
@@ -300,6 +301,7 @@ const SIGNUP_URL: String = "https://svara-sound.vercel.app/#join"
 # X and Telegram are not open yet: these show the preview page until the real addresses are known
 const X_URL: String = "https://svara-sound.vercel.app/social/mockups.html#x"
 const TELEGRAM_URL: String = "https://svara-sound.vercel.app/social/mockups.html#telegram"
+const YOUTUBE_URL: String = "https://svara-sound.vercel.app/social/youtube.html"
 var cycle_on: bool = true
 var cycle_t: float = 0.0
 var cycle_i: int = 0
@@ -330,6 +332,9 @@ func _ready() -> void:
 	_apply_atelier_preset(0)
 	liquid.apply_preset(LIQUID_PRESETS[0])
 	set_plate_mode(2)                   # the round plate is shown from the start
+	if not Features.can("figures"):
+		ui.fig_opt.select(1)            # free plan: Drift is part of the full edition, so begin with the Flower of Life
+	on_figure(ui.fig_opt.selected)      # figures Drift from the start
 	ui.set_scale_items(SCALES[current_scale_name])
 	_select_chakra(2)
 	presets = load("res://scripts/preset_store.gd").load_all()
@@ -344,6 +349,12 @@ func _begin_music() -> void:
 	ui.style_opt.select(1)
 	on_style(1)
 	_music_to_chakra(0)
+	if cycle_on and wander_scape and music.scape == 0:   # Drift: begin with a soundscape that suits the hour
+		var m: Dictionary = _mood_now()
+		var pool: Array = m.scapes if not m.is_empty() else [1, 2, 3, 4, 5, 6, 7]
+		var sv: int = int(pool[randi() % pool.size()])
+		music.scape = sv
+		ui.scape_opt.select(sv)
 
 # ------------------------------------------------------------------ 3D studio
 func _setup_studio_3d() -> void:
@@ -384,7 +395,7 @@ func _setup_studio_3d() -> void:
 
 	camera = Camera3D.new()
 	cam_pivot.add_child(camera)
-	camera.look_at_from_position(Vector3(0, 4.4, 2.3), Vector3.ZERO)
+	camera.look_at_from_position(CAM_HOME, Vector3.ZERO)   # looking down onto the plate, so the round plate reads as a circle
 
 	sand_plate = MeshInstance3D.new()
 	var plane = PlaneMesh.new()
@@ -2454,6 +2465,11 @@ func on_quotes(_i: int) -> void:
 	if not quote_cur.is_empty():
 		quote_hold = _quote_hold(quote_cur)
 
+func _reset_view() -> void:      # middle double-click: back to looking down onto the plate
+	cam_pivot.rotation = Vector3.ZERO
+	camera.look_at_from_position(CAM_HOME, Vector3.ZERO)
+	ui.toast("View reset: looking down onto the plate")
+
 func _fig_tick(delta: float) -> void:
 	if ui.fig_opt.selected != 6:
 		return
@@ -2975,7 +2991,7 @@ func _process(delta: float) -> void:
 		_start_journey()   # the kiosk loops the journey forever
 	if orbit_on and not reduce_motion and not is_orbiting_cam:
 		cam_pivot.rotate_y(delta * orbit_speed)
-		cam_pivot.rotation.x = lerpf(cam_pivot.rotation.x, -0.10 + 0.12 * sin(Time.get_ticks_msec() * 0.00012), minf(delta * 0.5, 1.0))
+		cam_pivot.rotation.x = lerpf(cam_pivot.rotation.x, 0.12 + 0.10 * sin(Time.get_ticks_msec() * 0.00012), minf(delta * 0.5, 1.0))
 	if projector_on:
 		Input.mouse_mode = Input.MOUSE_MODE_HIDDEN if Time.get_ticks_msec() - idle_ms > 3000 else Input.MOUSE_MODE_VISIBLE
 
@@ -3241,6 +3257,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				engine.active_tool_mode = 0.0
 		elif event.button_index == MOUSE_BUTTON_MIDDLE:
 			is_orbiting_cam = event.pressed
+			if event.pressed and event.double_click:
+				_reset_view()
 		elif event.button_index == MOUSE_BUTTON_RIGHT:
 			is_orbiting_light = event.pressed
 		elif event.button_index == MOUSE_BUTTON_WHEEL_UP:
@@ -3259,7 +3277,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		ui.nudge_zen_hint()
 		if is_orbiting_cam:
 			cam_pivot.rotate_y(-event.relative.x * 0.006)
-			cam_pivot.rotation.x = clamp(cam_pivot.rotation.x - event.relative.y * 0.006, -0.7, 0.6)
+			cam_pivot.rotation.x = clamp(cam_pivot.rotation.x - event.relative.y * 0.006, -0.05, 1.0)
 		elif is_orbiting_light:
 			light_pivot.rotate_y(-event.relative.x * 0.01)
 		elif is_left_down and engine.active_tool_mode > 0.5:

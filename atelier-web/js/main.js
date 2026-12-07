@@ -103,6 +103,7 @@ function markLocks() {
   if (!can('asmr') && ctl.scene) [...ctl.scene.el.options].forEach((o) => { o.textContent += '  \u00B7  PRO'; });
   if (!can('wander')) { S.wander = false; ctl.wander.set(false, true); }
   if (!can('drift')) { S.asmrAuto = false; ctl.asmrauto.set(false, true); }
+  if (ctl.fig && !can('figures') && !GATES.fig.ok(ctl.fig.get())) ctl.fig.set(1, false);     // free plan: Drift is Pro, so begin with the Flower of Life
   const chip = $('#planchip');
   if (OVERRIDE) { chip.textContent = OVERRIDE === 'free' ? 'Free \u00B7 upgrade' : 'Pro'; chip.className = 'ver planchip ' + OVERRIDE; }
   else { chip.textContent = planName() === 'pro' ? 'Free \u00B7 Pro' : 'Plans'; chip.className = 'ver planchip'; chip.style.display = ''; }
@@ -365,6 +366,10 @@ function wanderNext() {
   selectChakra(ch, true);
   toast(`${chakraName(ch)}  \u00B7  ${STYLES[st]}`);
 }
+function scapeDriftStart() {       // Drift is on from the start: begin with a soundscape that suits the hour, not three minutes of none
+  const m = moodNow(), sv = pick(m ? m.scapes : [1, 2, 3, 4, 5, 6, 7]);
+  ctl.scape.set(sv, true); audio.setScape(sv, ctl.scapevol.get());
+}
 {
   const p = pageEls[0];
   const dcard = el('div', 'daily'); dcard.id = 'daily'; p.appendChild(dcard);
@@ -373,7 +378,7 @@ function wanderNext() {
   toggle(p, 'wander', 'Wander: let the music evolve (style, chakra, instrument, scale)', true, (v) => { S.wander = v; S.wanderT = 0; });
   select(p, 'wandermin', null, ['Every 1 minute', 'Every 2 minutes', 'Every 3 minutes', 'Every 5 minutes', 'Every 10 minutes'], 2, () => { S.wanderT = 0; });
   select(p, 'arc', null, ['Any mood', 'Follow the time of day', 'Always soft, for sleep'], 1, () => { S.wanderT = 0; });
-  toggle(p, 'wscape', 'Wander also changes the soundscape', false, () => {});
+  toggle(p, 'wscape', 'Wander also changes the soundscape', true, (v) => { if (v && audio.ready && !ctl.scape.get()) scapeDriftStart(); });
   select(p, 'inst', null, INSTRUMENTS, 1, (v) => { audio.instrument = v; if (v >= 0 && audio.ready) audio.playNote(audio.scaleHz(0, 0), 0.6, v); });
   slider(p, 'vol', 'Music volume', 0, 1, 0.01, 0.75, (v) => v.toFixed(2), (v) => audio.setVolume(v));
   cap(p, 'Soundscape');
@@ -481,7 +486,7 @@ function pourAll() {
   const p = pageEls[1];
   cap(p, 'Scene');
   note(p, 'Choose what you see. The sacred figure moves with the sound; the cymatic plate can sit in front of it.');
-  select(p, 'fig', 'Sacred figure', ['Lotus only', 'Flower of Life', 'Metatron\u2019s Cube', 'Infinity streams', 'Golden tunnel', 'Gold filigree', 'Drift: change every few minutes', 'Seed of Life', 'Vesica Piscis', 'Sri Yantra', 'Bagua and Yin Yang', 'Triple Moon', 'Girih star', 'Latin Cross', 'Ichthys (fish)', 'Dove', 'Chi-Rho', 'Triquetra', 'Gothic rose window', 'Event Horizon', 'Spiral Galaxy', 'Rain City', 'Neon Horizon', 'Orbital Station', 'Hyperspace'], 1, (v) => {
+  select(p, 'fig', 'Sacred figure', ['Lotus only', 'Flower of Life', 'Metatron\u2019s Cube', 'Infinity streams', 'Golden tunnel', 'Gold filigree', 'Drift: change every few minutes', 'Seed of Life', 'Vesica Piscis', 'Sri Yantra', 'Bagua and Yin Yang', 'Triple Moon', 'Girih star', 'Latin Cross', 'Ichthys (fish)', 'Dove', 'Chi-Rho', 'Triquetra', 'Gothic rose window', 'Event Horizon', 'Spiral Galaxy', 'Rain City', 'Neon Horizon', 'Orbital Station', 'Hyperspace'], 6, (v) => {
     S.figT = 0; plate.setFigure(v === 6 ? pickAvoid(DRIFT_POOL, [plate._figB]) : v); syncLooks();
   });
   toggle(p, 'scenefig', 'Each scene brings its own figure', true, () => {});
@@ -1660,7 +1665,10 @@ canvas.addEventListener('wheel', (e) => {
   e.preventDefault();
   if (plate._plateVis < 0.5) { ctl.figsize.set(clamp(ctl.figsize.get() * (1 - e.deltaY * 0.0012), 0.4, 1.4), false); return; }   // no plate: the wheel sizes the figure
   plate.dist = clamp(plate.dist * (1 + e.deltaY * 0.001), 2.2, 6); }, { passive: false });
-canvas.addEventListener('dblclick', () => { if (plate._plateVis < 0.5) { ctl.figsize.set(0.86, false); toast('Figure fitted to the screen', 1500); } });
+canvas.addEventListener('dblclick', () => {
+  if (plate._plateVis < 0.5) { ctl.figsize.set(0.86, false); toast('Figure fitted to the screen', 1500); return; }
+  plate.yaw = 0; plate.pitch = 1.5; plate.dist = 4.2; toast('View reset: looking down onto the plate', 1500);
+});
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
 /* ================================================================== audio hooks */
@@ -2116,6 +2124,7 @@ async function boot() {
   try { S.affirm = (await (await fetch('data/affirmations.json?v=1')).json()).affirmations; } catch (e) { console.warn('affirmations unavailable', e); }
   refreshPresets();
   applyPlateMode(ctl.platemode.get());                // the round plate is shown from the start
+  if (ctl.fig.get() === 6) plate.setFigure(pickAvoid(DRIFT_POOL, [1]));   // figures Drift from the start
   syncLooks(); syncScenes();
   showTab(0);
   applySheet(sheetMQ.matches ? 1 : 1); updatePanelShift();
@@ -2146,6 +2155,7 @@ function startStudioAudio(showWelcome = true) {
     else {
       const qc = parseInt(new URLSearchParams(location.search).get('c'), 10);      // ?c=3 opens in the Heart (used by the weekly email)
       ctl.style.set(1, true); audio.setStyle(1); selectChakra(qc >= 0 && qc <= 6 ? qc : 0, true);   // begin with the Arpeggio Garden
+      if (S.wander && ctl.wscape.get() && !ctl.scape.get()) scapeDriftStart();
     }
     setTimeout(() => strike(), 250);
     if (showWelcome) aboutFirstVisit();
@@ -2163,7 +2173,7 @@ function installApp() {
 }
 addEventListener('offline', () => toast('You are offline \u00B7 Svara keeps working', 4000));
 addEventListener('online', () => toast('Back online', 2000));
-const APP_VERSION = 'v3.4';
+const APP_VERSION = 'v3.5';
 $('#appver').textContent = APP_VERSION;
 $('#planchip').addEventListener('click', () => openPro());
 $('#pro-close').addEventListener('click', () => closeModal($('#pro')));

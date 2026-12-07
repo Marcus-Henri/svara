@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Svara on YouTube · coming soon</title>
+<meta name="description" content="A first look at the Svara channel: long, calm films of sand, sacred figures and slow music.">
+<style>
+:root{--gold:#d6b25e;--gold2:#f0d48a;--ivory:#ebe5d6;--mut:#a9a699;--line:#26282f;--bg:#0d0e12}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ivory);font:15px/1.5 "Segoe UI",system-ui,sans-serif}
+a{color:var(--gold2)}
+header{padding:26px 16px 8px;text-align:center}
+header h1{font:400 30px "Cormorant Garamond","Palatino Linotype",Georgia,serif;letter-spacing:.3em;color:var(--gold);margin:0}
+header p{margin:6px auto 0;max-width:760px;color:var(--mut);font-size:14px}
+.ribbon{display:inline-block;margin-top:10px;padding:3px 12px;border:1px solid var(--gold);border-radius:99px;color:var(--gold2);font-size:11px;letter-spacing:.2em}
+.page{max-width:1180px;margin:18px auto 0;padding:0 16px 40px}
+.frame{border:1px solid var(--line);border-radius:22px;overflow:hidden;background:#0f0f10}
+/* channel head */
+.banner{aspect-ratio:6.2/1;background:#07080b url(yt/banner.jpg) center/cover;border-radius:14px;margin:14px 14px 0;position:relative}
+.banner b{position:absolute;right:22px;bottom:12px;font:400 clamp(14px,2.4vw,26px) "Cormorant Garamond",Georgia,serif;letter-spacing:.35em;color:var(--gold2);text-shadow:0 2px 12px #000}
+.head{display:flex;gap:20px;align-items:center;padding:18px 22px 6px}
+.av{width:clamp(72px,12vw,128px);aspect-ratio:1;border-radius:50%;background:#07080b;border:1px solid #3a3222;display:grid;place-items:center;flex:none;overflow:hidden}
+.av img{width:74%}
+.who h2{margin:0;font:500 clamp(24px,3.6vw,34px) "Cormorant Garamond",Georgia,serif;letter-spacing:.06em}
+.who .meta{color:#aaa;font-size:14px;margin:2px 0}
+.who .meta b{color:#f1f1f1;font-weight:600}
+.who .bio{color:#cfcabb;font-size:14px;margin:4px 0 10px;max-width:620px}
+.btns{display:flex;gap:8px;flex-wrap:wrap}
+.btn{border-radius:99px;padding:8px 16px;font-weight:600;font-size:14px;border:0}
+.btn.sub{background:#f1f1f1;color:#0f0f0f}.btn.alt{background:#272727;color:#f1f1f1}
+.tabs{display:flex;gap:26px;padding:0 22px;border-bottom:1px solid #2a2a2a;margin-top:12px;overflow-x:auto}
+.tabs div{padding:12px 0;color:#aaa;font-weight:600;white-space:nowrap}
+.tabs .on{color:#f1f1f1;border-bottom:2px solid #f1f1f1}
+/* featured */
+.feat{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:20px;padding:22px;border-bottom:1px solid #2a2a2a}
+.feat h3{margin:0 0 6px;font-size:18px;font-weight:600;color:#f1f1f1}
+.feat .m{color:#aaa;font-size:13px}
+.feat p{color:#cfcabb;font-size:14px;margin:10px 0 0}
+/* grid */
+.sec{padding:18px 22px 6px}
+.sec h4{margin:0 0 12px;font-size:18px;font-weight:700;color:#f1f1f1}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:22px 16px}
+.th{position:relative;border-radius:12px;overflow:hidden;aspect-ratio:16/9;background:#07080b}
+.th img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .6s}
+.th:hover img{transform:scale(1.04)}
+.th .d{position:absolute;right:6px;bottom:6px;background:rgba(0,0,0,.8);color:#fff;font-size:12px;font-weight:600;padding:1px 5px;border-radius:4px}
+.th .hz{position:absolute;left:8px;top:7px;font:500 13px "Cormorant Garamond",Georgia,serif;letter-spacing:.12em;color:var(--gold2);text-shadow:0 1px 6px #000}
+.vi h5{margin:9px 0 2px;font-size:15px;font-weight:600;color:#f1f1f1;line-height:1.35}
+.vi .m{color:#aaa;font-size:13px}
+.shorts{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px}
+.short .th{aspect-ratio:9/16}
+.short h5{margin:7px 0 0;font-size:14px;font-weight:600;color:#f1f1f1}
+.short .m{color:#aaa;font-size:12.5px}
+.notes{max-width:1180px;margin:0 auto;padding:10px 16px 70px;color:var(--mut);font-size:14px}
+.notes h3{font:500 22px "Cormorant Garamond",Georgia,serif;color:var(--gold2);margin:26px 0 6px}
+.notes table{border-collapse:collapse;width:100%}.notes td,.notes th{border:1px solid #2a2c33;padding:7px 10px;text-align:left;vertical-align:top}
+.notes th{color:var(--gold2);font-weight:500}
+.tw{overflow-x:auto}
+@media (max-width:760px){
+  .feat{grid-template-columns:1fr}
+  .head{flex-direction:column;align-items:flex-start;gap:12px}
+  .banner{margin:10px 10px 0;aspect-ratio:3.4/1}
+}
+</style></head><body>
+<header><h1>SVARA</h1><p>A first look at the Svara channel on YouTube. It is not open yet: every image here is a real frame from the app. Until it opens, the best way to hear the news is <a href="../index.html#join">updates by email</a>.</p><span class="ribbon">COMING SOON · PREVIEW</span><p><a href="../index.html?resume=1" style="color:var(--gold)">← Back to Svara</a> &nbsp;·&nbsp; <a href="mockups.html">X and Telegram</a></p></header>
+
+<div class="page"><div class="frame">
+  <div class="banner" role="img" aria-label="Channel banner: a spiral galaxy turning above the sand plate"><b>SOUND YOU CAN SEE</b></div>
+  <div class="head">
+    <div class="av"><img src="../icon.svg" alt="Svara"></div>
+    <div class="who">
+      <h2>Svara</h2>
+      <div class="meta"><b>@svara.sound</b> · sample channel · 9 films</div>
+      <div class="bio">Sound you can see. Long, calm films of sand finding the shape of a note, sacred figures turning slowly, and soft music that never asks for your attention. Made live with the free Svara app.</div>
+      <div class="btns"><span class="btn sub">Subscribe</span><span class="btn alt">Open Svara</span></div>
+    </div>
+  </div>
+  <div class="tabs"><div class="on">Home</div><div>Videos</div><div>Shorts</div><div>Playlists</div><div>Posts</div></div>
+
+  <div class="feat">
+    <div class="th"><img src="yt/v1.jpg" alt="Round sand plate with the Chi-Rho in red light"><span class="hz">C · 256 Hz</span><span class="d">3:00:00</span></div>
+    <div>
+      <h3>Root · three hours of sand and slow music in C</h3>
+      <div class="m">Svara · first film, coming soon</div>
+      <p>The round plate in red light. Sand gathers along the lines where the plate stays still, the Chi-Rho turns slowly behind the glass, and the music drifts through the Arpeggio Garden with soft rain underneath.</p>
+      <p>No talking, no adverts in the middle, no sudden sounds. For reading, working, or letting the evening go.</p>
+    </div>
+  </div>
+
+  <div class="sec"><h4>A note for every chakra</h4>
+    <div class="grid">
+      <div class="vi"><div class="th"><img src="yt/v2.jpg" alt="Flower of Life in orange light" loading="lazy"><span class="hz">D · 288 Hz</span><span class="d">1:00:00</span></div><h5>Sacral · Flower of Life in D, one hour</h5><div class="m">Svara · coming soon</div></div>
+      <div class="vi"><div class="th"><img src="yt/v3.jpg" alt="Sri Yantra in yellow light" loading="lazy"><span class="hz">E · 320 Hz</span><span class="d">1:00:00</span></div><h5>Solar Plexus · Sri Yantra in E, one hour</h5><div class="m">Svara · coming soon</div></div>
+      <div class="vi"><div class="th"><img src="yt/v4.jpg" alt="Gothic rose window in green light" loading="lazy"><span class="hz">F · 341 Hz</span><span class="d">1:00:00</span></div><h5>Heart · a rose window in F, one hour</h5><div class="m">Svara · coming soon</div></div>
+      <div class="vi"><div class="th"><img src="yt/v5.jpg" alt="Spiral galaxy above the plate in blue light" loading="lazy"><span class="hz">G · 384 Hz</span><span class="d">1:00:00</span></div><h5>Throat · a spiral galaxy in G, one hour</h5><div class="m">Svara · coming soon</div></div>
+      <div class="vi"><div class="th"><img src="yt/v6.jpg" alt="Seed of Life in indigo light" loading="lazy"><span class="hz">A · 427 Hz</span><span class="d">1:00:00</span></div><h5>Third Eye · Seed of Life in A, one hour</h5><div class="m">Svara · coming soon</div></div>
+      <div class="vi"><div class="th"><img src="yt/v7.jpg" alt="Metatron's Cube in violet light" loading="lazy"><span class="hz">B · 480 Hz</span><span class="d">1:00:00</span></div><h5>Crown · Metatron’s Cube in B, one hour</h5><div class="m">Svara · coming soon</div></div>
+    </div>
+  </div>
+
+  <div class="sec"><h4>Long nights</h4>
+    <div class="grid">
+      <div class="vi"><div class="th"><img src="yt/v8.jpg" alt="Triquetra in soft gold light" loading="lazy"><span class="hz">Drift</span><span class="d">8:00:00</span></div><h5>Drift · eight hours, the figure and the music change by themselves</h5><div class="m">Svara · coming soon</div></div>
+      <div class="vi"><div class="th"><img src="yt/v9.jpg" alt="Bagua and Yin Yang in blue light" loading="lazy"><span class="hz">Sleep</span><span class="d">10:00:00</span></div><h5>Ten hours for sleep · always soft, the screen dims slowly</h5><div class="m">Svara · coming soon</div></div>
+      <div class="vi"><div class="th"><img src="yt/v1.jpg" alt="Chi-Rho in red light" loading="lazy"><span class="hz">Study</span><span class="d">2:00:00</span></div><h5>Two hours to study · 50 minutes of focus, 10 of rest</h5><div class="m">Svara · coming soon</div></div>
+    </div>
+  </div>
+
+  <div class="sec" style="padding-bottom:24px"><h4>Shorts</h4>
+    <div class="shorts">
+      <div class="short"><div class="th"><img src="yt/v5.jpg" alt="" loading="lazy" style="object-position:50% 50%"></div><h5>Sand finds the note G</h5><div class="m">20 seconds</div></div>
+      <div class="short"><div class="th"><img src="yt/v3.jpg" alt="" loading="lazy"></div><h5>Pouring all the sand</h5><div class="m">20 seconds</div></div>
+      <div class="short"><div class="th"><img src="yt/v2.jpg" alt="" loading="lazy"></div><h5>One breath, one figure</h5><div class="m">20 seconds</div></div>
+      <div class="short"><div class="th"><img src="yt/v7.jpg" alt="" loading="lazy"></div><h5>Hum and the sand answers</h5><div class="m">20 seconds</div></div>
+      <div class="short"><div class="th"><img src="yt/v4.jpg" alt="" loading="lazy"></div><h5>Seven notes, seven colours</h5><div class="m">20 seconds</div></div>
+    </div>
+  </div>
+</div></div>
+
+<div class="notes">
+  <h3>How the films would be made</h3>
+  <p>Every film is recorded straight from Svara: the round plate, Drift for the figure, the music and the soundscape, and the panel hidden. Each frame above is a real render from the desktop app.</p>
+  <div class="tw"><table>
+    <tr><th>Series</th><th>Length</th><th>What it shows</th></tr>
+    <tr><td>A note for every chakra</td><td>1 hour each, 7 films</td><td>One key and one colour; the music wanders inside that key, and the figure matches the note.</td></tr>
+    <tr><td>Long nights</td><td>3 to 10 hours</td><td>Drift with the mood set to night: softer, slower, and the screen darkens over the first hour.</td></tr>
+    <tr><td>Study</td><td>2 hours</td><td>Focus blocks with a single soft bell between them.</td></tr>
+    <tr><td>Shorts</td><td>20 seconds, upright</td><td>One moment: a pour, a note settling, a figure appearing. Each ends on the app’s name.</td></tr>
+  </table></div>
+  <p>Svara is for calm and attention. It makes no claim that any frequency heals or treats anything, and the descriptions will say so plainly.</p>
+</div>
+</body></html>

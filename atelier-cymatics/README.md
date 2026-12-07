@@ -141,6 +141,12 @@ Free and open source. Godot is MIT licensed; all shaders, scripts and the synth 
 repository are original to the project.
 
 
+## v3.5
+
+- **Top-down view:** the camera starts nearly straight above the plate (`CAM_HOME`), so the round plate reads as a circle; middle-drag still tilts it, and a middle double-click resets the view.
+- **Drift by default:** the figure starts on Drift, Wander changes the soundscape too, and a soundscape that suits the hour begins with the music. The free plan begins on the Flower of Life.
+- **About:** a YouTube button opens the channel preview page (`atelier-web/social/youtube.html`).
+
 ## v3.4
 
 - **Quotes stay on screen:** while Quotes is on, a line is always shown; it changes after 4 min / 90 s / 45 s (longer lines stay longer), and a new chakra brings its own line soon. Each line is a `quote_line.gd` (text, gold hairline with a glint, by-line); the `[settle]` RichTextEffect in `quote_settle.gd` lets the words rise in one by one, warm gold cooling to ivory, and lift away when the line leaves, while the next one settles in the same place. `--quote-now` holds each line 5 s to watch the change-over. Same look as the web app.
