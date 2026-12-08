@@ -32,3 +32,11 @@ static func draw(ctrl: Control, key: String, col: Color, size_px: float = 22.0) 
 	var r := Rect2((ctrl.size - Vector2(size_px, size_px)) * 0.5, Vector2(size_px, size_px))
 	ctrl.draw_texture_rect(tex, r, false, col)
 	return true
+
+# Draws the icon centred on a point inside the control.
+static func draw_at(ctrl: Control, key: String, col: Color, centre: Vector2, size_px: float = 22.0) -> bool:
+	var tex: Texture2D = texture(key, int(round(size_px * 2.0)))
+	if tex == null:
+		return false
+	ctrl.draw_texture_rect(tex, Rect2(centre - Vector2(size_px, size_px) * 0.5, Vector2(size_px, size_px)), false, col)
+	return true

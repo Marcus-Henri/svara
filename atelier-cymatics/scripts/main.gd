@@ -1,7 +1,7 @@
 extends Node3D
 const Features = preload("res://scripts/features.gd")
 
-const APP_VERSION: String = "v3.6"
+const APP_VERSION: String = "v3.7"
 const UIScript = preload("res://scripts/atelier_ui.gd")
 
 enum CursorTool { BRUSH_SAND, POUR_DUST, ACOUSTIC_TAP, ORBIT_CAMERA }
@@ -237,10 +237,10 @@ const KEY_OF_CHAKRA = [0, 2, 4, 5, 7, 9, 11]            # C D E F G A B
 # Endless: Wander never repeats a style straight away, drifts to neighbouring chakras, changes instrument and scale
 # now and then, and (optionally) the soundscape. Moods follow the time of day.
 const MOODS = {
-	"morning": {"styles": [1, 4, 6, 9, 2, 10], "insts": [2, 5, 6, 1], "scapes": [3, 6], "bpm": [54.0, 64.0], "den": [0.42, 0.6], "soft": 0.0},
-	"day": {"styles": [1, 4, 2, 5, 6, 3, 10], "insts": [1, 6, 7, 0, 2], "scapes": [6, 3, 2], "bpm": [48.0, 58.0], "den": [0.35, 0.5], "soft": 0.0},
-	"evening": {"styles": [3, 7, 4, 2, 9, 10], "insts": [0, 4, 7, 5, 6], "scapes": [2, 1, 6], "bpm": [40.0, 48.0], "den": [0.25, 0.38], "soft": 0.0},
-	"night": {"styles": [7, 3, 9, 6, 10], "insts": [0, 4, 5, 7, 6], "scapes": [2, 7, 4], "bpm": [34.0, 42.0], "den": [0.18, 0.3], "soft": 0.5},
+	"morning": {"styles": [1, 4, 6, 9, 2, 10], "insts": [2, 5, 6, 1], "scapes": [3, 6, 8], "bpm": [54.0, 64.0], "den": [0.42, 0.6], "soft": 0.0},
+	"day": {"styles": [1, 4, 2, 5, 6, 3, 10, 15], "insts": [1, 6, 7, 0, 2], "scapes": [6, 3, 2, 8], "bpm": [48.0, 58.0], "den": [0.35, 0.5], "soft": 0.0},
+	"evening": {"styles": [3, 7, 4, 2, 9, 10, 15], "insts": [0, 4, 7, 5, 6], "scapes": [2, 1, 6, 8, 9], "bpm": [40.0, 48.0], "den": [0.25, 0.38], "soft": 0.0},
+	"night": {"styles": [7, 3, 9, 6, 10, 15], "insts": [0, 4, 5, 7, 6], "scapes": [2, 7, 9], "bpm": [34.0, 42.0], "den": [0.18, 0.3], "soft": 0.5},
 }
 var arc_mode: int = 1
 var wander_scape: bool = true       # Drift is on from the start: the soundscape changes with the music
@@ -351,7 +351,7 @@ func _begin_music() -> void:
 	_music_to_chakra(0)
 	if cycle_on and wander_scape and music.scape == 0:   # Drift: begin with a soundscape that suits the hour
 		var m: Dictionary = _mood_now()
-		var pool: Array = m.scapes if not m.is_empty() else [1, 2, 3, 4, 6, 7]
+		var pool: Array = m.scapes if not m.is_empty() else [1, 2, 3, 6, 7, 8, 9]
 		var sv: int = int(pool[randi() % pool.size()])
 		music.scape = sv
 		ui.pick(ui.scape_opt, sv)
@@ -609,7 +609,7 @@ func _stop_sleep(finished: bool) -> void:
 
 # All-night variety: a gentle change every 7 to 12 minutes, never a jolt.
 func _sleep_shift() -> void:
-	var st: int = _pick_avoid([7, 3, 9, 2, 6, 10], [music.style])
+	var st: int = _pick_avoid([7, 3, 9, 2, 6, 10, 15], [music.style])
 	ui.pick(ui.style_opt, st)
 	on_style(st)
 	if randf() < 0.6:
@@ -853,7 +853,7 @@ func on_scape(i: int) -> void:
 	music._event_t = 0.0
 	_manual_bed()
 	if i > 0:
-		ui.toast(["", "Rain and thunderstorm", "Ocean waves", "Quiet forest", "Summer night crickets", "Warm fireplace", "Gentle stream", "Deep night hum"][i])
+		ui.toast(SCAPE_NAMES[i])
 
 func on_scape_vol(v: float) -> void:
 	music.scape_level = v
@@ -910,7 +910,7 @@ func _mood_now() -> Dictionary:
 
 func _wander_next() -> void:
 	var m: Dictionary = _mood_now()
-	var st_pool: Array = fav_styles if not fav_styles.is_empty() else (m.styles if not m.is_empty() else [1, 2, 3, 4, 5, 6, 7, 9, 10])
+	var st_pool: Array = fav_styles if not fav_styles.is_empty() else (m.styles if not m.is_empty() else [1, 2, 3, 4, 5, 6, 7, 9, 10, 15])
 	var st: int = _pick_avoid(st_pool, wander_recent)
 	wander_recent.push_front(st)
 	while wander_recent.size() > 3:
@@ -934,8 +934,8 @@ func _wander_next() -> void:
 		ui.set_slider_silent(ui.dens_slider, d)
 		music.softness = float(m.soft)
 		ui.set_slider_silent(ui.soft_slider, float(m.soft))
-	if wander_scape:
-		var pool: Array = m.scapes if not m.is_empty() else [1, 2, 3, 4, 6, 7]
+	if wander_scape and not np_off.has("scape"):        # a soundscape switched off in Now Playing stays off
+		var pool: Array = m.scapes if not m.is_empty() else [1, 2, 3, 6, 7, 8, 9]
 		var sv: int = _pick_avoid(pool, [music.scape])
 		music.scape = sv
 		music._event_armed = false
@@ -1126,15 +1126,16 @@ func _select_chakra(idx: int) -> void:
 	ui.select_orb(idx)
 	ui.set_readout(item.hz, item.name, item.theme)
 
-func _backdrop_hue(music_on: bool) -> float:
+func _backdrop_hue(_music_on: bool) -> float:
+	# The backdrop wears the chosen jewel's colour, music or not; only a free tone or the mic follows its pitch
 	var B = load("res://scripts/backdrop.gd")
 	if audio_in != null and audio_in.active:
 		return B.pitch_hue(audio_in.dominant_hz)
-	if music_on:
-		return B.pitch_hue(music_hz)
 	if free_mode_active and not journey_active:
 		return B.pitch_hue(synth.target_freq)
-	# Chakra scales: place the sounding pitch between the seven jewels so journeys glide
+	if not journey_active:
+		return B.chakra_hue(float(current_chakra_idx))
+	# Journeys: place the sounding pitch between the seven jewels so journeys glide
 	var items = SCALES[current_scale_name]
 	var f: float = synth.target_freq
 	var pos: float = float(current_chakra_idx)
@@ -1369,7 +1370,9 @@ func _audio_in_tick(delta: float) -> void:
 # the fireplace soundscape crackled, and the Tanpura Drone style and the tanpura voice were not loved. Scenes use "off".
 const GONE_STYLES = [8]
 const GONE_INSTS = [9]
-const GONE_SCAPES = [5]
+const GONE_SCAPES = [4, 5]
+const SCAPE_NAMES = ["Off", "Rain and thunderstorm", "Ocean waves", "Quiet forest", "Summer night crickets", "Warm fireplace", "Gentle stream", "Deep night hum",
+	"Rainstick, slowly turning", "Soft rain", "Brown noise"]
 const SCENES = [
 	{"name": "Sand & Rain", "style": 2, "inst": 2, "mscale": 0, "key": 0, "bpm": 46, "dens": 0.22, "swing": 0.0,
 		"sand": 0.30, "rain": 0.55, "wind": 0.10, "soft": 0.65, "drone": 0.12, "mvol": 0.60, "room": 1, "medium": 0, "pour": 1},
@@ -1384,8 +1387,8 @@ const SCENES = [
 	{"name": "Handpan Fireside", "off": true, "style": 5, "inst": 1, "mscale": 4, "key": 7, "bpm": 72, "dens": 0.50, "swing": 0.12,
 		"sand": 0.0, "rain": 0.0, "wind": 0.10, "soft": 0.30, "drone": 0.10, "mvol": 0.75, "room": 0},
 	# Night & Nature pack: a composed mood paired with one of the soundscapes
-	{"name": "Moonlit Garden", "pack": true, "style": 2, "inst": 0, "mscale": 3, "key": 2, "bpm": 40, "dens": 0.25, "swing": 0.0,
-		"sand": 0.0, "rain": 0.0, "wind": 0.12, "soft": 0.50, "drone": 0.20, "mvol": 0.60, "room": 2, "scape": 4, "scapevol": 0.55},
+	{"name": "Moonlit Garden", "off": true, "pack": true, "style": 2, "inst": 0, "mscale": 3, "key": 2, "bpm": 40, "dens": 0.25, "swing": 0.0,
+		"sand": 0.0, "rain": 0.0, "wind": 0.12, "soft": 0.50, "drone": 0.20, "mvol": 0.60, "room": 2, "scape": 8, "scapevol": 0.5},
 	{"name": "Rain on Glass", "pack": true, "style": 3, "inst": 0, "mscale": 0, "key": 9, "bpm": 40, "dens": 0.25, "swing": 0.0,
 		"sand": 0.0, "rain": 0.0, "wind": 0.0, "soft": 0.50, "drone": 0.25, "mvol": 0.55, "room": 2, "scape": 1, "scapevol": 0.55},
 	{"name": "Ocean Lullaby", "pack": true, "style": 3, "inst": 0, "mscale": 4, "key": 0, "bpm": 38, "dens": 0.25, "swing": 0.0,
@@ -2083,6 +2086,7 @@ func _nearest_chakra(hz: float) -> Vector2:
 var theme_pref: int = 0            # 0 night, 1 day, 2 auto (follows the clock)
 var _theme_t: float = 60.0
 var plate_drop: float = 0.0        # share of the screen height the plate sits lower while a quote shows
+var np_off: Dictionary = {}        # layers switched off in Now Playing: Drift leaves them off
 
 func _is_day() -> bool:
 	if theme_pref == 1:
@@ -2192,6 +2196,10 @@ func get_state() -> Dictionary:
 		"soft": music.softness, "sand": music.sand_level, "rain": music.rain_level, "wind": music.wind_level,
 		"drops": music.drop_rate, "bg": 1 if backdrop.reactive else 0, "orbit": orbit_on, "ospeed": orbit_speed,
 		"bp": blueprint_on,
+		# v3.7: a mix keeps everything Now Playing shows
+		"scape": music.scape, "scapevol": music.scape_level, "fig": ui.fig_opt.get_selected_id(), "figamt": ui.figamt_slider.value,
+		"stars": ui.stars_slider.value, "quotes": ui.quotes_opt.get_selected_id(), "breath": ui.breath_opt.get_selected_id(),
+		"wander": cycle_on,
 	}
 
 func _opt(o: OptionButton, v, handler: Callable) -> void:
@@ -2205,7 +2213,9 @@ func _opt(o: OptionButton, v, handler: Callable) -> void:
 
 func apply_state(d: Dictionary) -> void:
 	if d.has("style") and GONE_STYLES.has(int(d.style)):     # an old share code may ask for a retired sound
-		d.style = 3
+		d.style = 15
+	if d.has("scape") and GONE_SCAPES.has(int(d.scape)):
+		d.scape = 7 if int(d.scape) == 4 else 9
 	if d.has("inst") and GONE_INSTS.has(int(d.inst)):
 		d.inst = 0
 	if d.has("medium"):
@@ -2262,6 +2272,14 @@ func apply_state(d: Dictionary) -> void:
 	if d.has("ospeed"): ui.orbit_slider.value = float(d.ospeed)
 	if d.has("orbit"): ui.orbit_btn.button_pressed = bool(d.orbit)
 	if d.has("bp"): ui.blueprint_btn.button_pressed = bool(d.bp)
+	if d.has("scapevol"): ui.scape_slider.value = float(d.scapevol)
+	if d.has("scape"): _opt(ui.scape_opt, d.scape, on_scape)
+	if d.has("fig"): _opt(ui.fig_opt, d.fig, on_figure)
+	if d.has("figamt"): ui.figamt_slider.value = float(d.figamt)
+	if d.has("stars"): ui.stars_slider.value = float(d.stars)
+	if d.has("quotes"): _opt(ui.quotes_opt, d.quotes, on_quotes)
+	if d.has("breath"): _opt(ui.breath_opt, d.breath, on_breath)
+	if d.has("wander"): ui.cycle_btn.button_pressed = bool(d.wander)
 	if d.has("style"):
 		ui.pick(ui.style_opt, clampi(int(d.style), 0, music.STYLES.size() - 1))
 		on_style(int(d.style))
@@ -2884,6 +2902,11 @@ func _apply_cmdline_args() -> void:
 		elif a == "--day":
 			theme_pref = 1
 			_apply_theme()
+		elif a == "--np":                  # open Now Playing a moment after start, for screenshots
+			get_tree().create_timer(2.0).timeout.connect(func(): ui.now_playing.open(true))
+		elif a.begins_with("--scape="):
+			var sv: int = int(a.substr(8))
+			get_tree().create_timer(1.0).timeout.connect(func(): ui.pick(ui.scape_opt, sv); on_scape(sv))
 		elif a == "--tip-test":
 			tip_test_delay = 60
 		elif a == "--about-test":
@@ -3234,12 +3257,16 @@ func _unhandled_input(event: InputEvent) -> void:
 				cycle_plate()
 			KEY_T:
 				toggle_theme()
+			KEY_W:
+				ui.now_playing.open()
 			KEY_O:
 				on_loop_record()
 			KEY_V:
 				ui.audio_in_btn.button_pressed = not ui.audio_in_btn.button_pressed
 			KEY_ESCAPE:
-				if is_zen_mode:
+				if ui.now_playing.visible:
+					ui.now_playing.open(false)
+				elif is_zen_mode:
 					toggle_zen()
 			KEY_1: _set_tool(CursorTool.BRUSH_SAND)
 			KEY_2: _set_tool(CursorTool.POUR_DUST)

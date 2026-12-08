@@ -14,7 +14,8 @@ export const SCALES = [
 ];
 export const KEYS = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
 export const STYLES = ['Off (drone only)', 'Arpeggio Garden', 'Rain of Notes', 'Chord Pads', 'Melody Drift', 'Euclidean Pulse',
-  'Wind Chimes', 'Bowl Swells', 'Tanpura Drone', 'Lullaby Box', 'Gamelan Dream', 'Gregorian Chant', 'Raga Dawn', 'Nile Evening', 'Neon Nocturne'];
+  'Wind Chimes', 'Bowl Swells', 'Tanpura Drone', 'Lullaby Box', 'Gamelan Dream', 'Gregorian Chant', 'Raga Dawn', 'Nile Evening', 'Neon Nocturne',
+  'Piano Nocturne'];
 const SOFT_TOP = 4200;     // Hz: the music bus rolls off here, so nothing is thin or piercing
 export const INSTRUMENTS = ['Crystal Bowl', 'Handpan', 'Kalimba', 'Tubular Chime', 'Glass Pad',
   'Music Box', 'Soft Harp', 'Felt Piano', 'Singing Swell', 'Tanpura', 'Gamelan'];
@@ -620,11 +621,58 @@ export class AudioEngine {
       const og = mkG(g); o.connect(og); og.connect(this.humG); o.start();
       lfo(lf, g * 0.6, og.gain);
     });
+
+    // ---- three quiet ones, made to be slept to: nothing in them clicks, crackles or rises above a soft treble
+    // rainstick, slowly turning: thousands of tiny round pings (no noise, so nothing scratches) pour down the tube,
+    // thick at first and thinning as the beads run out, while the sound travels across from one side to the other;
+    // then a pause while it turns, and the next pour goes the other way
+    const RS = 36, rsb = ctx.createBuffer(2, sr * RS, sr), rL = rsb.getChannelData(0), rR = rsb.getChannelData(1);
+    for (let k = 0; k < 3; k++) {
+      const t0 = k * 12 + rnd(0.2, 0.8), dur = rnd(9, 10.5), dir = k % 2 ? -1 : 1;
+      let tt = 0;
+      while (tt < dur) {
+        const env = (1 - Math.exp(-tt / 0.5)) * Math.exp(-tt / (dur * 0.6));
+        tt += -Math.log(1 - Math.random()) / (30 + 1100 * env);
+        const f = rnd(1100, 3000) * (1 - 0.2 * tt / dur), a = rnd(0.25, 1) * (0.35 + 0.65 * env) * 0.3;
+        const len = Math.floor(sr * rnd(0.005, 0.014)), at = Math.floor((t0 + tt) * sr);
+        const pan = Math.max(-1, Math.min(1, dir * (-0.7 + 1.4 * tt / dur) + rnd(-0.2, 0.2)));
+        const gl = Math.cos((pan + 1) * Math.PI / 4), gr = Math.sin((pan + 1) * Math.PI / 4), w = 2 * Math.PI * f / sr;
+        for (let i = 0; i < len && at + i < rL.length; i++) {
+          const s = Math.sin(w * i) * Math.pow(Math.sin(Math.PI * i / len), 2) * Math.exp(-3 * i / len) * a;
+          rL[at + i] += s * gl; rR[at + i] += s * gr;
+        }
+      }
+    }
+    this.stickG = mkG(0); this.stickG.connect(this.musicLP);
+    const stk = ctx.createBufferSource(); stk.buffer = rsb; stk.loop = true;
+    const stLP = bq('lowpass', 3200, 0.5), stBody = bq('peaking', 1500, 0.8); stBody.gain.value = 3;
+    stk.connect(stBody); stBody.connect(stLP); stLP.connect(this.stickG); stk.start(0, rnd(0, 6));
+    // soft rain: the steady hush of rain on leaves, with the sharp top taken off and no thunder
+    this.softG = mkG(0); this.softG.connect(this.musicLP);
+    const sr2 = ctx.createBufferSource(); sr2.buffer = lpink; sr2.loop = true;
+    const srHP = bq('highpass', 320, 0.5), srLP = bq('lowpass', 2300, 0.5), srLvl = mkG(1.0);
+    sr2.connect(srHP); srHP.connect(srLP); srLP.connect(srLvl); srLvl.connect(this.softG); sr2.start(0, rnd(0, 18));
+    lfo(0.037, 320, srLP.frequency); lfo(0.053, 0.12, srLvl.gain);
+    // brown noise: deep, even and still; the ends of the loop are blended so it never thumps when it comes round
+    const BN = 20, bn = ctx.createBuffer(2, sr * BN, sr), fade = sr * 2;
+    for (let c = 0; c < 2; c++) {
+      const d = bn.getChannelData(c); let b = 0, peak = 0;
+      for (let i = 0; i < d.length; i++) { b = b * 0.9985 + rnd(-1, 1) * 0.04; d[i] = b; peak = Math.max(peak, Math.abs(b)); }
+      for (let i = 0; i < fade; i++) { const x = i / fade; d[i] = d[i] * Math.sin(x * Math.PI / 2) + d[d.length - fade + i] * Math.cos(x * Math.PI / 2); }
+      for (let i = 0; i < d.length; i++) d[i] *= 0.5 / peak;
+    }
+    const bnb = ctx.createBuffer(2, sr * BN - fade, sr);
+    for (let c = 0; c < 2; c++) bnb.getChannelData(c).set(bn.getChannelData(c).subarray(0, sr * BN - fade));
+    this.brownG = mkG(0); this.brownG.connect(this.musicLP);
+    const bns = ctx.createBufferSource(); bns.buffer = bnb; bns.loop = true;
+    const bnLP = bq('lowpass', 520, 0.5), bnLvl = mkG(1.0);
+    bns.connect(bnLP); bnLP.connect(bnLvl); bnLvl.connect(this.brownG); bns.start(0, rnd(0, 10));
+    lfo(0.021, 0.08, bnLvl.gain);
     this._sc = { rain: 0, wind: 0 };
   }
 
-  /* Soundscapes: 0 off, 1 rain and thunderstorm, 2 ocean waves, 3 forest and birdsong, 4 summer night, 5 fireplace,
-     6 gentle stream, 7 deep night hum */
+  /* Soundscapes: 0 off, 1 rain and thunderstorm, 2 ocean waves, 3 forest and birdsong, 4 summer night (retired),
+     5 fireplace (retired), 6 gentle stream, 7 deep night hum, 8 rainstick, 9 soft rain, 10 brown noise */
   setScape(i, level) {
     if (i !== undefined) this.scape = i;
     if (level !== undefined) this.scapeLevel = level;
@@ -675,6 +723,9 @@ export class AudioEngine {
       this.cricketG.gain.setTargetAtTime(k === 4 ? 0.6 * L : 0, t, 1.5);
       this.streamG.gain.setTargetAtTime(k === 6 ? 1.0 * L : 0, t, 1.4);
       this.humG.gain.setTargetAtTime(k === 7 ? 0.85 * L : 0, t, 2.0);
+      this.stickG.gain.setTargetAtTime(k === 8 ? 1.0 * L : 0, t, 1.5);
+      this.softG.gain.setTargetAtTime(k === 9 ? 0.9 * L : 0, t, 1.6);
+      this.brownG.gain.setTargetAtTime(k === 10 ? 0.8 * L : 0, t, 2.0);
     }
   }
   setFlow(v) { this.flow = v; if (this.ctx) this.flowG.gain.setTargetAtTime(v * 0.5, this.ctx.currentTime, 0.12); }
@@ -683,7 +734,7 @@ export class AudioEngine {
   /* -------------------------------------------------------------- composer */
   setStyle(i) {
     this.style = i; this._step = 0; this._next = 0; this._arp = 0; this._chord = 0; this._motif = []; this._pat = null;
-    this._gustAt = 0; this._swAt = 0; this._lull = null; this._gam = null; this._chn = null; this._rag = null; this._nile = null; this._neon = null;
+    this._gustAt = 0; this._swAt = 0; this._lull = null; this._gam = null; this._chn = null; this._rag = null; this._nile = null; this._neon = null; this._noc = null;
     this._applyDroneLevel();
   }
 
@@ -898,6 +949,23 @@ export class AudioEngine {
         this._fx = { dur, from: this._modeHz(AE, prev, 0, 147, 294), lead: true };
         this.playNote(this._modeHz(AE, N.deg, 0, 147, 294), rnd(0.42, 0.55), 15, rnd(-0.2, 0.2), false, t);
         N.n--; N.next = t + dur * 0.9 + (last ? rnd(6, 12) : 0);
+        break;
+      }
+      case 15: {  // Piano Nocturne: a felt piano in no hurry. The left hand rolls each chord slowly upward over two bars,
+                  // the right hand sings a few notes of the chord and a step between, then rests and listens.
+        const P = this._noc || (this._noc = { c: -1, deg: 7, rest: 0 });
+        const PROG = [0, 5, 3, 4, 0, 3, 5, 4];
+        const slot = step % 16;
+        if (slot === 0) P.c = (P.c + 1) % PROG.length;
+        const r = PROG[Math.max(P.c, 0)];
+        const LH = { 0: [r, -1, 0.42], 3: [r + 4, -1, 0.3], 6: [r + 2, 0, 0.27], 10: [r + 4, 0, 0.22] };
+        if (LH[slot]) { const [dg, oc, v] = LH[slot]; this.playNote(this.scaleHz(dg, oc), v * rnd(0.9, 1.05), 7, -0.25 + slot * 0.02, false, t + rnd(0, 0.03)); }
+        if (slot % 2 || t < P.rest) return;
+        if (Math.random() > 0.22 + d * 0.35) return;
+        const tones = [r, r + 2, r + 4, r + 7];
+        P.deg = Math.random() < 0.6 ? pick(tones) + 7 : clamp(P.deg + pick([-1, 1]), 5, 14);
+        this.playNote(this.scaleHz(P.deg, 0), rnd(0.28, 0.42), 7, rnd(0.1, 0.4), false, t + rnd(0, 0.04));
+        if (Math.random() < 0.18) P.rest = t + len * rnd(6, 14);      // a breath between phrases
         break;
       }
       default: break;

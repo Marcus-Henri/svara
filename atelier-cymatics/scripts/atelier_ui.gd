@@ -6,6 +6,7 @@ const T = preload("res://scripts/atelier_theme.gd")
 const Orb = preload("res://scripts/chakra_orb.gd")
 const Lotus = preload("res://scripts/lotus.gd")
 const QuoteLine = preload("res://scripts/quote_line.gd")
+const SvgIcons = preload("res://scripts/svg_icons.gd")
 
 const CHAKRA_COLORS = [
 	Color(0.74, 0.24, 0.22), Color(0.84, 0.48, 0.20), Color(0.92, 0.76, 0.28),
@@ -181,6 +182,8 @@ var auto_theme_btn: Button
 var focus_fold: VBoxContainer
 var theme_btn: Button
 var top_bar: HBoxContainer
+var np_btn: Button
+var now_playing: PanelContainer
 var _paused: bool = false
 
 func build(p_main: Node) -> void:
@@ -196,6 +199,7 @@ func build(p_main: Node) -> void:
 	_build_panel(holder)
 	_build_hud(holder)
 	_build_dock(holder)
+	_build_now_playing(holder)
 	sleep_veil = ColorRect.new()
 	sleep_veil.color = Color(0, 0, 0, 0)
 	sleep_veil.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -623,6 +627,8 @@ func _build_dock(parent: Control) -> void:
 	top_bar.offset_right = -22.0
 	top_bar.offset_top = 22.0
 	parent.add_child(top_bar)
+	np_btn = _round_btn("Now playing: every layer, and your mixes  [W]", func(): now_playing.open(), func(b: Button): SvgIcons.draw(b, "nowplaying", T.GOLD_BRIGHT, 20.0))
+	top_bar.add_child(np_btn)
 	theme_btn = _round_btn("Day or night  [T]", main.toggle_theme, _draw_theme_icon)
 	top_bar.add_child(theme_btn)
 	pause_btn = _round_btn("Pause or resume  [K]", main.toggle_pause, _draw_pause_icon)
@@ -667,6 +673,12 @@ func _draw_theme_icon(b: Button) -> void:
 		for k in range(8):
 			var d := Vector2.from_angle(k * TAU / 8.0)
 			b.draw_line(c + d * 6.5, c + d * 9.0, T.GOLD_BRIGHT, 1.5, true)
+
+# The Now Playing window sits under the round buttons at the top right
+func _build_now_playing(parent: Control) -> void:
+	now_playing = load("res://scripts/now_playing.gd").new()
+	parent.add_child(now_playing)
+	now_playing.setup(main)
 
 # ------------------------------------------------------------------ helpers
 func _chakra_tip(i: int) -> String:
@@ -998,7 +1010,7 @@ func _build_page_sound() -> void:
 	cycle_btn = _toggle_button(p, "Drift: the music changes on its own", main.on_cycle)
 	cycle_btn.set_pressed_no_signal(true)
 	_caption(p, "Soundscape")
-	scape_opt = _option(p, ["Off", "Rain and thunderstorm", "Ocean waves", "Quiet forest", "Summer night crickets", "Warm fireplace", "Gentle stream", "Deep night hum"], 0, main.on_scape, main.GONE_SCAPES)
+	scape_opt = _option(p, main.SCAPE_NAMES, 0, main.on_scape, main.GONE_SCAPES)
 	scape_slider = _slider(p, "Soundscape Volume", 0.0, 1.0, 0.01, 0.6, "%.2f", main.on_scape_vol)
 
 	var f = _fold(p, "Drift Settings", false, "How often it changes, the mood, the soundscape")

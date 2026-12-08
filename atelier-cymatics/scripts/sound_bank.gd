@@ -42,6 +42,8 @@ const JOBS = [
 	# v3.1: Neon Nocturne. An analog brass pad, a gliding lead, a deep bass and a soft electric piano
 	["brass_lo", "brass", 110.0, false], ["brass_hi", "brass_lead", 294.0, false], ["bass", "bass", 55.0, false],
 	["ep_lo", "epiano", 220.0, false], ["ep_hi", "epiano", 880.0, false],
+	# v3.7: three quiet soundscapes, made to be slept to
+	["rainstick", "rainstick", 0.0, true], ["softrain", "softrain", 0.0, true], ["brown", "brown", 0.0, true],
 ]
 
 var streams: Dictionary = {}
@@ -108,6 +110,9 @@ func _render_job(i: int) -> void:
 		"ocean": data = _ocean(rng)
 		"fire": data = _fire(rng)
 		"crickets": data = _crickets(rng)
+		"rainstick": data = _rainstick(rng)
+		"softrain": data = _softrain(rng)
+		"brown": data = _brown(rng)
 		"thunder": data = _thunder(rng)
 		"bird": data = _bird(int(base), rng)
 	_results[i] = _to_wav(data, job[3])
@@ -651,6 +656,63 @@ func _hum(rng: RandomNumberGenerator) -> PackedFloat32Array:
 			s += float(d[1]) * (1.0 + 0.6 * sin(t * TAU * float(d[2]) + float(d[0]))) * sin(t * TAU * float(d[0]))
 		out[i] = s
 	return _loopify(out, 1.5)
+
+# Rainstick, slowly turning: thousands of tiny round pings (no noise, so nothing scratches) pour down the tube,
+# thick at first and thinning as the beads run out; then a pause while it turns, and the next pour.
+func _rainstick(rng: RandomNumberGenerator) -> PackedFloat32Array:
+	var n: int = int(36.0 * SR)
+	var out = PackedFloat32Array()
+	out.resize(n)
+	for k in range(3):
+		var t0: float = k * 12.0 + rng.randf_range(0.2, 0.8)
+		var dur: float = rng.randf_range(9.0, 10.5)
+		var tt: float = 0.0
+		while tt < dur:
+			var env: float = (1.0 - exp(-tt / 0.5)) * exp(-tt / (dur * 0.6))
+			tt += -log(1.0 - rng.randf() * 0.999) / (30.0 + 1100.0 * env)
+			var f: float = rng.randf_range(1100.0, 3000.0) * (1.0 - 0.2 * tt / dur)
+			var a: float = rng.randf_range(0.25, 1.0) * (0.35 + 0.65 * env)
+			var length: int = int(SR * rng.randf_range(0.005, 0.014))
+			var at: int = int((t0 + tt) * SR)
+			var w: float = TAU * f / SR
+			for i in range(length):
+				if at + i >= n:
+					break
+				var h: float = sin(PI * float(i) / float(length))
+				out[at + i] += sin(w * i) * h * h * exp(-3.0 * float(i) / float(length)) * a
+	var lp: float = 0.0
+	for i in range(n):                       # soften the very top, as the wooden tube does
+		lp += (out[i] - lp) * 0.57
+		out[i] = lp
+	return out
+
+# Soft rain: the steady hush of rain on leaves, with the sharp top taken off and no thunder.
+func _softrain(rng: RandomNumberGenerator) -> PackedFloat32Array:
+	var n: int = int(14.0 * SR)
+	var out = PackedFloat32Array()
+	out.resize(n)
+	var lo: float = 0.0
+	var hi: float = 0.0
+	for i in range(n):
+		var t: float = float(i) / SR
+		var x: float = rng.randf() * 2.0 - 1.0
+		hi += (x - hi) * clampf(0.42 + 0.06 * sin(t * TAU * 0.0714), 0.2, 0.6)    # top near 2.3 kHz, drifting slowly
+		lo += (hi - lo) * 0.08                                                       # take away the rumble under 320 Hz
+		out[i] = (hi - lo) * (1.0 + 0.12 * sin(t * TAU * 0.0714 * 2.0))
+	return _loopify(out, 1.5)
+
+# Brown noise: deep, even and still. The loop ends are blended so it never thumps when it comes round.
+func _brown(rng: RandomNumberGenerator) -> PackedFloat32Array:
+	var n: int = int(20.0 * SR)
+	var out = PackedFloat32Array()
+	out.resize(n)
+	var b: float = 0.0
+	var lp: float = 0.0
+	for i in range(n):
+		b = b * 0.9985 + (rng.randf() * 2.0 - 1.0) * 0.04
+		lp += (b - lp) * 0.127
+		out[i] = lp
+	return _loopify(out, 2.0)
 
 # Thunder: a sharp crack that darkens into a long rolling rumble.
 func _thunder(rng: RandomNumberGenerator) -> PackedFloat32Array:

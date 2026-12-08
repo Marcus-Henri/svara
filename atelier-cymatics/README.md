@@ -141,6 +141,16 @@ Free and open source. Godot is MIT licensed; all shaders, scripts and the synth 
 repository are original to the project.
 
 
+## v3.7
+
+- **Now playing:** a round button beside Day/Night and Pause (or W) opens `now_playing.gd`, a popover that lists every active layer (tone, music, soundscape, rain/wind/sand/drops, figure, stars, quotes, breath, Drift, scene drift and any session) with its own switch. A switched-off layer remembers its value and comes back as it was; `np_off` keeps Drift from re-adding a soundscape the user turned off.
+- **Mixes:** "Save this mix" stores `get_state()` in the shared presets (`preset_store.gd`), so mixes also show in Studio's Saved scenes; each mix row replays or deletes (second click confirms). `get_state` now also carries soundscape, figure, stars, quotes, breath and Drift.
+- **New soundscapes:** Rainstick, slowly turning (8), Soft rain (9) and Brown noise (10), baked as looping beds in `sound_bank.gd`.
+- **Piano Nocturne (style 15):** rolled left-hand chords through a slow progression on the felt piano, with a sparse right-hand line.
+- **Retired:** Summer crickets (4) is hidden; old links map it to Ocean (7), and Warm fireplace (5) now maps to Soft rain (9). The Moonlit Garden scene is marked `off` (hidden from the rail, Drift and favourites; its index stays).
+- **Backdrop matches the jewel:** `_backdrop_hue` now uses the chosen chakra's colour whenever a jewel is chosen, music or not; only free tones, the mic and journeys follow the pitch. On web the chosen jewel's lotus now turns slowly too (25 s per turn), as it does here.
+- **Shared icons:** new soundscape, style and layer icons from `icons.js`, regenerated into `icon_set.gd`.
+
 ## v3.6
 
 - **Day or night button:** a round sun or moon button sits beside a round Pause button at the top right (`top_bar` in `atelier_ui.gd`); Pause left the dock.

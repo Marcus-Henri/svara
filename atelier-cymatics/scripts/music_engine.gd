@@ -13,7 +13,8 @@ const INST_KEYS = ["bowl", "pan", "kal", "chime", "pad", "box", "harp", "piano",
 const INST_GAIN = [0.85, 0.95, 0.9, 0.55, 0.60, 0.9, 0.9, 0.85, 0.55, 0.7, 0.8, 0.8, 0.85, 0.75]
 
 const STYLES = ["Off  (drone only)", "Arpeggio Garden", "Rain of Notes", "Chord Pads", "Melody Drift", "Euclidean Pulse",
-	"Wind Chimes", "Bowl Swells", "Tanpura Drone", "Lullaby Box", "Gamelan Dream", "Gregorian Chant", "Raga Dawn", "Nile Evening", "Neon Nocturne"]
+	"Wind Chimes", "Bowl Swells", "Tanpura Drone", "Lullaby Box", "Gamelan Dream", "Gregorian Chant", "Raga Dawn", "Nile Evening", "Neon Nocturne",
+	"Piano Nocturne"]
 
 const SCALE_DEFS = [
 	{"name": "Major Pentatonic", "st": [0, 2, 4, 7, 9]},
@@ -79,7 +80,7 @@ var _walk: int = 0
 var _tick_timer: float = 0.0
 var _drop_timer: float = 0.0
 var _rng = RandomNumberGenerator.new()
-var _bed_vol: Dictionary = {"sand": 0.0, "rain": 0.0, "wind": 0.0, "brush": 0.0, "ocean": 0.0, "fire": 0.0, "crickets": 0.0, "stream": 0.0, "hum": 0.0}
+var _bed_vol: Dictionary = {"sand": 0.0, "rain": 0.0, "wind": 0.0, "brush": 0.0, "ocean": 0.0, "fire": 0.0, "crickets": 0.0, "stream": 0.0, "hum": 0.0, "rainstick": 0.0, "softrain": 0.0, "brown": 0.0}
 # Soundscapes: 0 off, 1 rain and thunderstorm, 2 ocean waves, 3 forest and birdsong, 4 summer night, 5 fireplace
 var scape: int = 0
 var scape_level: float = 0.6
@@ -444,6 +445,7 @@ func _tick_step() -> void:
 		12: _raga()
 		13: _nile()
 		14: _neon()
+		15: _nocturne()
 	density = user_density
 	_step += 1
 
@@ -632,6 +634,34 @@ func _lullaby() -> void:
 		return
 	play_note(scale_hz(deg, 1), _rng.randf_range(0.32, 0.5), Inst.MUSICBOX, _rng.randf_range(-0.3, 0.3))
 
+# Piano Nocturne: a felt piano in no hurry. The left hand rolls each chord slowly upward over two bars,
+# the right hand sings a few notes of the chord and a step between, then rests and listens.
+const NOC_PROG = [0, 5, 3, 4, 0, 3, 5, 4]
+var _noc_c: int = -1
+var _noc_deg: int = 7
+var _noc_rest: float = 0.0
+
+func _nocturne() -> void:
+	var slot: int = _step % 16
+	if slot == 0:
+		_noc_c = (_noc_c + 1) % NOC_PROG.size()
+	var r: int = NOC_PROG[maxi(_noc_c, 0)]
+	var lh = {0: [r, -1, 0.42], 3: [r + 4, -1, 0.3], 6: [r + 2, 0, 0.27], 10: [r + 4, 0, 0.22]}
+	if lh.has(slot):
+		var n: Array = lh[slot]
+		play_note(scale_hz(int(n[0]), int(n[1])), float(n[2]) * _rng.randf_range(0.9, 1.05), Inst.PIANO, -0.25 + slot * 0.02)
+	if slot % 2 != 0 or _clock < _noc_rest:
+		return
+	if _rng.randf() > 0.22 + density * 0.35:
+		return
+	if _rng.randf() < 0.6:
+		_noc_deg = [r, r + 2, r + 4, r + 7][_rng.randi_range(0, 3)] + 7
+	else:
+		_noc_deg = clampi(_noc_deg + [-1, 1][_rng.randi_range(0, 1)], 5, 14)
+	play_note(scale_hz(_noc_deg, 0), _rng.randf_range(0.28, 0.42), Inst.PIANO, _rng.randf_range(0.1, 0.4))
+	if _rng.randf() < 0.18:
+		_noc_rest = _clock + _step_len(0) * _rng.randf_range(6.0, 14.0)     # a breath between phrases
+
 # ------------------------------------------------------------------ frame
 func _process(delta: float) -> void:
 	if not ready_flag:
@@ -672,7 +702,7 @@ func _process(delta: float) -> void:
 
 func _on_bank_ready() -> void:
 	ready_flag = true
-	for key in ["sand", "rain", "wind", "brush", "ocean", "fire", "crickets", "stream", "hum"]:
+	for key in ["sand", "rain", "wind", "brush", "ocean", "fire", "crickets", "stream", "hum", "rainstick", "softrain", "brown"]:
 		var p = AudioStreamPlayer.new()
 		p.stream = bank.get_stream(key)
 		p.bus = _bus_main
@@ -684,7 +714,7 @@ func _on_bank_ready() -> void:
 func _update_bed(delta: float) -> void:
 	var L: float = scape_level
 	var sc_rain: float = 0.75 * L if scape == 1 else 0.0
-	var sc_wind: float = [0.0, 0.4, 0.12, 0.16, 0.08, 0.0, 0.04, 0.0][scape] * L
+	var sc_wind: float = [0.0, 0.4, 0.12, 0.16, 0.08, 0.0, 0.04, 0.0, 0.0, 0.05, 0.0][clampi(scape, 0, 10)] * L
 	var target = {
 		"sand": clampf(sand_level + sand_flow * 0.9, 0.0, 1.0),
 		"rain": maxf(rain_level, sc_rain),
@@ -695,8 +725,11 @@ func _update_bed(delta: float) -> void:
 		"crickets": 0.9 * L if scape == 4 else 0.0,
 		"stream": 1.0 * L if scape == 6 else 0.0,
 		"hum": 0.85 * L if scape == 7 else 0.0,
+		"rainstick": 1.0 * L if scape == 8 else 0.0,
+		"softrain": 0.9 * L if scape == 9 else 0.0,
+		"brown": 0.8 * L if scape == 10 else 0.0,
 	}
-	var gain = {"sand": 0.55, "rain": 0.60, "wind": 0.70, "brush": 0.45, "ocean": 0.80, "fire": 0.70, "crickets": 0.28, "stream": 0.60, "hum": 0.55}
+	var gain = {"sand": 0.55, "rain": 0.60, "wind": 0.70, "brush": 0.45, "ocean": 0.80, "fire": 0.70, "crickets": 0.28, "stream": 0.60, "hum": 0.55, "rainstick": 0.55, "softrain": 0.5, "brown": 0.5}
 	for key in target.keys():
 		_bed_vol[key] = lerpf(_bed_vol[key], target[key], clampf(delta * 1.2, 0.0, 1.0))
 		var lin: float = _bed_vol[key] * gain[key] * volume
