@@ -911,7 +911,7 @@ func _mood_now() -> Dictionary:
 func _wander_next() -> void:
 	var m: Dictionary = _mood_now()
 	var st_pool: Array = fav_styles if not fav_styles.is_empty() else (m.styles if not m.is_empty() else [1, 2, 3, 4, 5, 6, 7, 9, 10, 15])
-	var st: int = _pick_avoid(st_pool, wander_recent)
+	var st: int = _pick_avoid(st_pool, [music.style] + wander_recent)   # always a different style from the one playing
 	wander_recent.push_front(st)
 	while wander_recent.size() > 3:
 		wander_recent.pop_back()

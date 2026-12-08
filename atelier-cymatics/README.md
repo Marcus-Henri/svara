@@ -148,6 +148,7 @@ repository are original to the project.
 - **New soundscapes:** Rainstick, slowly turning (8), Soft rain (9) and Brown noise (10), baked as looping beds in `sound_bank.gd`.
 - **Piano Nocturne (style 15):** rolled left-hand chords through a slow progression on the felt piano, with a sparse right-hand line.
 - **Retired:** Summer crickets (4) is hidden; old links map it to Ocean (7), and Warm fireplace (5) now maps to Soft rain (9). The Moonlit Garden scene is marked `off` (hidden from the rail, Drift and favourites; its index stays).
+- **Drift always changes the style:** `_wander_next` now avoids the style already playing as well as the last three. (Web also moved its Drift, session, sleep, figure and quote timers onto a real-time clock, because browsers stop drawing frames while the screen is off; Godot keeps processing, so the desktop edition was not affected.)
 - **Backdrop matches the jewel:** `_backdrop_hue` now uses the chosen chakra's colour whenever a jewel is chosen, music or not; only free tones, the mic and journeys follow the pitch. On web the chosen jewel's lotus now turns slowly too (25 s per turn), as it does here.
 - **Shared icons:** new soundscape, style and layer icons from `icons.js`, regenerated into `icon_set.gd`.
 

@@ -369,7 +369,7 @@ function startMusicMode() {
 function wanderNext() {
   const m = moodNow();
   const stPool = S.favs.style.length ? S.favs.style : (m ? m.styles : [1, 2, 3, 4, 5, 6, 7, 9, 10, 15]);
-  const st = pickAvoid(stPool, S.recent);
+  const st = pickAvoid(stPool, [audio.style, ...S.recent]);        // always a different style from the one playing
   S.recent = [st, ...S.recent].slice(0, 3);
   const ch = (S.chakra + pick([1, 1, 2, -1, -2, 3]) + 7) % 7;
   if (Math.random() < 0.55) { const ins = pickAvoid(m ? m.insts : [0, 1, 2, 3, 4, 5, 6, 7], [audio.instrument]); ctl.inst.set(ins, true); audio.instrument = ins; }
@@ -1740,21 +1740,39 @@ function loop(now) {
   tick(dt);
   requestAnimationFrame(loop);
 }
-function tick(dt) {
-  updatePanelShift();
-  if (S.paused) { plate.paused = true; plate.frame(0); return; }
-  plate.paused = false;
+/* The browser slows or stops drawing frames when the screen sleeps, the window is covered or the tab is hidden,
+   but the music keeps playing. So Drift, sessions, the sleep fade, figures and quotes keep real time instead:
+   each frame, and a once-a-second timer, advance them by the time that has truly passed, one second at most per step. */
+let clockAt = performance.now();
+function advanceClock() {
+  const now = performance.now();
+  const gap = Math.min(600, (now - clockAt) / 1000); clockAt = now;
+  if (S.paused) return;
+  for (let left = gap; left > 0.0005; left -= 1) clockTick(Math.min(1, left));
+}
+setInterval(advanceClock, 1000);
+function clockTick(dt) {
   if (S.journey) journeyTick(dt);
   if (S.sit) sitTick(dt);
   if (S.focus) focusTick(dt);
   if (S.sleep) sleepTick(dt);
   figTick(dt); quoteTick(dt);
   if (S.sess) sessionTick(dt);
+  driftTick(dt);
+}
+function tick(dt) {
+  updatePanelShift();
+  advanceClock();
+  if (S.paused) { plate.paused = true; plate.frame(0); return; }
+  plate.paused = false;
   loopTick(dt); voiceTick(dt);
   captionTick(dt);
   joinPromptTick(dt); dailyTick(dt);
   breathTick(dt);
   S.kick = Math.max(0, S.kick - dt / 1.4);
+  frameTick(dt);
+}
+function driftTick(dt) {
   if (S.asmrAuto && audio.ready && !S.sess) {                // textures drift: rain, wind, drops, quiet, then round again (off by default)
     S.asmrT += dt;
     if (S.asmrT >= [30, 60, 90][ctl.asmrsec.get()]) { S.asmrT = 0; S.asmrI = (S.asmrI + 1) % 5; if (S.asmrI === 2) S.asmrI = 3; }
@@ -1777,6 +1795,8 @@ function tick(dt) {
     S.sdT += dt;
     if (S.sdT >= [180, 300, 600, 1200][ctl.scenemin.get()]) { S.sdT = 0; sceneDriftNext(); }
   }
+}
+function frameTick(dt) {
   railSync();
   const breathF = S.breath ? 0.3 + 0.7 * S.breathLevel : 1;
   const music = audio.style > 0 && !S.journey;
@@ -2260,7 +2280,7 @@ async function boot() {
     $('#splash-fine').textContent = 'Running in lightweight 2D visual mode on this device — full audio, tones and sessions are ready.';
   }
   if (new URLSearchParams(location.search).get('debug') === '1') {
-    window.__atelier = { plate, audio, S, ctl, V, tick: (dt) => tick(dt), voiceSim: (hz) => { V.sim = hz; if (hz && !V.on) voiceBegin(); }, loop: { rec: loopRecToggle, clear: loopClear } };
+    window.__atelier = { plate, audio, S, ctl, V, tick: (dt) => tick(dt), clock: (dt) => clockTick(dt), voiceSim: (hz) => { V.sim = hz; if (hz && !V.on) voiceBegin(); }, loop: { rec: loopRecToggle, clear: loopClear } };
   }
   try { S.lore = await (await fetch('data/lore.json?v=5')).json(); buildLore(); renderDaily(); } catch (e) { console.warn('lore unavailable', e); }
   try { S.quotes = await (await fetch('data/quotes.json?v=1')).json(); } catch (e) { console.warn('quotes unavailable', e); }
