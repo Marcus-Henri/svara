@@ -8,6 +8,7 @@ const T = preload("res://scripts/atelier_theme.gd")
 const HAIR_W := 76.0
 
 var leaving: bool = false
+var day: bool = false              # set before setup(): daylight gets a pale halo instead of a dark one
 var _born: float = 0.0
 var _gone: float = -1.0
 var _hair_i: int = 0
@@ -31,7 +32,7 @@ func setup(text: String, by: String, delay: float) -> void:
 	_fx_text = Settle.new()
 	_fx_text.born = _born
 	_fx_text.word_of = words
-	add_child(_rich(text, T.serif_italic(), 24, T.IVORY, _fx_text))
+	add_child(_rich(text, T.serif_italic(), 24, Color(0.20, 0.16, 0.10) if day else T.IVORY, _fx_text))
 
 	_hair = Control.new()
 	_hair.custom_minimum_size = Vector2(HAIR_W, 15.0)
@@ -67,7 +68,7 @@ func setup(text: String, by: String, delay: float) -> void:
 	_fx_by.born = _born
 	_fx_by.fixed_index = n + 3
 	_fx_by.warm = false
-	var rb := _rich(by.to_upper(), null, 12, T.GOLD, _fx_by)
+	var rb := _rich(by.to_upper(), null, 12, Color(0.52, 0.38, 0.13) if day else T.GOLD, _fx_by)
 	add_child(rb)
 	_process(0.0)
 
@@ -91,7 +92,8 @@ func _rich(text: String, font: Font, px: int, col: Color, fx: RichTextEffect) ->
 		r.add_theme_font_override("normal_font", font)
 	r.add_theme_font_size_override("normal_font_size", px)
 	r.add_theme_color_override("default_color", col)
-	r.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.55))
+	# a soft halo behind the words: dark at night, pale by day so the letters stay crisp on a light sky
+	r.add_theme_color_override("font_shadow_color", Color(1.0, 0.98, 0.92, 0.7) if day else Color(0, 0, 0, 0.55))
 	r.add_theme_constant_override("shadow_outline_size", 10)
 	r.install_effect(fx)
 	r.text = "[center][settle]" + text.replace("[", "[lb]") + "[/settle][/center]"

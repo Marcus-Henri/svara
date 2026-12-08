@@ -36,7 +36,7 @@ export const FEATURES = {
   wander: 'pro',            // music that wanders through styles and chakra keys
   drift: 'pro',             // ASMR textures that drift in and out
   soundscapesBasic: 'free', // rain and thunderstorm, and summer crickets
-  soundscapesAll: 'pro',    // ocean, forest and birdsong, fireplace
+  soundscapesAll: 'pro',    // ocean, forest and birdsong, a gentle stream
   sleep: 'pro',             // sleep mode with a gentle fade-out
   daily: 'free',            // chakra of the day and the streak
   packs: 'pro',             // Night and Nature scene pack

@@ -9,7 +9,7 @@ It comes in two editions that are kept in step:
 | [`atelier-cymatics/`](atelier-cymatics/) | Desktop app | Godot 4.7 (GDScript and GLSL shaders) |
 | [`atelier-web/`](atelier-web/) | Web app | WebGL2 and the Web Audio API, no build step, hosted on Vercel |
 
-Each folder has its own README with the full feature list and version history. The current version is **v3.5**.
+Each folder has its own README with the full feature list and version history. The current version is **v3.6**.
 
 ## Running it
 

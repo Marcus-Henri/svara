@@ -130,10 +130,11 @@ body.zen:not(.on-splash) .panel-toggle { display: block; position: fixed; left: 
 body.zen:not(.on-splash) .panel-toggle:hover, body.zen:not(.on-splash) .panel-toggle:focus-visible { opacity: 1; background: rgba(214,178,94,.16); }
 .breath { position: fixed; top: 34px; left: var(--stage-cx); transform: translateX(-50%); font-family: var(--serif); font-style: italic; font-size: 32px; color: var(--gold-bright); pointer-events: none; opacity: 0; z-index: 3; }
 .caption { position: fixed; left: var(--stage-cx); transform: translateX(-50%); bottom: 112px; width: min(760px, 70vw); text-align: center; font-family: var(--serif); font-style: italic; font-size: 26px; line-height: 1.35; color: var(--ivory); pointer-events: none; opacity: 0; z-index: 3; text-shadow: 0 2px 24px rgba(0,0,0,.7); }
-.quote { position: fixed; left: var(--stage-cx); top: 8vh; transform: translateX(-50%); width: min(640px, 62vw); display: grid; text-align: center; pointer-events: none; opacity: 0; transition: opacity 2.5s ease; z-index: 3; text-shadow: 0 2px 24px rgba(0,0,0,.75); }
+/* the quote has its own band across the top; js keeps the plate below it (--quote-top, --quote-w) */
+.quote { position: fixed; left: var(--stage-cx); top: var(--quote-top, 22px); transform: translateX(-50%); width: var(--quote-w, min(620px, 60vw)); display: grid; text-align: center; pointer-events: none; opacity: 0; transition: opacity 2.5s ease; z-index: 3; text-shadow: 0 2px 24px rgba(0,0,0,.75); }
 .quote.on { opacity: .92; }
-.quote .qt { font-family: var(--serif); font-style: italic; font-size: 24px; line-height: 1.4; color: var(--ivory); }
-.quote .qb { margin-top: 10px; font-size: 11.5px; letter-spacing: .18em; text-transform: uppercase; color: var(--gold); }
+.quote .qt { font-family: var(--serif); font-style: italic; font-size: 22px; line-height: 1.35; color: var(--ivory); }
+.quote .qb { margin-top: 8px; font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: var(--gold); }
 /* each line sits in the same grid cell, so the old one can dissolve while the new one settles */
 .qline { grid-area: 1 / 1; --delay: 0s; }
 .qline .w { display: inline-block; color: var(--gold-bright); }
@@ -157,7 +158,7 @@ body.zen:not(.on-splash) .panel-toggle:hover, body.zen:not(.on-splash) .panel-to
 }
 body.zen .quote { left: 50%; }
 body.day .quote { text-shadow: 0 1px 14px rgba(255,250,235,.9); }
-@media (max-width: 760px) { .quote { left: 50%; width: 88vw; top: calc(64px + var(--looks-h, 48px) + 66px + env(safe-area-inset-top)); } .quote .qt { font-size: 18px; } }
+@media (max-width: 860px) and (orientation: portrait) { .quote { left: 50%; width: 90vw; } .quote .qt { font-size: 16.5px; } .quote .qb { font-size: 10px; letter-spacing: .12em; margin-top: 6px; } .qline .qr { margin-top: 10px; } }
 .toast { position: fixed; left: var(--stage-cx); transform: translate(-50%, -10px); top: 20px; bottom: auto; padding: 9px 18px; border-radius: 999px; background: rgba(8,9,12,.9); border: 1px solid var(--line); font-size: 13.5px; opacity: 0; pointer-events: none; transition: opacity .35s, transform .35s; z-index: 8; box-shadow: 0 10px 30px rgba(0,0,0,.35); }
 .toast.on { opacity: 1; transform: translate(-50%, 0); }
 body.zen .toast { left: 50%; }
@@ -327,12 +328,20 @@ body.bigtext { font-size: 118%; }
 .orb svg { width: 74%; height: 74%; color: rgba(10,9,12,.82); pointer-events: none; filter: drop-shadow(0 0 .6px rgba(255,255,255,.35)); transition: transform .6s ease, color .3s; }
 .orb:hover svg, .orb.on svg { transform: rotate(22deg); color: rgba(6,5,8,.95); }
 @media (prefers-reduced-motion: reduce) { .orb svg { transition: none; } }
+/* each tab reads as a menu of named sections: a title you can scan, one line saying what is inside */
 .fold { border-top: 1px solid var(--line); }
-.fold summary { cursor: pointer; list-style: none; padding: 13px 2px; font-size: 10.5px; letter-spacing: .2em; color: var(--gold-dim); text-transform: uppercase; display: flex; justify-content: space-between; align-items: center; }
+.fold:last-child { border-bottom: 1px solid var(--line); }
+.fold summary { cursor: pointer; list-style: none; padding: 11px 26px 11px 2px; position: relative; display: flex; flex-direction: column; gap: 2px; }
+.fold summary .ft { font-size: 14.5px; color: var(--ivory); letter-spacing: .01em; }
+.fold summary .fh { font-size: 11.5px; color: var(--muted); line-height: 1.35; }
+.fold summary .kb { font-size: 11px; color: var(--gold-dim); }
 .fold summary::-webkit-details-marker { display: none; }
-.fold summary::after { content: "+"; font-size: 16px; letter-spacing: 0; color: var(--gold); }
-.fold[open] summary::after { content: "\2212"; }
-.fold summary:hover { color: var(--gold-bright); }
+.fold summary::after { content: ""; position: absolute; right: 6px; top: 50%; width: 7px; height: 7px; border-right: 1.5px solid var(--gold); border-bottom: 1.5px solid var(--gold); transform: translateY(-70%) rotate(45deg); transition: transform .25s ease; }
+.fold[open] summary::after { transform: translateY(-30%) rotate(-135deg); }
+.fold[open] summary .ft { color: var(--gold-bright); }
+.fold summary:hover .ft { color: var(--gold-bright); }
+.fold summary:focus-visible { outline: 1px solid var(--gold); outline-offset: 2px; border-radius: 6px; }
+.keys { font-size: 12px; color: var(--muted); line-height: 1.7; }
 .fold-body { display: flex; flex-direction: column; gap: 10px; padding: 2px 0 14px; }
 @media (max-width: 860px) and (orientation: portrait) { .orb { width: 44px; height: 44px; } .csans { font-size: 12px; } .csans .deva { font-size: 15px; } .fold summary { min-height: 46px; } }
 @media (max-height: 520px) and (orientation: landscape) { .orb { width: 32px; height: 32px; } .csans { display: none; } }
@@ -341,6 +350,12 @@ body.bigtext { font-size: 118%; }
 .pause-btn { position: fixed; right: 18px; top: 18px; z-index: 7; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; padding: 0; background: rgba(8,9,12,.72); border: 1px solid var(--line); color: var(--gold-bright); backdrop-filter: blur(8px); transition: background .3s, transform .3s, box-shadow .4s; }
 .pause-btn:hover { background: rgba(214,178,94,.16); transform: scale(1.06); }
 .pause-btn .ic-play { display: none; }
+/* day and night, always beside the pause button */
+.theme-btn { right: 70px; }
+.theme-btn .ic-moon { display: none; }
+body.day .theme-btn .ic-sun { display: none; }
+body.day .theme-btn .ic-moon { display: inline; }
+body.paused .theme-btn { box-shadow: none; }
 body.paused .pause-btn { box-shadow: 0 0 0 3px rgba(8,9,12,1), 0 0 0 4.5px var(--gold), 0 0 26px rgba(214,178,94,.45); }
 body.paused .pause-btn .ic-pause { display: none; }
 body.paused .pause-btn .ic-play { display: block; }
@@ -383,6 +398,8 @@ body.paused #stage { filter: saturate(.8) brightness(.92); transition: filter .4
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 @media (max-width: 860px) and (orientation: portrait) { .pause-btn { right: auto; left: 12px; top: calc(12px + env(safe-area-inset-top)); width: 44px; height: 44px; } #panel .motif { width: 520px; height: 520px; right: -230px; bottom: -150px; } }
 @media (max-height: 520px) and (orientation: landscape) { .pause-btn { right: 12px; top: auto; bottom: 12px; width: 40px; height: 40px; } }
+@media (max-width: 860px) and (orientation: portrait) { .theme-btn { left: 64px; right: auto; } }
+@media (max-height: 520px) and (orientation: landscape) { .theme-btn { right: 60px; } }
 
 #join { z-index: 30; }
 .toast.act { pointer-events: auto; cursor: pointer; border-color: var(--gold); }
@@ -395,16 +412,17 @@ body.paused #stage { filter: saturate(.8) brightness(.92); transition: filter .4
 
 /* sleep veil and daily ritual card */
 .sleepveil { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; z-index: 19; transition: opacity 2.4s ease; }
-.daily { --c: #d6b25e; position: relative; margin: 2px 0 8px; padding: 12px 14px 12px; border-radius: 14px; border: 1px solid color-mix(in srgb, var(--c) 40%, transparent); background: linear-gradient(160deg, color-mix(in srgb, var(--c) 14%, transparent), rgba(255,255,255,.02)); }
-.daily .dl-top { display: flex; justify-content: space-between; align-items: center; }
-.daily .dl-k { font-size: 10px; letter-spacing: .28em; color: var(--gold-dim); }
-.daily .dl-dots { display: flex; gap: 5px; }
-.daily .dl-dots i { width: 7px; height: 7px; border-radius: 50%; border: 1px solid color-mix(in srgb, var(--c) 70%, transparent); }
-.daily .dl-dots i.on { background: var(--c); box-shadow: 0 0 6px var(--c); }
-.daily .dl-name { font-family: var(--serif); font-size: 24px; color: var(--c); margin-top: 6px; line-height: 1.1; }
-.daily .dl-name span { font-family: 'Noto Sans Devanagari','Nirmala UI',serif; font-size: 16px; margin-left: 6px; opacity: .85; }
-.daily .dl-sub { font-size: 12px; color: var(--muted); margin: 4px 0 10px; }
-.daily .dl-go { width: 100%; padding: 9px 12px; border-radius: 10px; border: 1px solid color-mix(in srgb, var(--c) 55%, transparent); background: color-mix(in srgb, var(--c) 12%, transparent); color: var(--ivory); font-size: 14px; }
+/* today's chakra: one quiet line, not a card */
+.daily { --c: #d6b25e; display: flex; align-items: center; gap: 8px; margin: 2px 0 4px; padding: 4px 2px 8px; min-height: 40px; }
+.daily .dl-k { font-size: 10px; letter-spacing: .24em; text-transform: uppercase; color: var(--gold-dim); }
+.daily .dl-name { font-family: var(--serif); font-size: 17px; color: var(--c); line-height: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.daily .dl-sub { font-size: 11.5px; color: var(--muted); white-space: nowrap; }
+.daily .dl-dots { display: flex; gap: 4px; margin-left: auto; }
+.daily .dl-dots i { width: 5px; height: 5px; border-radius: 50%; border: 1px solid color-mix(in srgb, var(--c) 70%, transparent); }
+.daily .dl-dots i.on { background: var(--c); }
+.daily .dl-go { flex: none; padding: 5px 12px; min-height: 30px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--c) 45%, transparent); background: none; color: var(--ivory); font-size: 12.5px; }
+.daily .dl-go:hover { background: color-mix(in srgb, var(--c) 12%, transparent); }
+@media (max-width: 380px) { .daily .dl-dots { display: none; } }
 
 /* about pop-up */
 .about-card { position: relative; isolation: isolate; overflow: hidden; width: min(640px, 100%); height: auto; max-height: 94vh; }

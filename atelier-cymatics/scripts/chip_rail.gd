@@ -55,6 +55,8 @@ func setup(cfg: Dictionary) -> void:
 		var b: Button = _chip(String(kinds[i]) if i < kinds.size() else "drone", i)
 		grid.add_child(b)
 		_chips.append(b)
+		if (cfg.get("hide", []) as Array).has(i):      # a retired item keeps its number, but has no chip
+			b.visible = false
 		b.pressed.connect(func(): chosen.emit(i))
 	_drift = Button.new()
 	_drift.toggle_mode = true

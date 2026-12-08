@@ -9,6 +9,11 @@ import { ICONS } from './icons.js';
 /* ================================================================== data */
 const PETALS = [4, 6, 10, 12, 16, 2, 24];
 const SCAPES = ['Off', 'Rain and thunderstorm', 'Ocean waves', 'Quiet forest', 'Summer night crickets', 'Warm fireplace', 'Gentle stream', 'Deep night hum'];
+// Retired sounds: they keep their numbers so old share links and saved scenes still read, but they are never offered or played.
+// The fireplace soundscape crackled; the Tanpura Drone style and the tanpura voice were not loved.
+const GONE = { style: [8], inst: [9], scape: [5] };
+const SWAP = { style: 3, inst: 0, scape: 6 };          // what a retired value becomes when an old link asks for it
+const shown = (kind, list) => list.map((name, i) => (GONE[kind].includes(i) ? null : name));
 const CHAKRA_CSS = ['#d64545', '#e8893a', '#e6c84a', '#4caf78', '#3f88dd', '#6a58c9', '#a97ee0'];
 const CHAKRA_TEXT = ['#e36464', '#f09b52', '#ebd059', '#5cc48a', '#5da0ed', '#9a8af5', '#bc96f0'];
 const CHAKRA_HUE = [0.0, 0.072, 0.15, 0.36, 0.585, 0.69, 0.775];
@@ -31,13 +36,13 @@ const SCENES = [
   { name: 'Crystal Lull', style: 3, inst: 4, scale: 4, key: 0, bpm: 42, den: 0.4, rain: 0, wind: 0.2, sand: 0, drops: 0, hush: true },
   { name: 'Water Garden', style: 1, inst: 1, scale: 0, key: 7, bpm: 56, den: 0.5, rain: 0.3, wind: 0, sand: 0, drops: 0.6, hush: false },
   { name: 'Temple Dawn', style: 4, inst: 0, scale: 3, key: 9, bpm: 46, den: 0.4, rain: 0, wind: 0.35, sand: 0, drops: 0, hush: false },
-  { name: 'Handpan Fireside', style: 5, inst: 1, scale: 1, key: 9, bpm: 62, den: 0.5, rain: 0, wind: 0, sand: 0.3, drops: 0, hush: false },
+  { name: 'Handpan Fireside', off: true, style: 5, inst: 1, scale: 1, key: 9, bpm: 62, den: 0.5, rain: 0, wind: 0, sand: 0.3, drops: 0, hush: false },
   // the Night & Nature pack: each pairs a composed mood with one of the soundscapes
   { name: 'Moonlit Garden', pack: true, style: 2, inst: 4, scale: 2, key: 2, bpm: 40, den: 0.25, rain: 0, wind: 0.15, sand: 0, drops: 0.2, hush: true, scape: 4, scapevol: 0.55 },
   { name: 'Rain on Glass', pack: true, style: 3, inst: 4, scale: 0, key: 9, bpm: 40, den: 0.25, rain: 0, wind: 0, sand: 0, drops: 0, hush: true, scape: 1, scapevol: 0.55 },
   { name: 'Ocean Lullaby', pack: true, style: 3, inst: 0, scale: 4, key: 0, bpm: 38, den: 0.25, rain: 0, wind: 0.2, sand: 0, drops: 0, hush: true, scape: 2, scapevol: 0.65 },
   { name: 'Forest Morning', pack: true, style: 4, inst: 2, scale: 3, key: 7, bpm: 50, den: 0.35, rain: 0, wind: 0.2, sand: 0, drops: 0, hush: false, scape: 3, scapevol: 0.6 },
-  { name: 'Winter Hearth', pack: true, style: 5, inst: 1, scale: 1, key: 9, bpm: 54, den: 0.4, rain: 0, wind: 0, sand: 0, drops: 0, hush: false, scape: 5, scapevol: 0.55 },
+  { name: 'Winter Hearth', off: true, pack: true, style: 5, inst: 1, scale: 1, key: 9, bpm: 54, den: 0.4, rain: 0, wind: 0, sand: 0, drops: 0, hush: false, scape: 5, scapevol: 0.55 },
   { name: 'Thunder Lullaby', pack: true, style: 3, inst: 4, scale: 2, key: 2, bpm: 38, den: 0.2, rain: 0, wind: 0, sand: 0, drops: 0, hush: true, scape: 1, scapevol: 0.8 },
 ];
 const TINTS = { Gold: [0.95, 0.74, 0.30], Silver: [0.86, 0.88, 0.92], Quartz: [0.97, 0.9, 0.88], Lapis: [0.36, 0.52, 0.98], Ember: [0.98, 0.45, 0.25],
@@ -50,10 +55,11 @@ function isDay() { const h = new Date().getHours(); return themePref === 'day' |
 function applyTheme() {
   const d = isDay(); document.body.classList.toggle('day', d);
   if (plate) plate.day = d ? 1 : 0;
-  const b = document.querySelector('#d-theme'); if (b) b.textContent = d ? 'Night' : 'Day';
+  const b = document.querySelector('#themebtn');
+  if (b) { const l = d ? 'Switch to night' : 'Switch to day'; b.setAttribute('aria-label', l); b.title = l + (themePref === 'auto' ? ' (now following the clock)' : ''); b.setAttribute('aria-pressed', d ? 'true' : 'false'); }
   const m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute('content', d ? '#f1e9d6' : '#07080b');
 }
-function setTheme(p) { themePref = p; try { localStorage.setItem(THEME_KEY, p); } catch (e) { /* ignore */ } if (ctl.theme) ctl.theme.set(['auto', 'night', 'day'].indexOf(p), true); applyTheme(); }
+function setTheme(p) { themePref = p; try { localStorage.setItem(THEME_KEY, p); } catch (e) { /* ignore */ } if (ctl.themeauto) ctl.themeauto.set(p === 'auto', true); applyTheme(); }
 setInterval(() => { if (themePref === 'auto') applyTheme(); }, 60000);
 
 /* ================================================================== plans: what is free, what is pro */
@@ -69,7 +75,7 @@ const GATES = {                 // control id -> the feature it needs, and which
 };
 const PRO_LIST = {
   free: ['Every chakra tone, free sweep and the sand plate', 'Focus: Calm Mind and Earth Resonance, 25 minutes', 'Arpeggio Garden with the crystal bowl', 'Rain and thunderstorm, summer crickets', 'Today\u2019s chakra and your listening streak', 'The full lore and the breath guide', 'Stillness timer up to 10 minutes', 'Sing to the sand: the plate follows your voice', 'Loop studio with one layer', 'Share cards and share links (with a small Svara mark)', 'Grounding session'],
-  pro: ['All composer styles and instruments', 'Wander and Drift: the music and textures move on their own', 'Ocean, forest and birdsong, fireplace, and layered soundscapes', 'Sleep mode with a slow fade and dimming', 'Night and Nature scene pack', 'Pour all the sand', 'Every Focus goal and journey, with 50 and 90-minute sessions', 'Guided journey, every session and the seven chakra sessions', 'Every sacred figure: Metatron\u2019s Cube, Infinity, Golden tunnel, Gold filigree', 'Loop studio with four layers', 'Longer stillness sessions up to 60 minutes', '4K stills, audio recording, saved scenes', 'Share cards without the mark'],
+  pro: ['All composer styles and instruments', 'Wander and Drift: the music and textures move on their own', 'Ocean, forest and birdsong, a gentle stream, and layered soundscapes', 'Sleep mode with a slow fade and dimming', 'Night and Nature scene pack', 'Pour all the sand', 'Every Focus goal and journey, with 50 and 90-minute sessions', 'Guided journey, every session and the seven chakra sessions', 'Every sacred figure: Metatron\u2019s Cube, Infinity, Golden tunnel, Gold filigree', 'Loop studio with four layers', 'Longer stillness sessions up to 60 minutes', '4K stills, audio recording, saved scenes', 'Share cards without the mark'],
 };
 const FEATURE_NAME = { focus: 'Every Focus goal and longer sessions', music: 'All styles and instruments', soundscapesAll: 'More soundscapes', asmr: 'Texture beds and scenes', wander: 'Wander', drift: 'Drift', circle: 'The mandala plate', stillnessLong: 'Longer stillness sessions', sleep: 'Sleep mode', packs: 'The Night and Nature scene pack', pour: 'Pour all the sand', journey: 'The guided journey', sessions: 'Guided sessions', chakraSessions: 'The seven chakra sessions', export: '4K stills and recording', presets: 'Saved scenes', loops: 'Layered loops', figures: 'More sacred figures' };
 function gate(feature) {
@@ -93,7 +99,7 @@ function markLocks() {
     if (can(g.f) || !ctl[id]) continue;
     const c = ctl[id];
     if (c.el && c.el.tagName === 'SELECT') {
-      [...c.el.options].forEach((o, i) => { if (!g.ok(i)) o.textContent += '  \u00B7  PRO'; });
+      [...c.el.options].forEach((o) => { if (!g.ok(+o.value)) o.textContent += '  \u00B7  PRO'; });
     } else if (c.segEls) {
       c.segEls.forEach((b, i) => { if (!g.ok(i)) b.textContent += '  \u00B7  PRO'; });
     } else if (c.wrap) lock(c.wrap);
@@ -186,10 +192,21 @@ const ctl = {};
 const pages = $('#pages');
 const tabsEl = $('#tabs');
 const TAB_NAMES = ['Sound', 'Look', 'Calm', 'Studio'];
-function fold(p, title, open) {
-  const d = el('details', 'fold'); if (open) d.open = true;
-  d.appendChild(el('summary', null, title)); const inner = el('div', 'fold-body'); d.appendChild(inner); p.appendChild(d); return inner;
+// Each tab is a short list of named sections. A section opens in place and closes the others, so the list stays
+// readable as a menu: everything a tab can do is visible at a glance, and only one set of settings is open at a time.
+function fold(p, title, open, hint, id) {
+  const d = el('details', 'fold'); if (open) d.open = true; if (id) d.id = id;
+  d.appendChild(el('summary', null, `<span class="ft">${title}</span>${hint ? `<span class="fh">${hint}</span>` : ''}`));
+  d.addEventListener('toggle', () => { if (d.open) p.querySelectorAll(':scope > details.fold[open]').forEach((o) => { if (o !== d) o.open = false; }); });
+  const inner = el('div', 'fold-body'); d.appendChild(inner); p.appendChild(d); return inner;
 }
+function openFold(id) {                   // open a section by id (and its tab), then bring it into view
+  const d = document.getElementById(id); if (!d) return;
+  const pg = d.closest('.page'); const i = pageEls.indexOf(pg); if (i >= 0) showTab(i);
+  d.open = true; setTimeout(() => d.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
+}
+// controls that still hold state (share links, saved scenes) but are chosen elsewhere now: from the icon rail, or the top bar
+const stash = el('div'); stash.hidden = true; $('#panel').appendChild(stash);
 const pageEls = TAB_NAMES.map(() => { const p = el('div', 'page'); pages.appendChild(p); return p; });
 TAB_NAMES.forEach((n, i) => {
   const b = el('button', 'tab', n); b.type = 'button'; b.setAttribute('role', 'tab');
@@ -224,7 +241,7 @@ function select(p, id, label, options, val, cb) {
   const f = el('div', 'field');
   if (label) f.appendChild(el('div', 'lab', `<span>${label}</span>`));
   const s = el('select'); s.setAttribute('aria-label', label || id);
-  options.forEach((o, i) => { const op = el('option'); op.value = i; op.textContent = o; s.appendChild(op); });
+  options.forEach((o, i) => { if (o == null) return; const op = el('option'); op.value = i; op.textContent = o; s.appendChild(op); });   // null: a retired choice keeps its number but is not offered
   s.value = val;
   let lastOk = +val;
   s.addEventListener('change', () => {
@@ -326,8 +343,8 @@ const DRIFT_POOL = [1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 
 const MOODS = {
   morning: { styles: [1, 4, 6, 9, 2, 10], insts: [2, 5, 6, 1], scapes: [3, 6], bpm: [54, 64], den: [0.42, 0.6], hush: false },
   day: { styles: [1, 4, 2, 5, 6, 3, 10], insts: [1, 6, 7, 0, 2], scapes: [6, 3, 2], bpm: [48, 58], den: [0.35, 0.5], hush: false },
-  evening: { styles: [3, 7, 4, 8, 2, 9, 10], insts: [0, 4, 7, 5, 6], scapes: [5, 2, 1, 6], bpm: [40, 48], den: [0.25, 0.38], hush: false },
-  night: { styles: [7, 8, 3, 9, 6, 10], insts: [0, 4, 5, 7, 6], scapes: [2, 7, 4, 5], bpm: [34, 42], den: [0.18, 0.3], hush: true },
+  evening: { styles: [3, 7, 4, 2, 9, 10], insts: [0, 4, 7, 5, 6], scapes: [2, 1, 6], bpm: [40, 48], den: [0.25, 0.38], hush: false },
+  night: { styles: [7, 3, 9, 6, 10], insts: [0, 4, 5, 7, 6], scapes: [2, 7, 4], bpm: [34, 42], den: [0.18, 0.3], hush: true },
 };
 function moodNow() {
   const a = ctl.arc ? ctl.arc.get() : 1;
@@ -350,7 +367,7 @@ function startMusicMode() {
 }
 function wanderNext() {
   const m = moodNow();
-  const stPool = S.favs.style.length ? S.favs.style : (m ? m.styles : [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+  const stPool = S.favs.style.length ? S.favs.style : (m ? m.styles : [1, 2, 3, 4, 5, 6, 7, 9, 10]);
   const st = pickAvoid(stPool, S.recent);
   S.recent = [st, ...S.recent].slice(0, 3);
   const ch = (S.chakra + pick([1, 1, 2, -1, -2, 3]) + 7) % 7;
@@ -361,35 +378,33 @@ function wanderNext() {
     ctl.bpm.set(b, true); audio.bpm = b; ctl.den.set(d, true); audio.density = d;
     if (ctl.hush.get() !== m.hush) { ctl.hush.set(m.hush, true); audio.setHush(m.hush); }
   }
-  if (ctl.wscape.get()) { const sv = pickAvoid(m ? m.scapes : [1, 2, 3, 4, 5, 6, 7], [audio.scape]); ctl.scape.set(sv, true); audio.setScape(sv); }
+  if (ctl.wscape.get()) { const sv = pickAvoid(m ? m.scapes : [1, 2, 3, 4, 6, 7], [audio.scape]); ctl.scape.set(sv, true); audio.setScape(sv); }
   ctl.style.set(st, true); audio.setStyle(st);
   selectChakra(ch, true);
   toast(`${chakraName(ch)}  \u00B7  ${STYLES[st]}`);
 }
 function scapeDriftStart() {       // Drift is on from the start: begin with a soundscape that suits the hour, not three minutes of none
-  const m = moodNow(), sv = pick(m ? m.scapes : [1, 2, 3, 4, 5, 6, 7]);
+  const m = moodNow(), sv = pick(m ? m.scapes : [1, 2, 3, 4, 6, 7]);
   ctl.scape.set(sv, true); audio.setScape(sv, ctl.scapevol.get());
 }
 {
   const p = pageEls[0];
-  const dcard = el('div', 'daily'); dcard.id = 'daily'; p.appendChild(dcard);
+  // open on the tab: what is playing and how loud. Everything finer sits in the named sections below.
   cap(p, 'Music');
-  select(p, 'style', null, STYLES, 1, (v) => { S.wanderT = 0; audio.setStyle(v); if (v > 0) { startMusicMode(); selectChakra(S.chakra, true); } else { selectChakra(S.chakra, true); } });
-  toggle(p, 'wander', 'Wander: let the music evolve (style, chakra, instrument, scale)', true, (v) => { S.wander = v; S.wanderT = 0; });
-  select(p, 'wandermin', null, ['Every 1 minute', 'Every 2 minutes', 'Every 3 minutes', 'Every 5 minutes', 'Every 10 minutes'], 2, () => { S.wanderT = 0; });
-  select(p, 'arc', null, ['Any mood', 'Follow the time of day', 'Always soft, for sleep'], 1, () => { S.wanderT = 0; });
-  toggle(p, 'wscape', 'Wander also changes the soundscape', true, (v) => { if (v && audio.ready && !ctl.scape.get()) scapeDriftStart(); });
-  select(p, 'inst', null, INSTRUMENTS, 1, (v) => { audio.instrument = v; if (v >= 0 && audio.ready) audio.playNote(audio.scaleHz(0, 0), 0.6, v); });
+  select(p, 'style', null, shown('style', STYLES), 1, (v) => { S.wanderT = 0; audio.setStyle(v); if (v > 0) { startMusicMode(); selectChakra(S.chakra, true); } else { selectChakra(S.chakra, true); } });
+  select(p, 'inst', null, shown('inst', INSTRUMENTS), 1, (v) => { audio.instrument = v; if (v >= 0 && audio.ready) audio.playNote(audio.scaleHz(0, 0), 0.6, v); });
   slider(p, 'vol', 'Music volume', 0, 1, 0.01, 0.75, (v) => v.toFixed(2), (v) => audio.setVolume(v));
+  toggle(p, 'wander', 'Drift: the music changes on its own', true, (v) => { S.wander = v; S.wanderT = 0; });
   cap(p, 'Soundscape');
-  select(p, 'scape', null, SCAPES, 0, (v) => { audio.setScape(v); if (v) { toast(SCAPES[v]); if (S.asmrAuto) { S.asmrAuto = false; ctl.asmrauto.set(false, true); } } });
+  select(p, 'scape', null, shown('scape', SCAPES), 0, (v) => { audio.setScape(v); if (v) { toast(SCAPES[v]); if (S.asmrAuto) { S.asmrAuto = false; ctl.asmrauto.set(false, true); } } });
   slider(p, 'scapevol', 'Soundscape volume', 0, 1, 0.01, 0.6, (v) => v.toFixed(2), (v) => audio.setScape(undefined, v));
-  const row = el('div', 'row'); p.appendChild(row);
-  button(row, 'Strike felt mallet', 'gold', () => strike());
-  button(row, 'Scatter dust', '', () => plate.scatter());
-  note(p, 'Choose a jewel above to move the music into that chakra\'s key. The pattern on the plate is the standing wave of the sounding pitch.');
 
-  let f = fold(p, 'Tone and frequency', false);
+  let f = fold(p, 'Drift settings', false, 'How often it changes, the mood, the soundscape');
+  select(f, 'wandermin', null, ['Every 1 minute', 'Every 2 minutes', 'Every 3 minutes', 'Every 5 minutes', 'Every 10 minutes'], 2, () => { S.wanderT = 0; });
+  select(f, 'arc', null, ['Any mood', 'Follow the time of day', 'Always soft, for sleep'], 1, () => { S.wanderT = 0; });
+  toggle(f, 'wscape', 'Drift changes the soundscape too', true, (v) => { if (v && audio.ready && !ctl.scape.get()) scapeDriftStart(); });
+
+  f = fold(p, 'Tone and frequency', false, 'Tuning, a free sweep, vibration');
   select(f, 'tuning', null, TUNING_NAMES, 0, (v) => { S.tuning = v; if (!S.free && audio.style === 0) selectChakra(S.chakra, true); else setOrbs(); });
   slider(f, 'freq', 'Free frequency sweep (drone only)', 100, 1100, 0.1, 528, (v) => v.toFixed(1) + ' Hz', (v, user) => {
     if (user) { S.free = true; stopJourney(); sessionStop(false); if (audio.style !== 0) { ctl.style.set(0, true); audio.setStyle(0); } }
@@ -398,13 +413,13 @@ function scapeDriftStart() {       // Drift is on from the start: begin with a s
   });
   slider(f, 'amp', 'Vibration energy and drone volume', 0, 1, 0.01, 0.65, (v) => v.toFixed(2), (v) => { S.amp = v; audio.setAmp(v); });
 
-  f = fold(p, 'Voice and space', false);
+  f = fold(p, 'Voice and space', false, 'Timbre, binaural offset, room, mute');
   select(f, 'timbre', null, TIMBRES, 0, (v) => audio.setTimbre(v));
   select(f, 'beat', 'Binaural offset', ['Off', 'Delta 2 Hz', 'Theta 4 Hz', 'Alpha 10 Hz'], 0, (v) => audio.setBeat([0, 2, 4, 10][v]));
   slider(f, 'rev', 'Room', 0, 0.9, 0.01, 0.35, (v) => v.toFixed(2), (v) => audio.setReverb(v));
   toggle(f, 'mute', 'Mute audio', false, (v) => audio.setMuted(v));
 
-  f = fold(p, 'Scale, key and feel', false);
+  f = fold(p, 'Scale, key and feel', false, 'Scale, key, tempo, density');
   select(f, 'mscale', null, SCALES.map((s) => s.name), 0, (v) => { audio.scaleIdx = v; });
   const r = el('div', 'row'); f.appendChild(r);
   select(r, 'key', null, KEYS.map((k) => 'Key ' + k), 0, (v) => { audio.keyIdx = v; if (audio.style > 0) applyFrequency(audio.rootHz(), false); });
@@ -416,7 +431,7 @@ function scapeDriftStart() {       // Drift is on from the start: begin with a s
   slider(f, 'bed', 'Drone bed under music', 0, 1, 0.01, 0.55, (v) => v.toFixed(2), (v) => audio.setDroneBed(v));
   toggle(f, 'playable', 'Playable plate (Tap plays notes)', false, (v) => { S.playable = v; if (v) ctl.tool.set(1); });
 
-  f = fold(p, 'ASMR textures and scenes', false);
+  f = fold(p, 'Textures and scenes', false, 'Sand, rain, wind and water under the music');
   note(f, 'Soft textures that sit under everything. Pouring sand and brushing add their own grain sounds; drops chime as they fall.');
   toggle(f, 'asmrauto', 'Drift: fade the textures in and out in turn', false, (v) => { S.asmrAuto = v; S.asmrT = 0; });
   select(f, 'asmrsec', null, ['Every 30 seconds', 'Every 60 seconds', 'Every 90 seconds'], 1, () => { S.asmrT = 0; });
@@ -427,8 +442,8 @@ function scapeDriftStart() {       // Drift is on from the start: begin with a s
   slider(f, 'wind', 'Distant wind', 0, 1, 0.01, 0, (v) => v.toFixed(2), beds);
   slider(f, 'drops', 'Water drops', 0, 1, 0.01, 0, (v) => v.toFixed(2), (v, user) => { manual(user); audio.setDrops(v); });
   toggle(f, 'hush', 'Hushed mix (rolls off the highs)', false, (v) => audio.setHush(v));
-  select(f, 'scene', null, SCENES.map((s) => s.name + (s.pack ? '  \u00B7  Night & Nature' : '')), 0, () => {});
-  button(f, 'Begin scene', 'gold', () => { const sc = SCENES[ctl.scene.get()]; if (!gate('asmr')) return; if (sc.pack && !gate('packs')) { toast('Night & Nature scenes are part of the full edition'); return; } applyScene(sc); });
+  select(stash, 'scene', null, SCENES.map((s) => (s.off ? null : s.name)), 0, () => {});      // scenes are chosen from the rail now
+  button(f, 'Choose a scene', 'gold', () => { if (sheetMQ.matches && sheetState > 0) applySheet(0); toggleDrawer(scenesEl); });
   toggle(f, 'scenedrift', 'Drift between scenes', false, (v) => { S.sceneDrift = v; S.sdT = 0; if (v && audio.ready) sceneDriftNext(); toast(v ? 'Drift on: the scene will keep changing' : 'Drift off: the scene stays as it is', 2200); });
   select(f, 'scenemin', null, ['Change scene every 3 minutes', 'Every 5 minutes', 'Every 10 minutes', 'Every 20 minutes'], 1, () => { S.sdT = 0; });
 }
@@ -484,36 +499,47 @@ function pourAll() {
 }
 {
   const p = pageEls[1];
-  cap(p, 'Scene');
-  note(p, 'Choose what you see. The sacred figure moves with the sound; the cymatic plate can sit in front of it.');
-  select(p, 'fig', 'Sacred figure', ['Lotus only', 'Flower of Life', 'Metatron\u2019s Cube', 'Infinity streams', 'Golden tunnel', 'Gold filigree', 'Drift: change every few minutes', 'Seed of Life', 'Vesica Piscis', 'Sri Yantra', 'Bagua and Yin Yang', 'Triple Moon', 'Girih star', 'Latin Cross', 'Ichthys (fish)', 'Dove', 'Chi-Rho', 'Triquetra', 'Gothic rose window', 'Event Horizon', 'Spiral Galaxy', 'Rain City', 'Neon Horizon', 'Orbital Station', 'Hyperspace'], 6, (v) => {
+  // the figure and the plate shape are picked from the icon rail; this tab shapes how they look
+  note(p, 'Pick a sacred figure or the plate shape from the icon rail. Here you shape how they look.');
+  button(p, 'Browse all sacred figures', 'gold', () => { if (sheetMQ.matches && sheetState > 0) applySheet(0); toggleGallery(); });
+  select(stash, 'fig', 'Sacred figure', ['Lotus only', 'Flower of Life', 'Metatron\u2019s Cube', 'Infinity streams', 'Golden tunnel', 'Gold filigree', 'Drift: change every few minutes', 'Seed of Life', 'Vesica Piscis', 'Sri Yantra', 'Bagua and Yin Yang', 'Triple Moon', 'Girih star', 'Latin Cross', 'Ichthys (fish)', 'Dove', 'Chi-Rho', 'Triquetra', 'Gothic rose window', 'Event Horizon', 'Spiral Galaxy', 'Rain City', 'Neon Horizon', 'Orbital Station', 'Hyperspace'], 6, (v) => {
     S.figT = 0; plate.setFigure(v === 6 ? pickAvoid(DRIFT_POOL, [plate._figB]) : v); syncLooks();
   });
-  toggle(p, 'scenefig', 'Each scene brings its own figure', true, () => {});
-  toggle(p, 'figmusic', 'Each figure brings its own music (chant, raga, neon)', false, () => {});
-  cap(p, `Cymatic plate ${kb('D')}`);
-  seg(p, 'platemode', PLATE_MODES, 2, (v) => applyPlateMode(v));
+  seg(stash, 'platemode', PLATE_MODES, 2, (v) => applyPlateMode(v));
   // older share links and saved scenes carry 'plate' (on/off) and 'shape' (0 square, 1 circle)
   ctl.plate = { get: () => ctl.platemode.get() > 0, set: (v, silent) => ctl.platemode.set(v ? plateShown : 0, silent) };
   ctl.shape = { get: () => (plateShown === 2 ? 1 : 0), set: (v, silent) => { plateShown = v ? 2 : 1; if (ctl.platemode.get() > 0) ctl.platemode.set(plateShown, silent); } };
+  cap(p, 'Figure');
   slider(p, 'figamt', 'Figure strength', 0, 1.5, 0.01, 1, (v) => v.toFixed(2), (v) => { plate.figAmt = v; });
   slider(p, 'figsize', 'Figure size  (mouse wheel, double-click to fit)', 0.4, 1.4, 0.01, 0.86, (v) => Math.round(v * 100) + '%', (v) => { plate.figSize = v; });
   slider(p, 'glass', 'Glass plate  (see the figure through the plate)', 0, 1, 0.01, 0.6, (v) => Math.round(v * 100) + '%', (v) => { plate.glass = v; });
-  slider(p, 'reson', 'Resonance in the figure', 0, 1, 0.01, 0.6, (v) => v.toFixed(2), (v) => { plate.resonance = v; });
-  slider(p, 'stars', 'Stars', 0, 1.5, 0.01, 0.6, (v) => v.toFixed(2), (v) => { plate.stars = v; });
-  select(p, 'quotes', 'Quotes', ['Off', 'Slowly (a new line every 4 minutes)', 'Gently (every 90 seconds)', 'Often (every 45 seconds)'], 2, () => { if (S.qCur) S.qHold = quoteHold(S.qCur); });
-  rule(p);
-  cap(p, 'Tactile tool');
-  seg(p, 'tool', ['Brush', 'Tap'], 0, (v) => { plate.tool = v === 0 ? 'brush' : 'tap'; });
-  slider(p, 'grain', 'Grain size', 0.5, 2, 0.01, 1, (v) => v.toFixed(2), (v) => { plate.grain = v; });
-  select(p, 'tint', 'Sand', Object.keys(TINTS), 0, (v) => { plate.tint = TINTS[Object.keys(TINTS)[v]]; });
-  rule(p);
-  cap(p, `Pour all the sand ${kb('G')}`);
-  note(p, 'Empties the plate into a golden hopper and pours every grain back with gravity: falling, bouncing, slumping and settling into the standing wave.');
-  seg(p, 'pourkind', POUR_KINDS, 0, () => {});
-  slider(p, 'poursec', 'Pouring time', 6, 60, 1, 20, (v) => v + ' s', () => {});
-  const pb = button(p, 'Pour all sand', 'gold', pourAll); pb.dataset.lock = 'pour';
-  button(p, 'Scatter dust', '', () => plate.scatter());
+  select(p, 'quotes', 'Quotes', ['Off', 'Slowly (a new line every 4 minutes)', 'Gently (every 90 seconds)', 'Often (every 45 seconds)'], 2, (v) => { if (S.qCur) S.qHold = quoteHold(S.qCur); updatePanelShift(); });
+
+  let f = fold(p, 'Sky and light', false, 'Stars, lotus, rings, day and night');
+  slider(f, 'stars', 'Stars', 0, 1.5, 0.01, 0.6, (v) => v.toFixed(2), (v) => { plate.stars = v; });
+  slider(f, 'mand', 'Lotus mandala', 0, 1.5, 0.01, 1, (v) => v.toFixed(2), (v) => { plate.mandala = v; });
+  slider(f, 'hyp', 'Hypnotic rings', 0, 1.5, 0.01, 1, (v) => v.toFixed(2), (v) => { plate.hypno = v; });
+  slider(f, 'reson', 'Resonance in the figure', 0, 1, 0.01, 0.6, (v) => v.toFixed(2), (v) => { plate.resonance = v; });
+  toggle(f, 'bg', 'Backdrop colour follows the frequency', true, (v) => { plate.reactive = v; });
+  toggle(f, 'themeauto', 'Day and night follow the clock', themePref === 'auto', (v) => setTheme(v ? 'auto' : (isDay() ? 'day' : 'night')));
+  toggle(f, 'orbit', 'Slow camera orbit', false, (v) => { plate.orbit = v && !S.reduce; });
+  toggle(f, 'reduce', 'Reduce motion', false, (v) => { S.reduce = v; plate.motion = v ? 0 : 1; if (v) plate.orbit = false; });
+
+  f = fold(p, 'Pairings', false, 'Scenes and figures that bring each other');
+  toggle(f, 'scenefig', 'Each scene brings its own figure', true, () => {});
+  toggle(f, 'figmusic', 'Each figure brings its own music (chant, raga, neon)', false, () => {});
+
+  f = fold(p, 'Sand and touch', false, 'Brush or tap, grain size, sand colour');
+  seg(f, 'tool', ['Brush', 'Tap'], 0, (v) => { plate.tool = v === 0 ? 'brush' : 'tap'; });
+  slider(f, 'grain', 'Grain size', 0.5, 2, 0.01, 1, (v) => v.toFixed(2), (v) => { plate.grain = v; });
+  select(f, 'tint', 'Sand', Object.keys(TINTS), 0, (v) => { plate.tint = TINTS[Object.keys(TINTS)[v]]; });
+  button(f, 'Scatter dust', '', () => plate.scatter());
+
+  f = fold(p, `Pour all the sand ${kb('G')}`, false, 'The plate empties and every grain pours back');
+  note(f, 'Empties the plate into a golden hopper and pours every grain back with gravity: falling, bouncing, slumping and settling into the standing wave.');
+  seg(f, 'pourkind', POUR_KINDS, 0, () => {});
+  slider(f, 'poursec', 'Pouring time', 6, 60, 1, 20, (v) => v + ' s', () => {});
+  const pb = button(f, 'Pour all sand', 'gold', pourAll); pb.dataset.lock = 'pour';
 }
 
 /* ---------- Guided sessions */
@@ -720,7 +746,7 @@ function sleepStart() {
   if (!ctl.scape.get()) { ctl.scape.set(2, true); audio.setScape(2, 0.55); }
   S.wander = false; ctl.wander.set(false, true); S.asmrAuto = false; ctl.asmrauto.set(false, true);
   audio.setHush(true); ctl.hush.set(true, true);
-  if (![3, 7, 8, 9, 10].includes(audio.style)) { const st = pick([7, 8, 3, 9, 10]); ctl.style.set(st, true); audio.setStyle(st); startMusicMode(); selectChakra(S.chakra, true); }
+  if (![3, 7, 9, 10].includes(audio.style)) { const st = pick([7, 3, 9, 10]); ctl.style.set(st, true); audio.setStyle(st); startMusicMode(); selectChakra(S.chakra, true); }
   audio.bpm = Math.min(audio.bpm, 40); audio.density = Math.min(audio.density, 0.26);
   S.sleep = { total: mins * 60, t: 0, last: -1, peek: 0, den0: audio.density, bpm0: audio.bpm, next: 420 + rr(0, 240) };
   keepAwake(true); toggleZen(true);
@@ -787,7 +813,7 @@ function quoteTick(dt) {
 }
 function sleepShift() {          // all-night variety: a gentle change every 7 to 12 minutes, never a jolt
   if (!audio.ready) return;
-  const st = pickAvoid([7, 8, 3, 9, 2, 6, 10], [audio.style]); ctl.style.set(st, true); audio.setStyle(st);
+  const st = pickAvoid([7, 3, 9, 2, 6, 10], [audio.style]); ctl.style.set(st, true); audio.setStyle(st);
   if (Math.random() < 0.6) { const ins = pickAvoid([0, 4, 5, 6, 7], [audio.instrument]); ctl.inst.set(ins, true); audio.instrument = ins; }
   selectChakra((S.chakra + pick([1, 2, -1, 3]) + 7) % 7, true);
 }
@@ -830,10 +856,10 @@ function renderDaily() {
   let dots = ''; const dd = new Date(); dd.setDate(dd.getDate() - 6);
   for (let k = 0; k < 7; k++) { dots += `<i class="${daily.days.includes(dayStr(dd)) ? 'on' : ''}"></i>`; dd.setDate(dd.getDate() + 1); }
   box.style.setProperty('--c', col);
-  box.innerHTML = `<div class="dl-top"><span class="dl-k">TODAY</span><span class="dl-dots" aria-hidden="true">${dots}</span></div>
-    <div class="dl-name">${c ? c.sanskrit : chakraName(i)} <span>${c ? c.sanskrit_deva : ''}</span></div>
-    <div class="dl-sub">${chakraName(i)} chakra \u00B7 ${c ? c.note : ''} \u00B7 ${st > 0 ? st + (st === 1 ? ' day' : '-day streak') : 'begin a streak today'}${done ? ' \u00B7 done for today' : ''}</div>`;
-  const b = el('button', 'dl-go', "Tune to today's chakra"); b.type = 'button';
+  // one quiet line: today's chakra, the streak, and a small Tune button
+  box.innerHTML = `<span class="dl-k">Today</span><span class="dl-name" title="${chakraName(i)} chakra${c ? ' \u00B7 ' + c.note : ''}">${c ? c.sanskrit : chakraName(i)}</span>
+    <span class="dl-sub">${st > 0 ? st + (st === 1 ? ' day' : ' days') : 'day 1'}${done ? ' \u00B7 done' : ''}</span><span class="dl-dots" aria-hidden="true">${dots}</span>`;
+  const b = el('button', 'dl-go', 'Tune'); b.type = 'button'; b.setAttribute('aria-label', `Tune to today's chakra, ${chakraName(i)}`);
   b.addEventListener('click', () => { if (S.free) S.free = false; selectChakra(i, false); toast(`Today: ${chakraName(i)}`); });
   box.appendChild(b);
 }
@@ -986,68 +1012,60 @@ function focusTestEars() {
   setTimeout(() => { audio.playNote(392, 0.5, 0, 1, true); toast('…right ear. If they swapped, turn your headphones round.', 3200); }, 1300);
 }
 {
+  // Calm: today's chakra on one quiet line, then every practice as a named section you can open
   const p = pageEls[2];
-  const fc = cap(p, 'Focus · binaural beats'); fc.id = 'focus-sec';
-  note(p, 'A slow beat your mind hears between two tones, one in each ear, tuned to the chakra you have chosen. Put on headphones; on speakers, switch on speaker mode.');
-  select(p, 'focusgoal', null, FOCUS_GOALS.map((g) => g.label), 1, (v) => { $('#focusnote').textContent = FOCUS_GOALS[v].note; });
-  const fn = note(p, FOCUS_GOALS[1].note); fn.id = 'focusnote';
-  select(p, 'focusdur', null, FOCUS_MINS.map((m) => m + ' min'), 0, () => {});
-  slider(p, 'focusvol', 'Beat level', 0, 1, 0.01, 0.5, (v) => Math.round(v * 100) + '%', (v) => { if (S.focus) audio.focusLevel(v, 0.6); });
-  toggle(p, 'focusspk', 'No headphones: speaker mode', false, (v) => audio.focusSpeakers(v));
-  const frow = el('div', 'row'); p.appendChild(frow);
+  const dcard = el('div', 'daily'); dcard.id = 'daily'; p.appendChild(dcard);
+
+  let f = fold(p, 'Sleep mode', false, 'The sound fades to silence and the screen dims');
+  note(f, 'Drift off to a soundscape. The sound fades slowly to silence, the screen dims, and everything rests when the time is up.');
+  select(f, 'sleepdur', null, ['20 min', '30 min', '45 min', '60 min', '90 min', '2 hours', '4 hours', '8 hours (all night)'], 1, () => {});
+  const slb = button(f, 'Begin sleep mode', 'gold', () => { S.sleep ? sleepStop(false) : sleepStart(); }); slb.id = 'sleepbtn'; slb.dataset.lock = 'sleep';
+  const sls = el('div', 'small'); sls.id = 'sleepstat'; f.appendChild(sls);
+
+  f = fold(p, 'Focus · binaural beats', false, 'A slow beat between the ears, for headphones', 'focus-sec');
+  note(f, 'A slow beat your mind hears between two tones, one in each ear, tuned to the chakra you have chosen. Put on headphones; on speakers, switch on speaker mode.');
+  select(f, 'focusgoal', null, FOCUS_GOALS.map((g) => g.label), 1, (v) => { $('#focusnote').textContent = FOCUS_GOALS[v].note; });
+  const fn = note(f, FOCUS_GOALS[1].note); fn.id = 'focusnote';
+  select(f, 'focusdur', null, FOCUS_MINS.map((m) => m + ' min'), 0, () => {});
+  slider(f, 'focusvol', 'Beat level', 0, 1, 0.01, 0.5, (v) => Math.round(v * 100) + '%', (v) => { if (S.focus) audio.focusLevel(v, 0.6); });
+  toggle(f, 'focusspk', 'No headphones: speaker mode', false, (v) => audio.focusSpeakers(v));
+  const frow = el('div', 'row'); f.appendChild(frow);
   const fb = button(frow, 'Begin focus', 'gold', () => { S.focus ? focusStop(false) : focusStart(); }); fb.id = 'focusbtn';
   button(frow, 'Test left and right', '', focusTestEars);
-  const fs = el('div', 'small'); fs.id = 'focusstat'; p.appendChild(fs);
-  const fd = el('div', 'small', 'Svara is for relaxation and focus. It is not a medical treatment, and these frequencies are not shown to heal the body. Do not use it while driving; if you have epilepsy, ask your doctor first.'); fd.style.opacity = '.7'; p.appendChild(fd);
-  rule(p);
-}
-{
-  const p = pageEls[2];
-  cap(p, 'Zen bell');
-  note(p, 'A clear bell rings on the hour, with a positive affirmation on the screen. Svara has to be open for it to ring.');
-  toggle(p, 'bell', 'Ring the zen bell on the hour', bellSaved.on !== false, bellSave);
-  select(p, 'bellfrom', 'From', BELL_HOURS, bellSaved.from != null ? bellSaved.from : 8, bellSave);
-  select(p, 'bellto', 'Until (the last bell)', BELL_HOURS, bellSaved.to != null ? bellSaved.to : 22, bellSave);
-  slider(p, 'bellvol', 'Bell volume', 0.1, 1, 0.01, bellSaved.vol != null ? bellSaved.vol : 0.8, (v) => Math.round(v * 100) + '%', bellSave);
-  toggle(p, 'bellaff', 'Show an affirmation with each bell', bellSaved.aff !== false, bellSave);
-  button(p, 'Ring the bell now', 'gold', () => ringBell(true));
-  rule(p);
-  cap(p, 'Guided sessions');
-  select(p, 'session', null, SESSIONS.map((q) => q.name), 0, (v) => { $('#sessblurb').textContent = SESSIONS[v].blurb; });
-  const sbl = note(p, SESSIONS[0].blurb); sbl.id = 'sessblurb';
-  const sbt = button(p, 'Begin session', 'gold', () => { S.sess ? sessionStop(false) : sessionStart(ctl.session.get()); }); sbt.id = 'sessbtn';
-  const sst = el('div', 'small'); sst.id = 'sessstat'; p.appendChild(sst);
-  rule(p);
-  cap(p, 'Chakra journey');
-  note(p, 'A guided ascent through all seven chakras with slow glissandi between each tone. Contemplations appear below the plate.');
-  select(p, 'jdur', null, ['30 s per chakra', '60 s per chakra', '180 s per chakra'], 1, () => {});
-  const jb = button(p, 'Begin journey', 'gold', () => { if (!gate('journey')) return; S.journey ? stopJourney() : startJourney(); }); jb.id = 'jbtn'; jb.dataset.lock = 'journey';
-  const js = el('div', 'small'); js.id = 'jstat'; p.appendChild(js);
-  rule(p);
-  cap(p, 'Breath-paced resonance');
-  note(p, 'A soft guide that swells and settles the plate, the sound and the bezel glow with your breath.');
-  select(p, 'breath', null, BREATHS.map((b) => b.label), 0, (v) => { S.breath = v; S.breathT = 0; });
-  rule(p);
-  cap(p, 'Stillness timer');
-  note(p, 'Sit with the plate. A bowl opens the session, soft bells can mark the time, and the sound fades into silence at the end.');
-  select(p, 'sitdur', null, ['5 min', '10 min', '15 min', '20 min', '30 min', '45 min', '60 min'], 3, () => {});
-  select(p, 'sitbell', null, ['No interval bells', 'Bell every 5 min', 'Bell every 10 min'], 0, () => {});
-  const sb = button(p, 'Begin stillness', 'gold', () => { S.sit ? sitStop(false) : sitStart(); }); sb.id = 'sitbtn';
-  const ss = el('div', 'small'); ss.id = 'sitstat'; p.appendChild(ss);
-  rule(p);
-  cap(p, 'Sleep mode');
-  note(p, 'Drift off to a soundscape. The sound fades slowly to silence, the screen dims, and everything rests when the time is up.');
-  select(p, 'sleepdur', null, ['20 min', '30 min', '45 min', '60 min', '90 min', '2 hours', '4 hours', '8 hours (all night)'], 1, () => {});
-  const slb = button(p, 'Begin sleep mode', 'gold', () => { S.sleep ? sleepStop(false) : sleepStart(); }); slb.id = 'sleepbtn'; slb.dataset.lock = 'sleep';
-  const sls = el('div', 'small'); sls.id = 'sleepstat'; p.appendChild(sls);
-  rule(p);
-  cap(p, 'Atmosphere');
-  select(p, 'theme', 'Appearance', ['Auto: day and night by the clock', 'Night', 'Day'], ['auto', 'night', 'day'].indexOf(themePref), (v) => setTheme(['auto', 'night', 'day'][v]));
-  toggle(p, 'bg', 'Backdrop follows frequency', true, (v) => { plate.reactive = v; });
-  slider(p, 'mand', 'Lotus mandala', 0, 1.5, 0.01, 1, (v) => v.toFixed(2), (v) => { plate.mandala = v; });
-  slider(p, 'hyp', 'Hypnotic rings', 0, 1.5, 0.01, 1, (v) => v.toFixed(2), (v) => { plate.hypno = v; });
-  toggle(p, 'orbit', 'Slow camera orbit', false, (v) => { plate.orbit = v && !S.reduce; });
-  toggle(p, 'reduce', 'Reduce motion', false, (v) => { S.reduce = v; plate.motion = v ? 0 : 1; if (v) plate.orbit = false; });
+  const fs = el('div', 'small'); fs.id = 'focusstat'; f.appendChild(fs);
+  const fd = el('div', 'small', 'Svara is for relaxation and focus. It is not a medical treatment, and these frequencies are not shown to heal the body. Do not use it while driving; if you have epilepsy, ask your doctor first.'); fd.style.opacity = '.7'; f.appendChild(fd);
+
+  f = fold(p, 'Guided sessions', false, 'Grounding, sleep, and a session for each chakra');
+  select(f, 'session', null, SESSIONS.map((q) => q.name), 0, (v) => { $('#sessblurb').textContent = SESSIONS[v].blurb; });
+  const sbl = note(f, SESSIONS[0].blurb); sbl.id = 'sessblurb';
+  const sbt = button(f, 'Begin session', 'gold', () => { S.sess ? sessionStop(false) : sessionStart(ctl.session.get()); }); sbt.id = 'sessbtn';
+  const sst = el('div', 'small'); sst.id = 'sessstat'; f.appendChild(sst);
+
+  f = fold(p, 'Chakra journey', false, 'Rise through all seven tones');
+  note(f, 'A guided ascent through all seven chakras with slow glissandi between each tone. Contemplations appear below the plate.');
+  select(f, 'jdur', null, ['30 s per chakra', '60 s per chakra', '180 s per chakra'], 1, () => {});
+  const jb = button(f, 'Begin journey', 'gold', () => { if (!gate('journey')) return; S.journey ? stopJourney() : startJourney(); }); jb.id = 'jbtn'; jb.dataset.lock = 'journey';
+  const js = el('div', 'small'); js.id = 'jstat'; f.appendChild(js);
+
+  f = fold(p, 'Breath guide', false, 'The plate swells and settles with your breath');
+  note(f, 'A soft guide that swells and settles the plate, the sound and the bezel glow with your breath.');
+  select(f, 'breath', null, BREATHS.map((b) => b.label), 0, (v) => { S.breath = v; S.breathT = 0; });
+
+  f = fold(p, 'Stillness timer', false, 'Sit with the plate, with bells to mark the time');
+  note(f, 'Sit with the plate. A bowl opens the session, soft bells can mark the time, and the sound fades into silence at the end.');
+  select(f, 'sitdur', null, ['5 min', '10 min', '15 min', '20 min', '30 min', '45 min', '60 min'], 3, () => {});
+  select(f, 'sitbell', null, ['No interval bells', 'Bell every 5 min', 'Bell every 10 min'], 0, () => {});
+  const sb = button(f, 'Begin stillness', 'gold', () => { S.sit ? sitStop(false) : sitStart(); }); sb.id = 'sitbtn';
+  const ss = el('div', 'small'); ss.id = 'sitstat'; f.appendChild(ss);
+
+  f = fold(p, 'Zen bell', false, 'A bell and an affirmation on the hour');
+  note(f, 'A clear bell rings on the hour, with a positive affirmation on the screen. Svara has to be open for it to ring.');
+  toggle(f, 'bell', 'Ring the zen bell on the hour', bellSaved.on !== false, bellSave);
+  select(f, 'bellfrom', 'From', BELL_HOURS, bellSaved.from != null ? bellSaved.from : 8, bellSave);
+  select(f, 'bellto', 'Until (the last bell)', BELL_HOURS, bellSaved.to != null ? bellSaved.to : 22, bellSave);
+  slider(f, 'bellvol', 'Bell volume', 0.1, 1, 0.01, bellSaved.vol != null ? bellSaved.vol : 0.8, (v) => Math.round(v * 100) + '%', bellSave);
+  toggle(f, 'bellaff', 'Show an affirmation with each bell', bellSaved.aff !== false, bellSave);
+  button(f, 'Ring the bell now', 'gold', () => ringBell(true));
 }
 
 /* ---------- Studio page */
@@ -1065,6 +1083,8 @@ function cleanState(raw) {
     if (typeof v === 'number' && Number.isFinite(v)) o[k] = v; else if (typeof v === 'boolean') o[k] = v; else continue;
     const g = GATES[k]; if (g && !can(g.f) && !g.ok(o[k])) delete o[k];
   }
+  for (const k of Object.keys(GONE)) if (GONE[k].includes(o[k])) o[k] = SWAP[k];     // an old link may ask for a retired sound
+  if ('scene' in o && SCENES[o.scene] && SCENES[o.scene].off) delete o.scene;
   if ('style' in o && !can('music') && o.style > 1) delete o.style;
   if ('chakra' in o) o.chakra = Math.max(0, Math.min(6, Math.round(o.chakra)));
   return o;
@@ -1088,7 +1108,7 @@ function download(blob, name) {
 }
 async function capturePng() {
   if (!gate('export')) return;
-  plate.forceSize = [3840, 2160]; plate.panelShift = 0; plate.panelShiftY = 0; plate.frame(0.0001);
+  plate.forceSize = [3840, 2160]; plate.panelShift = 0; plate.panelShiftY = 0; plate.topShift = 0; plate.frame(0.0001);
   const blob = await new Promise((res) => canvas.toBlob(res, 'image/png'));
   plate.forceSize = null; updatePanelShift();
   download(blob, `svara_${Math.round(S.freq)}Hz_${Date.now()}.png`);
@@ -1110,7 +1130,7 @@ function svgToImage(svg) {
 }
 async function makeShareCard() {
   const W = 1080, H = 1440, SQ = 1080;
-  plate.forceSize = [SQ, SQ]; plate.panelShift = 0; plate.panelShiftY = 0; plate.frame(0.0001);
+  plate.forceSize = [SQ, SQ]; plate.panelShift = 0; plate.panelShiftY = 0; plate.topShift = 0; plate.frame(0.0001);
   const cv = el('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d');
   g.fillStyle = '#07080b'; g.fillRect(0, 0, W, H);
   g.drawImage(canvas, 0, 0, SQ, SQ);
@@ -1301,60 +1321,61 @@ function voiceTick(dt) {
 }
 
 {
+  // Studio: things you make and keep, each a named section
   const p = pageEls[3];
-  cap(p, `Loop studio ${kb('O')}`);
-  note(p, 'Play the plate, the notes and the chakras for one loop. Svara repeats it, and you can layer more on top, one pass at a time.');
-  select(p, 'looplen', null, LOOP_LENS.map((s) => s + ' second loop'), 1, () => {});
-  const lb = button(p, `Record a layer ${kb('O')}`, 'gold', loopRecToggle); lb.id = 'loopbtn';
-  const lr = el('div', 'row'); p.appendChild(lr);
+  let f = fold(p, `Loop studio ${kb('O')}`, false, 'Play one loop, then layer more on top');
+  note(f, 'Play the plate, the notes and the chakras for one loop. Svara repeats it, and you can layer more on top, one pass at a time.');
+  select(f, 'looplen', null, LOOP_LENS.map((s) => s + ' second loop'), 1, () => {});
+  const lb = button(f, `Record a layer ${kb('O')}`, 'gold', loopRecToggle); lb.id = 'loopbtn';
+  const lr = el('div', 'row'); f.appendChild(lr);
   button(lr, 'Mute last', '', loopMuteLast);
   button(lr, 'Undo layer', '', loopUndo);
   button(lr, 'Clear', '', loopClear);
-  const ls = el('div', 'small'); ls.id = 'loopstat'; ls.textContent = 'No layers yet.'; p.appendChild(ls);
-  note(p, 'Tip: choose Tap in the Look tab (with the plate shown) and switch on Playable plate in the Sound tab to loop melodies.');
-  rule(p);
-  cap(p, `Sing to the sand ${kb('V')}`);
-  note(p, 'Hum or sing and the sand answers: the pattern follows your pitch and the colours follow your note. Headphones are best. Your voice is analysed live in your browser and is never recorded or sent anywhere.');
-  const vb = button(p, 'Start singing', 'gold', toggleVoice); vb.id = 'voicebtn';
-  const vs = el('div', 'small'); vs.id = 'voicestat'; p.appendChild(vs);
-  rule(p);
+  const ls = el('div', 'small'); ls.id = 'loopstat'; ls.textContent = 'No layers yet.'; f.appendChild(ls);
+  note(f, 'Tip: choose Tap under Look, Sand and touch, and switch on Playable plate under Sound, Scale, key and feel, to loop melodies.');
+
+  f = fold(p, `Sing to the sand ${kb('V')}`, false, 'The pattern follows your voice', 'voice-sec');
+  note(f, 'Hum or sing and the sand answers: the pattern follows your pitch and the colours follow your note. Headphones are best. Your voice is analysed live in your browser and is never recorded or sent anywhere.');
+  const vb = button(f, 'Start singing', 'gold', toggleVoice); vb.id = 'voicebtn';
+  const vs = el('div', 'small'); vs.id = 'voicestat'; f.appendChild(vs);
 }
 {
   const p = pageEls[3];
-  cap(p, 'Capture');
-  button(p, `Share card ${kb('C')}`, 'gold', shareCard);
-  const capb = button(p, `Save 4K still ${kb('P')}`, '', capturePng); capb.dataset.lock = 'export';
-  const rb = button(p, `Record audio ${kb('R')}`, '', toggleRecord); rb.id = 'recbtn'; rb.dataset.lock = 'export';
-  const rs = el('div', 'small'); rs.id = 'recstat'; p.appendChild(rs);
-  rule(p);
-  cap(p, 'Presets and sharing');
-  const nm = el('input'); nm.type = 'text'; nm.placeholder = 'Name this scene…'; nm.setAttribute('aria-label', 'Scene name'); p.appendChild(nm);
-  const saveb = button(p, 'Save current scene', 'gold', () => {
-    if (!gate('presets')) return;
-    const n = nm.value.trim() || 'Scene ' + new Date().toLocaleTimeString(); const all = loadPresets(); all[n] = getState();
-    localStorage.setItem(PRESET_KEY, JSON.stringify(all)); refreshPresets(); ctl.preset.el.value = n; nm.value = ''; toast('Saved ' + n);
-  }); saveb.dataset.lock = 'presets';
-  select(p, 'preset', null, ['(no saved scenes)'], 0, () => {});
-  const r = el('div', 'row'); p.appendChild(r);
-  button(r, 'Load', '', () => { const a = loadPresets()[ctl.preset.el.value]; if (a) { applyState(a); toast('Loaded'); } });
-  button(r, 'Delete', '', () => { const all = loadPresets(); delete all[ctl.preset.el.value]; localStorage.setItem(PRESET_KEY, JSON.stringify(all)); refreshPresets(); });
-  button(p, 'Copy share link', '', async () => {
+  let f = fold(p, 'Capture and share', false, 'A share card, a 4K still, a recording, a link');
+  button(f, `Share card ${kb('C')}`, 'gold', shareCard);
+  const capb = button(f, `Save 4K still ${kb('P')}`, '', capturePng); capb.dataset.lock = 'export';
+  const rb = button(f, `Record audio ${kb('R')}`, '', toggleRecord); rb.id = 'recbtn'; rb.dataset.lock = 'export';
+  const rs = el('div', 'small'); rs.id = 'recstat'; f.appendChild(rs);
+  button(f, 'Copy share link', '', async () => {
     if (!gate('shareLink')) return;
     const link = location.origin + location.pathname + '#s=' + btoa(unescape(encodeURIComponent(JSON.stringify(getState()))));
     try { await navigator.clipboard.writeText(link); toast('Share link copied'); } catch (e) { prompt('Copy this link', link); }
   });
-  rule(p);
-  cap(p, 'Stay in touch');
-  note(p, 'New scenes, sessions and instruments are on the way. Leave your email and we will send one short note when they arrive.');
-  button(p, 'Join the mailing list', 'gold', () => openJoin('panel'));
-  button(p, 'Install Svara on this device', '', () => installApp());
-  rule(p);
-  cap(p, 'Display and access');
-  button(p, `Zen fullscreen ${kb('H')}`, '', () => toggleZen());
-  button(p, `Browser fullscreen ${kb('F')}`, '', toggleFullscreen);
-  toggle(p, 'contrast', 'High contrast interface', false, (v) => document.body.classList.toggle('contrast', v));
-  toggle(p, 'bigtext', 'Larger text', false, (v) => document.body.classList.toggle('bigtext', v));
-  note(p, 'Tab moves between controls; arrow keys adjust sliders. Svara is an instrument for contemplation, not a medical device.');
+
+  f = fold(p, 'Saved scenes', false, 'Keep this sound and look to come back to');
+  const nm = el('input'); nm.type = 'text'; nm.placeholder = 'Name this scene…'; nm.setAttribute('aria-label', 'Scene name'); f.appendChild(nm);
+  const saveb = button(f, 'Save current scene', 'gold', () => {
+    if (!gate('presets')) return;
+    const n = nm.value.trim() || 'Scene ' + new Date().toLocaleTimeString(); const all = loadPresets(); all[n] = getState();
+    localStorage.setItem(PRESET_KEY, JSON.stringify(all)); refreshPresets(); ctl.preset.el.value = n; nm.value = ''; toast('Saved ' + n);
+  }); saveb.dataset.lock = 'presets';
+  select(f, 'preset', null, ['(no saved scenes)'], 0, () => {});
+  const r = el('div', 'row'); f.appendChild(r);
+  button(r, 'Load', '', () => { const a = loadPresets()[ctl.preset.el.value]; if (a) { applyState(a); toast('Loaded'); } });
+  button(r, 'Delete', '', () => { const all = loadPresets(); delete all[ctl.preset.el.value]; localStorage.setItem(PRESET_KEY, JSON.stringify(all)); refreshPresets(); });
+
+  f = fold(p, 'Display and access', false, 'Fullscreen, contrast, larger text, shortcuts');
+  button(f, `Zen fullscreen ${kb('H')}`, '', () => toggleZen());
+  button(f, `Browser fullscreen ${kb('F')}`, '', toggleFullscreen);
+  toggle(f, 'contrast', 'High contrast interface', false, (v) => document.body.classList.toggle('contrast', v));
+  toggle(f, 'bigtext', 'Larger text', false, (v) => document.body.classList.toggle('bigtext', v));
+  f.appendChild(el('div', 'keys', 'Space strike · K pause · H hide · N next figure · D plate · G pour · L lore · P capture · C share card · O loop · V sing · F fullscreen'));
+  note(f, 'Tab moves between controls; arrow keys adjust sliders. Svara is an instrument for contemplation, not a medical device.');
+
+  f = fold(p, 'Stay in touch', false, 'Email updates, and Svara on your home screen');
+  note(f, 'New scenes, sessions and instruments are on the way. Leave your email and we will send one short note when they arrive.');
+  button(f, 'Join the mailing list', 'gold', () => openJoin('panel'));
+  button(f, 'Install Svara on this device', '', () => installApp());
 }
 async function toggleRecord() {
   if (!gate('export')) return;
@@ -1540,7 +1561,7 @@ CHAKRA_CSS.forEach((c, i) => {
 });
 $('#d-strike').addEventListener('click', () => strike());
 $('#d-capture').addEventListener('click', capturePng);
-$('#d-theme').addEventListener('click', () => setTheme(document.body.classList.contains('day') ? 'night' : 'day'));
+$('#themebtn').addEventListener('click', () => { const toDay = !document.body.classList.contains('day'); setTheme(toDay ? 'day' : 'night'); toast(toDay ? 'Day' : 'Night', 1400); });
 $('#d-share').addEventListener('click', shareCard);
 $('#d-loop').addEventListener('click', loopRecToggle);
 $('#d-voice').addEventListener('click', toggleVoice);
@@ -1601,15 +1622,35 @@ function updatePanelShift() {
     if (Math.abs(h - (S._sheetH || 0)) > 1) { S._sheetH = h; document.documentElement.style.setProperty('--sheet-h', h + 'px'); }
     document.documentElement.style.setProperty('--stage-cx', '50%');
   } else {
-    plate.panelShiftY = 0;
+    const dk = $('#dock').getBoundingClientRect();                                     // keep the plate clear of the dock below
+    plate.panelShiftY = S.zen || !dk.height ? 0 : (innerHeight - dk.top + 8) / innerHeight;
     const lr = looksEl.getBoundingClientRect();
     const leftW = S.zen || r.width === 0 ? 0 : (r.right + 8);
     const rightW = S.zen || lr.width === 0 ? 0 : (innerWidth - lr.left + 8);
     plate.panelShift = (leftW - rightW) / innerWidth;
     document.documentElement.style.setProperty('--sheet-h', '0px');
     document.documentElement.style.setProperty('--stage-cx', Math.round((leftW + (innerWidth - rightW)) / 2) + 'px');
+    const qw = Math.round(clamp(innerWidth - leftW - rightW - 112, 260, 620));          // clear of the pause and day/night buttons
+    if (qw !== S._qw) { S._qw = qw; document.documentElement.style.setProperty('--quote-w', qw + 'px'); }
   }
+  quoteBand();
 }
+// The quote has its own band across the top, and the plate is drawn below it, so the words never sit on the mandala.
+// On phones the band starts under the icon rail. It is as tall as two lines and a byline, or the current quote if longer.
+function quoteBand() {
+  const phone = sheetMQ.matches, qOn = !!(ctl.quotes && ctl.quotes.get() > 0);
+  let top = 22, base = 96, clear = 0;
+  if (phone) {
+    const lr = looksEl.getBoundingClientRect(), pr = $('#pause').getBoundingClientRect();
+    clear = (S.zen || !lr.height ? pr.bottom : lr.bottom) + 6;
+    top = clear + 4; base = 78;
+  }
+  const qh = qOn ? Math.max(base, quoteEl.offsetHeight) : 0;
+  const band = qOn ? top + qh + 14 : clear;
+  if (Math.abs(top - (S._qTop || 0)) > 1) { S._qTop = top; document.documentElement.style.setProperty('--quote-top', Math.round(top) + 'px'); }
+  plate.topShift += (band / innerHeight - plate.topShift) * 0.08;
+}
+const quoteEl = $('#quote');
 // drag the sheet by its handle (or tap to cycle, Enter on the keyboard)
 {
   const g = $('#grab'); let d = null;
@@ -1852,10 +1893,10 @@ function chooseFigure(fig) {
   return true;
 }
 function openFocus() {                                // the rail's Focus button opens the Focus section of the Calm tab
-  closeDrawers(); showTab(2);
+  closeDrawers();
   if (S.zen) toggleZen(false);
   if (sheetMQ.matches && sheetState < 2) applySheet(2);   // on phones, open the sheet far enough to see it
-  setTimeout(() => { const sec = $('#focus-sec'); if (sec) sec.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 80);
+  openFold('focus-sec');
   if (S.focus) toast(`${S.focus.g.name} is playing · End focus is in the Calm tab`, 2400);
 }
 function togglePin(fig) {
@@ -1966,7 +2007,7 @@ const SCENE_FIG = [1, 2, 5, 3, 0, 4, 2, 3, 1, 0, 5, 4];     // the sacred figure
 const SCENE_PART = [[1, 2], [3], [0, 1], [0, 1], [0], [2], [2, 3], [3, 2], [1, 3], [0, 1], [2, 3], [3]];   // dayparts: 0 morning, 1 day, 2 evening, 3 night
 function dayPart() { const h = new Date().getHours(); return h >= 5 && h < 10 ? 0 : h >= 10 && h < 17 ? 1 : h >= 17 && h < 21 ? 2 : 3; }
 function partNow() { const a = ctl.arc ? ctl.arc.get() : 1; return a === 2 ? 3 : a === 0 ? null : dayPart(); }
-S.favs = (() => { try { const o = JSON.parse(localStorage.getItem('svara.favs') || '{}'); return { scene: o.scene || [], style: o.style || [] }; } catch (e) { return { scene: [], style: [] }; } })();
+S.favs = (() => { try { const o = JSON.parse(localStorage.getItem('svara.favs') || '{}'); return { scene: (o.scene || []).filter((i) => SCENES[i] && !SCENES[i].off), style: (o.style || []).filter((i) => !GONE.style.includes(i)) }; } catch (e) { return { scene: [], style: [] }; } })();
 function toggleFav(kind, i, label) {
   const a = S.favs[kind], k = a.indexOf(i);
   if (k >= 0) a.splice(k, 1); else a.push(i);
@@ -2012,11 +2053,12 @@ function makeRail(root, cfg) {
   const grid = el('div', 'scenes-grid'), cap = el('div', 'scenes-cap'), btns = [];
   let now = -1, drift = false;
   const paint = () => {
-    btns.forEach((b, i) => { b.setAttribute('aria-pressed', i === now ? 'true' : 'false'); b.classList.toggle('pro', !!cfg.items[i].pro()); b.classList.toggle('fav', cfg.favs().includes(i)); });
+    btns.forEach((b, i) => { if (!b) return; b.setAttribute('aria-pressed', i === now ? 'true' : 'false'); b.classList.toggle('pro', !!cfg.items[i].pro()); b.classList.toggle('fav', cfg.favs().includes(i)); });
     dr.setAttribute('aria-pressed', drift ? 'true' : 'false');
     cap.textContent = now >= 0 ? cfg.items[now].label : cfg.title;
   };
   cfg.items.forEach((it, i) => {
+    if (it.hide) { btns.push(null); return; }          // a retired item keeps its number, but has no button
     const b = el('button', 'scene', it.svg); b.type = 'button'; b.title = it.label; b.setAttribute('aria-label', it.label);
     let lp = 0, fired = false;
     b.addEventListener('click', () => { if (fired) { fired = false; return; } cfg.onPick(i); });
@@ -2036,7 +2078,7 @@ function makeRail(root, cfg) {
 }
 const sceneRail = makeRail($('#scenes'), {
   title: 'Scenes',
-  items: SCENES.map((sc, i) => ({ label: sc.name, svg: SCENE_ICONS[i] || SCENE_ICONS[0], pro: () => !can('asmr') || (sc.pack && !can('packs')) })),
+  items: SCENES.map((sc, i) => ({ label: sc.name, hide: !!sc.off, svg: SCENE_ICONS[i] || SCENE_ICONS[0], pro: () => !can('asmr') || (sc.pack && !can('packs')) })),
   onPick: (i) => {
     const sc = SCENES[i];
     if (!gate('asmr')) return;
@@ -2053,7 +2095,7 @@ const sceneRail = makeRail($('#scenes'), {
 });
 const musicRail = makeRail($('#mrail'), {
   title: 'Music',
-  items: STYLES.map((name, i) => ({ label: name.replace(' (drone only)', ': pure tone'), svg: MUSIC_ICONS[i] || MUSIC_ICONS[0], pro: () => i > 1 && !can('music') })),
+  items: STYLES.map((name, i) => ({ label: name.replace(' (drone only)', ': pure tone'), hide: GONE.style.includes(i), svg: MUSIC_ICONS[i] || MUSIC_ICONS[0], pro: () => i > 1 && !can('music') })),
   onPick: (i) => {
     const g = GATES.style;
     if (!can(g.f) && !g.ok(i)) { gate(g.f); return; }
@@ -2096,7 +2138,7 @@ function crossfadeScene(i) {           // the old scene dims over a few seconds,
   }, 3200);
 }
 function sceneDriftNext() {
-  let ok = SCENES.map((s, i) => i).filter((i) => can('asmr') && (!SCENES[i].pack || can('packs')));
+  let ok = SCENES.map((s, i) => i).filter((i) => !SCENES[i].off && can('asmr') && (!SCENES[i].pack || can('packs')));
   if (!ok.length) return;
   const fav = ok.filter((i) => S.favs.scene.includes(i)); if (fav.length) ok = fav;          // favourites win
   const part = partNow(); if (part !== null) { const f = ok.filter((i) => SCENE_PART[i].includes(part)); if (f.length) ok = f; }   // then the time of day
@@ -2173,7 +2215,7 @@ function installApp() {
 }
 addEventListener('offline', () => toast('You are offline \u00B7 Svara keeps working', 4000));
 addEventListener('online', () => toast('Back online', 2000));
-const APP_VERSION = 'v3.5';
+const APP_VERSION = 'v3.6';
 $('#appver').textContent = APP_VERSION;
 $('#planchip').addEventListener('click', () => openPro());
 $('#pro-close').addEventListener('click', () => closeModal($('#pro')));

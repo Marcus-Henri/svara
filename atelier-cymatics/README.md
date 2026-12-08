@@ -141,6 +141,13 @@ Free and open source. Godot is MIT licensed; all shaders, scripts and the synth 
 repository are original to the project.
 
 
+## v3.6
+
+- **Day or night button:** a round sun or moon button sits beside a round Pause button at the top right (`top_bar` in `atelier_ui.gd`); Pause left the dock.
+- **Quote band:** while Quotes is on, `plate_drop` lowers the plate with `camera.v_offset` and moves the backdrop mandala with it (`backdrop.centre_y`), so the quote reads clear above it. By day the quote uses dark ink.
+- **Simpler panel:** each page shows its main controls, and the rest sit in accordion sections (`_fold`). Controls that the icon rails already offer (figure, plate, scene) live in a hidden stash so their state still works. Today's chakra is a single line at the top of Calm.
+- **Retired sounds:** the Warm fireplace soundscape (5), the Tanpura Drone style (8), the tanpura instrument (9), and the Winter Hearth and Handpan Fireside scenes are hidden. Their numbers are kept so old share links and saved scenes still read, with a close relative in their place.
+
 ## v3.5
 
 - **Top-down view:** the camera starts nearly straight above the plate (`CAM_HOME`), so the round plate reads as a circle; middle-drag still tilts it, and a middle double-click resets the view.

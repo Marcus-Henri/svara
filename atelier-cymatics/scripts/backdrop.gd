@@ -15,6 +15,7 @@ var reduced_motion: bool = false
 var mandala: float = 1.0
 var day: float = 0.0               # target: 0 night, 1 daylight
 var _day_cur: float = 0.0
+var centre_y: float = 0.52         # where the mandala sits; follows the plate down while a quote shows
 var petal_target: float = 12.0   # petals of the sounding chakra's lotus (4, 6, 10, 12, 16, 2, 24)
 var _pet_a: float = 12.0
 var _pet_b: float = 12.0
@@ -131,6 +132,7 @@ func _apply(_delta: float) -> void:
 	mat.set_shader_parameter("mandala", 0.0 if reduced_motion else mandala)
 	_day_cur = lerpf(_day_cur, day, clampf(_delta * 2.5, 0.0, 1.0))
 	mat.set_shader_parameter("day", _day_cur)
+	mat.set_shader_parameter("centre", Vector2(0.5, centre_y))
 	mat.set_shader_parameter("geo", Vector3(float(_fig_a), float(_fig_b), _fig_mix * _fig_mix * (3.0 - 2.0 * _fig_mix)))
 	mat.set_shader_parameter("geo_amt", 0.0 if reduced_motion else fig_amt)
 	mat.set_shader_parameter("stars_amt", stars * (1.0 - _day_cur))

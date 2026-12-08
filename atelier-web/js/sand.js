@@ -1285,6 +1285,7 @@ export class SandPlate {
     this.orbitSpeed = 0.05;
     this.yaw = 0; this.pitch = 1.5; this.dist = 4.2;      // looking down onto the plate, so the round plate reads as a circle
     this.panelShiftY = 0;
+    this.topShift = 0;         // share of the screen height kept clear at the top, for the quote: the plate sits below it
     this.panelShift = 0;       // NDC x-offset so the plate sits right of the control panel
     this.tint = [0.95, 0.74, 0.30];
     this.grain = 1.0;
@@ -1427,7 +1428,7 @@ export class SandPlate {
     const nx = ((clientX - r.left) / r.width) * 2 - 1;
     const ny = -(((clientY - r.top) / r.height) * 2 - 1);
     if (!this.vp || this._plateVis < 0.5) return null;
-    const p = this._ray(nx - this.panelShift, ny - this.panelShiftY);
+    const p = this._ray(nx - this.panelShift, ny - (this.panelShiftY - this.topShift));
     const inside = this.shape ? Math.hypot(p[0], p[1]) <= 1.04 : Math.max(Math.abs(p[0]), Math.abs(p[1])) <= 1.04;
     return { x: p[0], y: p[1], inside };
   }
@@ -1505,13 +1506,15 @@ export class SandPlate {
     if (this.orbit && !this._dragging) this.yaw += dt * this.orbitSpeed;
     const cp = Math.cos(this.pitch), sp = Math.sin(this.pitch);
     const aspect = W / H;
-    const vis = Math.max(0.3, 1 - this.panelShiftY);
-    const dEff = Math.max(this.dist, 3.9 / Math.max(aspect, 0.3), 2.7 / vis);
+    // the sheet below (phones) pushes the plate up; the quote band above pushes it down. With a band kept clear,
+    // the whole plate must fit in what is left (3.6 at full height is edge to edge; 4.1 leaves a little air), so the quote never sits on it.
+    const vis = Math.max(0.3, 1 - this.panelShiftY - this.topShift);
+    const dEff = Math.max(this.dist, 3.9 / Math.max(aspect, 0.3), (this.topShift > 0.001 ? 4.1 : 2.7) / vis);
     const eye = [Math.sin(this.yaw) * cp * dEff, sp * dEff, Math.cos(this.yaw) * cp * dEff];
     const proj = M.persp(0.62, aspect, 0.1, 30);
     const view = M.lookAt(eye, [0, 0, 0], [0, 1, 0]);
     let vp = M.mul(proj, view);
-    const shift = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, this.panelShift, this.panelShiftY, 0, 1]);
+    const shift = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, this.panelShift, this.panelShiftY - this.topShift, 0, 1]);
     vp = M.mul(shift, vp);
     this.vp = vp;
 
@@ -1528,7 +1531,7 @@ export class SandPlate {
     gl.uniform1f(B.uMandala, this.mandala); gl.uniform1f(B.uDay, this._day);
     const fm = this._figMix; gl.uniform3f(B.uGeo, this._figA, this._figB, fm * fm * (3 - 2 * fm));
     gl.uniform1f(B.uGeoAmt, this.figAmt); gl.uniform1f(B.uFigSize, this.figSize); gl.uniform4f(B.uModes, this.modeA[0], this.modeA[1], this.modeB[0], this.modeB[1]); gl.uniform1f(B.uModeMix, this.blend); gl.uniform1f(B.uReson, this.resonance * (1 - pvs)); gl.uniform1f(B.uHero, 1 - pvs); gl.uniform1f(B.uStars, this.stars * (1 - this._day));
-    gl.uniform2f(B.uCentre, 0.5 + this.panelShift * 0.5, 0.52 - this.panelShiftY * 0.5);
+    gl.uniform2f(B.uCentre, 0.5 + this.panelShift * 0.5, 0.52 - (this.panelShiftY - this.topShift) * 0.5);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
     // ---- draw: plate (it grows out of the centre when shown, and is skipped entirely when away)
@@ -1590,7 +1593,7 @@ export class FallbackPlate {
     this.figAmt = 1; this.stars = 0.6; this._figA = 1; this._figB = 1; this._figMix = 0;
     this.reactive = true; this.orbit = false; this.orbitSpeed = 0.05;
     this.yaw = 0; this.pitch = 1.5; this.dist = 4.2;
-    this.panelShiftY = 0; this.panelShift = 0;
+    this.panelShiftY = 0; this.panelShift = 0; this.topShift = 0;
     this.tint = [0.95, 0.74, 0.30]; this.grain = 1.0; this.tool = 'brush';
     this.modeA = [2, 5]; this.modeB = [2, 5]; this.blend = 1;
     this.shock = { x: 0, y: 0, age: 9, strength: 0 };
@@ -1631,7 +1634,7 @@ export class FallbackPlate {
     const R = Math.round(r * 255), G = Math.round(gr * 255), B = Math.round(b * 255);
     g.fillStyle = this._day > 0.5 ? '#f1e9d6' : '#07080b';
     g.fillRect(0, 0, W, H);
-    const cx = W * (0.5 + this.panelShift * 0.5), cy = H * (0.48 - this.panelShiftY * 0.5);
+    const cx = W * (0.5 + this.panelShift * 0.5), cy = H * (0.48 - (this.panelShiftY - this.topShift) * 0.5);
     const base = Math.min(W, H) * 0.36 * this.figSize;
     const pulse = 1 + this.energy * 0.14 + this.breath * 0.08;
     const aura = g.createRadialGradient(cx, cy, base * 0.05, cx, cy, base * 1.45);

@@ -9,6 +9,7 @@ atelier-web/.vercel/
 !.env.example
 
 # Local tooling notes and stray files
+_private/
 CLAUDE.md
 *.txt
 !LICENSE.txt
