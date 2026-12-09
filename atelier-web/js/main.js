@@ -1721,8 +1721,9 @@ if ($('#d-pause')) $('#d-pause').addEventListener('click', () => togglePause());
 function updateMotif(i) {
   const col = CHAKRA_CSS[i] || '#d6b25e';
   document.querySelectorAll('.motif').forEach((m) => {
-    m.style.setProperty('--mc', col);
-    if (m.dataset.k !== String(i)) { m.dataset.k = i; m.innerHTML = chakraSVG(ORB_FACTS[i], 600, { text: false }); }
+    const isSplash = !!m.closest('#splash');
+    m.style.setProperty('--mc', isSplash ? '#d6b25e' : col);
+    if (m.dataset.k !== String(i)) { m.dataset.k = i; m.innerHTML = chakraSVG(ORB_FACTS[i], 600, { text: false, petalsOnly: isSplash }); }
   });
 }
 
@@ -2102,9 +2103,8 @@ function backdropHue() {
 let _lastDraw = 0;
 function loop(now) {
   requestAnimationFrame(loop);
-  if (S.capturing || document.hidden) return;
-  const onSplash = document.body.classList.contains('on-splash');
-  const minInterval = onSplash ? 66 : (plate && plate.lowPower ? 33 : 0);
+  if (S.capturing || document.hidden || document.body.classList.contains('on-splash')) return;
+  const minInterval = (plate && plate.lowPower) ? 33 : 0;
   if (minInterval && (now - _lastDraw) < minInterval) return;
   const dt = Math.min(0.1, (now - last) / 1000); last = now; _lastDraw = now;
   tick(dt);

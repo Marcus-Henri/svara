@@ -46,14 +46,16 @@ export function chakraSVG(c, size = 96, opts = {}) {
 
   const so = text ? 0.7 : 1;                              // inner figure opacity: softer when it sits behind a syllable
   const st = `fill="none" stroke="currentColor" stroke-opacity="${so}" stroke-width="${sw}" stroke-linejoin="round"`;
-  let inner;
-  if (idx === 4) inner = `<rect x="-12.5" y="-12.5" width="25" height="25" ${st}/><path d="${tri(9, true)}" ${st}/>`;
-  else if (idx === 6) inner = `<circle r="14" ${st}/><path d="M-8,-2 A8.5,8.5 0 1 0 8,-2 A9.5,9.5 0 0 1 -8,-2 Z" fill="currentColor" fill-opacity="${text ? 0.3 : 0.7}" stroke="currentColor" stroke-width="${sw * 0.8}"/>`;
-  else if (idx === 10) inner = `<path d="${tri(14, true)}" ${st}/>`;
-  else if (idx === 12) inner = `<path d="${tri(14, false)}" ${st}/><path d="${tri(14, true)}" ${st}/>`;
-  else if (idx === 16) inner = `<circle r="14" ${st}/><path d="${tri(10, true)}" ${st}/>`;
-  else if (idx === 2) inner = `<circle r="14" ${st}/><path d="${tri(9, true)}" ${st}/>`;
-  else inner = `<circle r="14" ${st}/><circle r="9" ${st} stroke-opacity="${so * 0.7}"/><circle r="4" fill="currentColor" fill-opacity="${text ? 0 : 0.8}" stroke="none"/>`;
+  let inner = '';
+  if (!opts.petalsOnly) {
+    if (idx === 4) inner = `<rect x="-12.5" y="-12.5" width="25" height="25" ${st}/><path d="${tri(9, true)}" ${st}/>`;
+    else if (idx === 6) inner = `<circle r="14" ${st}/><path d="M-8,-2 A8.5,8.5 0 1 0 8,-2 A9.5,9.5 0 0 1 -8,-2 Z" fill="currentColor" fill-opacity="${text ? 0.3 : 0.7}" stroke="currentColor" stroke-width="${sw * 0.8}"/>`;
+    else if (idx === 10) inner = `<path d="${tri(14, true)}" ${st}/>`;
+    else if (idx === 12) inner = `<path d="${tri(14, false)}" ${st}/><path d="${tri(14, true)}" ${st}/>`;
+    else if (idx === 16) inner = `<circle r="14" ${st}/><path d="${tri(10, true)}" ${st}/>`;
+    else if (idx === 2) inner = `<circle r="14" ${st}/><path d="${tri(9, true)}" ${st}/>`;
+    else inner = `<circle r="14" ${st}/><circle r="9" ${st} stroke-opacity="${so * 0.7}"/><circle r="4" fill="currentColor" fill-opacity="${text ? 0 : 0.8}" stroke="none"/>`;
+  }
 
   const fs = idx === 1000 ? 15 : 13;
   const label = text && c.bija_deva
