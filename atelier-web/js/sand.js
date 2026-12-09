@@ -1351,7 +1351,7 @@ export class SandPlate {
     this.mandala = 1;
     this.day = 0; this._day = 0;
     this.petalTarget = 12; this._petA = 12; this._petB = 12; this._petMix = 1;
-    this.resonance = 0.6; this.glass = 0.6; this.figSize = 0.86;     // 0.86 fits the whole figure on screen
+    this.resonance = 0.6; this.glass = 0.6; this.viewScale = 1; this.figSize = 0.86;     // 0.86 fits the whole figure on screen
     this.plateOn = false; this._plateVis = 0;          // the sacred figure is the hero; the cymatic plate is optional
     this.figAmt = 1; this.stars = 0.6; this._figA = 1; this._figB = 1; this._figMix = 0;   // sacred figure and starfield
     this.reactive = true;
@@ -1589,7 +1589,7 @@ export class SandPlate {
     // the sheet below (phones) pushes the plate up; the quote band above pushes it down. With a band kept clear,
     // the whole plate must fit in what is left (3.6 at full height is edge to edge; 4.1 leaves a little air), so the quote never sits on it.
     const vis = Math.max(0.3, 1 - this.panelShiftY - this.topShift);
-    const dEff = Math.max(this.dist, 3.9 / Math.max(aspect, 0.3), (this.topShift > 0.001 ? 4.1 : 2.7) / vis);
+    const dEff = Math.max(this.dist, 3.9 / Math.max(aspect, 0.3), (this.topShift > 0.001 ? 4.1 : 2.7) / vis) / (this.viewScale || 1);   // viewScale: the two-finger pinch
     const eye = [Math.sin(this.yaw) * cp * dEff, sp * dEff, Math.cos(this.yaw) * cp * dEff];
     const proj = M.persp(0.62, aspect, 0.1, 30);
     const view = M.lookAt(eye, [0, 0, 0], [0, 1, 0]);

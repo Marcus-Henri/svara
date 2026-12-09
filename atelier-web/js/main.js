@@ -1686,8 +1686,23 @@ const quoteEl = $('#quote');
   sheetMQ.addEventListener('change', () => applySheet(sheetState));
   addEventListener('resize', () => applySheet(sheetState));
 }
+/* two fingers pinch the whole picture bigger or smaller (the plate and the figure behind it); a lone finger still plays and turns it */
+const fingers = new Map(); let pinch = null;
+const pinchDist = () => { const [a, b] = [...fingers.values()]; return Math.hypot(a.x - b.x, a.y - b.y) || 1; };
+function pinchStart() {
+  pinch = { d0: pinchDist(), s0: plate.viewScale || 1, f0: ctl.figsize.get() };
+  if (plate) { plate.setCursor(null, false); plate._dragging = false; }
+  drag = null; canvas.classList.remove('dragging');
+}
+function pinchMove() {
+  if (!pinch) return;
+  const r = pinchDist() / pinch.d0;
+  plate.viewScale = clamp(pinch.s0 * r, 0.45, 1.8);
+  ctl.figsize.set(clamp(pinch.f0 * r, 0.4, 1.4), false);
+}
 canvas.addEventListener('pointerdown', (e) => {
   if (!plate) return;
+  if (e.pointerType === 'touch') { fingers.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (fingers.size === 2) { canvas.setPointerCapture(e.pointerId); pinchStart(); return; } if (fingers.size > 2) return; }
   canvas.setPointerCapture(e.pointerId);
   if (e.button === 0 && plate._plateVis < 0.5) {
     strike(0, 0); drag = { kind: 'none' };
@@ -1720,6 +1735,7 @@ canvas.addEventListener('pointerdown', (e) => {
 let _ptr = null;
 canvas.addEventListener('pointermove', (e) => {
   if (!plate) return;
+  if (fingers.has(e.pointerId)) { fingers.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (pinch) { pinchMove(); return; } }
   { // the cursor passing through the smoke displaces it a little
     const rc = canvas.getBoundingClientRect(), now = e.timeStamp;
     if (_ptr && now > _ptr.t && !drag) {
@@ -1734,7 +1750,7 @@ canvas.addEventListener('pointermove', (e) => {
     drag.x = e.clientX; drag.y = e.clientY;
   }
 });
-const endDrag = () => { if (plate) { plate.setCursor(null, false); plate._dragging = false; } drag = null; canvas.classList.remove('dragging'); };
+const endDrag = (e) => { if (e && fingers.delete(e.pointerId) && fingers.size < 2) pinch = null; if (fingers.size) return;  if (plate) { plate.setCursor(null, false); plate._dragging = false; } drag = null; canvas.classList.remove('dragging'); };
 canvas.addEventListener('pointerup', endDrag); canvas.addEventListener('pointercancel', endDrag);
 canvas.addEventListener('wheel', (e) => {
   e.preventDefault();
@@ -1742,7 +1758,7 @@ canvas.addEventListener('wheel', (e) => {
   plate.dist = clamp(plate.dist * (1 + e.deltaY * 0.001), 2.2, 6); }, { passive: false });
 canvas.addEventListener('dblclick', () => {
   if (plate._plateVis < 0.5) { ctl.figsize.set(0.86, false); toast('Figure fitted to the screen', 1500); return; }
-  plate.yaw = 0; plate.pitch = 1.5; plate.dist = 4.2; toast('View reset: looking down onto the plate', 1500);
+  plate.yaw = 0; plate.pitch = 1.5; plate.dist = 4.2; plate.viewScale = 1; toast('View reset: looking down onto the plate', 1500);
 });
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
@@ -2218,6 +2234,18 @@ function syncScenes() { _railKey = ''; railSync(); }
 
 /* ================================================================== Now Playing: every layer that is sounding or showing,
    each with its own switch, and the mixes you keep, to play again whenever you like */
+/* the round buttons hide when nothing has been touched for a while, and come back at a touch, a mouse move or a key */
+let uiIdleT = 0;
+function uiWake() {
+  document.body.classList.remove('ui-idle');
+  clearTimeout(uiIdleT);
+  uiIdleT = setTimeout(() => {
+    if (document.body.classList.contains('paused') || (npEl && !npEl.hidden)) { uiWake(); return; }   // stay while paused or while Now playing is open
+    document.body.classList.add('ui-idle');
+  }, 4500);
+}
+['pointerdown', 'pointermove', 'keydown', 'touchstart'].forEach((t) => addEventListener(t, uiWake, { passive: true }));
+uiWake();
 const npEl = $('#np'), npBtn = $('#npbtn');
 const NP_MEM = {};               // what a layer was before it was switched off here, so switching it back on returns it as it was
 S.npOff = {};                    // layers switched off here: Drift leaves them off
@@ -2243,11 +2271,6 @@ const NP_LAYERS = [
   lay('sand', 'sand', 'Texture', () => ico('texSand'), () => 'Sand whisper', 0, 0.3),
   lay('drops', 'drops', 'Texture', () => ico('texDrops'), () => 'Water drops', 0, 0.4),
   lay('fig', 'figamt', 'Figure', () => ico('fig' + ctl.fig.get()), () => figLabel(ctl.fig.get()), 0, 1),
-  // the cymatic plate, round or square: always listed here, so it can be switched on and off (switching one shape on switches the other off)
-  { key: 'plateRound', cat: 'Cymatic plate', icon: () => ico('plateRound'), name: () => 'Round plate · mandala', always: true,
-    active: () => ctl.platemode.get() === 2, off() { ctl.platemode.set(0, false); }, on() { ctl.platemode.set(2, false); } },
-  { key: 'plateSquare', cat: 'Cymatic plate', icon: () => ico('plateSquare'), name: () => 'Square plate · Chladni', always: true,
-    active: () => ctl.platemode.get() === 1, off() { ctl.platemode.set(0, false); }, on() { ctl.platemode.set(1, false); } },
   lay('gas', 'gas', 'Sky', () => ico('gas'), () => 'Gas clouds', 0, 0.7),
   lay('stars', 'stars', 'Sky', () => ico('stars'), () => 'Stars', 0, 0.6),
   lay('mand', 'mand', 'Sky', () => ico('fig0'), () => 'Lotus mandala', 0, 0.6),
@@ -2261,11 +2284,17 @@ const NP_LAYERS = [
   run('sess', 'Session', () => ico('journey'), () => (S.sess ? S.sess.def.name : 'Guided session'), () => !!S.sess, () => sessionStop(false), () => openFold('sess-sec')),
   run('journey', 'Journey', () => ico('journey'), () => 'Chakra journey', () => !!S.journey, () => stopJourney(false), () => openFold('journey-sec')),
 ];
+const NP_SEGS = [
+  { id: 'platemode', cat: 'Cymatic plate', icon: () => ico('plateRound'), opts: [[2, 'Round'], [1, 'Square'], [0, 'Off']],
+    name: (v) => (v === 2 ? 'Round plate · mandala' : v === 1 ? 'Square plate · Chladni' : 'No plate') },
+  { id: 'beat', cat: 'Binaural beat', icon: () => ico('focus'), opts: [[0, 'Off'], [1, 'Delta'], [2, 'Theta'], [3, 'Alpha']],
+    name: (v) => ['Off · use headphones for a beat', 'Delta · 2 Hz, deep rest', 'Theta · 4 Hz, drifting', 'Alpha · 10 Hz, calm focus'][v] },
+];
 let npKey = '';
 function npRender(force) {
   if (!npEl || npEl.hidden) return;
   const rows = NP_LAYERS.filter((L) => L.always || L.active() || L.key in NP_MEM);
-  const key = rows.map((L) => L.key + (L.active() ? 1 : 0) + L.name()).join('|') + '|' + S.chakra + S.free + Object.keys(loadPresets()).join(',');
+  const key = rows.map((L) => L.key + (L.active() ? 1 : 0) + L.name()).join('|') + '|' + S.chakra + S.free + NP_SEGS.map((G) => (ctl[G.id] ? ctl[G.id].get() : 0)).join('') + Object.keys(loadPresets()).join(',');
   if (!force && key === npKey) return;
   npKey = key;
   const hz = S.free ? Math.round(S.freq) + ' Hz' : `${chakraName(S.chakra)} · ${Math.round(S.freq * 10) / 10} Hz`;
@@ -2279,6 +2308,18 @@ function npRender(force) {
     sw.setAttribute('aria-label', `${L.cat}: ${L.name()}`);
     sw.addEventListener('click', () => { if (L.active()) L.off(); else L.on(); syncLooks(); setTimeout(() => npRender(true), 60); });
     r.appendChild(sw); list.appendChild(r);
+  });
+  // pick-one rows: the plate (round, square or off) and the binaural beat between the ears
+  NP_SEGS.forEach((G) => {
+    const cur = ctl[G.id] ? ctl[G.id].get() : 0;
+    const r = el('div', 'np-row np-segrow', `<span class="np-ic">${G.icon()}</span><div><span class="np-cat">${G.cat}</span><span class="np-name">${G.name(cur)}</span></div>`);
+    const g = el('div', 'np-seg'); g.setAttribute('role', 'radiogroup'); g.setAttribute('aria-label', G.cat);
+    G.opts.forEach(([v, lab]) => {
+      const b = el('button', 'np-opt' + (cur === v ? ' on' : ''), lab); b.type = 'button'; b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', cur === v ? 'true' : 'false');
+      b.addEventListener('click', () => { ctl[G.id].set(v, false); syncLooks(); setTimeout(() => npRender(true), 60); });
+      g.appendChild(b);
+    });
+    r.appendChild(g); list.appendChild(r);
   });
   if (!rows.length) list.appendChild(el('p', 'np-empty', 'Only the tone is sounding. Choose music, a soundscape or an ambience, and it will appear here.'));
   // your mixes
