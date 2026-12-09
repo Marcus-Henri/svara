@@ -80,7 +80,24 @@ var _walk: int = 0
 var _tick_timer: float = 0.0
 var _drop_timer: float = 0.0
 var _rng = RandomNumberGenerator.new()
-var _bed_vol: Dictionary = {"sand": 0.0, "rain": 0.0, "wind": 0.0, "brush": 0.0, "ocean": 0.0, "fire": 0.0, "crickets": 0.0, "stream": 0.0, "hum": 0.0, "rainstick": 0.0, "softrain": 0.0, "brown": 0.0}
+var _bed_vol: Dictionary = {"sand": 0.0, "rain": 0.0, "wind": 0.0, "brush": 0.0, "ocean": 0.0, "stream": 0.0, "hum": 0.0, "rainstick": 0.0, "softrain": 0.0, "brown": 0.0}
+var _gen: int = 0
+var paused: bool = false
+
+func bump_generation() -> void:
+	_gen += 1
+
+func _defer(delay: float, fn: Callable) -> void:
+	var g: int = _gen
+	var t := get_tree().create_timer(delay)
+	t.timeout.connect(func():
+		if g == _gen and not paused and style > 0:
+			fn.call())
+
+func _exit_tree() -> void:
+	_gen += 1
+	if bank != null:
+		bank.wait_if_needed()
 # Soundscapes: 0 off, 1 rain and thunderstorm, 2 ocean waves, 3 forest and birdsong, 4 summer night, 5 fireplace
 var scape: int = 0
 var scape_level: float = 0.6
@@ -317,7 +334,7 @@ func _raga() -> void:
 	var dur: float = _rng.randf_range(4.0, 6.5) if last else _rng.randf_range(1.6, 3.2)
 	play_held("flute", 294.0, _mode_hz(BHOOPALI, _rg_deg), _rng.randf_range(0.42, 0.55), dur, 0.1, _mode_hz(BHOOPALI, prev), 0.55)
 	if last and _rng.randf() < 0.5 + density * 0.3:
-		get_tree().create_timer(dur * 0.8).timeout.connect(play_note.bind(root_hz() * 0.5, 0.3, Inst.BOWL, -0.2))
+		_defer(dur * 0.8, play_note.bind(root_hz() * 0.5, 0.3, Inst.BOWL, -0.2))
 	_rg_n -= 1
 	_rg_next = _clock + dur * 0.92 + (_rng.randf_range(4.0, 8.0) if last else 0.0)
 
@@ -343,7 +360,7 @@ func _neon() -> void:
 			if k == 0:
 				_brass_note(hz, v, dur, -0.5)
 			else:
-				get_tree().create_timer(float(k) * 0.35).timeout.connect(_brass_note.bind(hz, v, dur - float(k) * 0.35, (float(k) - 1.5) * 0.35))
+				_defer(float(k) * 0.35, _brass_note.bind(hz, v, dur - float(k) * 0.35, (float(k) - 1.5) * 0.35))
 		play_held("bass", 55.0, _mode_hz(AEOLIAN, r, 110.0, 220.0) * 0.5, 0.5, dur, 0.0, 0.0, 0.5)
 	if slot % 4 == 2 and _rng.randf() < 0.16 + density * 0.3:
 		var pk = [0, 2, 4, 7]
@@ -521,7 +538,7 @@ func _chimes() -> void:
 		if w <= 0.01:
 			play_note(hz, v, ins, pn)
 		else:
-			get_tree().create_timer(w).timeout.connect(play_note.bind(hz, v, ins, pn))
+			_defer(w, play_note.bind(hz, v, ins, pn))
 		w += _rng.randf_range(0.12, 0.55)
 		v *= _rng.randf_range(0.75, 0.95)
 	_gust_cool = int((w + _rng.randf_range(3.0, 9.0)) / maxf(_step_len(0), 0.1))
@@ -542,7 +559,7 @@ func _swells() -> void:
 			play_note(hz, v, Inst.SWELL, pn)
 		else:
 			lead += _rng.randf_range(1.5, 3.5)
-			get_tree().create_timer(lead).timeout.connect(play_note.bind(hz, v, Inst.SWELL, pn))
+			_defer(lead, play_note.bind(hz, v, Inst.SWELL, pn))
 	_swell_cool = int(_rng.randf_range(8.0, 18.0) / (0.5 + density) / maxf(_step_len(0), 0.1))
 
 # Tanpura Drone: Pa, Sa, Sa, low Sa, round and round, with a rare soft note above.
@@ -556,7 +573,7 @@ func _tanpura() -> void:
 		var degs = [2, 3, 4, 5, 7]
 		var hz: float = scale_hz(int(degs[_rng.randi_range(0, 4)]), 0)
 		var delay: float = _step_len(0) * _rng.randf_range(0.6, 1.8)
-		get_tree().create_timer(delay).timeout.connect(play_note.bind(hz, _rng.randf_range(0.2, 0.35), Inst.HARP, _rng.randf_range(-0.5, 0.5)))
+		_defer(delay, play_note.bind(hz, _rng.randf_range(0.2, 0.35), Inst.HARP, _rng.randf_range(-0.5, 0.5)))
 
 # Gamelan Dream: a slow colotomic cycle. A deep gong closes each 32-step cycle, a smaller gong marks the middle,
 # a kenong answers on the half-phrases, a soft melody walks the slendro or pelog notes, and the players now and then
@@ -600,7 +617,7 @@ func _gamelan() -> void:
 			if k == 0:
 				play_note(hz, v, Inst.GAMELAN, pn)
 			else:
-				get_tree().create_timer(_step_len(0) * 0.5 * float(k)).timeout.connect(play_note.bind(hz, v, Inst.GAMELAN, pn))
+				_defer(_step_len(0) * 0.5 * float(k), play_note.bind(hz, v, Inst.GAMELAN, pn))
 
 func _lull_phrase() -> Array:
 	var out: Array = []
@@ -702,7 +719,7 @@ func _process(delta: float) -> void:
 
 func _on_bank_ready() -> void:
 	ready_flag = true
-	for key in ["sand", "rain", "wind", "brush", "ocean", "fire", "crickets", "stream", "hum", "rainstick", "softrain", "brown"]:
+	for key in ["sand", "rain", "wind", "brush", "ocean", "stream", "hum", "rainstick", "softrain", "brown"]:
 		var p = AudioStreamPlayer.new()
 		p.stream = bank.get_stream(key)
 		p.bus = _bus_main
@@ -759,15 +776,13 @@ func _update_bed(delta: float) -> void:
 		"wind": maxf(wind_level, sc_wind),
 		"brush": brush_level,
 		"ocean": 1.1 * L if scape == 2 else 0.0,
-		"fire": 0.9 * L if scape == 5 else 0.0,
-		"crickets": 0.9 * L if scape == 4 else 0.0,
 		"stream": 1.0 * L if scape == 6 else 0.0,
 		"hum": 0.85 * L if scape == 7 else 0.0,
 		"rainstick": 1.0 * L if scape == 8 else 0.0,
 		"softrain": 0.9 * L if scape == 9 else 0.0,
 		"brown": 0.8 * L if scape == 10 else 0.0,
 	}
-	var gain = {"sand": 0.55, "rain": 0.60, "wind": 0.70, "brush": 0.45, "ocean": 0.80, "fire": 0.70, "crickets": 0.28, "stream": 0.60, "hum": 0.55, "rainstick": 0.55, "softrain": 0.5, "brown": 0.5}
+	var gain = {"sand": 0.55, "rain": 0.60, "wind": 0.70, "brush": 0.45, "ocean": 0.80, "stream": 0.60, "hum": 0.55, "rainstick": 0.55, "softrain": 0.5, "brown": 0.5}
 	for key in target.keys():
 		_bed_vol[key] = lerpf(_bed_vol[key], target[key], clampf(delta * 1.2, 0.0, 1.0))
 		var lin: float = _bed_vol[key] * gain[key] * volume

@@ -4,7 +4,7 @@
   "short_name": "Svara",
   "description": "Sound made visible: Chladni sand, chakra tones, generative music and guided stillness.",
   "lang": "en",
-  "categories": ["health", "music", "lifestyle"],
+  "categories": ["music", "lifestyle", "entertainment"],
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
@@ -13,7 +13,8 @@
   "theme_color": "#07080b",
   "icons": [
     { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
     { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }
   ],
   "shortcuts": [

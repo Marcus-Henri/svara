@@ -20,10 +20,9 @@ const JOBS = [
 	["tick3", "tick", 3.0, false], ["tick4", "tick", 4.0, false], ["tick5", "tick", 5.0, false],
 	["drop0", "drop", 0.0, false], ["drop1", "drop", 1.0, false], ["drop2", "drop", 2.0, false],
 	["drop3", "drop", 3.0, false], ["drop4", "drop", 4.0, false], ["drop5", "drop", 5.0, false],
-	# soundscapes and one-shot events (the table used to omit these, which left them silent)
-	["ocean", "ocean", 0.0, true], ["fire", "fire", 0.0, true], ["crickets", "crickets", 0.0, true],
+	# soundscapes and one-shot events (retired fire, crickets and synthetic birds omitted so startup is faster)
+	["ocean", "ocean", 0.0, true],
 	["thunder0", "thunder", 0.0, false], ["thunder1", "thunder", 1.0, false],
-	["bird0", "bird", 0.0, false], ["bird1", "bird", 1.0, false], ["bird2", "bird", 2.0, false], ["bird3", "bird", 3.0, false],
 	# v2.4: more instruments, a stream and a deep night hum
 	["box_lo", "musicbox", 220.0, false], ["box_hi", "musicbox", 880.0, false],
 	["harp_lo", "harp", 220.0, false], ["harp_hi", "harp", 880.0, false],
@@ -68,6 +67,11 @@ func poll() -> bool:
 
 func get_stream(key: String) -> AudioStreamWAV:
 	return streams.get(key, null)
+
+func wait_if_needed() -> void:
+	if _task_id >= 0:
+		WorkerThreadPool.wait_for_group_task_completion(_task_id)
+		_task_id = -1
 
 # ------------------------------------------------------------------ worker
 func _render_job(i: int) -> void:

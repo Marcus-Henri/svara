@@ -84,5 +84,11 @@ func _process(delta: float) -> void:
 func is_busy() -> bool:
 	return recording or _thread != null
 
+func _exit_tree() -> void:
+	recording = false
+	if _thread != null:
+		_thread.wait_to_finish()
+		_thread = null
+
 func _encode(fr: Array) -> void:
 	_enc_bytes = load("res://scripts/gif_encoder.gd").encode(fr, W, H, int(round(100.0 / FPS)))

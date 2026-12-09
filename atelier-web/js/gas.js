@@ -122,14 +122,24 @@ void main() {
   dye *= 1.0 - min(1.0, dt * sink * max(smoothstep(0.22, 0.52, outd), 1.0 - smoothstep(0.02, 0.10, eg)));
   o = vec4(dye, 1.0);
 }`;
-// the air round the emitters: before the pressure step it gets a little turbulence and the smoke's own buoyancy (so it rises
-// and rolls over into curls); after the pressure step it is eased toward an outward drift (an outward push made before the
-// pressure step would be cancelled by it, as the fluid cannot be squeezed, so the drift is set afterwards)
-FS.emitVel = HEAD + EMIT + `
+// Lightweight velocity-only emitter mask (skips the 12-pitch-class color loop & 13 hsv3 calls)
+const EMIT_VEL_COMMON = `
+uniform sampler2D uTarget, uLines;
+uniform float aspectRatio, dt, time, push, kick, lineRate, turb, bandW, ringOff, level, bass, bright, shape, lineOn;
+uniform vec2 centre, ringR;
+float hn(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hn(i), hn(i + vec2(1, 0)), f.x), mix(hn(i + vec2(0, 1)), hn(i + vec2(1, 1)), f.x), f.y); }
+`;
+FS.emitVel = HEAD + EMIT_VEL_COMMON + `
 uniform sampler2D uDye; uniform float post, buoy;
 void main() {
-  float m, mv, boost; vec3 c; vec2 p;
-  emitter(m, mv, c, boost, p);
+  vec2 p = (vUv - centre) * vec2(aspectRatio, 1.0);
+  vec2 q = p / ringR;
+  float rn = shape < 0.5 ? max(abs(q.x), abs(q.y)) : length(q);
+  float dist = (rn - 1.0) * 0.5 * (ringR.x + ringR.y);
+  float xv = (dist - ringOff) / (bandW * 2.4);
+  float mv = exp(-xv * xv);
   vec2 v = texture(uTarget, vUv).xy;
   vec3 lc = lineOn > 0.5 ? texture(uLines, vUv).rgb : vec3(0.0);
   float lm = clamp(max(lc.r, max(lc.g, lc.b)) * lineRate, 0.0, 1.0);
@@ -167,13 +177,14 @@ export class GasClouds {
   }
 
   _program(vs, fs) {
-    const gl = this.gl, p = gl.createProgram();
+    const gl = this.gl, p = gl.createProgram(), sh = [];
     for (const [t, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
       const s = gl.createShader(t); gl.shaderSource(s, src); gl.compileShader(s);
       if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error('gas shader: ' + gl.getShaderInfoLog(s));
-      gl.attachShader(p, s);
+      gl.attachShader(p, s); sh.push(s);
     }
     gl.linkProgram(p);
+    sh.forEach((s) => gl.deleteShader(s));
     if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error('gas link: ' + gl.getProgramInfoLog(p));
     const u = {}, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
     for (let i = 0; i < n; i++) { const a = gl.getActiveUniform(p, i); u[a.name] = gl.getUniformLocation(p, a.name); }
@@ -189,6 +200,7 @@ export class GasClouds {
     gl.texImage2D(gl.TEXTURE_2D, 0, ifmt, w, h, 0, fmt, type, null);
     const f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+    if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) throw new Error('gas FBO incomplete');
     gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT);
     return { t, f, w, h, tx: 1 / w, ty: 1 / h };
   }
@@ -197,17 +209,25 @@ export class GasClouds {
     return { read: a, write: b, w, h, tx: a.tx, ty: a.ty, swap() { const x = this.read; this.read = this.write; this.write = x; } };
   }
   _free(o) { if (!o) return; const gl = this.gl; for (const x of o.read ? [o.read, o.write] : [o]) { gl.deleteTexture(x.t); gl.deleteFramebuffer(x.f); } }
+  dispose() {
+    [this.dye, this.vel, this.pres, this.div, this.curlT].forEach((o) => this._free(o));
+    Object.values(this.p).forEach((pr) => this.gl.deleteProgram(pr.p));
+  }
 
-  // the simulation grid follows the screen's shape; phones get a lighter grid
-  resize(W, H) {
-    const small = Math.min(W, H) < 700;
-    const base = small ? 112 : 160, dyeBase = small ? 320 : 448, a = W / Math.max(1, H);
+  // the simulation grid follows CSS screen size so phones actually get the lighter grid (avoiding DPR^2 thermal throttling)
+  resize(W, H, dpr = 1, lowPower = false) {
+    const cssMin = Math.min(W, H) / Math.max(1, dpr);
+    const small = cssMin < 700;
+    const base = lowPower ? 88 : small ? 104 : 160;
+    const dyeBase = lowPower ? 240 : small ? 288 : 448;
+    const rawA = W / Math.max(1, H);
+    const a = Math.min(Math.max(rawA, 0.58), 2.05);
     const sw = a >= 1 ? Math.round(base * a) : base, sh = a >= 1 ? base : Math.round(base / a);
     const dw = a >= 1 ? Math.round(dyeBase * a) : dyeBase, dh = a >= 1 ? dyeBase : Math.round(dyeBase / a);
     if (sw === this.simW && sh === this.simH && dw === this.dyeW && dh === this.dyeH) return;
     const gl = this.gl;
     [this.dye, this.vel, this.pres, this.div, this.curlT].forEach((o) => this._free(o));
-    this.simW = sw; this.simH = sh; this.dyeW = dw; this.dyeH = dh; this.aspect = a;
+    this.simW = sw; this.simH = sh; this.dyeW = dw; this.dyeH = dh; this.aspect = rawA;
     this.dye = this._double(dw, dh, gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT);
     this.vel = this._double(sw, sh, gl.RG16F, gl.RG, gl.HALF_FLOAT);
     this.pres = this._double(sw, sh, gl.R16F, gl.RED, gl.HALF_FLOAT);

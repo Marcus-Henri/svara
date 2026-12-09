@@ -1,0 +1,71 @@
+name: Svara CI
+
+on:
+  push:
+    branches: [main, panel-review-improvements, '**']
+  pull_request:
+    branches: [main]
+
+jobs:
+  integrity-and-parity:
+    name: Syntax, Parity & Attribution Checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Run Svara sync and integrity checks
+        run: node scripts/check-sync.mjs
+
+  web-smoke-and-a11y:
+    name: Web Smoke & Accessibility (Desktop + Mobile Portrait & Landscape)
+    runs-on: ubuntu-latest
+    needs: integrity-and-parity
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install Playwright & Axe (ephemeral CI tools)
+        run: |
+          npm init -y >/dev/null 2>&1
+          npm install --no-save playwright @axe-core/playwright
+          npx playwright install --with-deps chromium
+      - name: Run live smoke, layout & accessibility check
+        run: |
+          python3 -m http.server 18765 --directory atelier-web &
+          SERVER_PID=$!
+          sleep 2
+          node -e '
+          const { chromium } = require("playwright");
+          const AxeBuilder = require("@axe-core/playwright").default;
+          (async () => {
+            const browser = await chromium.launch();
+            const viewports = [
+              { name: "desktop", width: 1440, height: 900 },
+              { name: "mobile-portrait", width: 390, height: 844 },
+              { name: "mobile-landscape", width: 844, height: 390 },
+            ];
+            for (const vp of viewports) {
+              const context = await browser.newContext({ viewport: { width: vp.width, height: vp.height } });
+              const page = await context.newPage();
+              const errors = [];
+              page.on("pageerror", (e) => errors.push("pageerror: " + e.message));
+              page.on("console", (m) => { if (m.type() === "error" && !m.text().includes("_vercel")) errors.push("console.error: " + m.text()); });
+              await page.goto("http://127.0.0.1:18765/index.html?debug=1", { waitUntil: "networkidle" });
+              await page.click("#enter");
+              await page.waitForTimeout(700);
+              const results = await new AxeBuilder({ page }).disableRules(["color-contrast"]).analyze();
+              const critical = results.violations.filter((v) => v.impact === "critical" || v.impact === "serious");
+              if (errors.length) { console.error(vp.name, "errors:", errors); process.exitCode = 1; }
+              if (critical.length) { console.error(vp.name, "a11y violations:", critical.map((v) => v.id)); process.exitCode = 1; }
+              console.log("OK:", vp.name, "errors:", errors.length, "serious/critical a11y:", critical.length);
+              await context.close();
+            }
+            await browser.close();
+          })().catch((e) => { console.error(e); process.exit(1); });
+          '
+          EXIT_CODE=$?
+          kill $SERVER_PID || true
+          exit $EXIT_CODE

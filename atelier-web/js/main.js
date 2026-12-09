@@ -20,7 +20,7 @@ const CHAKRA_TEXT = ['#e36464', '#f09b52', '#ebd059', '#5cc48a', '#5da0ed', '#9a
 const CHAKRA_HUE = [0.0, 0.072, 0.15, 0.36, 0.585, 0.69, 0.775];
 const SEMI_AT = [0, 2, 4, 5, 7, 9, 11, 12];
 const TUNINGS = {
-  'Solfeggio': { hz: [396, 417, 528, 639, 741, 852, 963], themes: ['Liberating guilt and fear', 'Undoing situations, facilitating change', 'Transformation and clarity', 'Connection and relationships', 'Awakening intuition and expression', 'Returning to spiritual order', 'Pure consciousness'] },
+  'Solfeggio': { hz: [396, 417, 528, 639, 741, 852, 963], themes: ['Traditional grounding tone', 'Traditional change tone', 'Traditional clarity tone', 'Traditional connection tone', 'Traditional expression tone', 'Traditional stillness tone', 'Traditional open-sky tone'] },
   'Scientific pitch (C = 256 Hz)': { hz: [256, 288, 320, 341.3, 384, 426.7, 480], themes: ['The tonic: 1 to 1', 'The major second: 9 to 8', 'The major third: 5 to 4', 'The perfect fourth: 4 to 3', 'The perfect fifth: 3 to 2', 'The major sixth: 5 to 3', 'The major seventh: 15 to 8'] },
   'Concert pitch (A = 440 Hz)': { hz: [261.63, 293.66, 329.63, 349.23, 392.0, 440.0, 493.88], themes: ['C: the home note', 'D', 'E', 'F', 'G', 'A: the orchestra tunes here', 'B'] },
 };
@@ -82,8 +82,8 @@ const GATES = {                 // control id -> the feature it needs, and which
   sitdur: { f: 'stillnessLong', ok: (v) => v <= 1 },
 };
 const PRO_LIST = {
-  free: ['Every chakra tone, free sweep and the sand plate', 'Focus: Calm Mind and Earth Resonance, 25 minutes', 'Arpeggio Garden with the crystal bowl', 'Rain and thunderstorm, summer crickets', 'Today\u2019s chakra and your listening streak', 'The full lore and the breath guide', 'Stillness timer up to 10 minutes', 'Sing to the sand: the plate follows your voice', 'Loop studio with one layer', 'Share cards and share links (with a small Svara mark)', 'Grounding session'],
-  pro: ['All composer styles and instruments', 'Wander and Drift: the music and textures move on their own', 'Ocean, forest and birdsong, a gentle stream, and layered ambience', 'Sleep mode with a slow fade and dimming', 'Night and Nature soundscapes', 'Pour all the sand', 'Every Focus goal and journey, with 50 and 90-minute sessions', 'Guided journey, every session and the seven chakra sessions', 'Every sacred figure: Metatron\u2019s Cube, Infinity, Golden tunnel, Gold filigree', 'Loop studio with four layers', 'Longer stillness sessions up to 60 minutes', '4K stills, audio recording, saved settings', 'Share cards without the mark'],
+  free: ['Every chakra tone, free sweep and the sand plate', 'Focus: Calm Mind and Earth Resonance, 25 minutes', 'Arpeggio Garden with the crystal bowl', 'Rain and thunderstorm, soft rain, and rainstick', 'Today\u2019s chakra and your listening streak', 'The full lore and the breath guide', 'Stillness timer up to 10 minutes', 'Sing to the sand: the plate follows your voice', 'Loop studio with one layer', 'Share cards and share links (with a small Svara mark)', 'Grounding session'],
+  pro: ['All composer styles and instruments', 'Wander and Drift: the music and textures move on their own', 'Ocean waves, quiet forest, gentle stream, deep night hum, and layered ambience', 'Sleep mode with a slow fade and dimming', 'Night and Nature soundscapes', 'Pour all the sand', 'Every Focus goal and journey, with 50 and 90-minute sessions', 'Guided journey, every session and the seven chakra sessions', 'All 25 sacred figures and galleries', 'Loop studio with four layers', 'Longer stillness sessions up to 60 minutes', '4K stills, audio recording, video postcards, saved settings', 'Share cards without the mark'],
 };
 const FEATURE_NAME = { focus: 'Every Focus goal and longer sessions', music: 'All styles and instruments', soundscapesAll: 'More ambience', asmr: 'Texture beds and soundscapes', wander: 'Wander', drift: 'Drift', circle: 'The mandala plate', stillnessLong: 'Longer stillness sessions', sleep: 'Sleep mode', packs: 'The Night and Nature soundscapes', pour: 'Pour all the sand', journey: 'The guided journey', sessions: 'Guided sessions', chakraSessions: 'The seven chakra sessions', export: '4K stills and recording', presets: 'Saved settings', loops: 'Layered loops', figures: 'More sacred figures' };
 function gate(feature) {
@@ -119,8 +119,8 @@ function markLocks() {
   if (!can('drift')) { S.asmrAuto = false; ctl.asmrauto.set(false, true); }
   if (ctl.fig && !can('figures') && !GATES.fig.ok(ctl.fig.get())) ctl.fig.set(1, false);     // free plan: Drift is Pro, so begin with the Flower of Life
   const chip = $('#planchip');
-  if (OVERRIDE) { chip.textContent = OVERRIDE === 'free' ? 'Free \u00B7 upgrade' : 'Pro'; chip.className = 'ver planchip ' + OVERRIDE; }
-  else { chip.textContent = planName() === 'pro' ? 'Free \u00B7 Pro' : 'Plans'; chip.className = 'ver planchip'; chip.style.display = ''; }
+  if (OVERRIDE) { chip.hidden = false; chip.textContent = OVERRIDE === 'free' ? 'Free \u00B7 upgrade' : 'Pro'; chip.className = 'ver planchip ' + OVERRIDE; }
+  else { chip.hidden = true; }
   if (typeof syncLooks === 'function' && ctl.fig) syncLooks();
 }
 /* ================================================================== helpers */
@@ -128,9 +128,33 @@ const $ = (s, r = document) => r.querySelector(s);
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const kb = (k) => `<span class="kb">[${k}]</span>`;
+const escHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function encodeShare(obj) {
+  const bytes = new TextEncoder().encode(JSON.stringify(obj));
+  let bin = ''; bytes.forEach((b) => { bin += String.fromCharCode(b); });
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+function decodeShare(str) {
+  try {
+    const b64 = str.replace(/-/g, '+').replace(/_/g, '/');
+    const bin = atob(b64);
+    const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+    return JSON.parse(new TextDecoder().decode(bytes));
+  } catch (e) {
+    try { return JSON.parse(decodeURIComponent(escape(atob(str)))); } catch (e2) { return null; }
+  }
+}
 
-/* ---------- accessible modal focus trap + restore */
+/* ---------- accessible modal focus trap + background inert + restore */
 const modalStack = [];
+const BG_CHROME = ['#panel', '#dock', '#looks', '#pause', '#themebtn', '#npbtn', '#mrail', '#scenes', '#figgal'];
+function syncBackgroundInert() {
+  const locked = modalStack.length > 0;
+  BG_CHROME.forEach((sel) => {
+    const n = $(sel);
+    if (n && !modalStack.some((m) => m.el === n)) n.inert = locked;
+  });
+}
 function modalFocusables(root) {
   return [...root.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]):not(.hp), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')]
     .filter((n) => !n.hidden && n.offsetParent !== null);
@@ -142,6 +166,7 @@ function openModal(overlay, focusTarget) {
   if (idx >= 0) modalStack.splice(idx, 1);
   modalStack.push({ el: overlay, opener });
   overlay.hidden = false;
+  syncBackgroundInert();
   const target = focusTarget || modalFocusables(overlay)[0];
   if (target) setTimeout(() => target.focus(), 20);
 }
@@ -150,6 +175,7 @@ function closeModal(overlay) {
   overlay.hidden = true;
   const idx = modalStack.findIndex((m) => m.el === overlay);
   const entry = idx >= 0 ? modalStack.splice(idx, 1)[0] : null;
+  syncBackgroundInert();
   if (entry && entry.opener && entry.opener.isConnected) setTimeout(() => entry.opener.focus(), 10);
 }
 document.addEventListener('keydown', (e) => {
@@ -183,18 +209,27 @@ function foldHz(hz, lo = 200, hi = 1000) { while (hz < lo) hz *= 2; while (hz > 
 /* ================================================================== state */
 const S = {
   tuning: 0, chakra: 2, free: false, freq: 528, amp: 0.65, kick: 0,
-  journey: null, breath: 0, breathT: 0, breathLevel: 0,
+  journey: null, breath: 0, breathT: 0, breathLevel: 0, _breathPhase: '',
   sit: null, capT: 0, capI: 0, capChakra: -1,
   lastNoteHz: 528, playable: false, lore: null, zen: false, shapeIsCircle: 0,
-  reduce: false, poured: false, paused: false,
+  reduce: false, poured: false, paused: false, pausedFrameDrawn: false, capturing: false, noKeys: false,
   wander: true, wanderT: 0, wanderI: 0, driftT: 0, recent: [], figT: 0, qT: 0, qSeen: [], quotes: null, qCur: null, qHold: 90, qChakra: -1, affUntil: 0,
   asmrAuto: false, asmrT: 0, asmrI: 0, asmrLvl: [0, 0, 0, 0], asmrPush: 0,
-  sceneDrift: false, sdT: 0, sceneNow: null,
+  sceneDrift: false, sdT: 0, sceneNow: null, room: null, roomMinute: -1,
 };
-const canvas = $('#stage');
+let canvas = $('#stage');
 let plate = null;
 const audio = new AudioEngine();
 const ctl = {};
+const SELECT_LABELS = {
+  style: 'Music style', inst: 'Instrument', scape: 'Ambience soundscape',
+  wandermin: 'Drift interval', arc: 'Time-of-day mood arc', tuning: 'Tuning system',
+  timbre: 'Drone timbre', mscale: 'Musical scale', key: 'Musical key', refa: 'Reference pitch',
+  asmrsec: 'Texture drift interval', scene: 'Soundscape preset', scenemin: 'Soundscape drift interval',
+  sleepdur: 'Sleep duration', focusgoal: 'Focus goal', focusdur: 'Focus duration',
+  session: 'Guided session', jdur: 'Chakra journey duration', breath: 'Breath guide pattern',
+  sitdur: 'Stillness duration', sitbell: 'Interval bells', looplen: 'Loop length', preset: 'Saved settings',
+};
 
 /* ================================================================== UI builders */
 const pages = $('#pages');
@@ -215,13 +250,24 @@ function openFold(id) {                   // open a section by id (and its tab),
 }
 // controls that still hold state (share links, saved scenes) but are chosen elsewhere now: from the icon rail, or the top bar
 const stash = el('div'); stash.hidden = true; $('#panel').appendChild(stash);
-const pageEls = TAB_NAMES.map(() => { const p = el('div', 'page'); pages.appendChild(p); return p; });
+const pageEls = TAB_NAMES.map((n, i) => {
+  const p = el('div', 'page'); p.id = 'tabpanel-' + i; p.setAttribute('role', 'tabpanel'); p.setAttribute('aria-labelledby', 'tab-' + i);
+  pages.appendChild(p); return p;
+});
 TAB_NAMES.forEach((n, i) => {
-  const b = el('button', 'tab', n); b.type = 'button'; b.setAttribute('role', 'tab');
-  b.addEventListener('click', () => showTab(i)); tabsEl.appendChild(b);
+  const b = el('button', 'tab', n); b.type = 'button'; b.id = 'tab-' + i; b.setAttribute('role', 'tab'); b.setAttribute('aria-controls', 'tabpanel-' + i);
+  b.addEventListener('click', () => showTab(i));
+  b.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+      e.preventDefault();
+      const next = (i + (e.key === 'ArrowRight' ? 1 : -1) + TAB_NAMES.length) % TAB_NAMES.length;
+      showTab(next); tabsEl.children[next].focus();
+    }
+  });
+  tabsEl.appendChild(b);
 });
 function showTab(i) {
-  [...tabsEl.children].forEach((b, k) => b.setAttribute('aria-selected', k === i ? 'true' : 'false'));
+  [...tabsEl.children].forEach((b, k) => { b.setAttribute('aria-selected', k === i ? 'true' : 'false'); b.tabIndex = k === i ? 0 : -1; });
   pageEls.forEach((p, k) => p.classList.toggle('on', k === i));
   pages.scrollTop = 0;
 }
@@ -248,7 +294,7 @@ function slider(p, id, label, min, max, step, val, fmt, cb) {
 function select(p, id, label, options, val, cb) {
   const f = el('div', 'field');
   if (label) f.appendChild(el('div', 'lab', `<span>${label}</span>`));
-  const s = el('select'); s.setAttribute('aria-label', label || id);
+  const s = el('select'); s.setAttribute('aria-label', label || SELECT_LABELS[id] || id);
   options.forEach((o, i) => { if (o == null) return; const op = el('option'); op.value = i; op.textContent = o; s.appendChild(op); });   // null: a retired choice keeps its number but is not offered
   s.value = val;
   let lastOk = +val;
@@ -275,8 +321,8 @@ function seg(p, id, labels, val, cb) {
 }
 function toggle(p, id, label, val, cb) {
   const w = el('div', 'tog', `<span>${label}</span>`); const b = el('button'); b.type = 'button'; b.setAttribute('role', 'switch'); b.setAttribute('aria-label', label);
-  let cur = !!val; b.setAttribute('aria-pressed', cur);
-  const set = (v, silent) => { cur = !!v; b.setAttribute('aria-pressed', cur); b.setAttribute('aria-checked', cur); if (!silent) cb(cur); };
+  let cur = !!val; b.setAttribute('aria-checked', cur ? 'true' : 'false');
+  const set = (v, silent) => { cur = !!v; b.setAttribute('aria-checked', cur ? 'true' : 'false'); if (!silent) cb(cur); };
   b.addEventListener('click', () => { const g = GATES[id]; if (g && !can(g.f) && !g.ok(!cur)) { gate(g.f); return; } set(!cur, false); }); w.appendChild(b); p.appendChild(w);
   ctl[id] = { get: () => cur, set, wrap: w };
   return ctl[id];
@@ -313,11 +359,19 @@ function setOrbs() {
   const sn = $('#csans'), cc = S.lore && S.lore.chakras[S.chakra];
   sn.innerHTML = cc && !S.free ? `<span class="deva">${cc.sanskrit_deva || ''}</span>${cc.sanskrit}<em>${cc.petals} · ${cc.element_modern}</em>` : '';
 }
+function updateStageLabel() {
+  if (!canvas || !plate) return;
+  const tone = S.free ? `${Math.round(S.freq)} Hz free sweep` : `${chakraName(S.chakra)}, ${Math.round(S.freq)} Hz`;
+  const fig = typeof figLabel === 'function' && ctl.fig ? figLabel(ctl.fig.get()) : 'Sacred figure';
+  const pm = ctl.platemode ? ['smoke and figure', 'square cymatic plate', 'round cymatic plate'][ctl.platemode.get()] : 'smoke and figure';
+  canvas.setAttribute('aria-label', `Svara visual stage: ${tone}, ${fig}, ${pm}. Tap to play a tone.`);
+}
 function applyFrequency(hz, instantAudio) {
   S.freq = hz;
   audio.setFrequency(hz, instantAudio);
   if (S.focus) { const c = focusCarrier(hz); if (Math.abs(c - S.focus.carrier) > 0.5) { S.focus.carrier = c; audio.focusRetune(c); } }
   if (plate) plate.setModeForHz(hz);
+  updateStageLabel();
 }
 function selectChakra(i, silent) {
   stopJourney(); if (S.sess && !silent) sessionStop(false);
@@ -348,12 +402,34 @@ const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const rr = (a, b) => a + Math.random() * (b - a);
 const pickAvoid = (arr, recent) => { const c = arr.filter((v) => !recent.includes(v)); return pick(c.length ? c : arr); };
 const DRIFT_POOL = [1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24];      // the figures Drift may wander through
+const REDUCE_EXCLUDE = new Set([4, 22, 24]);                                                                      // high-contrast radial / horizon figures omitted under Reduce motion
+const driftPoolNow = () => (S.reduce ? DRIFT_POOL.filter((id) => !REDUCE_EXCLUDE.has(id)) : DRIFT_POOL);
 const MOODS = {
-  morning: { styles: [1, 4, 6, 9, 2, 10], insts: [2, 5, 6, 1], scapes: [3, 6, 8], bpm: [54, 64], den: [0.42, 0.6], hush: false },
-  day: { styles: [1, 4, 2, 5, 6, 3, 10, 15], insts: [1, 6, 7, 0, 2], scapes: [6, 3, 2, 8], bpm: [48, 58], den: [0.35, 0.5], hush: false },
-  evening: { styles: [3, 7, 4, 2, 9, 10, 15], insts: [0, 4, 7, 5, 6], scapes: [2, 1, 6, 8, 9], bpm: [40, 48], den: [0.25, 0.38], hush: false },
-  night: { styles: [7, 3, 9, 6, 10, 15], insts: [0, 4, 5, 7, 6], scapes: [2, 7, 9], bpm: [34, 42], den: [0.18, 0.3], hush: true },
+  morning: { styles: [1, 4, 6, 9, 2, 10, 12], insts: [2, 5, 6, 1], scapes: [3, 6, 8], bpm: [54, 64], den: [0.42, 0.6], hush: false },
+  day: { styles: [1, 4, 2, 5, 6, 3, 10, 12, 15], insts: [1, 6, 7, 0, 2], scapes: [6, 3, 2, 8], bpm: [48, 58], den: [0.35, 0.5], hush: false },
+  evening: { styles: [3, 7, 4, 2, 9, 10, 11, 13, 14, 15], insts: [0, 4, 7, 5, 6], scapes: [2, 1, 6, 8, 9], bpm: [40, 48], den: [0.25, 0.38], hush: false },
+  night: { styles: [7, 3, 9, 6, 10, 11, 13, 15], insts: [0, 4, 5, 7, 6], scapes: [2, 7, 9], bpm: [34, 42], den: [0.18, 0.3], hush: true },
 };
+const ATMOSPHERES = [
+  { name: 'Morning Clarity', sub: 'Raga · stream', style: 12, inst: 6, scale: 0, chakra: 4, bpm: 54, den: 0.42, scape: 6, scapevol: 0.48, fig: 7, hush: false },
+  { name: 'Deep Work', sub: 'Chords · rain', style: 3, inst: 4, scale: 2, chakra: 5, bpm: 44, den: 0.3, scape: 9, scapevol: 0.5, fig: 2, hush: false },
+  { name: 'Quiet Rain', sub: 'Piano · storm', style: 15, inst: 7, scale: 4, chakra: 3, bpm: 40, den: 0.25, scape: 1, scapevol: 0.55, fig: 1, hush: true },
+  { name: 'Evening Unwind', sub: 'Bowls · ocean', style: 7, inst: 0, scale: 0, chakra: 0, bpm: 36, den: 0.22, scape: 2, scapevol: 0.6, fig: 0, hush: true },
+];
+function applyAtmosphere(a) {
+  audio.crossfadeMusic(() => {
+    ctl.inst.set(a.inst, true); audio.instrument = a.inst;
+    ctl.mscale.set(a.scale, true); audio.scaleIdx = a.scale;
+    ctl.bpm.set(a.bpm, true); audio.bpm = a.bpm;
+    ctl.den.set(a.den, true); audio.density = a.den;
+    ctl.hush.set(a.hush, true); audio.setHush(a.hush);
+    ctl.scape.set(a.scape, true); audio.setScape(a.scape, a.scapevol); ctl.scapevol.set(a.scapevol, true);
+    ctl.style.set(a.style, true); audio.setStyle(a.style);
+    selectChakra(a.chakra, true);
+    if (ctl.fig && (can('figures') || GATES.fig.ok(a.fig))) ctl.fig.set(a.fig, false);
+  });
+  S.wanderT = 0; syncScenes(); toast(a.name + '  \u00B7  ' + a.sub);
+}
 function moodNow() {
   const a = ctl.arc ? ctl.arc.get() : 1;
   if (a === 0) return null;
@@ -375,20 +451,22 @@ function startMusicMode() {
 }
 function wanderNext() {
   const m = moodNow();
-  const stPool = S.favs.style.length ? S.favs.style : (m ? m.styles : [1, 2, 3, 4, 5, 6, 7, 9, 10, 15]);
+  const stPool = S.favs.style.length ? S.favs.style : (m ? m.styles : [1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 12, 13, 14, 15]);
   const st = pickAvoid(stPool, [audio.style, ...S.recent]);        // always a different style from the one playing
   S.recent = [st, ...S.recent].slice(0, 3);
   const ch = (S.chakra + pick([1, 1, 2, -1, -2, 3]) + 7) % 7;
-  if (Math.random() < 0.55) { const ins = pickAvoid(m ? m.insts : [0, 1, 2, 3, 4, 5, 6, 7], [audio.instrument]); ctl.inst.set(ins, true); audio.instrument = ins; }
-  if (Math.random() < 0.25) { const sc = pickAvoid([0, 1, 2, 3, 4, 5], [audio.scaleIdx]); ctl.mscale.set(sc, true); audio.scaleIdx = sc; }
-  if (m) {
-    const b = Math.round(rr(m.bpm[0], m.bpm[1])), d = rr(m.den[0], m.den[1]);
-    ctl.bpm.set(b, true); audio.bpm = b; ctl.den.set(d, true); audio.density = d;
-    if (ctl.hush.get() !== m.hush) { ctl.hush.set(m.hush, true); audio.setHush(m.hush); }
-  }
-  if (ctl.wscape.get() && !S.npOff.scape) { const sv = pickAvoid(m ? m.scapes : [1, 2, 3, 6, 7, 8, 9], [audio.scape]); ctl.scape.set(sv, true); audio.setScape(sv); }
-  ctl.style.set(st, true); audio.setStyle(st);
-  selectChakra(ch, true);
+  audio.crossfadeMusic(() => {
+    if (Math.random() < 0.55) { const ins = pickAvoid(m ? m.insts : [0, 1, 2, 3, 4, 5, 6, 7], [audio.instrument]); ctl.inst.set(ins, true); audio.instrument = ins; }
+    if (Math.random() < 0.25) { const sc = pickAvoid([0, 1, 2, 3, 4, 5], [audio.scaleIdx]); ctl.mscale.set(sc, true); audio.scaleIdx = sc; }
+    if (m) {
+      const b = Math.round(rr(m.bpm[0], m.bpm[1])), d = rr(m.den[0], m.den[1]);
+      ctl.bpm.set(b, true); audio.bpm = b; ctl.den.set(d, true); audio.density = d;
+      if (ctl.hush.get() !== m.hush) { ctl.hush.set(m.hush, true); audio.setHush(m.hush); }
+    }
+    if (ctl.wscape.get() && !S.npOff.scape) { const sv = pickAvoid(m ? m.scapes : [1, 2, 3, 6, 7, 8, 9], [audio.scape]); ctl.scape.set(sv, true); audio.setScape(sv); }
+    ctl.style.set(st, true); audio.setStyle(st);
+    selectChakra(ch, true);
+  });
   toast(`${chakraName(ch)}  \u00B7  ${STYLES[st]}`);
 }
 function scapeDriftStart() {       // Drift is on from the start: begin with a soundscape that suits the hour, not three minutes of none
@@ -397,6 +475,15 @@ function scapeDriftStart() {       // Drift is on from the start: begin with a s
 }
 {
   const p = pageEls[0];
+  // quick one-tap atmospheres for first-minute clarity
+  cap(p, 'Atmospheres');
+  const ag = el('div', 'atmo-grid');
+  ATMOSPHERES.forEach((a) => {
+    const b = el('button', 'atmo-btn', `<b>${a.name}</b><small>${a.sub}</small>`); b.type = 'button';
+    b.addEventListener('click', () => applyAtmosphere(a));
+    ag.appendChild(b);
+  });
+  p.appendChild(ag);
   // open on the tab: what is playing and how loud. Everything finer sits in the named sections below.
   cap(p, 'Music');
   select(p, 'style', null, shown('style', STYLES), 1, (v) => { S.wanderT = 0; audio.setStyle(v); if (v > 0) { startMusicMode(); selectChakra(S.chakra, true); } else { selectChakra(S.chakra, true); } });
@@ -421,10 +508,12 @@ function scapeDriftStart() {       // Drift is on from the start: begin with a s
   });
   slider(f, 'amp', 'Vibration energy and drone volume', 0, 1, 0.01, 0.65, (v) => v.toFixed(2), (v) => { S.amp = v; audio.setAmp(v); });
 
-  f = fold(p, 'Voice and space', false, 'Timbre, binaural offset, room, space, mute');
+  f = fold(p, 'Voice and space', false, 'Timbre, OM resonance, binaural, room, space');
   select(f, 'timbre', null, TIMBRES, 0, (v) => audio.setTimbre(v));
+  slider(f, 'om', 'OM formant resonance (136.1 Hz)', 0, 1, 0.01, 0, (v) => (v < 0.01 ? 'Off' : Math.round(v * 100) + '%'), (v) => audio.setOm(v));
   select(f, 'beat', 'Binaural offset', ['Off', 'Delta 2 Hz', 'Theta 4 Hz', 'Alpha 10 Hz'], 0, (v) => {
     if (v > 0 && !binauralOK()) { ctl.beat.set(0, true); audio.setBeat(0); askBinauralConsent(() => ctl.beat.set(v, false)); return; }
+    if (v > 0 && S.focus) focusStop(false);
     audio.setBeat([0, 2, 4, 10][v]);
   });
   slider(f, 'rev', 'Room', 0, 0.9, 0.01, 0.35, (v) => v.toFixed(2), (v) => audio.setReverb(v));
@@ -436,7 +525,7 @@ function scapeDriftStart() {       // Drift is on from the start: begin with a s
   select(f, 'mscale', null, SCALES.map((s) => s.name), 0, (v) => { audio.scaleIdx = v; });
   const r = el('div', 'row'); f.appendChild(r);
   select(r, 'key', null, KEYS.map((k) => 'Key ' + k), 0, (v) => { audio.keyIdx = v; if (audio.style > 0) applyFrequency(audio.rootHz(), false); });
-  select(r, 'refa', null, ['A = 432', 'A = 440', 'A = 444'], 1, (v) => { audio.refA = [432, 440, 444][v]; });
+  select(r, 'refa', null, ['A = 432', 'A = 440', 'A = 444'], 1, (v) => { audio.refA = [432, 440, 444][v]; if (audio.style > 0) applyFrequency(audio.rootHz(), false); });
   seg(f, 'just', ['Equal temperament', 'Just intonation'], 0, (v) => { audio.just = v === 1; });
   slider(f, 'bpm', 'Tempo', 30, 100, 1, 54, (v) => v + ' BPM', (v) => { audio.bpm = v; });
   slider(f, 'den', 'Density', 0, 1, 0.01, 0.45, (v) => v.toFixed(2), (v) => { audio.density = v; });
@@ -473,7 +562,8 @@ function applyScene(sc, quiet) {
   ctl.hush.set(sc.hush, true); audio.setHush(sc.hush);
   S.asmrAuto = false; ctl.asmrauto.set(false, true);
   const sv = sc.scape || 0; ctl.scape.set(sv, true); audio.setScape(sv, sc.scapevol); if (sc.scapevol != null) ctl.scapevol.set(sc.scapevol, true);
-  applyFrequency(audio.rootHz(), false);
+  const rootTarget = sc.scale === 7 ? audio.scaleHz(0, 1) : audio.rootHz();
+  applyFrequency(rootTarget, false);
   setReadout(audio.scaleHz(0, 1), sc.name, 'Soundscape'); S.wanderT = 0;
   S.sceneNow = SCENES.indexOf(sc); S.sceneStyle = sc.style;
   if (ctl.scenefig && ctl.scenefig.get() && ctl.fig) { const fv = SCENE_FIG[S.sceneNow], g = GATES.fig; if (can(g.f) || g.ok(fv)) ctl.fig.set(fv, false); }
@@ -495,6 +585,7 @@ function applyPlateMode(v) {
   }
   const on = v > 0;
   if (plate.plateOn !== on) { plate.plateOn = on; if (on) plate.scatter(); }
+  updateStageLabel();
   syncLooks();
 }
 function cyclePlate() {                               // D key and the rail button: Off, Round, Square, Off...
@@ -516,7 +607,7 @@ function pourAll() {
   note(p, 'Pick a sacred figure or the plate shape from the icon rail. Here you shape how they look.');
   button(p, 'Browse all sacred figures', 'gold', () => { if (sheetMQ.matches && sheetState > 0) applySheet(0); toggleGallery(); });
   select(stash, 'fig', 'Sacred figure', ['Lotus only', 'Flower of Life', 'Metatron\u2019s Cube', 'Infinity streams', 'Golden tunnel', 'Gold filigree', 'Drift: change every few minutes', 'Seed of Life', 'Vesica Piscis', 'Sri Yantra', 'Bagua and Yin Yang', 'Triple Moon', 'Girih star', 'Latin Cross', 'Ichthys (fish)', 'Dove', 'Chi-Rho', 'Triquetra', 'Gothic rose window', 'Event Horizon', 'Spiral Galaxy', 'Rain City', 'Neon Horizon', 'Orbital Station', 'Hyperspace'], 6, (v) => {
-    S.figT = 0; plate.setFigure(v === 6 ? pickAvoid(DRIFT_POOL, [plate._figB]) : v); syncLooks();
+    S.figT = 0; plate.setFigure(v === 6 ? pickAvoid(driftPoolNow(), [plate._figB]) : v); updateStageLabel(); syncLooks();
   });
   seg(stash, 'platemode', PLATE_MODES, 0, (v) => applyPlateMode(v));
   // older share links and saved scenes carry 'plate' (on/off) and 'shape' (0 square, 1 circle)
@@ -524,10 +615,11 @@ function pourAll() {
   ctl.shape = { get: () => (plateShown === 2 ? 1 : 0), set: (v, silent) => { plateShown = v ? 2 : 1; if (ctl.platemode.get() > 0) ctl.platemode.set(plateShown, silent); } };
   cap(p, 'Figure');
   slider(p, 'figamt', 'Figure strength', 0, 1.5, 0.01, 1, (v) => v.toFixed(2), (v) => { plate.figAmt = v; });
-  slider(p, 'figsize', 'Figure size  (mouse wheel, double-click to fit)', 0.4, 1.4, 0.01, 0.86, (v) => Math.round(v * 100) + '%', (v) => { plate.figSize = v; });
+  slider(p, 'figsize', 'Figure size  (pinch or scroll)', 0.4, 1.4, 0.01, 0.86, (v) => Math.round(v * 100) + '%', (v) => { plate.figSize = v; });
+  button(p, 'Reset view', '', () => { plate.viewScale = 1; plate.yaw = 0; plate.pitch = 1.5; plate.dist = 4.2; ctl.figsize.set(0.86, false); toast('View reset', 1500); });
   slider(p, 'gas', 'Gas clouds  (colour that drifts with the music)', 0, 1.5, 0.01, 0.7, (v) => (v < 0.01 ? 'Off' : Math.round(v * 100) + '%'), (v) => { plate.gasAmt = v; });
   slider(p, 'glass', 'Glass plate  (see the figure through the plate)', 0, 1, 0.01, 0.6, (v) => Math.round(v * 100) + '%', (v) => { plate.glass = v; });
-  select(p, 'quotes', 'Quotes', ['Off', 'Slowly (a new line every 4 minutes)', 'Gently (every minute)', 'Often (every 45 seconds)'], 2, (v) => { if (S.qCur) S.qHold = quoteHold(S.qCur); updatePanelShift(); });
+  select(p, 'quotes', 'Quotes', ['Off', 'Slowly (a new line every 4 minutes)', 'Gently (every minute)', 'Often (every 45 seconds)'], 2, (v) => { if (S.qCur) S.qHold = quoteHold(S.qCur); updatePanelShift(true); });
 
   let f = fold(p, 'Sky and light', false, 'Stars, lotus, rings, day and night');
   slider(f, 'stars', 'Stars', 0, 1.5, 0.01, 0.6, (v) => v.toFixed(2), (v) => { plate.stars = v; });
@@ -537,7 +629,13 @@ function pourAll() {
   toggle(f, 'bg', 'Backdrop colour follows the frequency', true, (v) => { plate.reactive = v; });
   toggle(f, 'themeauto', 'Day and night follow the clock', themePref === 'auto', (v) => setTheme(v ? 'auto' : (isDay() ? 'day' : 'night')));
   toggle(f, 'orbit', 'Slow camera orbit', false, (v) => { plate.orbit = v && !S.reduce; });
-  toggle(f, 'reduce', 'Reduce motion', false, (v) => { S.reduce = v; plate.motion = v ? 0 : 1; if (v) plate.orbit = false; });
+  toggle(f, 'reduce', 'Reduce motion', false, (v) => {
+    S.reduce = v; document.body.classList.toggle('reduce', v);
+    if (plate) { plate.motion = v ? 0 : 1; if (v) plate.orbit = false; }
+    if (v && ctl.orbit) ctl.orbit.set(false, true);
+    if (v && plate && REDUCE_EXCLUDE.has(plate._figB) && ctl.fig) plate.setFigure(1);
+    const sr = $('#splash-reduce'); if (sr) sr.setAttribute('aria-pressed', v ? 'true' : 'false');
+  });
 
   f = fold(p, 'Pairings', false, 'Soundscapes and figures that bring each other');
   toggle(f, 'scenefig', 'Each soundscape brings its own figure', true, () => {});
@@ -635,12 +733,19 @@ SESSIONS.push(...CHAKRA_SESSIONS.map((q) => ({
   name: q.name + ' \u00B7 6 min', blurb: q.blurb, beds: q.beds, breath: 3, fade: 25, chakraSession: true, free: q.c === 0,
   stages: [{ c: q.c, secs: 75, lines: q.arrive }, { c: q.c, secs: 105, lines: q.feel }, { c: q.c, secs: 120, lines: q.chant }, { c: q.c, secs: 60, lines: q.rest }],
 })));
+let _wantAwake = false;
 function keepAwake(on) {
+  _wantAwake = !!on;
   try {
     if (on && 'wakeLock' in navigator && !S.wake) navigator.wakeLock.request('screen').then((w) => { S.wake = w; w.addEventListener('release', () => { S.wake = null; }); }).catch(() => {});
     if (!on && S.wake) { S.wake.release(); S.wake = null; }
   } catch (e) { /* not supported */ }
 }
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible') return;
+  if (_wantAwake && !S.wake) keepAwake(true);
+  if (audio.ready && !S.paused) audio.ensureRunning();
+});
 function sessionStart(idx) {
   focusStop(false);
   if (idx > 0 && !SESSIONS[idx].free && !gate(SESSIONS[idx].chakraSession ? 'chakraSessions' : 'sessions')) { toast('This session is part of the full edition'); return; }
@@ -659,10 +764,16 @@ function sessionStart(idx) {
 }
 function sessionStop(done) {
   if (!S.sess) return;
-  S.sess = null; audio.setFade(1); keepAwake(false);
+  const q = S.sess; S.sess = null; keepAwake(false);
   S.breath = 0; ctl.breath.set(0, true); setCaption('', 0);
   $('#sessbtn').textContent = 'Begin session'; $('#sessstat').textContent = '';
-  if (done) toast('Session complete · carry the stillness with you');
+  if (done) {
+    if (/sleep/i.test(q.def.name)) togglePause(true);
+    audio.setFade(1);
+    toast('Session complete · carry the stillness with you');
+  } else {
+    audio.setFade(1);
+  }
 }
 function sessionTick(dt) {
   const q = S.sess; q.t += dt;
@@ -734,10 +845,11 @@ function sitStart() {
 }
 function sitStop(done) {
   if (!S.sit) return;
-  S.sit = null; audio.setFade(1); keepAwake(false);
+  S.sit = null; keepAwake(false);
   $('#sitbtn').textContent = 'Begin stillness'; $('#sitstat').textContent = '';
   setCaption('', 0);
-  if (done) toast('Session complete · carry the stillness with you');
+  if (done) { togglePause(true); audio.setFade(1); toast('Session complete · carry the stillness with you'); }
+  else audio.setFade(1);
 }
 function sitTick(dt) {
   const s = S.sit; s.t += dt;
@@ -753,6 +865,7 @@ function sitTick(dt) {
 
 /* ---------- sleep mode: the sound fades slowly to silence while the screen dims, then everything rests */
 function sleepStart() {
+  if (!binauralOK()) { askBinauralConsent(sleepStart); return; }
   focusStop(false);
   if (!gate('sleep')) { toast('Sleep mode is part of the full edition'); return; }
   sitStop(false); sessionStop(false);
@@ -760,7 +873,7 @@ function sleepStart() {
   if (!ctl.scape.get()) { ctl.scape.set(2, true); audio.setScape(2, 0.55); }
   S.wander = false; ctl.wander.set(false, true); S.asmrAuto = false; ctl.asmrauto.set(false, true);
   audio.setHush(true); ctl.hush.set(true, true);
-  if (![3, 7, 9, 10].includes(audio.style)) { const st = pick([7, 3, 9, 10]); ctl.style.set(st, true); audio.setStyle(st); startMusicMode(); selectChakra(S.chakra, true); }
+  if (![3, 7, 9, 10, 15].includes(audio.style)) { const st = pick([7, 3, 9, 10, 15]); ctl.style.set(st, true); audio.setStyle(st); startMusicMode(); selectChakra(S.chakra, true); }
   audio.bpm = Math.min(audio.bpm, 40); audio.density = Math.min(audio.density, 0.26);
   S.sleep = { total: mins * 60, t: 0, last: -1, peek: 0, den0: audio.density, bpm0: audio.bpm, next: 420 + rr(0, 240) };
   keepAwake(true); toggleZen(true);
@@ -768,16 +881,17 @@ function sleepStart() {
 }
 function sleepStop(done) {
   if (!S.sleep) return;
-  S.sleep = null; $('#sleepveil').style.opacity = 0; audio.setFade(1); keepAwake(false);
+  S.sleep = null; $('#sleepveil').style.opacity = 0; keepAwake(false);
   audio.density = ctl.den.get(); audio.bpm = ctl.bpm.get();
   $('#sleepbtn').textContent = 'Begin sleep mode'; $('#sleepstat').textContent = '';
-  if (done) { togglePause(true); toast('Good night', 6000); }
+  if (done) { togglePause(true); audio.setFade(1); toast('Good night', 6000); }
+  else audio.setFade(1);
 }
 /* ---------- sacred figures drift, and a line to read fades in and out, matched to the sounding chakra */
 function figTick(dt) {
   if (!ctl.fig || ctl.fig.get() !== 6) return;
   S.figT += dt;
-  if (S.figT > 150) { S.figT = 0; plate.setFigure(pickAvoid(DRIFT_POOL, [plate._figB])); }
+  if (S.figT > 150) { S.figT = 0; plate.setFigure(pickAvoid(driftPoolNow(), [plate._figB])); updateStageLabel(); }
 }
 function pickQuote() {
   const Q = S.quotes; if (!Q) return null;
@@ -909,7 +1023,13 @@ function captionTick(dt) {
 }
 function breathTick(dt) {
   const b = BREATHS[S.breath];
-  if (!b.ph) { S.breathLevel = 0; $('#breath').style.opacity = 0; return; }
+  if (!b.ph) {
+    S.breathLevel = 0; S._breathPhase = '';
+    $('#breath').style.opacity = 0;
+    const sr = $('#breath-sr'); if (sr && sr.textContent) sr.textContent = '';
+    if (audio.ready) audio.setBreathSwell(0);
+    return;
+  }
   const total = b.ph.reduce((a, p) => a + p[1], 0);
   S.breathT = (S.breathT + dt) % total;
   let t = S.breathT, acc = 0;
@@ -921,6 +1041,8 @@ function breathTick(dt) {
       S.breathLevel = prev + (to - prev) * (name === 'Hold' ? 0 : e);
       if (name === 'Hold') S.breathLevel = to;
       const el = $('#breath'); el.textContent = `${name}  ${Math.floor(t - acc) + 1}`; el.style.opacity = 0.35 + 0.55 * S.breathLevel;
+      if (S._breathPhase !== name) { S._breathPhase = name; const sr = $('#breath-sr'); if (sr) sr.textContent = name; }
+      if (audio.ready) audio.setBreathSwell(S.breathLevel);
       return;
     }
     acc += len;
@@ -988,31 +1110,36 @@ function focusStart() {
   if (!binauralOK()) { askBinauralConsent(focusStart); return; }
   const g = FOCUS_GOALS[ctl.focusgoal.get()], mins = FOCUS_MINS[ctl.focusdur.get()];
   if ((g.pro || mins > 25) && !gate('focus')) return;
-  if (!audio.ready) { toast('Tap Begin on the welcome screen first, to start the sound'); return; }
+  if (!audio.ready) { toast('Tap Enter on the welcome screen first, to start the sound'); return; }
   sleepStop(false); sitStop(false);
   if (ctl.beat && ctl.beat.get() > 0) ctl.beat.set(0, false);       // one beat at a time: the drone's own offset steps aside
   const total = mins * 60, ramp = g.from === g.to ? 0 : total / 3;
   S.focus = { g, total, t: 0, carrier: focusCarrier(S.freq), closing: false };
   audio.focusSpeakers(ctl.focusspk.get());
+  if (ctl.focusiso) audio.focusIso(ctl.focusiso.get());
   audio.focusStart(S.focus.carrier, g.from, g.to, ramp, ctl.focusvol.get());
   keepAwake(true); syncLooks(); countEvent('focus-' + g.name.toLowerCase().replace(/\s+/g, '-'));
   $('#focusbtn').textContent = 'End focus';
   toast(`${g.name} · ${mins} minutes${ctl.focusspk.get() ? '' : ' · headphones on'}`);
-  try {
-    if ('mediaSession' in navigator) {
-      navigator.mediaSession.metadata = new MediaMetadata({ title: g.name, artist: 'Svara Focus', album: g.label });
-      navigator.mediaSession.setActionHandler('pause', () => togglePause(true));
-      navigator.mediaSession.setActionHandler('play', () => togglePause(false));
-    }
-  } catch (e) { /* older browsers */ }
+  syncMediaSession(g.name, 'Svara Focus', g.label);
 }
 function focusStop(done) {
   if (!S.focus) return;
   const f = S.focus; S.focus = null;
   audio.focusStop(done ? 6 : 2); keepAwake(false); syncLooks();
-  if (f.g.sleep) audio.setFade(1);
   $('#focusbtn').textContent = 'Begin focus'; $('#focusstat').textContent = '';
-  if (done) { audio.playNote(196, 0.7, 0, 0); const n = focusStreak(); toast(`Focus complete · ${Math.round(f.total / 60)} minutes${n > 1 ? ` · ${n}-day streak` : ''}`, 4200); }
+  if (done) {
+    if (f.g.sleep) {
+      togglePause(true); audio.setFade(1);
+      toast('Good night · sleep session complete', 6000);
+    } else {
+      audio.playNote(196, 0.7, 0, 0);
+      const n = focusStreak();
+      toast(`Focus complete · ${Math.round(f.total / 60)} minutes${n > 1 ? ` · ${n}-day streak` : ''}`, 4200);
+    }
+  } else if (f.g.sleep) {
+    audio.setFade(1);
+  }
 }
 function focusTick(dt) {
   const f = S.focus; f.t += dt;
@@ -1023,10 +1150,10 @@ function focusTick(dt) {
   if (left <= 0) focusStop(true);
 }
 function focusTestEars() {
-  if (!audio.ready) { toast('Tap Begin on the welcome screen first, to start the sound'); return; }
-  audio.playNote(392, 0.5, 0, -1, true);
+  if (!audio.ready) { toast('Tap Enter on the welcome screen first, to start the sound'); return; }
+  audio.playDryEarTest(-1);
   toast('Left ear…', 1200);
-  setTimeout(() => { audio.playNote(392, 0.5, 0, 1, true); toast('…right ear. If they swapped, turn your headphones round.', 3200); }, 1300);
+  setTimeout(() => { audio.playDryEarTest(1); toast('…right ear. If they swapped, turn your headphones round.', 3200); }, 1300);
 }
 {
   // Calm: today's chakra on one quiet line, then every practice as a named section you can open
@@ -1046,6 +1173,7 @@ function focusTestEars() {
   select(f, 'focusdur', null, FOCUS_MINS.map((m) => m + ' min'), 0, () => {});
   slider(f, 'focusvol', 'Beat level', 0, 1, 0.01, 0.5, (v) => Math.round(v * 100) + '%', (v) => { if (S.focus) audio.focusLevel(v, 0.6); });
   toggle(f, 'focusspk', 'No headphones: speaker mode', false, (v) => audio.focusSpeakers(v));
+  toggle(f, 'focusiso', 'Isochronic pulse (works on speakers)', false, (v) => audio.focusIso(v));
   const frow = el('div', 'row'); f.appendChild(frow);
   const fb = button(frow, 'Begin focus', 'gold', () => { S.focus ? focusStop(false) : focusStart(); }); fb.id = 'focusbtn';
   button(frow, 'Test left and right', '', focusTestEars);
@@ -1120,16 +1248,47 @@ function refreshPresets() {
   names.forEach((n) => { const o = el('option'); o.value = n; o.textContent = n; s.appendChild(o); });
 }
 function download(blob, name) {
+  if (!blob) { toast('Could not prepare file on this browser'); return; }
   const a = el('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click();
-  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 10000);
 }
 async function capturePng() {
-  if (!gate('export')) return;
-  plate.forceSize = [3840, 2160]; plate.panelShift = 0; plate.panelShiftY = 0; plate.topShift = 0; plate.frame(0.0001);
-  const blob = await new Promise((res) => canvas.toBlob(res, 'image/png'));
-  plate.forceSize = null; updatePanelShift();
-  download(blob, `svara_${Math.round(S.freq)}Hz_${Date.now()}.png`);
-  toast('Saved a 4K still');
+  if (!gate('export') || !plate || S.capturing) return;
+  S.capturing = true; plate.preserveGas = true;
+  try {
+    plate.forceSize = [3840, 2160]; plate.panelShift = 0; plate.panelShiftY = 0; plate.topShift = 0; plate.frame(0.0001);
+    const blob = await new Promise((res) => canvas.toBlob(res, 'image/png'));
+    download(blob, `svara_${Math.round(S.freq)}Hz_${Date.now()}.png`);
+    if (blob) toast('Saved a 4K still');
+  } finally {
+    plate.forceSize = null; plate.preserveGas = false; S.capturing = false; updatePanelShift(true);
+  }
+}
+async function captureVideo() {
+  if (!gate('export') || !plate) return;
+  if (!audio.ready) { toast('Tap Enter first so Svara can record sound and light'); return; }
+  if (typeof MediaRecorder === 'undefined' || !canvas.captureStream) { toast('Video postcards are not supported in this browser'); return; }
+  if (S.vidRec) return;
+  const vStream = canvas.captureStream(30);
+  const tracks = [...vStream.getVideoTracks(), ...(audio.recDest ? audio.recDest.stream.getAudioTracks() : [])];
+  const combined = new MediaStream(tracks);
+  const mime = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4'].find((m) => MediaRecorder.isTypeSupported(m)) || '';
+  const chunks = [];
+  let rec;
+  try { rec = mime ? new MediaRecorder(combined, { mimeType: mime }) : new MediaRecorder(combined); } catch (e) { toast('Video recording is unavailable here'); return; }
+  S.vidRec = rec;
+  rec.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
+  rec.onstop = () => {
+    S.vidRec = null;
+    vStream.getTracks().forEach((t) => t.stop());
+    const blob = new Blob(chunks, { type: rec.mimeType || mime || 'video/webm' });
+    const ext = blob.type.includes('mp4') ? 'mp4' : 'webm';
+    download(blob, `svara_postcard_${Math.round(S.freq)}Hz_${Date.now()}.${ext}`);
+    toast('6-second video postcard saved');
+  };
+  rec.start();
+  toast('Recording 6-second postcard…', 6200);
+  setTimeout(() => { if (rec.state !== 'inactive') rec.stop(); }, 6000);
 }
 
 /* ---------- share card: a portrait postcard of the sand pattern, with the Sanskrit name, frequency and a line of lore */
@@ -1147,15 +1306,26 @@ function svgToImage(svg) {
 }
 async function makeShareCard() {
   const W = 1080, H = 1440, SQ = 1080;
-  plate.forceSize = [SQ, SQ]; plate.panelShift = 0; plate.panelShiftY = 0; plate.topShift = 0; plate.frame(0.0001);
+  const day = document.body.classList.contains('day');
+  const bgHex = day ? '#f1e9d6' : '#07080b';
+  const inkHex = day ? '#241f16' : '#e9e1cf';
+  const inkSoft = day ? 'rgba(36,31,22,.74)' : 'rgba(233,225,207,.82)';
+  const goldHex = day ? '#785a18' : '#d6b25e';
   const cv = el('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d');
-  g.fillStyle = '#07080b'; g.fillRect(0, 0, W, H);
-  g.drawImage(canvas, 0, 0, SQ, SQ);
-  plate.forceSize = null; updatePanelShift();
+  g.fillStyle = bgHex; g.fillRect(0, 0, W, H);
+  S.capturing = true; plate.preserveGas = true;
+  try {
+    plate.forceSize = [SQ, SQ]; plate.panelShift = 0; plate.panelShiftY = 0; plate.topShift = 0; plate.frame(0.0001);
+    g.drawImage(canvas, 0, 0, SQ, SQ);
+  } finally {
+    plate.forceSize = null; plate.preserveGas = false; S.capturing = false; updatePanelShift(true);
+  }
   const idx = S.free ? -1 : S.chakra, c = idx >= 0 && S.lore ? S.lore.chakras[idx] : null;
-  const col = idx >= 0 ? CHAKRA_CSS[idx] : '#d6b25e';
+  const col = idx >= 0 ? CHAKRA_CSS[idx] : goldHex;
   // fade the pattern into the base
-  const fg = g.createLinearGradient(0, SQ - 260, 0, SQ + 10); fg.addColorStop(0, 'rgba(7,8,11,0)'); fg.addColorStop(1, 'rgba(7,8,11,1)');
+  const fg = g.createLinearGradient(0, SQ - 260, 0, SQ + 10);
+  fg.addColorStop(0, day ? 'rgba(241,233,214,0)' : 'rgba(7,8,11,0)');
+  fg.addColorStop(1, day ? 'rgba(241,233,214,1)' : 'rgba(7,8,11,1)');
   g.fillStyle = fg; g.fillRect(0, SQ - 260, W, 270);
   g.textAlign = 'center'; g.textBaseline = 'alphabetic';
   const SERIF = '"Cormorant Garamond","Palatino Linotype",Palatino,Georgia,serif';
@@ -1163,29 +1333,29 @@ async function makeShareCard() {
   let y = SQ + 10;
   if (c) {
     g.fillStyle = col; g.font = `600 64px ${DEVA}`; g.fillText(c.sanskrit_deva || '', W / 2, y + 20);
-    g.fillStyle = '#e9e1cf'; g.font = `italic 40px ${SERIF}`; g.fillText(`${c.sanskrit}  ·  ${c.meaning}`, W / 2, y + 74);
+    g.fillStyle = inkHex; g.font = `italic 40px ${SERIF}`; g.fillText(`${c.sanskrit}  ·  ${c.meaning}`, W / 2, y + 74);
   } else {
-    g.fillStyle = '#d6b25e'; g.font = `italic 52px ${SERIF}`; g.fillText('Free Sweep', W / 2, y + 44);
+    g.fillStyle = goldHex; g.font = `italic 52px ${SERIF}`; g.fillText('Free Sweep', W / 2, y + 44);
   }
-  g.fillStyle = '#d6b25e'; g.font = `500 30px ${SERIF}`;
+  g.fillStyle = goldHex; g.font = `500 30px ${SERIF}`;
   const hz = Math.round(S.freq * 10) / 10;
   g.fillText(c ? `${hz} Hz   ·   ${c.note}   ·   ${c.colour}   ·   ${c.name} chakra` : `${hz} Hz   ·   a resonance in sand`, W / 2, y + 128);
   if (c) {
-    g.fillStyle = 'rgba(233,225,207,.82)'; g.font = `italic 34px ${SERIF}`;
+    g.fillStyle = inkSoft; g.font = `italic 34px ${SERIF}`;
     wrapText(g, '\u201C' + c.contemplation[0] + '\u201D', W / 2, y + 190, 820, 46, 3);
   }
   // hairline frame
-  g.strokeStyle = 'rgba(214,178,94,.35)'; g.lineWidth = 2; g.strokeRect(24, 24, W - 48, H - 48);
+  g.strokeStyle = day ? 'rgba(120,90,24,.35)' : 'rgba(214,178,94,.35)'; g.lineWidth = 2; g.strokeRect(24, 24, W - 48, H - 48);
   // mark
   const clean = can('shareCardClean');
-  g.fillStyle = '#d6b25e'; g.font = `500 ${clean ? 26 : 34}px ${SERIF}`;
+  g.fillStyle = goldHex; g.font = `500 ${clean ? 26 : 34}px ${SERIF}`;
   try { g.letterSpacing = clean ? '10px' : '14px'; } catch (e) { /* older browsers */ }
   g.fillText('S V A R A', W / 2 + 6, H - (clean ? 62 : 92));
-  g.fillStyle = 'rgba(233,225,207,.6)'; g.font = `400 ${clean ? 18 : 22}px ${SERIF}`;
+  g.fillStyle = day ? 'rgba(36,31,22,.62)' : 'rgba(233,225,207,.6)'; g.font = `400 ${clean ? 18 : 22}px ${SERIF}`;
   try { g.letterSpacing = '6px'; } catch (e) { /* ignore */ }
   g.fillText('SOUND YOU CAN SEE', W / 2 + 3, H - (clean ? 34 : 56));
   if (!clean) { g.font = `400 20px ${SERIF}`; try { g.letterSpacing = '2px'; } catch (e) { /* ignore */ } g.fillText('make your own  \u00B7  ' + location.host, W / 2, H - 28); }
-  // lotus above the mark? small symbol top-left corner
+  // small symbol top-left corner
   if (c) {
     const im = await svgToImage(chakraSVG(c, 160, { text: false }).replace(/currentColor/g, col).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" '));
     if (im) { g.globalAlpha = 0.9; g.drawImage(im, 52, 52, 120, 120); g.globalAlpha = 1; }
@@ -1199,7 +1369,7 @@ async function shareCard() {
   if (!blob) return;
   const name = `svara_${Math.round(S.freq)}Hz.png`;
   const file = new File([blob], name, { type: 'image/png' });
-  const link = location.origin + location.pathname + '#s=' + btoa(unescape(encodeURIComponent(JSON.stringify(getState()))));
+  const link = location.origin + location.pathname + '#s=' + encodeShare(getState());
   try {
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
       await navigator.share({ files: [file], title: 'Svara', text: 'Sound you can see \u2014 ' + Math.round(S.freq) + ' Hz in sand. ' + link });
@@ -1358,18 +1528,25 @@ function voiceTick(dt) {
 }
 {
   const p = pageEls[3];
-  let f = fold(p, 'Capture and share', false, 'A share card, a 4K still, a recording, a link');
+  let f = fold(p, 'Capture and share', false, 'A share card, 4K still, video postcard, room link');
   button(f, `Share card ${kb('C')}`, 'gold', shareCard);
   const capb = button(f, `Save 4K still ${kb('P')}`, '', capturePng); capb.dataset.lock = 'export';
+  const vidb = button(f, '6-second video postcard', '', captureVideo); vidb.dataset.lock = 'export';
   const rb = button(f, `Record audio ${kb('R')}`, '', toggleRecord); rb.id = 'recbtn'; rb.dataset.lock = 'export';
   const rs = el('div', 'small'); rs.id = 'recstat'; f.appendChild(rs);
   button(f, 'Copy share link', '', async () => {
     if (!gate('shareLink')) return;
-    const link = location.origin + location.pathname + '#s=' + btoa(unescape(encodeURIComponent(JSON.stringify(getState()))));
+    const link = location.origin + location.pathname + '#s=' + encodeShare(getState());
     try { await navigator.clipboard.writeText(link); toast('Share link copied'); } catch (e) { prompt('Copy this link', link); }
   });
+  button(f, 'Listen together (shared room link)', '', async () => {
+    const slug = S.room || ('still-' + Math.floor(1000 + Math.random() * 9000));
+    enterRoom(slug);
+    const link = location.origin + location.pathname + '#room=' + encodeURIComponent(slug);
+    try { await navigator.clipboard.writeText(link); toast(`Room “${slug}” link copied · zero-server sync`); } catch (e) { prompt('Share this room link', link); }
+  });
 
-  f = fold(p, 'Saved settings', false, 'Keep this sound and look to come back to');
+  f = fold(p, 'Saved settings', false, 'Keep, export or import mixes');
   const nm = el('input'); nm.type = 'text'; nm.placeholder = 'Name these settings…'; nm.setAttribute('aria-label', 'Name for these settings'); f.appendChild(nm);
   const saveb = button(f, 'Save current settings', 'gold', () => {
     if (!gate('presets')) return;
@@ -1380,14 +1557,37 @@ function voiceTick(dt) {
   const r = el('div', 'row'); f.appendChild(r);
   button(r, 'Load', '', () => { const a = loadPresets()[ctl.preset.el.value]; if (a) { applyState(a); toast('Loaded'); } });
   button(r, 'Delete', '', () => { const all = loadPresets(); delete all[ctl.preset.el.value]; localStorage.setItem(PRESET_KEY, JSON.stringify(all)); refreshPresets(); });
+  const xr = el('div', 'row'); f.appendChild(xr);
+  button(xr, 'Export .svara.json', '', () => {
+    const data = { svara: 1, exported: new Date().toISOString(), current: getState(), presets: loadPresets() };
+    download(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }), `svara-mixes-${dayStr(new Date())}.svara.json`);
+    toast('Exported .svara.json');
+  });
+  const impInp = el('input'); impInp.type = 'file'; impInp.accept = '.json,.svara.json,application/json'; impInp.hidden = true; f.appendChild(impInp);
+  impInp.addEventListener('change', async () => {
+    const file = impInp.files && impInp.files[0]; impInp.value = ''; if (!file) return;
+    try {
+      const parsed = JSON.parse(await file.text());
+      if (parsed.presets && typeof parsed.presets === 'object') {
+        const all = loadPresets();
+        Object.entries(parsed.presets).forEach(([k, v]) => { all[String(k).slice(0, 48)] = cleanState(v); });
+        localStorage.setItem(PRESET_KEY, JSON.stringify(all)); refreshPresets();
+      }
+      if (parsed.current) applyState(parsed.current);
+      toast('Imported Svara mix file');
+    } catch (e) { toast('Could not read that .svara.json file'); }
+  });
+  button(xr, 'Import .svara.json', '', () => impInp.click());
 
-  f = fold(p, 'Display and access', false, 'Fullscreen, contrast, larger text, shortcuts');
+  f = fold(p, 'Display and access', false, 'Fullscreen, contrast, larger text, low-power, shortcuts');
   button(f, `Zen fullscreen ${kb('H')}`, '', () => toggleZen());
   button(f, `Browser fullscreen ${kb('F')}`, '', toggleFullscreen);
   toggle(f, 'contrast', 'High contrast interface', false, (v) => document.body.classList.toggle('contrast', v));
-  toggle(f, 'bigtext', 'Larger text', false, (v) => document.body.classList.toggle('bigtext', v));
+  toggle(f, 'bigtext', 'Larger text', false, (v) => document.documentElement.classList.toggle('bigtext', v));
+  toggle(f, 'lowpower', 'Desk / battery saver (30 fps)', false, (v) => { if (plate) { plate.lowPower = v; plate.resize(); } });
+  toggle(f, 'nokeys', 'Disable single-key shortcuts', false, (v) => { S.noKeys = v; });
   f.appendChild(el('div', 'keys', 'Space strike · K pause · W now playing · T day or night · H hide · N next figure · D plate · G pour · L lore · P capture · C share card · O loop · V sing · F fullscreen'));
-  note(f, 'Tab moves between controls; arrow keys adjust sliders. Svara is an instrument for contemplation, not a medical device.');
+  note(f, 'Tab moves between controls; arrow keys adjust sliders. Connect a MIDI keyboard in Chromium browsers to play the plate directly. Svara is an instrument for contemplation, not a medical device.');
 
   f = fold(p, 'Stay in touch', false, 'Email updates, and Svara on your home screen');
   note(f, 'New soundscapes, sessions and instruments are on the way. Leave your email and we will send one short note when they arrive.');
@@ -1466,7 +1666,13 @@ function buildLore() {
     txt.innerHTML = `<h3 style="color:var(--gold-bright)">The seven chakras</h3><p class="mean">At a glance</p>
       <div class="chart-wrap"><table class="chart"><thead><tr><th>Symbol</th><th>Name</th><th>Sanskrit</th><th>Location</th><th>Colour</th><th>Seed sound</th><th>Element</th><th>Note</th></tr></thead><tbody>${rows}</tbody></table></div>
       <p class="chart-note">${L.chart_note}</p>`;
-    txt.querySelectorAll('tbody tr').forEach((tr, i) => { tr.style.cursor = 'pointer'; tr.addEventListener('click', () => { mark(i + 1); showChakra(i); txt.scrollTop = 0; }); });
+    txt.querySelectorAll('tbody tr').forEach((tr, i) => {
+      tr.style.cursor = 'pointer'; tr.tabIndex = 0; tr.setAttribute('role', 'button');
+      tr.setAttribute('aria-label', `Read lore for ${L.chakras[i].name}, ${L.chakras[i].sanskrit}`);
+      const openRow = () => { mark(i + 1); showChakra(i); txt.scrollTop = 0; };
+      tr.addEventListener('click', openRow);
+      tr.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openRow(); } });
+    });
   };
   const showTopic = (k, title) => { const t = L[k]; txt.innerHTML = `<h3 style="color:var(--gold-bright)">${title || t.title}</h3>` + t.body.split('\n\n').map((x) => { const ls = x.split('\n'); return ls.length === 2 && ls[0].length < 40 ? `<h4 style="margin-top:20px">${ls[0].toUpperCase()}</h4><p>${ls[1]}</p>` : `<p style="margin-top:14px">${x}</p>`; }).join(''); };
   addBtn('Overview chart', 'var(--gold-bright)', showChart);
@@ -1490,13 +1696,23 @@ $('#lore-close').addEventListener('click', closeLore);
 $('#lore').addEventListener('click', (e) => { if (e.target.id === 'lore') closeLore(); });
 
 /* ================================================================== pause, lotus motif, hover lore cards, mailing list */
+function syncMediaSession(title, artist = 'Svara', album = 'Sound you can see') {
+  try {
+    if (!('mediaSession' in navigator)) return;
+    navigator.mediaSession.metadata = new MediaMetadata({ title, artist, album });
+    navigator.mediaSession.playbackState = S.paused ? 'paused' : 'playing';
+    navigator.mediaSession.setActionHandler('pause', () => togglePause(true));
+    navigator.mediaSession.setActionHandler('play', () => togglePause(false));
+  } catch (e) { /* older browsers */ }
+}
 function togglePause(force) {
   const on = force != null ? force : !S.paused;
   if (on === S.paused) return;
-  S.paused = on; document.body.classList.toggle('paused', on);
+  S.paused = on; S.pausedFrameDrawn = false; document.body.classList.toggle('paused', on);
   $('#pause').setAttribute('aria-pressed', on ? 'true' : 'false'); $('#pause').setAttribute('aria-label', on ? 'Resume' : 'Pause');
   const dp = $('#d-pause'); if (dp) dp.textContent = on ? 'Resume' : 'Pause';
-  if (audio.ctx) { on ? audio.ctx.suspend() : audio.ctx.resume(); }
+  audio.setPaused(on);
+  try { if ('mediaSession' in navigator) navigator.mediaSession.playbackState = on ? 'paused' : 'playing'; } catch (e) { /* ignore */ }
   toast(on ? 'Paused  ·  tap or press K to resume' : 'Resumed');
 }
 $('#pause').addEventListener('click', () => togglePause());
@@ -1561,8 +1777,14 @@ $('#about-splash').addEventListener('click', (e) => { e.preventDefault(); openAb
 $('#about-foot').addEventListener('click', (e) => { e.preventDefault(); openAbout(); });
 $('#about-lore').addEventListener('click', () => { closeAbout(); openLore(); });
 $('#about-legal').addEventListener('click', () => { closeAbout(); openLore(); S.loreTopic && S.loreTopic('legal'); });
-// once, a little after the first Enter
-function aboutFirstVisit() { let seen = ''; try { seen = localStorage.getItem(ABOUT_KEY) || ''; } catch (e) { seen = 'x'; } if (!seen) setTimeout(openAbout, 2200); }
+// First visit: stay calm and never interrupt with a modal; offer one gentle toast instead
+function aboutFirstVisit() {
+  let seen = ''; try { seen = localStorage.getItem(ABOUT_KEY) || ''; } catch (e) { seen = 'x'; }
+  if (!seen) {
+    try { localStorage.setItem(ABOUT_KEY, '1'); } catch (e) { /* ignore */ }
+    setTimeout(() => toast('Touch the light, or open Controls · Press H for Zen', 5200), 1600);
+  }
+}
 const JOIN_KEY = 'atelier-join';
 function openJoin(src) {
   $('#join').dataset.src = src || 'app'; $('#join-status').textContent = ''; $('#join-status').className = 'join-status';
@@ -1605,7 +1827,7 @@ function joinPromptTick(dt) {
 /* ================================================================== orbs, dock, keys */
 CHAKRA_CSS.forEach((c, i) => {
   const b = el('button', 'orb'); b.type = 'button'; b.style.setProperty('--c', c); b.setAttribute('aria-label', 'Chakra ' + (i + 1)); b.innerHTML = chakraSVG(ORB_FACTS[i], 30, { text: false, bold: true });
-  b.addEventListener('click', () => { hideLoreCard(); selectChakra(i); }); $('#orbs').appendChild(b);
+  b.addEventListener('click', () => { hideLoreCard(); if (!S.reduce && navigator.vibrate) try { navigator.vibrate(10); } catch (e) { /* ignore */ } selectChakra(i); }); $('#orbs').appendChild(b);
   b.addEventListener('mouseenter', () => { if (matchMedia('(hover: hover)').matches) showLoreCard(i, b); });
   b.addEventListener('mouseleave', hideLoreCard); b.addEventListener('focus', () => showLoreCard(i, b)); b.addEventListener('blur', hideLoreCard);
   let lp = 0; b.addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') lp = setTimeout(() => { showLoreCard(i, b); lcTimer = setTimeout(hideLoreCard, 5000); }, 450); });
@@ -1628,6 +1850,7 @@ addEventListener('keydown', (e) => {
   if (e.target.tagName === 'SELECT') return;
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.key === 'Escape') { hideLoreCard(); if (npEl && !npEl.hidden) { npOpen(false); npBtn.focus(); } else if (!$('#safety').hidden) binauralDecline(); else if (!$('#pro').hidden) closeModal($('#pro')); else if (!$('#about').hidden) closeAbout(); else if (!$('#join').hidden) closeJoin(); else if (!$('#lore').hidden) closeLore(); else if (!gal.hidden || !$('#mrail').hidden || !$('#scenes').hidden) closeDrawers(); else if (S.zen) toggleZen(false); return; }
+  if (modalStack.length > 0 || S.noKeys) return;
   if (!plate || $('#splash').classList.contains('gone') === false) return;
   switch (e.key.toLowerCase()) {
     case ' ': if (e.target.tagName !== 'BUTTON') { e.preventDefault(); if (S.paused) togglePause(false); else strike(); } break;
@@ -1663,36 +1886,32 @@ function applySheet(st, animate = true) {
   panelEl.classList.remove('dragging');
   if (sheetMQ.matches) panelEl.style.height = st === 0 ? '' : sheetPx(st) + 'px';
   else panelEl.style.height = '';
+  S._layoutDirty = true;
 }
-function updatePanelShift() {
+let _layoutTargets = { panelShift: 0, panelShiftY: 0, topShift: 0 };
+function measureLayout() {
   if (!plate) return;
   const r = panelEl.getBoundingClientRect();
   if (sheetMQ.matches) {
-    plate.panelShift = 0;
+    _layoutTargets.panelShift = 0;
     const visible = S.zen ? 0 : Math.max(0, innerHeight - r.top);
-    const target = visible / innerHeight;
-    plate.panelShiftY += (target - plate.panelShiftY) * 0.25;
+    _layoutTargets.panelShiftY = visible / Math.max(1, innerHeight);
     const h = Math.round(S.zen ? 0 : visible);
     if (Math.abs(h - (S._sheetH || 0)) > 1) { S._sheetH = h; document.documentElement.style.setProperty('--sheet-h', h + 'px'); }
     document.documentElement.style.setProperty('--stage-cx', '50%');
   } else {
-    const dk = $('#dock').getBoundingClientRect();                                     // keep the plate clear of the dock below
-    plate.panelShiftY = S.zen || !dk.height ? 0 : (innerHeight - dk.top + 8) / innerHeight;
+    const dk = $('#dock').getBoundingClientRect();
+    _layoutTargets.panelShiftY = S.zen || !dk.height ? 0 : (innerHeight - dk.top + 8) / Math.max(1, innerHeight);
     const lr = looksEl.getBoundingClientRect();
     const leftW = S.zen || r.width === 0 ? 0 : (r.right + 8);
     const rightW = S.zen || lr.width === 0 ? 0 : (innerWidth - lr.left + 8);
-    plate.panelShift = (leftW - rightW) / innerWidth;
+    _layoutTargets.panelShift = (leftW - rightW) / Math.max(1, innerWidth);
     document.documentElement.style.setProperty('--sheet-h', '0px');
     document.documentElement.style.setProperty('--stage-cx', Math.round((leftW + (innerWidth - rightW)) / 2) + 'px');
-    const cx = (leftW + innerWidth - rightW) / 2;                                    // clear of the now playing, day/night and pause buttons
+    const cx = (leftW + innerWidth - rightW) / 2;
     const qw = Math.round(clamp(Math.min(innerWidth - leftW - rightW - 112, 2 * (innerWidth - 196 - cx)), 260, 620));
     if (qw !== S._qw) { S._qw = qw; document.documentElement.style.setProperty('--quote-w', qw + 'px'); }
   }
-  quoteBand();
-}
-// The quote has its own band across the top, and the plate is drawn below it, so the words never sit on the mandala.
-// On phones the band starts under the icon rail. It is as tall as two lines and a byline, or the current quote if longer.
-function quoteBand() {
   const phone = sheetMQ.matches, qOn = !!(ctl.quotes && ctl.quotes.get() > 0);
   let top = 22, base = 96, clear = 0;
   if (phone) {
@@ -1703,7 +1922,18 @@ function quoteBand() {
   const qh = qOn ? Math.max(base, quoteEl.offsetHeight) : 0;
   const band = qOn ? top + qh + 14 : clear;
   if (Math.abs(top - (S._qTop || 0)) > 1) { S._qTop = top; document.documentElement.style.setProperty('--quote-top', Math.round(top) + 'px'); }
-  plate.topShift += (band / innerHeight - plate.topShift) * 0.08;
+  _layoutTargets.topShift = band / Math.max(1, innerHeight);
+  S._layoutDirty = false;
+  S._layoutAt = performance.now();
+}
+function updatePanelShift(immediate, dt = 0.016) {
+  if (!plate) return;
+  if (immediate || S._layoutDirty || panelEl.classList.contains('dragging') || (performance.now() - (S._layoutAt || 0) > 650)) measureLayout();
+  const kPanel = immediate ? 1 : (1 - Math.exp(-14 * dt));
+  const kTop = immediate ? 1 : (1 - Math.exp(-5 * dt));
+  plate.panelShift = _layoutTargets.panelShift;
+  plate.panelShiftY += (_layoutTargets.panelShiftY - plate.panelShiftY) * (sheetMQ.matches ? kPanel : 1);
+  plate.topShift += (_layoutTargets.topShift - plate.topShift) * kTop;
 }
 const quoteEl = $('#quote');
 // drag the sheet by its handle (or tap to cycle, Enter on the keyboard)
@@ -1730,80 +1960,125 @@ const quoteEl = $('#quote');
   addEventListener('resize', () => applySheet(sheetState));
 }
 /* two fingers pinch the whole picture bigger or smaller (the plate and the figure behind it); a lone finger still plays and turns it */
-const fingers = new Map(); let pinch = null;
+const fingers = new Map(); let pinch = null; let _ptr = null; let _touchTapTO = 0; let _zenWasSleeping = false;
 const pinchDist = () => { const [a, b] = [...fingers.values()]; return Math.hypot(a.x - b.x, a.y - b.y) || 1; };
 function pinchStart() {
+  clearTimeout(_touchTapTO); _touchTapTO = 0;
   pinch = { d0: pinchDist(), s0: plate.viewScale || 1, f0: ctl.figsize.get() };
   if (plate) { plate.setCursor(null, false); plate._dragging = false; }
   drag = null; canvas.classList.remove('dragging');
 }
 function pinchMove() {
-  if (!pinch) return;
+  if (!pinch || fingers.size < 2) return;
   const r = pinchDist() / pinch.d0;
   plate.viewScale = clamp(pinch.s0 * r, 0.45, 1.8);
   ctl.figsize.set(clamp(pinch.f0 * r, 0.4, 1.4), false);
 }
-canvas.addEventListener('pointerdown', (e) => {
+function fireStageTap(clientX, clientY, button) {
   if (!plate) return;
-  if (e.pointerType === 'touch') { fingers.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (fingers.size === 2) { canvas.setPointerCapture(e.pointerId); pinchStart(); return; } if (fingers.size > 2) return; }
-  canvas.setPointerCapture(e.pointerId);
-  if (e.button === 0 && plate._plateVis < 0.5) {
+  if (button === 0 && plate._plateVis < 0.5) {
     strike(0, 0); drag = { kind: 'none' };
-    // no plate: the click plays a note of the scale (left to right climbs, higher on screen is higher) and puffs smoke of that note's colour
-    const rc = canvas.getBoundingClientRect(), fx = clamp((e.clientX - rc.left) / rc.width, 0, 0.999), fy = clamp((e.clientY - rc.top) / rc.height, 0, 0.999);
+    if (!S.reduce && navigator.vibrate) try { navigator.vibrate(10); } catch (e) { /* ignore */ }
+    const rc = canvas.getBoundingClientRect(), fx = clamp((clientX - rc.left) / rc.width, 0, 0.999), fy = clamp((clientY - rc.top) / rc.height, 0, 0.999);
     let hue = plate.hue;
     if (S.playable && audio.ready) {
       const deg = Math.floor(fx * 10) + Math.floor((1 - fy) * 3), nhz = audio.scaleHz(deg - 3, 0);
       audio.playNote(nhz, 0.7, -1, (fx - 0.5) * 1.6); loopCapture({ k: 'n', hz: nhz, v: 0.7, pan: (fx - 0.5) * 1.6 });
       const pc = ((Math.round(12 * Math.log2(Math.max(20, nhz) / 261.63)) % 12) + 12) % 12;
-      hue = ((((pc * 7) % 12) / 12 + 0.35 * plate.hue) % 1 + 1) % 1;       // the same pitch colour the rim uses
+      hue = ((((pc * 7) % 12) / 12 + 0.35 * plate.hue) % 1 + 1) % 1;
     }
     plate.gasBurst(fx, 1 - fy, hue, 1);
     return;
   }
-  const pt = plate.pickPlate(e.clientX, e.clientY);
+  const pt = plate.pickPlate(clientX, clientY);
   const toolBrush = plate.tool === 'brush';
-  if (e.button === 0 && pt && pt.inside && toolBrush) { drag = { kind: 'brush' }; plate.setCursor(pt, true); }
-  else if (e.button === 0 && pt && pt.inside && !toolBrush) {
+  if (button === 0 && pt && pt.inside && toolBrush) { drag = { kind: 'brush' }; plate.setCursor(pt, true); }
+  else if (button === 0 && pt && pt.inside && !toolBrush) {
     strike(pt.x, pt.y);
+    if (!S.reduce && navigator.vibrate) try { navigator.vibrate(10); } catch (e) { /* ignore */ }
     if (S.playable) {
       const deg = Math.floor((clamp((pt.x + 1) / 2, 0, 0.999)) * 10) + Math.floor((1 - clamp((pt.y + 1) / 2, 0, 0.999)) * 3);
       const nhz = audio.scaleHz(deg - 3, 0); audio.playNote(nhz, 0.7, -1, pt.x * 0.8);
       loopCapture({ k: 'n', hz: nhz, v: 0.7, pan: pt.x * 0.8 });
     }
     drag = { kind: 'none' };
-  } else { drag = { kind: 'orbit', x: e.clientX, y: e.clientY }; plate._dragging = true; canvas.classList.add('dragging'); }
+  } else { drag = { kind: 'orbit', x: clientX, y: clientY }; plate._dragging = true; canvas.classList.add('dragging'); }
   if (sheetMQ.matches && sheetState > 0 && !S.zen) applySheet(0);
-});
-let _ptr = null;
-canvas.addEventListener('pointermove', (e) => {
-  if (!plate) return;
-  if (fingers.has(e.pointerId)) { fingers.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (pinch) { pinchMove(); return; } }
-  { // the cursor passing through the smoke displaces it a little
-    const rc = canvas.getBoundingClientRect(), now = e.timeStamp;
-    if (_ptr && now > _ptr.t && !drag) {
-      const dts = Math.max(0.008, (now - _ptr.t) / 1000), vx = (e.clientX - _ptr.x) / rc.height / dts, vy = -(e.clientY - _ptr.y) / rc.height / dts;
-      if (Math.abs(vx) + Math.abs(vy) > 0.01) plate.gasPoke((e.clientX - rc.left) / rc.width, 1 - (e.clientY - rc.top) / rc.height, vx, vy);
+}
+function bindCanvas(cv) {
+  cv.addEventListener('pointerdown', (e) => {
+    if (!plate) return;
+    const isTouch = e.pointerType === 'touch';
+    // In Zen mode when controls are hidden, first single tap wakes controls calmly without firing a note/burst
+    if (S.zen && !document.body.classList.contains('zen-peek')) {
+      _zenWasSleeping = true;
+      zenPeek(e);
+      if (isTouch) fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      return;
     }
-    _ptr = { x: e.clientX, y: e.clientY, t: now };
-  }
-  if (drag && drag.kind === 'brush') plate.setCursor(plate.pickPlate(e.clientX, e.clientY), true);
-  else if (drag && drag.kind === 'orbit') {
-    plate.yaw -= (e.clientX - drag.x) * 0.006; plate.pitch = clamp(plate.pitch + (e.clientY - drag.y) * 0.005, 0.25, 1.5);
-    drag.x = e.clientX; drag.y = e.clientY;
-  }
-});
-const endDrag = (e) => { if (e && fingers.delete(e.pointerId) && fingers.size < 2) pinch = null; if (fingers.size) return;  if (plate) { plate.setCursor(null, false); plate._dragging = false; } drag = null; canvas.classList.remove('dragging'); };
-canvas.addEventListener('pointerup', endDrag); canvas.addEventListener('pointercancel', endDrag);
-canvas.addEventListener('wheel', (e) => {
-  e.preventDefault();
-  if (plate._plateVis < 0.5) { ctl.figsize.set(clamp(ctl.figsize.get() * (1 - e.deltaY * 0.0012), 0.4, 1.4), false); return; }   // no plate: the wheel sizes the figure
-  plate.dist = clamp(plate.dist * (1 + e.deltaY * 0.001), 2.2, 6); }, { passive: false });
-canvas.addEventListener('dblclick', () => {
-  if (plate._plateVis < 0.5) { ctl.figsize.set(0.86, false); toast('Figure fitted to the screen', 1500); return; }
-  plate.yaw = 0; plate.pitch = 1.5; plate.dist = 4.2; plate.viewScale = 1; toast('View reset: looking down onto the plate', 1500);
-});
-canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+    _zenWasSleeping = false;
+    if (isTouch) {
+      fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      try { cv.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+      if (fingers.size === 2) { pinchStart(); return; }
+      if (fingers.size > 2) return;
+      // Defer single-finger strike/burst briefly so a 2nd pinch finger cancels it cleanly
+      const sx = e.clientX, sy = e.clientY, btn = e.button;
+      clearTimeout(_touchTapTO);
+      _touchTapTO = setTimeout(() => { _touchTapTO = 0; if (!pinch && fingers.size <= 1) fireStageTap(sx, sy, btn); }, 85);
+      return;
+    }
+    try { cv.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+    fireStageTap(e.clientX, e.clientY, e.button);
+  });
+  cv.addEventListener('pointermove', (e) => {
+    if (!plate) return;
+    if (fingers.has(e.pointerId)) {
+      fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pinch) { pinchMove(); return; }
+    }
+    if (_zenWasSleeping) return;
+    { // the cursor passing through the smoke displaces it a little
+      const rc = cv.getBoundingClientRect(), now = e.timeStamp;
+      if (_ptr && now > _ptr.t && !drag && !pinch) {
+        const dts = Math.max(0.008, (now - _ptr.t) / 1000), vx = (e.clientX - _ptr.x) / rc.height / dts, vy = -(e.clientY - _ptr.y) / rc.height / dts;
+        if (Math.abs(vx) + Math.abs(vy) > 0.01) plate.gasPoke((e.clientX - rc.left) / rc.width, 1 - (e.clientY - rc.top) / rc.height, vx, vy);
+      }
+      _ptr = { x: e.clientX, y: e.clientY, t: now };
+    }
+    if (drag && drag.kind === 'brush') plate.setCursor(plate.pickPlate(e.clientX, e.clientY), true);
+    else if (drag && drag.kind === 'orbit') {
+      plate.yaw -= (e.clientX - drag.x) * 0.006; plate.pitch = clamp(plate.pitch + (e.clientY - drag.y) * 0.005, 0.25, 1.5);
+      drag.x = e.clientX; drag.y = e.clientY;
+    }
+  });
+  const endDrag = (e) => {
+    if (e && fingers.has(e.pointerId)) {
+      fingers.delete(e.pointerId);
+      if (fingers.size === 2) { pinchStart(); return; }
+      if (fingers.size < 2 && pinch) { pinch = null; _ptr = null; }
+    }
+    if (fingers.size) return;
+    _zenWasSleeping = false;
+    if (plate) { plate.setCursor(null, false); plate._dragging = false; }
+    drag = null; cv.classList.remove('dragging');
+  };
+  cv.addEventListener('pointerup', endDrag);
+  cv.addEventListener('pointercancel', endDrag);
+  cv.addEventListener('lostpointercapture', endDrag);
+  cv.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    if (plate._plateVis < 0.5) { ctl.figsize.set(clamp(ctl.figsize.get() * (1 - e.deltaY * 0.0012), 0.4, 1.4), false); return; }
+    plate.dist = clamp(plate.dist * (1 + e.deltaY * 0.001), 2.2, 6);
+  }, { passive: false });
+  cv.addEventListener('dblclick', () => {
+    plate.viewScale = 1;
+    if (plate._plateVis < 0.5) { ctl.figsize.set(0.86, false); toast('Figure fitted to the screen', 1500); return; }
+    plate.yaw = 0; plate.pitch = 1.5; plate.dist = 4.2; ctl.figsize.set(0.86, false); toast('View reset: looking down onto the plate', 1500);
+  });
+  cv.addEventListener('contextmenu', (e) => e.preventDefault());
+}
+bindCanvas(canvas);
 
 /* ================================================================== audio hooks */
 audio.onNote = (hz, vel) => {
@@ -1824,11 +2099,86 @@ function backdropHue() {
   else for (let i = 0; i < 6; i++) if (f <= hz[i + 1]) { pos = i + (f - hz[i]) / (hz[i + 1] - hz[i]); break; }
   return chakraHue(S.journey ? pos : S.chakra);
 }
+let _lastDraw = 0;
 function loop(now) {
-  const dt = Math.min(0.1, (now - last) / 1000); last = now;
-  tick(dt);
   requestAnimationFrame(loop);
+  if (S.capturing || document.hidden) return;
+  const onSplash = document.body.classList.contains('on-splash');
+  const minInterval = onSplash ? 66 : (plate && plate.lowPower ? 33 : 0);
+  if (minInterval && (now - _lastDraw) < minInterval) return;
+  const dt = Math.min(0.1, (now - last) / 1000); last = now; _lastDraw = now;
+  tick(dt);
 }
+/* Circadian acoustic arc: subtly warms the top end through evening/night so all-day listening stays unfatiguing */
+function updateCircadianSound() {
+  if (!audio.ready) return;
+  const h = new Date().getHours() + new Date().getMinutes() / 60;
+  // Morning (7-12): bright & open ~4400 Hz; afternoon: 4000 Hz; evening: 3200 Hz; night (22-5): 2500 Hz
+  const hz = h >= 6 && h < 12 ? 4400 : h >= 12 && h < 18 ? 4000 : h >= 18 && h < 22 ? 3200 : 2500;
+  audio.setCircadianTop(hz);
+}
+setInterval(updateCircadianSound, 60000);
+
+/* Zero-server deterministic Listen Together (#room=<name>): same minute -> same chakra, style, and figure on any device */
+function mulberry32(seed) {
+  return () => { let t = seed += 0x6D2B79F5; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+function hashStr(str) {
+  let h = 2166136261 >>> 0;
+  for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return h >>> 0;
+}
+function syncRoom(force) {
+  if (!S.room || !audio.ready || S.paused) return;
+  const bucket = Math.floor(Date.now() / 180000); // synchronized 3-minute chapters
+  if (!force && bucket === S.roomMinute) return;
+  S.roomMinute = bucket;
+  const rng = mulberry32(hashStr(S.room + ':' + bucket));
+  const styles = [1, 2, 3, 4, 7, 10, 11, 12, 13, 15];
+  const st = styles[Math.floor(rng() * styles.length)];
+  const ch = Math.floor(rng() * 7);
+  const figs = driftPoolNow();
+  const fig = figs[Math.floor(rng() * figs.length)];
+  const scapes = [1, 2, 3, 6, 7, 8, 9];
+  const sv = scapes[Math.floor(rng() * scapes.length)];
+  audio.crossfadeMusic(() => {
+    ctl.style.set(st, true); audio.setStyle(st);
+    ctl.scape.set(sv, true); audio.setScape(sv, 0.5);
+    selectChakra(ch, true);
+    if (ctl.fig) plate.setFigure(fig);
+  });
+  S.wander = false; if (ctl.wander) ctl.wander.set(false, true);
+  toast(`Room “${S.room}” · ${chakraName(ch)} · ${STYLES[st]}`, 3000);
+}
+function enterRoom(slug) {
+  S.room = String(slug).trim().slice(0, 32);
+  S.roomMinute = -1;
+  if (audio.ready) syncRoom(true);
+}
+
+/* Web MIDI input: play Svara from any connected MIDI keyboard (Chromium) */
+function initMidi() {
+  if (!navigator.requestMIDIAccess || S._midiInit) return;
+  S._midiInit = true;
+  navigator.requestMIDIAccess().then((access) => {
+    const bind = (input) => {
+      input.onmidimessage = (m) => {
+        const [st, note, vel] = m.data;
+        if ((st & 0xf0) === 0x90 && vel > 0 && audio.ready && !S.paused) {
+          const hz = audio.refA * Math.pow(2, (note - 69) / 12);
+          const v = clamp(vel / 127, 0.15, 1);
+          audio.playNote(hz, v, -1, clamp((note - 60) / 36, -0.8, 0.8));
+          plate.setModeForHz(foldHz(hz));
+          plate.strike(clamp((note - 60) / 36, -0.7, 0.7), 0, v * 0.8);
+          plate.gasBurst(clamp((note - 36) / 48, 0.1, 0.9), 0.5, pitchHue(hz), v);
+        }
+      };
+    };
+    access.inputs.forEach(bind);
+    access.onstatechange = (e) => { if (e.port.type === 'input' && e.port.state === 'connected') bind(e.port); };
+  }).catch(() => { /* user declined or unsupported */ });
+}
+
 /* The browser slows or stops drawing frames when the screen sleeps, the window is covered or the tab is hidden,
    but the music keeps playing. So Drift, sessions, the sleep fade, figures and quotes keep real time instead:
    each frame, and a once-a-second timer, advance them by the time that has truly passed, one second at most per step. */
@@ -1841,6 +2191,7 @@ function advanceClock() {
 }
 setInterval(advanceClock, 1000);
 function clockTick(dt) {
+  if (S.room) syncRoom(false);
   if (S.journey) journeyTick(dt);
   if (S.sit) sitTick(dt);
   if (S.focus) focusTick(dt);
@@ -1850,9 +2201,14 @@ function clockTick(dt) {
   driftTick(dt);
 }
 function tick(dt) {
-  updatePanelShift();
+  updatePanelShift(false, dt);
   advanceClock();
-  if (S.paused) { plate.paused = true; plate.frame(0); return; }
+  if (S.paused) {
+    plate.paused = true;
+    if (!S.pausedFrameDrawn) { plate.frame(0); S.pausedFrameDrawn = true; }
+    return;
+  }
+  S.pausedFrameDrawn = false;
   plate.paused = false;
   loopTick(dt); voiceTick(dt);
   captionTick(dt);
@@ -1894,19 +2250,22 @@ function frameTick(dt) {
   if (music) amp = clamp(0.12 + e * 0.9, 0, 1.2) * breathF;
   else amp = S.amp * (0.62 + 0.55 * S.kick + 0.5 * Math.min(1, e)) * breathF;
   if (S.voice) amp = clamp(0.08 + V.lvl * 1.25, 0, 1.2) * breathF;
-  plate.amp = lerp(plate.amp, amp, Math.min(1, dt * 6));
-  plate.energy = lerp(plate.energy, Math.max(e * 0.7, S.amp * 0.2) * breathF, 0.1);
+  const k6 = 1 - Math.exp(-6 * dt);
+  plate.amp = lerp(plate.amp, amp, k6);
+  plate.energy = lerp(plate.energy, Math.max(e * 0.7, S.amp * 0.2) * breathF, k6);
   // Focus: the sand breathes slowly (about six breaths a minute), never flickering at the beat itself
-  plate.breath = lerp(plate.breath, S.breath ? S.breathLevel : S.focus ? 0.35 + 0.35 * Math.sin(S.focus.t * Math.PI * 0.2) : 0, 0.1);
+  plate.breath = lerp(plate.breath, S.breath ? S.breathLevel : S.focus ? 0.35 + 0.35 * Math.sin(S.focus.t * Math.PI * 0.2) : 0, k6);
   plate.hueTarget = backdropHue();
   plate.petalTarget = S.free || audio.style > 0 ? 12 : PETALS[S.chakra] || 12;
   // grain sounds: pouring and brushing
   const pouring = plate.isPouring() && plate.pour.time < plate.pour.dur;
   const brushing = drag && drag.kind === 'brush' ? Math.min(1, Math.hypot(plate.cursor.vx, plate.cursor.vy) * 40) : 0;
-  S.flow = lerp(S.flow || 0, Math.max(pouring ? 1 : 0, brushing * 0.7), Math.min(1, dt * 4));
-  if (audio.ready) { audio.setFlow(S.flow * 0.9); if (audio.style > 0) audio._applyDroneLevel(); }
+  S.flow = lerp(S.flow || 0, Math.max(pouring ? 1 : 0, brushing * 0.7), 1 - Math.exp(-4 * dt));
+  if (audio.ready) audio.setFlow(S.flow * 0.9);
   gasDrive(dt);
   if (S.recT0 && audio._rec) { const s = (performance.now() - S.recT0) / 1000; $('#recstat').textContent = `Recording ${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`; }
+  // Skip GPU draw when Sleep veil is nearly opaque (saves battery overnight)
+  if (S.sleep && parseFloat($('#sleepveil').style.opacity || '0') >= 0.89) return;
   plate.frame(dt);
 }
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -2013,7 +2372,10 @@ function toggleDrawer(drawer) {
 }
 LOOKS.forEach((L) => {
   if (L.sep) { looksEl.appendChild(el('span', 'look-sep')); return; }
-  const b = el('button', 'look', L.svg); b.type = 'button'; b.dataset.label = L.label; b.setAttribute('aria-label', L.label);
+  const b = el('button', 'look', L.svg); b.type = 'button'; b.dataset.label = L.label; b.title = L.label; b.setAttribute('aria-label', L.label);
+  if (L.gallery) b.setAttribute('aria-controls', 'figgal');
+  if (L.mrail) b.setAttribute('aria-controls', 'mrail');
+  if (L.scenes) b.setAttribute('aria-controls', 'scenes');
   let lp = 0, fired = false;
   b.addEventListener('click', () => {
     if (fired) { fired = false; return; }
@@ -2056,9 +2418,9 @@ function syncLooks() {
   if (!ctl.fig || !ctl.plate) return;
   const f = ctl.fig.get(), on = ctl.plate.get();
   lookBtns.forEach(([b, L]) => {
-    if (L.gallery) { b.setAttribute('aria-pressed', gal && !gal.hidden ? 'true' : 'false'); return; }
-    if (L.mrail) { b.setAttribute('aria-pressed', mrailEl && !mrailEl.hidden ? 'true' : 'false'); return; }
-    if (L.scenes) { b.setAttribute('aria-pressed', scenesEl && !scenesEl.hidden ? 'true' : 'false'); return; }
+    if (L.gallery) { const open = gal && !gal.hidden; b.setAttribute('aria-pressed', open ? 'true' : 'false'); b.setAttribute('aria-expanded', open ? 'true' : 'false'); return; }
+    if (L.mrail) { const open = mrailEl && !mrailEl.hidden; b.setAttribute('aria-pressed', open ? 'true' : 'false'); b.setAttribute('aria-expanded', open ? 'true' : 'false'); return; }
+    if (L.scenes) { const open = scenesEl && !scenesEl.hidden; b.setAttribute('aria-pressed', open ? 'true' : 'false'); b.setAttribute('aria-expanded', open ? 'true' : 'false'); return; }
     if (L.focus) { b.setAttribute('aria-pressed', S.focus ? 'true' : 'false'); return; }
     const active = L.plate ? on : L.fig === f;
     b.setAttribute('aria-pressed', active ? 'true' : 'false');
@@ -2277,18 +2639,6 @@ function syncScenes() { _railKey = ''; railSync(); }
 
 /* ================================================================== Now Playing: every layer that is sounding or showing,
    each with its own switch, and the mixes you keep, to play again whenever you like */
-/* the round buttons hide when nothing has been touched for a while, and come back at a touch, a mouse move or a key */
-let uiIdleT = 0;
-function uiWake() {
-  document.body.classList.remove('ui-idle');
-  clearTimeout(uiIdleT);
-  uiIdleT = setTimeout(() => {
-    if (document.body.classList.contains('paused') || (npEl && !npEl.hidden)) { uiWake(); return; }   // stay while paused or while Now playing is open
-    document.body.classList.add('ui-idle');
-  }, 4500);
-}
-['pointerdown', 'pointermove', 'keydown', 'touchstart'].forEach((t) => addEventListener(t, uiWake, { passive: true }));
-uiWake();
 const npEl = $('#np'), npBtn = $('#npbtn');
 const NP_MEM = {};               // what a layer was before it was switched off here, so switching it back on returns it as it was
 S.npOff = {};                    // layers switched off here: Drift leaves them off
@@ -2309,6 +2659,7 @@ const NP_LAYERS = [
     on() { delete S.npOff.music; ctl.style.set(NP_MEM.music || 2, false); if (NP_MEM.wander) { delete NP_MEM.wander; ctl.wander.set(true, false); } },
   }),
   lay('scape', 'scape', 'Ambience', () => ico('scape' + (ctl.scape.get() || NP_MEM.scape || 9)), () => SCAPES[ctl.scape.get() || NP_MEM.scape || 9], 0, 9),
+  lay('om', 'om', 'Resonance', () => ico('tone'), () => 'OM harmonic drone (136.1 Hz)', 0, 0.35),
   lay('rain', 'rain', 'Texture', () => ico('texRain'), () => 'Soft rain on the glass', 0, 0.4),
   lay('wind', 'wind', 'Texture', () => ico('texWind'), () => 'Distant wind', 0, 0.35),
   lay('sand', 'sand', 'Texture', () => ico('texSand'), () => 'Sand whisper', 0, 0.3),
@@ -2324,8 +2675,8 @@ const NP_LAYERS = [
   run('focus', 'Focus', () => ico('focus'), () => (S.focus ? S.focus.g.name : 'Binaural beats'), () => !!S.focus, () => focusStop(false), focusStart),
   run('sleep', 'Sleep', () => ico('sleep'), () => 'Sleep mode', () => !!S.sleep, () => sleepStop(false), sleepStart),
   run('sit', 'Stillness', () => ico('sit'), () => 'Stillness timer', () => !!S.sit, () => sitStop(false), sitStart),
-  run('sess', 'Session', () => ico('journey'), () => (S.sess ? S.sess.def.name : 'Guided session'), () => !!S.sess, () => sessionStop(false), () => openFold('sess-sec')),
-  run('journey', 'Journey', () => ico('journey'), () => 'Chakra journey', () => !!S.journey, () => stopJourney(false), () => openFold('journey-sec')),
+  run('sess', 'Session', () => ico('journey'), () => (S.sess ? S.sess.def.name : 'Guided session'), () => !!S.sess, () => sessionStop(false), () => { npOpen(false); if (S.zen) toggleZen(false); if (sheetMQ.matches && sheetState < 2) applySheet(2); openFold('sess-sec'); }),
+  run('journey', 'Journey', () => ico('journey'), () => 'Chakra journey', () => !!S.journey, () => stopJourney(false), () => { npOpen(false); if (S.zen) toggleZen(false); if (sheetMQ.matches && sheetState < 2) applySheet(2); openFold('journey-sec'); }),
 ];
 const NP_SEGS = [
   { id: 'platemode', cat: 'Cymatic plate', icon: () => ico('plateRound'), opts: [[2, 'Round'], [1, 'Square'], [0, 'Off']],
@@ -2336,17 +2687,20 @@ const NP_SEGS = [
 let npKey = '';
 function npRender(force) {
   if (!npEl || npEl.hidden) return;
+  // Never wipe DOM mid-interaction if a keyboard/screen-reader user is focused inside the lists
+  const focusedInList = !force && document.activeElement && (npEl.querySelector('.np-list')?.contains(document.activeElement) || npEl.querySelector('.np-mixes')?.contains(document.activeElement));
+  if (focusedInList) return;
   const rows = NP_LAYERS.filter((L) => L.always || L.active() || L.key in NP_MEM);
   const key = rows.map((L) => L.key + (L.active() ? 1 : 0) + L.name()).join('|') + '|' + S.chakra + S.free + NP_SEGS.map((G) => (ctl[G.id] ? ctl[G.id].get() : 0)).join('') + Object.keys(loadPresets()).join(',');
   if (!force && key === npKey) return;
   npKey = key;
   const hz = S.free ? Math.round(S.freq) + ' Hz' : `${chakraName(S.chakra)} · ${Math.round(S.freq * 10) / 10} Hz`;
-  const scene = S.sceneNow != null && SCENES[S.sceneNow] ? `<span class="np-scene">Soundscape: ${SCENES[S.sceneNow].name}</span>` : '';
+  const scene = S.sceneNow != null && SCENES[S.sceneNow] ? `<span class="np-scene">Soundscape: ${escHtml(SCENES[S.sceneNow].name)}</span>` : '';
   const list = npEl.querySelector('.np-list'); list.innerHTML = '';
-  list.appendChild(el('div', 'np-tone', `${ico('tone')}<div><span class="np-cat">Tone</span><span class="np-name">${hz}</span>${scene}</div>`));
+  list.appendChild(el('div', 'np-tone', `${ico('tone')}<div><span class="np-cat">Tone</span><span class="np-name">${escHtml(hz)}</span>${scene}</div>`));
   rows.forEach((L) => {
     const on = L.active();
-    const r = el('div', 'np-row' + (on ? '' : ' off'), `<span class="np-ic">${L.icon()}</span><div><span class="np-cat">${L.cat}</span><span class="np-name">${L.name()}</span></div>`);
+    const r = el('div', 'np-row' + (on ? '' : ' off'), `<span class="np-ic">${L.icon()}</span><div><span class="np-cat">${escHtml(L.cat)}</span><span class="np-name">${escHtml(L.name())}</span></div>`);
     const sw = el('button', 'np-sw'); sw.type = 'button'; sw.setAttribute('role', 'switch'); sw.setAttribute('aria-checked', on ? 'true' : 'false');
     sw.setAttribute('aria-label', `${L.cat}: ${L.name()}`);
     sw.addEventListener('click', () => { if (L.active()) L.off(); else L.on(); syncLooks(); setTimeout(() => npRender(true), 60); });
@@ -2355,7 +2709,7 @@ function npRender(force) {
   // pick-one rows: the plate (round, square or off) and the binaural beat between the ears
   NP_SEGS.forEach((G) => {
     const cur = ctl[G.id] ? ctl[G.id].get() : 0;
-    const r = el('div', 'np-row np-segrow', `<span class="np-ic">${G.icon()}</span><div><span class="np-cat">${G.cat}</span><span class="np-name">${G.name(cur)}</span></div>`);
+    const r = el('div', 'np-row np-segrow', `<span class="np-ic">${G.icon()}</span><div><span class="np-cat">${escHtml(G.cat)}</span><span class="np-name">${escHtml(G.name(cur))}</span></div>`);
     const g = el('div', 'np-seg'); g.setAttribute('role', 'radiogroup'); g.setAttribute('aria-label', G.cat);
     G.opts.forEach(([v, lab]) => {
       const b = el('button', 'np-opt' + (cur === v ? ' on' : ''), lab); b.type = 'button'; b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', cur === v ? 'true' : 'false');
@@ -2370,13 +2724,23 @@ function npRender(force) {
   const all = loadPresets(), names = Object.keys(all);
   if (!names.length) mx.appendChild(el('p', 'np-empty', 'Nothing saved yet. Save what is playing now, and it will wait here for you.'));
   names.forEach((n) => {
+    const safeLabel = escHtml(n);
     const o = all[n], bits = [o.style > 0 ? MUSIC_ICONS[o.style] : '', o.scape > 0 ? ico('scape' + o.scape) : '', o.figamt > 0 ? ico('fig' + (o.fig || 0)) : '', o.breath > 0 ? ico('breath') : ''].filter(Boolean).join('');
-    const r = el('div', 'np-mix', `<button type="button" class="np-play" aria-label="Play ${n.replace(/"/g, '')}">${ico('mixes')}<span class="np-name"></span><span class="np-bits">${bits}</span></button><button type="button" class="np-del" aria-label="Delete ${n.replace(/"/g, '')}">×</button>`);
+    const r = el('div', 'np-mix', `<button type="button" class="np-play" aria-label="Play ${safeLabel}">${ico('mixes')}<span class="np-name"></span><span class="np-bits">${bits}</span></button><button type="button" class="np-del" aria-label="Delete ${safeLabel}">×</button>`);
     r.querySelector('.np-name').textContent = n;
     r.querySelector('.np-play').addEventListener('click', () => { S.npOff = {}; Object.keys(NP_MEM).forEach((k) => delete NP_MEM[k]); applyState(all[n]); syncLooks(); toast('Playing ' + n); setTimeout(() => npRender(true), 80); });
-    r.querySelector('.np-del').addEventListener('click', () => {
-      if (!confirm(`Delete the mix “${n}”?`)) return;
+    const delBtn = r.querySelector('.np-del');
+    let armTO = 0;
+    delBtn.addEventListener('click', () => {
+      if (!delBtn.classList.contains('arm')) {
+        delBtn.classList.add('arm'); delBtn.textContent = 'Delete?';
+        clearTimeout(armTO);
+        armTO = setTimeout(() => { delBtn.classList.remove('arm'); delBtn.textContent = '×'; }, 3500);
+        return;
+      }
+      clearTimeout(armTO);
       const a = loadPresets(); delete a[n]; localStorage.setItem(PRESET_KEY, JSON.stringify(a)); refreshPresets(); npRender(true);
+      toast('Removed “' + n + '”', 2000);
     });
     mx.appendChild(r);
   });
@@ -2431,27 +2795,31 @@ async function boot() {
   } catch (err) {
     console.warn('WebGL2 float plate unavailable, using 2D canvas fallback:', err);
     plate = new FallbackPlate(canvas);
+    if (plate.canvas && plate.canvas !== canvas) { canvas = plate.canvas; bindCanvas(canvas); }
     $('#splash-fine').textContent = 'Running in lightweight 2D visual mode on this device — full audio, tones and sessions are ready.';
   }
   if (new URLSearchParams(location.search).get('debug') === '1') {
     window.__atelier = { plate, audio, S, ctl, V, tick: (dt) => tick(dt), clock: (dt) => clockTick(dt), voiceSim: (hz) => { V.sim = hz; if (hz && !V.on) voiceBegin(); }, loop: { rec: loopRecToggle, clear: loopClear } };
   }
-  try { S.lore = await (await fetch('data/lore.json?v=5')).json(); buildLore(); renderDaily(); } catch (e) { console.warn('lore unavailable', e); }
-  try { S.quotes = await (await fetch('data/quotes.json?v=2')).json(); } catch (e) { console.warn('quotes unavailable', e); }
+  try { S.lore = await (await fetch('data/lore.json?v=6')).json(); buildLore(); renderDaily(); } catch (e) { console.warn('lore unavailable', e); }
+  try { S.quotes = await (await fetch('data/quotes.json?v=3')).json(); } catch (e) { console.warn('quotes unavailable', e); }
   try { S.affirm = (await (await fetch('data/affirmations.json?v=1')).json()).affirmations; } catch (e) { console.warn('affirmations unavailable', e); }
   refreshPresets();
   applyPlateMode(ctl.platemode.get());                // the plate starts off: the smoke and the figure are the hero
-  if (ctl.fig.get() === 6) plate.setFigure(pickAvoid(DRIFT_POOL, [1]));   // figures Drift from the start
+  if (ctl.fig.get() === 6) plate.setFigure(pickAvoid(driftPoolNow(), [1]));   // figures Drift from the start
   syncLooks(); syncScenes();
   showTab(0);
-  applySheet(sheetMQ.matches ? 1 : 1); updatePanelShift();
+  applySheet(sheetMQ.matches ? 1 : 1); updatePanelShift(true);
   selectChakra(2, true);
   plate.setModeForHz(528);
   applyTheme();
   markLocks();
-  // restore a shared scene
+  // restore a shared scene or a synchronized room
   if (location.hash.startsWith('#s=')) {
-    try { const o = JSON.parse(decodeURIComponent(escape(atob(location.hash.slice(3))))); S.pendingShare = cleanState(o); } catch (e) { /* ignore bad link */ }
+    const o = decodeShare(location.hash.slice(3));
+    if (o) S.pendingShare = cleanState(o);
+  } else if (location.hash.startsWith('#room=')) {
+    S.room = decodeURIComponent(location.hash.slice(6)).trim().slice(0, 32);
   }
   // returning from changelog/legal: resume audio on the first gesture
   if (new URLSearchParams(location.search).get('resume') === '1') {
@@ -2483,12 +2851,16 @@ function randomStart(qc) {
 function startStudioAudio(showWelcome = true) {
   return audio.start().then(() => {
     audio.setAmp(S.amp); audio.setTimbre(0); audio.setFrequency(S.freq, true);
+    updateCircadianSound();
     if (S.pendingShare) { applyState(S.pendingShare); S.pendingShare = null; }
+    else if (S.room) { syncRoom(true); }
     else {
       const qc = parseInt(new URLSearchParams(location.search).get('c'), 10);      // ?c=3 opens in the Heart (used by the weekly email)
       randomStart(qc);
       if (S.wander && ctl.wscape.get() && !ctl.scape.get()) scapeDriftStart();
     }
+    syncMediaSession(chakraName(S.chakra) + (audio.style > 0 ? ' · ' + STYLES[audio.style] : ''));
+    initMidi();
     setTimeout(() => strike(), 250);
     if (showWelcome) aboutFirstVisit();
   }).catch((e) => { console.warn('audio unavailable', e); toast('Audio could not start in this browser'); });
@@ -2505,16 +2877,25 @@ function installApp() {
 }
 addEventListener('offline', () => toast('You are offline \u00B7 Svara keeps working', 4000));
 addEventListener('online', () => toast('Back online', 2000));
-const APP_VERSION = 'v3.7';
+const APP_VERSION = 'v3.8';
 $('#appver').textContent = APP_VERSION;
 $('#planchip').addEventListener('click', () => openPro());
 $('#pro-close').addEventListener('click', () => closeModal($('#pro')));
 $('#pro').addEventListener('click', (e) => { if (e.target.id === 'pro') closeModal($('#pro')); });
 $('#pro-join').addEventListener('click', () => { closeModal($('#pro')); openJoin('pro'); });
 $('#pro-switch').addEventListener('click', () => { const u = new URL(location.href); u.searchParams.set('plan', OVERRIDE === 'free' ? 'pro' : 'free'); location.href = u.toString(); });
+const splashReduceBtn = $('#splash-reduce');
+if (splashReduceBtn) {
+  splashReduceBtn.addEventListener('click', () => {
+    const next = !S.reduce;
+    if (ctl.reduce) ctl.reduce.set(next, false);
+    toast(next ? 'Motion reduced · calmer display active' : 'Full motion restored', 2200);
+  });
+}
 $('#enter').addEventListener('click', () => {
   $('#splash').classList.add('gone');
   document.body.classList.remove('on-splash');
+  S._layoutDirty = true;
   try { sessionStorage.setItem('svara.entered', '1'); } catch (e) { /* ignore */ }
   // audio may only start from a user gesture: do it here, but never block the visuals on it
   startStudioAudio(true);

@@ -1,14 +1,17 @@
 # Svara · web edition
 
 The same instrument as the desktop app, running in a browser. No build step, no
-dependencies, no third-party code: plain HTML, CSS and ES modules.
+framework, no CDN calls: plain HTML, CSS and ES modules with four small local
+open-licence libraries (Dobryakov's WebGL-Fluid-Simulation, Meyda, Workbox, and
+khoin's Dattorro plate reverb — see `js/vendor/LICENSES.txt`).
 
 - **Sand:** 262,144 grains simulated on the GPU (WebGL2 float textures), Chladni square
   and Bessel-mode circular mandala, brush and tap tools, and *Pour All the Sand* with
   falling, bouncing and settling physics.
 - **Sound:** everything is synthesized live with the Web Audio API: crystal bowl, felt,
-  bronze and sine drones with binaural offsets, five instruments, five generative
-  styles, eight scales, just or equal tuning, and rain / wind / sand ASMR beds.
+  bronze and sine drones (plus optional 136.1 Hz OM formant resonance), binaural and
+  isochronic Focus modes, nine instruments, fifteen generative styles, eight scales,
+  just or equal tuning, native HRTF spatial ambience, and circadian evening warmth.
 - **Colour:** the backdrop follows the chakra or the note: C red, D orange, E yellow,
   F green, G blue, A indigo, B violet, with slow hypnotic rings.
 - **Smoke:** coloured, translucent smoke breathes out of the plate's rim (or a circle round
@@ -21,7 +24,9 @@ dependencies, no third-party code: plain HTML, CSS and ES modules.
   with bells and a fade to silence, and contemplations that appear below the plate.
 - **Safe by default:** the cymatic plate starts off (smoke and the sacred figure first). Binaural beats, Focus and Sleep wait for the listener to read and agree to a safety notice (not while driving or operating machinery); the agreement is kept in local storage and the audio engine refuses a beat until it is given. Zen removes every button, and one touch anywhere brings back Pause, Day and night, Now playing and the way out for a few seconds.
 - **Every visit is new:** the style, instrument, scale, tempo, chakra and soundscape are drawn afresh each time (never the same style or instrument as the last visit).
-- **Studio:** 4K PNG, audio recording, saved scenes and share links.
+- **Studio:** 4K PNG, 6-second video postcards, audio recording, `.svara.json` mix
+  export/import, `#s=` share links, zero-server `#room=` synchronized listening rooms,
+  and Web MIDI keyboard input (Chromium).
 
 ## Run locally
 
@@ -51,9 +56,9 @@ Because of the Root Directory setting, running `vercel deploy` from inside this 
 `js/features.js` is the single switch. Every feature is unlocked today
 (`PREVIEW_ALL = true`). To start charging: set `PREVIEW_ALL = false`, set `PLAN` from
 your billing provider after login (Stripe, Paddle or Lemon Squeezy), and the features
-marked `pro` there lock. Suggested free tier: tones, square sand plate, lore, breath
-guide and 10 minute stillness. Suggested paid tier: composer, ASMR scenes, pouring,
-circular plate, journeys, long sessions, export and saved scenes.
+marked `pro` there lock. Suggested free tier: tones, square and round sand plate, lore, breath
+guide, Sing to the sand, and 10 minute stillness. Suggested paid tier: full composer, ASMR scenes,
+pouring, journeys, long sessions, export and saved scenes.
 
 ## Browser support
 

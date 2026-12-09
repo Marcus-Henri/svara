@@ -93,6 +93,8 @@ float fieldOne(vec2 p, vec2 md) {
 }
 
 float field(vec2 p) {
+  if (uBlend >= 0.999) return fieldOne(p, uModeB);
+  if (uBlend <= 0.001) return fieldOne(p, uModeA);
   return mix(fieldOne(p, uModeA), fieldOne(p, uModeB), uBlend);
 }
 `;
@@ -365,7 +367,7 @@ float gnoise(vec2 p) {
 // The fluid does the shaping (the curls are real), so the shader adds only a fine shimmer and a little light from the low sun.
 float gdens(vec2 p) { vec3 d = texture(uGas, p).rgb; return clamp(max(d.r, max(d.g, d.b)) * uGasGain, 0.0, 2.0); }
 vec4 gasCloud(vec2 suv, vec3 lineLight, out vec3 nrm) {
-  float aspect = uRes.x / uRes.y, t = uTime * 0.02, e = 4.0 / uRes.y;
+  float aspect = uRes.x / uRes.y, t = uTime * uMotion * 0.02, e = 4.0 / uRes.y;
   vec2 q = suv * vec2(aspect, 1.0);
   vec2 w = 0.0022 * vec2(gnoise(q * 9.0 + t), gnoise(q * 9.0 - t + 7.0)) + 0.0010 * vec2(gnoise(q * 24.0 - t * 2.0), gnoise(q * 24.0 + t * 2.0 + 3.0));
   vec2 p0 = suv + w, ex = vec2(e / aspect, 0.0), ey = vec2(0.0, e);
@@ -1173,11 +1175,53 @@ void main() {
   float r = length(d);
   float ang = atan(d.y, d.x);
   float ph = uTime * uMotion;
+  float en = uEnergy * (0.18 + 0.82 * uMotion);
   float tt = ph * 0.06;
   float h = uHsvHue.x;
   vec3 glow = hsv(h, uSat, 0.25);
   vec3 veil = hsv(fract(h + 0.04), uSat * 0.9, 0.30);
   vec3 edge = hsv(h, 0.65, 0.045);
+
+  float hyp = 0.0;
+  if (uHypno > 0.001) {
+    float rings = pow(0.5 + 0.5 * sin(r * 22.0 - ph * 0.42 + 0.35 * sin(ang * 6.0 + ph * 0.07)), 7.0);
+    float rings2 = pow(0.5 + 0.5 * sin(r * 9.0 - ph * 0.17), 4.0);
+    float weave = (0.5 + 0.5 * cos(ang * 12.0 + r * 7.0 - ph * 0.09)) * (0.5 + 0.5 * sin(ang * 5.0 - r * 11.0 + ph * 0.06));
+    float breathe = 0.82 + 0.18 * sin(ph * 0.45) + 0.35 * uBreath;
+    hyp = (rings * 0.20 + rings2 * 0.11 + weave * 0.13) * exp(-r * 1.6) * smoothstep(0.12, 0.30, r) * breathe * uHypno;
+  }
+
+  // petal-count mandala: the lotus of the sounding chakra, crossfaded when it changes
+  float rot = ph * 0.012;
+  float petal = 0.0;
+  if (uMandala > 0.001) {
+    for (int k = 0; k < 2; k++) {
+      float wgt = k == 0 ? 1.0 - uPetals.z : uPetals.z;
+      if (wgt <= 0.001) continue;
+      float n = k == 0 ? uPetals.x : uPetals.y;
+      float a = ang + rot;
+      float m = lotus(n, a, r, 0.405, 0.075, 0.0) + 0.55 * lotus(n, a, r, 0.47, 0.06, 1.5708) + 0.30 * lotus(n, a, r, 0.34, 0.035, 0.0);
+      petal += m * wgt;
+    }
+    petal *= (0.55 + 0.30 * sin(ph * 0.33) + 0.5 * uBreath) * uMandala;
+  }
+
+  // sacred figures (crossfading from one to the next)
+  vec2 dg = d / max(uFigSize, 0.2);          // the figure can be sized to the screen
+  float geo = 0.0, gold = 0.0, neon = 0.0;
+  if (uGeoAmt > 0.001) {
+    float wa = 1.0 - uGeo.z, wb = uGeo.z;
+    if (wa > 0.001) geo += figure(uGeo.x, dg, ph, en, uBreath) * wa;
+    if (wb > 0.001) geo += figure(uGeo.y, dg, ph, en, uBreath) * wb;
+    gold = (isGoldFig(uGeo.x) ? wa : 0.0) + (isGoldFig(uGeo.y) ? wb : 0.0);
+    neon = (isNeonFig(uGeo.x) ? wa : 0.0) + (isNeonFig(uGeo.y) ? wb : 0.0);
+    geo *= uGeoAmt * (1.0 + 0.4 * uHero);
+  }
+  vec3 lineCol = mix(mix(veil * 1.5 + 0.05, vec3(1.0), 0.35), hsv(0.105, 0.6, 1.0), gold * 0.88);
+  vec3 neonCol = mix(vec3(0.22, 0.92, 1.0), vec3(1.0, 0.30, 0.82), smoothstep(0.22, -0.3, dg.y));
+  lineCol = mix(lineCol, neonCol * 1.1, neon);
+  // Early exit for pass 1 (line emission FBO) before computing halo/curtain/sandLn/starfield/clouds/dayCol
+  if (uPass > 0.5) { o = vec4(lineCol * geo * (0.42 + 0.55 * en) + veil * (petal * 0.9 + hyp * 1.6) * (0.5 + 0.6 * en), 1.0); return; }
 
   float halo = exp(-r * r * 3.6);
   float wide = exp(-r * 1.4);
@@ -1185,36 +1229,7 @@ void main() {
   float n2 = vnoise(vec2(uv.x * 4.1 - tt * 1.3, uv.y * 2.4 + tt));
   float curtain = smoothstep(0.35, 0.85, n1 * 0.65 + n2 * 0.35) * (1.0 - uv.y * 0.55);
 
-  float rings = pow(0.5 + 0.5 * sin(r * 22.0 - ph * 0.42 + 0.35 * sin(ang * 6.0 + ph * 0.07)), 7.0);
-  float rings2 = pow(0.5 + 0.5 * sin(r * 9.0 - ph * 0.17), 4.0);
-  float weave = (0.5 + 0.5 * cos(ang * 12.0 + r * 7.0 - ph * 0.09)) * (0.5 + 0.5 * sin(ang * 5.0 - r * 11.0 + ph * 0.06));
-  float breathe = 0.82 + 0.18 * sin(ph * 0.45) + 0.35 * uBreath;
-  float hyp = (rings * 0.20 + rings2 * 0.11 + weave * 0.13) * exp(-r * 1.6) * smoothstep(0.12, 0.30, r) * breathe * uHypno;
-
-  // petal-count mandala: the lotus of the sounding chakra, crossfaded when it changes
-  float rot = ph * 0.012;
-  float petal = 0.0;
-  for (int k = 0; k < 2; k++) {
-    float n = k == 0 ? uPetals.x : uPetals.y;
-    float wgt = k == 0 ? 1.0 - uPetals.z : uPetals.z;
-    float a = ang + rot;
-    float m = lotus(n, a, r, 0.405, 0.075, 0.0) + 0.55 * lotus(n, a, r, 0.47, 0.06, 1.5708) + 0.30 * lotus(n, a, r, 0.34, 0.035, 0.0);
-    petal += m * wgt;
-  }
-  petal *= (0.55 + 0.30 * sin(ph * 0.33) + 0.5 * uBreath) * uMandala;
-
-  // sacred figures (crossfading from one to the next) and the starfield
-  vec2 dg = d / max(uFigSize, 0.2);          // the figure can be sized to the screen
-  float geo = 0.0, gold = 0.0, neon = 0.0;
-  if (uGeoAmt > 0.001) {
-    float wa = 1.0 - uGeo.z, wb = uGeo.z;
-    if (wa > 0.001) geo += figure(uGeo.x, dg, ph, uEnergy, uBreath) * wa;
-    if (wb > 0.001) geo += figure(uGeo.y, dg, ph, uEnergy, uBreath) * wb;
-    gold = (isGoldFig(uGeo.x) ? wa : 0.0) + (isGoldFig(uGeo.y) ? wb : 0.0);
-    neon = (isNeonFig(uGeo.x) ? wa : 0.0) + (isNeonFig(uGeo.y) ? wb : 0.0);
-    geo *= uGeoAmt * (1.0 + 0.4 * uHero);
-  }
-  // cymatics inside the figure: the lines glow where the standing wave is still (the nodal lines, where sand would gather)
+  // cymatics inside the figure: the lines glow where the standing wave is still
   float sandLn = 0.0;
   if (uReson > 0.001) {
     vec2 q = dg / 0.54;
@@ -1226,17 +1241,12 @@ void main() {
   }
   float stars = uStars > 0.001 ? starfield(uv, aspect, ph) * uStars : 0.0;
 
-  vec3 lineCol = mix(mix(veil * 1.5 + 0.05, vec3(1.0), 0.35), hsv(0.105, 0.6, 1.0), gold * 0.88);
-  // the far-future figures glow in neon: cyan low down, magenta high up
-  vec3 neonCol = mix(vec3(0.22, 0.92, 1.0), vec3(1.0, 0.30, 0.82), smoothstep(0.22, -0.3, dg.y));
-  lineCol = mix(lineCol, neonCol * 1.1, neon);
-  if (uPass > 0.5) { o = vec4(lineCol * geo * (0.42 + 0.55 * uEnergy) + veil * (petal * 0.9 + hyp * 1.6) * (0.5 + 0.6 * uEnergy), 1.0); return; }     // the small pass that only draws the lines
   vec3 col = edge;
-  col += veil * petal * (0.55 + 0.9 * uEnergy);
-  col += veil * hyp * (1.0 + 1.4 * uEnergy);
-  col += glow * (halo * (0.85 + 0.9 * uEnergy) + wide * 0.22);
-  col += veil * curtain * (0.16 + 0.22 * uEnergy) * wide;
-  col += glow * 0.10 * exp(-abs(uv.y - 0.78) * 9.0) * (0.6 + uEnergy);
+  col += veil * petal * (0.55 + 0.9 * en);
+  col += veil * hyp * (1.0 + 1.4 * en);
+  col += glow * (halo * (0.85 + 0.9 * en) + wide * 0.22);
+  col += veil * curtain * (0.16 + 0.22 * en) * wide;
+  col += glow * 0.10 * exp(-abs(uv.y - 0.78) * 9.0) * (0.6 + en);
   // gas clouds: soft-clipped so they glow but never burn out, and dimmed toward the edges
   vec3 gas = vec3(0.0);
   if (uGasAmt > 0.001) {
@@ -1253,36 +1263,50 @@ void main() {
       }
       vec3 cn; vec4 cl = gasCloud(suv, ll, cn);
       float ga = min(uGasAmt, 1.0), edgeFade = 1.0 - 0.25 * smoothstep(0.6, 1.2, r);
-      // a dusk sky for the clouds to sit in: deep indigo overhead, rose and ember at the horizon, the sun low on the left
       vec3 sky = mix(vec3(0.07, 0.06, 0.20), vec3(0.50, 0.20, 0.30), pow(1.0 - suv.y, 2.4));
       vec2 sp = (suv - vec2(0.02, 0.10)) * vec2(aspect, 1.0);
       sky += vec3(1.0, 0.52, 0.26) * 0.55 * exp(-length(sp) * 2.4) + vec3(1.0, 0.80, 0.55) * 0.35 * exp(-length(sp) * 7.0);
       col = mix(col, sky * 0.20 + col * 0.35, 0.25 * ga);
-      col += ll * 0.30 * (1.0 - cl.a);                           // the same light, hazing the open sky round the lines
+      col += ll * 0.30 * (1.0 - cl.a);
       col = col * (1.0 - cl.a * ga * 0.88 * edgeFade) + cl.rgb * uGasAmt * edgeFade;
       gas = cl.rgb * uGasAmt;
     } else {
       gas = (1.0 - exp(-texture(uGas, suv).rgb * 3.2)) * uGasAmt * 1.35;
-      col *= 1.0 - 0.42 * min(uGasAmt, 1.0);         // a deeper sky, so the clouds have something to glow against
+      col *= 1.0 - 0.42 * min(uGasAmt, 1.0);
       col += gas * (1.0 - 0.25 * smoothstep(0.6, 1.2, r));
     }
   }
-  col += lineCol * geo * (0.42 + 0.55 * uEnergy);
-  col += vec3(0.85, 0.9, 1.0) * stars * (0.8 + 0.4 * uEnergy);
-  col += vec3(1.0, 0.8, 0.45) * sandLn * (0.10 + 0.22 * uEnergy);
+  col += lineCol * geo * (0.42 + 0.55 * en);
+  col += vec3(0.85, 0.9, 1.0) * stars * (0.8 + 0.4 * en);
+  col += vec3(1.0, 0.8, 0.45) * sandLn * (0.10 + 0.22 * en);
+  // Subtle golden breathing ring when breath guide is active
+  if (uBreath > 0.001) {
+    float brR = 0.14 + 0.18 * uBreath;
+    float brRing = exp(-pow((r - brR) / 0.004, 2.0)) * 0.32 * smoothstep(0.0, 0.06, uBreath);
+    col += vec3(0.94, 0.83, 0.54) * brRing;
+  }
   col *= 1.0 - smoothstep(0.45, 1.05, r) * 0.55;
-  // daylight: warm paper with the same figures drawn as soft ink
-  vec3 paper = vec3(0.955, 0.925, 0.855);
-  vec3 tint = hsv(h, 0.50, 0.96);
-  vec3 dayCol = mix(paper, tint, 0.20 * halo + 0.12 * wide);
-  dayCol -= (vec3(1.0) - hsv(h, 0.55, 0.52)) * (petal * (0.20 + 0.25 * uEnergy) + hyp * 0.75) * 0.6;
-  dayCol -= (vec3(1.0) - hsv(h, 0.55, 0.52)) * (geo * 0.34 + sandLn * 0.07);
-  dayCol *= 1.0 - smoothstep(0.55, 1.1, r) * 0.10;
-  // by day the clouds are a watercolour wash: they tint the paper toward their colour
-  float gl2 = max(gas.r, max(gas.g, gas.b));
-  if (gl2 > 0.0005) dayCol *= mix(vec3(1.0), 0.62 + 0.38 * gas / gl2, clamp(gl2 * 1.6, 0.0, 0.55));
-  col = mix(col, dayCol, uDay);
-  col += (h21(uv * 1733.0 + fract(uTime)) - 0.5) * 0.012;
+  // daylight: warm washi paper with Sumi-e ink-in-water Beer-Lambert absorption (only computed when uDay > 0.001)
+  if (uDay > 0.001) {
+    vec3 paper = vec3(0.955, 0.925, 0.855);
+    vec3 tint = hsv(h, 0.50, 0.96);
+    vec3 dayCol = mix(paper, tint, 0.20 * halo + 0.12 * wide);
+    dayCol -= (vec3(1.0) - hsv(h, 0.55, 0.52)) * (petal * (0.20 + 0.25 * en) + hyp * 0.75) * 0.6;
+    dayCol -= (vec3(1.0) - hsv(h, 0.55, 0.52)) * (geo * 0.34 + sandLn * 0.07);
+    dayCol *= 1.0 - smoothstep(0.55, 1.1, r) * 0.10;
+    float gl2 = max(gas.r, max(gas.g, gas.b));
+    if (gl2 > 0.0005) {
+      vec3 inkTint = gas / gl2;
+      vec3 absorb = exp(-clamp(gl2 * 1.4, 0.0, 1.4) * (vec3(0.68) - inkTint * 0.42));
+      dayCol *= mix(vec3(1.0), absorb, 0.85);
+    }
+    if (uBreath > 0.001) {
+      float brR = 0.14 + 0.18 * uBreath;
+      dayCol -= vec3(0.18, 0.24, 0.32) * exp(-pow((r - brR) / 0.004, 2.0)) * 0.28 * smoothstep(0.0, 0.06, uBreath);
+    }
+    col = mix(col, dayCol, uDay);
+  }
+  col += (h21(uv * 1733.0 + fract(ph)) - 0.5) * 0.012;
   o = vec4(clamp(col, vec3(0.0), vec3(1.0)), 1.0);
 }`;
 
@@ -1331,11 +1355,19 @@ export function modeForHz(hz, shape) {
 export class SandPlate {
   constructor(canvas) {
     this.canvas = canvas;
-    const gl = canvas.getContext('webgl2', { antialias: true, alpha: false, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
+    const gl = canvas.getContext('webgl2', { antialias: true, alpha: false, preserveDrawingBuffer: false, powerPreference: 'high-performance' });
     if (!gl) throw new Error('WebGL2 is not available in this browser.');
     if (!gl.getExtension('EXT_color_buffer_float')) throw new Error('This device cannot render to float textures (EXT_color_buffer_float).');
     gl.getExtension('OES_texture_float_linear');
     this.gl = gl;
+    this.contextLost = false;
+    this.lowPower = false;
+    this.preserveGas = false;
+    canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.contextLost = true; }, false);
+    canvas.addEventListener('webglcontextrestored', () => {
+      this.contextLost = false; this._ll = null;
+      try { this._build(); this.resize(); this.scatter(); } catch (err) { console.warn('WebGL restore failed', err); }
+    }, false);
 
     // public state
     this.shape = 0;            // 0 square 1 circle
@@ -1389,9 +1421,10 @@ export class SandPlate {
   }
   _program(vs, fs) {
     const gl = this.gl; const p = gl.createProgram();
-    gl.attachShader(p, this._compile(gl.VERTEX_SHADER, vs));
-    gl.attachShader(p, this._compile(gl.FRAGMENT_SHADER, fs));
+    const s1 = this._compile(gl.VERTEX_SHADER, vs), s2 = this._compile(gl.FRAGMENT_SHADER, fs);
+    gl.attachShader(p, s1); gl.attachShader(p, s2);
     gl.linkProgram(p);
+    gl.deleteShader(s1); gl.deleteShader(s2);
     if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
     const u = {}; const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
     for (let i = 0; i < n; i++) { const info = gl.getActiveUniform(p, i); u[info.name] = gl.getUniformLocation(p, info.name); }
@@ -1450,7 +1483,8 @@ export class SandPlate {
   }
 
   resize() {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const maxDpr = this.lowPower ? 1.25 : 2;
+    const dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
     const w = this.forceSize ? this.forceSize[0] : Math.max(2, Math.floor(this.canvas.clientWidth * dpr));
     const h = this.forceSize ? this.forceSize[1] : Math.max(2, Math.floor(this.canvas.clientHeight * dpr));
     if (this.canvas.width !== w || this.canvas.height !== h) { this.canvas.width = w; this.canvas.height = h; }
@@ -1522,6 +1556,7 @@ export class SandPlate {
 
   /* -------------------------------------------------------------- frame */
   frame(dt) {
+    if (this.contextLost) return;
     const gl = this.gl;
     dt = Math.min(dt, 0.05);
     this.time += dt; this.frames++;
@@ -1553,7 +1588,7 @@ export class SandPlate {
     gl.bindVertexArray(this.vao);
     gl.useProgram(this.simProg.p);
     const U = this.simProg.u;
-    const steps = this.paused || pv < 0.01 ? 0 : Math.max(1, Math.min(3, Math.round(dt * 60)));
+    const steps = this.paused || this.motion < 0.01 || pv < 0.01 ? 0 : Math.max(1, Math.min(3, Math.round(dt * 60)));
     for (let s = 0; s < steps; s++) {
       const src = this.cur, dst = 1 - this.cur;
       gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo[dst]);
@@ -1598,19 +1633,20 @@ export class SandPlate {
     vp = M.mul(shift, vp);
     this.vp = vp;
 
-    // ---- gas clouds: fed by the music, stepped at the screen's own pace, frozen while paused
+    // ---- gas clouds: fed by the music, preserved across 4K/share captures, stopped cleanly under Reduce Motion
     const gasOn = this.gas && this.gasAmt > 0.001;
     if (gasOn) {
-      this.gas.resize(W, H);
-      if (!this.paused) {
-        const gdt = Math.min(dt, 0.033) * (0.35 + 0.65 * this.motion);
+      if (!this.preserveGas) this.gas.resize(W, H, this.dpr, this.lowPower);
+      if (!this.paused && !this.preserveGas && this.motion > 0.01) {
+        const gdt = Math.min(dt, 0.033) * this.motion;
         const gd = this.gasDrive;
-        // where the plate's rim falls on the screen (an ellipse, as the plate is seen a little from above): the gas breathes out of it
         let ring;
         if (this._plateVis > 0.5) {
           let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
-          for (let k = 0; k < 24; k++) {
-            const a = k / 24 * 6.2832, x = 1.075 * Math.cos(a), z = 1.075 * Math.sin(a);
+          const pts = this.shape < 0.5
+            ? [[-1.06, -1.06], [1.06, -1.06], [1.06, 1.06], [-1.06, 1.06]]
+            : Array.from({ length: 24 }, (_, k) => { const a = k / 24 * 6.2832; return [1.075 * Math.cos(a), 1.075 * Math.sin(a)]; });
+          for (const [x, z] of pts) {
             const iw = 1 / (vp[3] * x + vp[11] * z + vp[15]);
             const nx = (vp[0] * x + vp[8] * z + vp[12]) * iw * 0.5 + 0.5, ny = (vp[1] * x + vp[9] * z + vp[13]) * iw * 0.5 + 0.5;
             if (nx < x0) x0 = nx; if (nx > x1) x1 = nx; if (ny < y0) y0 = ny; if (ny > y1) y1 = ny;
@@ -1639,7 +1675,7 @@ export class SandPlate {
     gl.uniform1f(B.uMotion, this.motion); gl.uniform1f(B.uHypno, this.hypno); gl.uniform1f(B.uSat, this.reactive ? this.sat : 0.3);
     gl.uniform3f(B.uHsvHue, this.hue, 0, 0);
     gl.uniform3f(B.uPetals, this._petA, this._petB, this._petMix * this._petMix * (3 - 2 * this._petMix));
-    this._day += (this.day - this._day) * 0.06;
+    this._day += (this.day - this._day) * (1 - Math.exp(-3.6 * Math.max(dt, 0.001)));
     gl.uniform1f(B.uMandala, this.mandala); gl.uniform1f(B.uDay, this._day);
     const fm = this._figMix; gl.uniform3f(B.uGeo, this._figA, this._figB, fm * fm * (3 - 2 * fm));
     gl.uniform1f(B.uGeoAmt, this.figAmt); gl.uniform1f(B.uFigSize, this.figSize); gl.uniform4f(B.uModes, this.modeA[0], this.modeA[1], this.modeB[0], this.modeB[1]); gl.uniform1f(B.uModeMix, this.blend); gl.uniform1f(B.uReson, this.resonance * (1 - pvs)); gl.uniform1f(B.uHero, 1 - pvs); gl.uniform1f(B.uStars, this.stars * (1 - this._day));
@@ -1694,7 +1730,8 @@ export class SandPlate {
     gl.uniformMatrix4fv(G.uVP, false, vp);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.tex[0][this.cur]); gl.uniform1i(G.uS0, 0);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.tex[1][this.cur]); gl.uniform1i(G.uS1, 1);
-    gl.uniform1f(G.uPointSize, Math.max(1.8, 2.9 * this.dpr * (H / 900)) * this.grain * (0.4 + 0.6 * pvs));
+    // H is already multiplied by dpr; avoid double-scaling grain size by dpr^2
+    gl.uniform1f(G.uPointSize, Math.max(1.8, 2.9 * (H / 900)) * this.grain * (0.4 + 0.6 * pvs));
     gl.uniform3f(G.uTint, this.tint[0], this.tint[1], this.tint[2]);
     gl.drawArrays(gl.POINTS, 0, COUNT);
 
@@ -1720,8 +1757,17 @@ export class SandPlate {
 
 export class FallbackPlate {
   constructor(canvas) {
-    this.canvas = canvas;
-    this.ctx = canvas.getContext('2d');
+    let target = canvas;
+    let ctx = target.getContext('2d');
+    // If webgl2 already locked the original canvas (e.g. EXT_color_buffer_float failed), swap in a fresh canvas so 2D works
+    if (!ctx && target.parentNode) {
+      const fresh = target.cloneNode(false);
+      target.parentNode.replaceChild(fresh, target);
+      target = fresh;
+      ctx = target.getContext('2d');
+    }
+    this.canvas = target;
+    this.ctx = ctx;
     this.shape = 0; this.amp = 0; this.hue = 0.07; this.hueTarget = 0.07;
     this.energy = 0; this.breath = 0; this.sat = 0.8; this.motion = 1; this.hypno = 1;
     this.paused = false; this.mandala = 1; this.day = 0; this._day = 0;
@@ -1741,7 +1787,8 @@ export class FallbackPlate {
     this.resize();
   }
   resize() {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const maxDpr = this.lowPower ? 1.25 : 2;
+    const dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
     const w = this.forceSize ? this.forceSize[0] : Math.max(2, Math.floor(this.canvas.clientWidth * dpr));
     const h = this.forceSize ? this.forceSize[1] : Math.max(2, Math.floor(this.canvas.clientHeight * dpr));
     if (this.canvas.width !== w || this.canvas.height !== h) { this.canvas.width = w; this.canvas.height = h; }

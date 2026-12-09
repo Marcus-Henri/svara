@@ -1,8 +1,9 @@
 extends Node3D
 const Features = preload("res://scripts/features.gd")
 
-const APP_VERSION: String = "v3.7"
+const APP_VERSION: String = "v3.8"
 const UIScript = preload("res://scripts/atelier_ui.gd")
+const BackdropScript = preload("res://scripts/backdrop.gd")
 
 enum CursorTool { BRUSH_SAND, POUR_DUST, ACOUSTIC_TAP, ORBIT_CAMERA }
 
@@ -99,7 +100,8 @@ const BINAURAL_PRESETS = [
 const BREATH_PATTERNS = [
 	{"label": "Breath Guide: Off", "steps": []},
 	{"label": "Box 4-4-4-4", "steps": [["Inhale", 4.0, 0], ["Hold", 4.0, 1], ["Exhale", 4.0, 2], ["Hold", 4.0, 3]]},
-	{"label": "Calm 4-7-8", "steps": [["Inhale", 4.0, 0], ["Hold", 7.0, 1], ["Exhale", 8.0, 2]]}
+	{"label": "Calm 4-7-8", "steps": [["Inhale", 4.0, 0], ["Hold", 7.0, 1], ["Exhale", 8.0, 2]]},
+	{"label": "Coherent 5.5-5.5", "steps": [["Inhale", 5.5, 0], ["Exhale", 5.5, 2]]}
 ]
 
 const JOURNEY_DURATIONS = [
@@ -338,20 +340,53 @@ func _ready() -> void:
 	on_figure(ui.fig_opt.selected)      # figures Drift from the start
 	ui.set_scale_items(SCALES[current_scale_name])
 	_select_chakra(2)
+	synth.binaural_ok = _binaural_ok()
 	presets = load("res://scripts/preset_store.gd").load_all()
 	_refresh_preset_list()
 	_apply_cmdline_args()
 
-# Opens in music: the Arpeggio Garden in Root (C). Automation and test runs keep the pure tone.
+func _exit_tree() -> void:
+	if bell_thread != null:
+		bell_thread.wait_to_finish()
+		bell_thread = null
+
+# Opens in a fresh musical combination matching the time of day (parity with web randomStart). Automation/test runs keep pure tone.
 func _begin_music() -> void:
 	if OS.get_cmdline_user_args().size() > 0 and not OS.get_cmdline_user_args().has("--autostart"):
 		return
-	current_chakra_idx = 0
-	ui.pick(ui.style_opt, 1)
-	on_style(1)
-	_music_to_chakra(0)
+	var m: Dictionary = _mood_now()
+	var styles: Array = m.styles if not m.is_empty() else [1, 2, 3, 4, 7, 10, 15]
+	var insts: Array = m.insts if not m.is_empty() else [0, 1, 2, 4, 6, 7]
+	var cf := ConfigFile.new()
+	var last_st: int = -1
+	var last_in: int = -1
+	var last_ch: int = -1
+	if cf.load("user://last_start.cfg") == OK:
+		last_st = int(cf.get_value("last", "st", -1))
+		last_in = int(cf.get_value("last", "in", -1))
+		last_ch = int(cf.get_value("last", "ch", -1))
+	var st_pool: Array = styles.filter(func(v): return int(v) != last_st)
+	if st_pool.is_empty(): st_pool = styles
+	var in_pool: Array = insts.filter(func(v): return int(v) != last_in)
+	if in_pool.is_empty(): in_pool = insts
+	var ch_pool: Array = [0, 1, 2, 3, 4, 5, 6].filter(func(v): return int(v) != last_ch)
+	var st: int = int(st_pool[randi() % st_pool.size()])
+	var ins: int = int(in_pool[randi() % in_pool.size()])
+	var ch: int = int(ch_pool[randi() % ch_pool.size()])
+	if not Features.can("music"):
+		st = 1
+		ins = 0
+	current_chakra_idx = ch
+	music.instrument = ins
+	ui.pick(ui.inst_opt, ins)
+	ui.pick(ui.style_opt, st)
+	on_style(st)
+	_music_to_chakra(ch)
+	cf.set_value("last", "st", st)
+	cf.set_value("last", "in", ins)
+	cf.set_value("last", "ch", ch)
+	cf.save("user://last_start.cfg")
 	if cycle_on and wander_scape and music.scape == 0:   # Drift: begin with a soundscape that suits the hour
-		var m: Dictionary = _mood_now()
 		var pool: Array = m.scapes if not m.is_empty() else [1, 2, 3, 6, 7, 8, 9]
 		var sv: int = int(pool[randi() % pool.size()])
 		music.scape = sv
@@ -372,7 +407,7 @@ func _setup_studio_3d() -> void:
 	e.glow_bloom = 0.22
 	env.environment = e
 	add_child(env)
-	backdrop = load("res://scripts/backdrop.gd").new()
+	backdrop = BackdropScript.new()
 	add_child(backdrop)
 
 	light_pivot = Node3D.new()
@@ -543,6 +578,11 @@ func _refresh_music_readout(freq: float) -> void:
 
 func toggle_pause() -> void:
 	paused = not paused
+	if music != null:
+		music.paused = paused
+		music.bump_generation()
+	if backdrop != null and backdrop.gas != null:
+		backdrop.gas.paused = paused
 	for n in [music, synth, engine, liquid, pour_fx, backdrop]:
 		if n != null:
 			n.set_process(not paused)
@@ -558,6 +598,9 @@ func on_sleep_toggle() -> void:
 		_start_sleep()
 
 func _start_sleep() -> void:
+	if not _binaural_ok():
+		_ask_binaural(_start_sleep)
+		return
 	_stop_focus(false)
 	if not Features.can("sleep"):
 		ui.toast("Sleep mode is part of the full edition")
@@ -1118,6 +1161,7 @@ By choosing \"I agree and understand\" you confirm that you have read and unders
 		cf.set_value("binaural", "agreed", Time.get_datetime_string_from_system(true))
 		if cf.save(SAFETY_FILE) != OK:
 			_bin_agreed_session = true
+		synth.binaural_ok = true
 		if then.is_valid():
 			then.call())
 	_bin_dialog.canceled.connect(func(): ui.toast("Binaural beats stay off"))
@@ -1183,7 +1227,7 @@ func _select_chakra(idx: int) -> void:
 
 func _backdrop_hue(_music_on: bool) -> float:
 	# The backdrop wears the chosen jewel's colour, music or not; only a free tone or the mic follows its pitch
-	var B = load("res://scripts/backdrop.gd")
+	var B = BackdropScript
 	if audio_in != null and audio_in.active:
 		return B.pitch_hue(audio_in.dominant_hz)
 	if free_mode_active and not journey_active:
@@ -1523,6 +1567,7 @@ func _refresh_drone() -> void:
 	synth.drone_mix = drone_bed if music.style > 0 else 1.0
 
 func on_style(i: int) -> void:
+	music.bump_generation()
 	music.style = i
 	music._accum = 0.0
 	music._step = 0
@@ -2256,6 +2301,7 @@ func get_state() -> Dictionary:
 		"v": 1, "scale": current_scale_name, "chakra": current_chakra_idx, "free": free_mode_active,
 		"freq": synth.target_freq, "amp": ui.amp_slider.value, "medium": 1 if is_liquid_medium else 0,
 		"mat_a": current_atelier_preset, "mat_l": current_liquid_preset, "plate": int(engine.plate_shape),
+		"plate_on": plate_on, "plate_mode": plate_mode(),
 		"voice": ui.voice_opt.selected, "room": ui.room_opt.selected, "rkind": ui.roomkind_opt.selected, "space": ui.space_opt.selected, "bin": ui.bin_opt.selected,
 		"dual": dual_idx, "dual_hz": dual_hz, "dual_mix": ui.dual_mix_slider.value,
 		"style": music.style, "inst": music.instrument, "mscale": music.scale_idx, "key": music.key_idx,
@@ -2279,7 +2325,8 @@ func _opt(o: OptionButton, v, handler: Callable) -> void:
 	o.select(k)
 	handler.call(i)
 
-func apply_state(d: Dictionary) -> void:
+func apply_state(raw: Dictionary) -> void:
+	var d: Dictionary = raw.duplicate(true)
 	if d.has("style") and GONE_STYLES.has(int(d.style)):     # an old share code may ask for a retired sound
 		d.style = 15
 	if d.has("scape") and GONE_SCAPES.has(int(d.scape)):
@@ -2288,8 +2335,13 @@ func apply_state(d: Dictionary) -> void:
 		d.inst = 0
 	if d.has("medium"):
 		_set_medium(int(d.medium) == 1)
-	if d.has("plate"):
-		_set_plate(int(d.plate) == 1)
+	if d.has("plate_mode"):
+		set_plate_mode(int(d.plate_mode))
+	else:
+		if d.has("plate"):
+			_set_plate(int(d.plate) == 1)
+		if d.has("plate_on"):
+			set_plate_mode(plate_shown if bool(d.plate_on) else 0)
 	if d.has("scale"):
 		var idx: int = SCALES.keys().find(d.scale)
 		if idx >= 0:
@@ -2797,16 +2849,25 @@ func _start_focus() -> void:
 func _stop_focus(finished: bool) -> void:
 	if not focus_active:
 		return
+	var is_sleep: bool = focus_goal.get("sleep", false)
 	focus_active = false
 	synth.focus_gain_target = 0.0
-	if focus_goal.get("sleep", false):
-		AudioServer.set_bus_volume_db(0, 0.0)
 	ui.set_focus(false, "")
 	ui.set_looks(ui.fig_opt.selected, plate_on)
 	if finished:
-		_bell(0.7, 196.0)
-		var n: int = _focus_streak()
-		ui.toast("Focus complete  ·  %d minutes%s" % [int(focus_total / 60.0), ("  ·  %d-day streak" % n) if n > 1 else ""])
+		if is_sleep:
+			if not paused:
+				toggle_pause()
+			AudioServer.set_bus_volume_db(0, 0.0)
+			ui.toast("Good night  ·  sleep session complete")
+		else:
+			if is_sleep:
+				AudioServer.set_bus_volume_db(0, 0.0)
+			_bell(0.7, 196.0)
+			var n: int = _focus_streak()
+			ui.toast("Focus complete  ·  %d minutes%s" % [int(focus_total / 60.0), ("  ·  %d-day streak" % n) if n > 1 else ""])
+	elif is_sleep:
+		AudioServer.set_bus_volume_db(0, 0.0)
 	focus_goal = {}
 
 func _focus_tick(delta: float) -> void:
@@ -3046,6 +3107,28 @@ func _apply_cmdline_args() -> void:
 				shot_frames_left = 150
 		elif a.begins_with("--shot-frames="):
 			shot_frames_left = int(a.substr(14))
+		elif a == "--self-test":
+			call_deferred("_run_self_test")
+
+func _run_self_test() -> void:
+	var ok: bool = true
+	var bus := AudioServer.get_bus_index("Master")
+	var has_an: bool = false
+	for i in range(AudioServer.get_bus_effect_count(bus)):
+		if AudioServer.get_bus_effect(bus, i) is AudioEffectSpectrumAnalyzer:
+			has_an = true
+	if not has_an:
+		push_error("SELF_TEST_FAIL: AudioEffectSpectrumAnalyzer missing from Master bus")
+		ok = false
+	set_plate_mode(0)
+	var st0 := get_state()
+	set_plate_mode(2)
+	apply_state(st0)
+	if plate_on != false:
+		push_error("SELF_TEST_FAIL: apply_state did not preserve plate_on=false")
+		ok = false
+	print("SELF_TEST_OK" if ok else "SELF_TEST_FAIL")
+	get_tree().quit(0 if ok else 1)
 
 # ------------------------------------------------------------------ frame loop
 # where the smoke comes from while the plate is showing: the plate's rim as the camera sees it (the figure's circle otherwise)
@@ -3487,12 +3570,14 @@ func _unhandled_input(event: InputEvent) -> void:
 			if _plate_vis < 0.5:
 				_nudge_figsize(1.06)
 			else:
-				camera.position = camera.position.lerp(Vector3.ZERO, 0.1)
+				var d_in := clampf(camera.position.length() * 0.9, 2.2, 8.0)
+				camera.position = camera.position.normalized() * d_in
 		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 			if _plate_vis < 0.5:
 				_nudge_figsize(0.94)
 			else:
-				camera.position = camera.position * 1.1
+				var d_out := clampf(camera.position.length() * 1.1, 2.2, 8.0)
+				camera.position = camera.position.normalized() * d_out
 
 	elif event is InputEventMouseMotion:
 		idle_ms = Time.get_ticks_msec()

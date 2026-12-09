@@ -51,6 +51,7 @@ var _dummy: RID
 var _lines_rid: RID
 var _velflip := 0
 var _dyeflip := 0
+var _ready_dyeflip := 0
 var _presflip := 0
 
 # drive, from the music
@@ -157,9 +158,34 @@ func _make_set(lines_rid: RID) -> void:
 	_set = rd.uniform_set_create(us, _shader, 0)
 	_lines_rid = lines_rid
 
-# the texture that holds the smoke as it is now
+# the texture that holds the smoke as it is now (points to the last render-thread-completed buffer)
 func current() -> Texture2D:
-	return tex[_dyeflip] if ready_ok else null
+	return tex[_ready_dyeflip] if ready_ok else null
+
+func _exit_tree() -> void:
+	ready_ok = false
+	for t in tex:
+		if t is Texture2DRD:
+			t.texture_rd_rid = RID()
+	if rd != null:
+		RenderingServer.call_on_render_thread(_cleanup_rt)
+
+func _cleanup_rt() -> void:
+	if rd == null:
+		return
+	for rid in [_set, _pipe, _shader, _ebuf, _sampler, _dummy]:
+		if rid is RID and rid.is_valid():
+			rd.free_rid(rid)
+	for img in _imgs:
+		if img is RID and img.is_valid():
+			rd.free_rid(img)
+	_imgs.clear()
+	_set = RID()
+	_pipe = RID()
+	_shader = RID()
+	_ebuf = RID()
+	_sampler = RID()
+	_dummy = RID()
 
 func _pcb(mode: int, dt: float, diss: float, extra: Array) -> PackedByteArray:
 	var a := PackedFloat32Array([float(mode), float(_velflip), float(_dyeflip), float(_presflip), dt, diss, _curl, 1.0,
@@ -237,11 +263,15 @@ func _breathe(dt: float, hue: float) -> void:
 
 # the cursor stirs the smoke: x, y in uv (y down), vx, vy in screen heights per second
 func poke(x: float, y: float, vx: float, vy: float) -> void:
+	if paused or not ready_ok or amt <= 0.001:
+		return
 	if _pokes.size() < 48:
 		_pokes.append([0, x, y, vx, vy])
 
 # a click puffs a small wreath of coloured smoke out of the spot
 func burst(x: float, y: float, hue: float, strength: float, aspect: float) -> void:
+	if paused or not ready_ok or amt <= 0.001:
+		return
 	if _pokes.size() < 48:
 		_pokes.append([1, x, y, hue, strength, aspect])
 
@@ -329,15 +359,18 @@ func step(delta: float, hue: float, sat: float, _centre: Vector2, aspect: float)
 	_velflip = 1 - _velflip
 	cmds.append([9, _pcb(9, dt, DYE_FADE, [])])
 	_dyeflip = 1 - _dyeflip
+	var completed_dye := _dyeflip
 	var lrid := RID()
 	if lines_on and lines_tex != null:
 		lrid = lines_tex.get_rid()
-	RenderingServer.call_on_render_thread(_run_rt.bind(cmds, e.to_byte_array(), lrid))
+	RenderingServer.call_on_render_thread(_run_rt.bind(cmds, e.to_byte_array(), lrid, completed_dye))
 	_dbg_n += 1
 	if _dbg and _dbg_n % 120 == 0:
 		RenderingServer.call_on_render_thread(_debug_rt)
 
-func _run_rt(cmds: Array, ebytes: PackedByteArray, lrid: RID) -> void:
+func _run_rt(cmds: Array, ebytes: PackedByteArray, lrid: RID, completed_dye: int) -> void:
+	if not ready_ok or not _pipe.is_valid():
+		return
 	# the figure-lines texture belongs to a viewport: use the real one when there is one, a black dummy otherwise
 	var want: RID = _dummy
 	if lrid.is_valid():
@@ -358,6 +391,7 @@ func _run_rt(cmds: Array, ebytes: PackedByteArray, lrid: RID) -> void:
 		rd.compute_list_dispatch(cl, int(ceil(size.x / 8.0)), int(ceil(size.y / 8.0)), 1)
 		rd.compute_list_add_barrier(cl)
 	rd.compute_list_end()
+	_ready_dyeflip = completed_dye
 
 # --gas-debug: print how much colour the smoke holds, every two seconds
 func _debug_rt() -> void:

@@ -34,6 +34,7 @@ var reverb_effect: AudioEffectReverb
 var record_effect: AudioEffectRecord
 var drone_mix: float = 1.0       # scales the drone when music is playing over it
 var silenced: bool = false   # true while external Audio-In drives the plate
+var binaural_ok: bool = false  # engine-level gate: stays false until the safety notice is agreed
 
 # Focus: binaural beats on a chakra-tuned carrier. carrier - beat/2 in the left ear, carrier + beat/2 in the right;
 # on speakers both tones go to both sides (a monaural beat). main.gd glides focus_beat_target for the journeys.
@@ -60,11 +61,14 @@ func _ready() -> void:
 
 func _setup_room_bus() -> void:
 	var master_idx = AudioServer.get_bus_index("Master")
-	while AudioServer.get_bus_effect_count(master_idx) > 0:
-		AudioServer.remove_bus_effect(master_idx, 0)
+	# Never wipe unrelated effects (such as gas_clouds.gd's AudioEffectSpectrumAnalyzer) off Master!
+	for i in range(AudioServer.get_bus_effect_count(master_idx) - 1, -1, -1):
+		var fx = AudioServer.get_bus_effect(master_idx, i)
+		if fx == reverb_effect or fx == record_effect:
+			AudioServer.remove_bus_effect(master_idx, i)
 	reverb_effect = AudioEffectReverb.new()
 	AudioServer.add_bus_effect(master_idx, reverb_effect)
-	# Lossless recorder sits last in the chain (post-reverb), idle until requested
+	# Lossless recorder sits after reverb, idle until requested
 	record_effect = AudioEffectRecord.new()
 	record_effect.format = AudioStreamWAV.FORMAT_16_BITS
 	AudioServer.add_bus_effect(master_idx, record_effect)
@@ -139,6 +143,9 @@ func set_timbre(t: int) -> void:
 	current_timbre = t
 
 func set_binaural_offset(hz: float) -> void:
+	if hz != 0.0 and not binaural_ok:
+		binaural_offset = 0.0
+		return
 	binaural_offset = hz
 
 func trigger_strike() -> void:
@@ -221,7 +228,7 @@ func _process(_delta: float) -> void:
 		sR += sin(p2R * TAU) * tone2
 		sR = clamp(sR * boost, -0.95, 0.95)
 
-		focus_gain = lerp(focus_gain, 0.0 if is_muted else focus_gain_target, 0.00003)
+		focus_gain = lerp(focus_gain, 0.0 if (is_muted or silenced or not binaural_ok) else focus_gain_target, 0.00003)
 		if focus_gain > 0.00002:
 			focus_carrier = lerp(focus_carrier, focus_carrier_target, 0.00003)
 			focus_beat = lerp(focus_beat, focus_beat_target, 0.0002)

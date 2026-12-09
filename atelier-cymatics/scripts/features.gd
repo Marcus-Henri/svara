@@ -7,6 +7,7 @@ const PREVIEW_ALL: bool = true
 const PLAN: String = "full"            # "free" or "full"
 
 const FEATURES = {
+	"music": "pro",
 	"sleep": "pro",
 	"packs": "pro",
 	"loops": "pro",              # one layer free, four layers Pro

@@ -1,0 +1,20 @@
+© Svara. All rights reserved.
+
+Svara (the software, source code, artwork, text, sound and scene designs, and the
+Svara name and wordmark) is proprietary. No part of it may be copied, modified,
+redistributed, sold, sublicensed or used to build derivative works without prior
+written permission, except as stated in the in-app Legal and rights notice
+(personal, non-commercial use, and sharing the cards, stills and recordings you make).
+
+"Svara" is claimed as an unregistered trademark.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND.
+
+Third-party open-licence software used in Svara:
+- WebGL-Fluid-Simulation by Pavel Dobryakov — MIT License (adapted in atelier-web/js/gas.js & atelier-cymatics/shaders/gas_fluid.glsl)
+- Godot Engine — MIT License (atelier-cymatics/)
+- Meyda — MIT License (atelier-web/js/vendor/meyda.min.js)
+- Workbox — MIT License (atelier-web/workbox/)
+- DattorroReverbNode by khoin — Public Domain (atelier-web/js/vendor/dattorro-reverb.js)
+
+See atelier-web/js/vendor/LICENSES.txt and atelier-cymatics/LICENSE.txt for complete notices.

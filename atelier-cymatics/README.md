@@ -1,13 +1,14 @@
-# Svara  ·  v1.9
+# Svara · desktop edition (v3.8)
 
-A free, open-source desktop instrument for cymatics and sound healing. A 250,000-grain
-GPU simulation (Vulkan/D3D12 compute) draws Chladni figures on a brass plate while a
-built-in synthesizer plays Solfeggio tones, singing-bowl timbres, binaural beats and
-breath-paced journeys. Switch the plate to **liquid** and the same standing waves lift a
-mirror-bright surface that splashes real 3D droplets.
+A calm, generative sound-and-light desktop instrument for relaxation, focus, sleep and
+contemplation. A 250,000-grain GPU simulation (Vulkan/D3D12 compute) and real-time GPU
+fluid clouds pair with a built-in procedural synthesizer (Solfeggio and chakra tones,
+15 generative styles, binaural Focus sessions, breath-paced journeys, and a liquid
+standing-wave plate).
 
-Stack: Godot 4.7 only. No paid assets, no plugins, no downloads. The DSP reference
-for the bowl voice lives in `audio/atelier_bowl.dsp` (Faust, open source).
+Stack: Godot 4.7 only. Built with free tools and open-licence dependencies, with zero
+network requests or telemetry. The DSP reference for the bowl voice lives in
+`audio/atelier_bowl.dsp` (Faust).
 
 ## What is new in v1.9
 
@@ -137,8 +138,8 @@ Pass after `--`, e.g. `Godot... --path . -- --liquid --zen --preset=1`.
 
 ## Licence
 
-Free and open source. Godot is MIT licensed; all shaders, scripts and the synth in this
-repository are original to the project.
+© Svara. All rights reserved. See `LICENSE.txt` for personal-use terms and third-party
+MIT notices (Godot Engine, Pavel Dobryakov's WebGL-Fluid-Simulation).
 
 
 ## v3.7
@@ -159,8 +160,8 @@ repository are original to the project.
 - **Round buttons rest when idle:** Pause, Day and Now playing fade after about 4.5 s without input and return on any mouse, key or touch input. They stay while paused, while Now playing is open, or while the pointer is over them.
 - **Pinch to resize:** a two-finger pinch (or a trackpad pinch) resizes the mandala: the figure size (0.4 to 1.4) when the plate is away, the camera distance (plate view scale 0.45 to 1.8) when it is showing. `--pinch-test` runs eight pinch steps.
 - **Themed quotes:** `data/quotes.json` is now the web edition's file, with Stars and Ocean sets. Star lines appear while the Stars layer is on, ocean lines while an ocean, sea or wave soundscape plays; Gently now means a new line every minute.
-- **Room sound and Ambience around you:** Voice and Space gains Room sound (Classic or Plate) and Ambience around you (Off or On). The Plate is Godot's own reverb retuned (short pre-delay, full stereo spread, less damping, a longer tail); the web edition's Dattorro plate has a modulated figure-eight tank that Godot's reverb does not offer, so it is a likeness, not the same sound. Ambience around you gives each bed (rain, sea, wind, fire, stream and so on) its own bus with a slow stereo swing and added width; the web edition's Resonance Audio places sounds with head-related filtering, front, back and height, which Godot has no equivalent for, so this is left and right drift and width only.
-- **Web sound (v3.7):** a plate reverb ([DattorroReverbNode](https://github.com/khoin/DattorroReverbNode), public domain) and [Resonance Audio](https://github.com/resonance-audio/resonance-audio-web-sdk) (Apache 2.0) place the ambience around the head on headphones. Both live in `atelier-web/js/vendor/` and fall back to the classic sound if they cannot load. Quotes gain star and ocean themes and change every minute. Not yet ported to the desktop edition.
+- **Room sound and Ambience around you:** Voice and Space gains Room sound (Classic or Plate) and Ambience around you (Off or On). The Plate is Godot's own reverb retuned (short pre-delay, full stereo spread, less damping, a longer tail); the web edition's Dattorro plate has a modulated figure-eight tank that Godot's reverb does not offer, so it is a likeness, not the same sound. Ambience around you gives each bed its own bus with a slow stereo swing and added width; the web edition uses native Web Audio HRTF `PannerNode` for full 3D placement.
+- **v3.8 desktop fixes:** Fixed `_setup_room_bus()` wiping `AudioEffectSpectrumAnalyzer` off Master (restoring music-reactive smoke on desktop); added `_exit_tree()` GPU RID cleanup in `gas_clouds.gd` and `cymatics_engine.gd`; fixed `_dyeflip` render-thread race; saved `plate_on` in `get_state()`/`apply_state()` without mutating caller dicts; clamped wheel zoom; gated standalone Sleep behind binaural safety consent + engine-level `binaural_ok`; added randomized time-of-day startup, Coherent 5.5-5.5 breath, and `--self-test`.
 - **Web offline:** the service worker now runs on [Workbox](https://github.com/GoogleChrome/workbox) 7 (MIT), served locally from `atelier-web/workbox/`: precached shell, network-first with a 4 s timeout for pages and code, cache-first for fonts and images. Bump `REV` in `sw.js` per deploy. Third-party notices: `atelier-web/js/vendor/LICENSES.txt`.
 - **Shared icons:** new soundscape, style and layer icons from `icons.js`, regenerated into `icon_set.gd`.
 

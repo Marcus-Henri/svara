@@ -13,10 +13,6 @@ js/vendor/dattorro-reverb.js: DattorroReverbNode, a plate reverb as a Web Audio 
   https://github.com/khoin/DattorroReverbNode
   Released into the public domain by its author (notice kept at the top of the file).
 
-js/vendor/resonance-audio.min.js: Resonance Audio Web SDK 1.0.0, spatial audio for headphones
-  https://github.com/resonance-audio/resonance-audio-web-sdk
-  Apache License 2.0, Copyright Google Inc. Licence text: https://www.apache.org/licenses/LICENSE-2.0
-
 workbox/: Workbox 7.4.1 (workbox-sw, core, routing, strategies, expiration, precaching)
   https://github.com/GoogleChrome/workbox
   MIT License, Copyright 2018 Google LLC

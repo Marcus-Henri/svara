@@ -206,6 +206,8 @@ func _process(delta: float) -> void:
 	RenderingServer.call_on_render_thread(_dispatch_rt.bind(pc))
 
 func _dispatch_rt(sim_pc: PackedByteArray) -> void:
+	if not is_initialized or not clear_pipeline.is_valid() or not sim_pipeline.is_valid():
+		return
 	var cl = rd.compute_list_begin()
 
 	rd.compute_list_bind_compute_pipeline(cl, clear_pipeline)
@@ -222,3 +224,28 @@ func _dispatch_rt(sim_pc: PackedByteArray) -> void:
 	rd.compute_list_dispatch(cl, int(ceil(float(PARTICLE_COUNT) / 256.0)), 1, 1)
 
 	rd.compute_list_end()
+
+func _exit_tree() -> void:
+	is_initialized = false
+	if display_texture != null:
+		display_texture.texture_rd_rid = RID()
+	if air_texture != null:
+		air_texture.texture_rd_rid = RID()
+	if rd != null:
+		RenderingServer.call_on_render_thread(_cleanup_rt)
+
+func _cleanup_rt() -> void:
+	if rd == null:
+		return
+	for rid in [clear_uniform_set, sim_uniform_set, clear_pipeline, sim_pipeline, clear_shader, sim_shader, particle_buffer, sand_tex_rid, air_tex_rid]:
+		if rid is RID and rid.is_valid():
+			rd.free_rid(rid)
+	clear_uniform_set = RID()
+	sim_uniform_set = RID()
+	clear_pipeline = RID()
+	sim_pipeline = RID()
+	clear_shader = RID()
+	sim_shader = RID()
+	particle_buffer = RID()
+	sand_tex_rid = RID()
+	air_tex_rid = RID()

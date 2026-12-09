@@ -38,6 +38,7 @@ class DattorroReverb extends AudioWorkletProcessor {
 		this._Delays    = [];
 		this._pDLength  = sampleRate + (128 - sampleRate%128); // Pre-delay is always one-second long, rounded to the nearest 128-chunk
 		this._preDelay  = new Float32Array(this._pDLength);
+		this._zeros     = new Float32Array(128);
 		this._pDWrite   = 0;
 		this._lp1       = 0.0;
 		this._lp2       = 0.0;
@@ -105,13 +106,14 @@ class DattorroReverb extends AudioWorkletProcessor {
 	// Outputs Stereo.
 	process(inputs, outputs, parameters) {
 		const 	pd   = ~~parameters.preDelay[0]          ,
-				bw   = parameters.bandwidth[0]           ,
+				srK  = 44100 / sampleRate                ,
+				bw   = 1 - Math.pow(1 - Math.min(0.9999, parameters.bandwidth[0]), srK),
 				fi   = parameters.inputDiffusion1[0]     , 
 				si   = parameters.inputDiffusion2[0]     ,
 				dc   = parameters.decay[0]               ,
 				ft   = parameters.decayDiffusion1[0]     ,
 				st   = parameters.decayDiffusion2[0]     ,
-				dp   = 1 - parameters.damping[0]         ,
+				dp   = 1 - Math.pow(Math.max(0.0001, parameters.damping[0]), srK),
 				ex   = parameters.excursionRate[0]   / sampleRate        ,
 				ed 	 = parameters.excursionDepth[0]  * sampleRate / 1000 ,
 				we   = parameters.wet[0]             * 0.6               , // lo & ro both mult. by 0.6 anyways
@@ -134,7 +136,7 @@ class DattorroReverb extends AudioWorkletProcessor {
 				outputs[0][0][i] = outputs[0][1][i] = inputs[0][0][i]*dr;
 		} else {
 			this._preDelay.set(
-				new Float32Array(128),
+				this._zeros,
 				this._pDWrite
 			);
 		}
