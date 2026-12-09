@@ -1689,7 +1689,20 @@ const quoteEl = $('#quote');
 canvas.addEventListener('pointerdown', (e) => {
   if (!plate) return;
   canvas.setPointerCapture(e.pointerId);
-  if (e.button === 0 && plate._plateVis < 0.5) { strike(0, 0); drag = { kind: 'none' }; return; }
+  if (e.button === 0 && plate._plateVis < 0.5) {
+    strike(0, 0); drag = { kind: 'none' };
+    // no plate: the click plays a note of the scale (left to right climbs, higher on screen is higher) and puffs smoke of that note's colour
+    const rc = canvas.getBoundingClientRect(), fx = clamp((e.clientX - rc.left) / rc.width, 0, 0.999), fy = clamp((e.clientY - rc.top) / rc.height, 0, 0.999);
+    let hue = plate.hue;
+    if (S.playable && audio.ready) {
+      const deg = Math.floor(fx * 10) + Math.floor((1 - fy) * 3), nhz = audio.scaleHz(deg - 3, 0);
+      audio.playNote(nhz, 0.7, -1, (fx - 0.5) * 1.6); loopCapture({ k: 'n', hz: nhz, v: 0.7, pan: (fx - 0.5) * 1.6 });
+      const pc = ((Math.round(12 * Math.log2(Math.max(20, nhz) / 261.63)) % 12) + 12) % 12;
+      hue = ((((pc * 7) % 12) / 12 + 0.35 * plate.hue) % 1 + 1) % 1;       // the same pitch colour the rim uses
+    }
+    plate.gasBurst(fx, 1 - fy, hue, 1);
+    return;
+  }
   const pt = plate.pickPlate(e.clientX, e.clientY);
   const toolBrush = plate.tool === 'brush';
   if (e.button === 0 && pt && pt.inside && toolBrush) { drag = { kind: 'brush' }; plate.setCursor(pt, true); }
@@ -1704,8 +1717,17 @@ canvas.addEventListener('pointerdown', (e) => {
   } else { drag = { kind: 'orbit', x: e.clientX, y: e.clientY }; plate._dragging = true; canvas.classList.add('dragging'); }
   if (sheetMQ.matches && sheetState > 0 && !S.zen) applySheet(0);
 });
+let _ptr = null;
 canvas.addEventListener('pointermove', (e) => {
   if (!plate) return;
+  { // the cursor passing through the smoke displaces it a little
+    const rc = canvas.getBoundingClientRect(), now = e.timeStamp;
+    if (_ptr && now > _ptr.t && !drag) {
+      const dts = Math.max(0.008, (now - _ptr.t) / 1000), vx = (e.clientX - _ptr.x) / rc.height / dts, vy = -(e.clientY - _ptr.y) / rc.height / dts;
+      if (Math.abs(vx) + Math.abs(vy) > 0.01) plate.gasPoke((e.clientX - rc.left) / rc.width, 1 - (e.clientY - rc.top) / rc.height, vx, vy);
+    }
+    _ptr = { x: e.clientX, y: e.clientY, t: now };
+  }
   if (drag && drag.kind === 'brush') plate.setCursor(plate.pickPlate(e.clientX, e.clientY), true);
   else if (drag && drag.kind === 'orbit') {
     plate.yaw -= (e.clientX - drag.x) * 0.006; plate.pitch = clamp(plate.pitch + (e.clientY - drag.y) * 0.005, 0.25, 1.5);
@@ -1851,12 +1873,16 @@ function gasDrive(dt) {
   if (GD.prev) for (let i = 0; i < amp.length; i++) { const d = amp[i] - GD.prev[i]; if (d > 0) flux += d; }
   GD.prev = Float32Array.from(amp);
   const d = plate.gasDrive;
-  if (flux > GD.mean * 1.8 + 0.4 && f.rms > 0.008) d.onset = true;  // a note has landed
+  if (flux > GD.mean * 1.8 + 0.4 && f.rms > 0.008) { d.onset = true; d.punch = Math.min(1, (flux - GD.mean * 1.8) / (GD.mean * 3 + 1)); }  // a note has landed, and how firmly
   GD.mean += (flux - GD.mean) * 0.06;
   d.level = lerp(d.level, Math.min(1, f.rms * 5), 0.25);
+  let cs = 0, ct = 1e-6; for (let i = 1; i < amp.length; i++) { cs += i * amp[i]; ct += amp[i]; }   // spectral centroid: how bright the sound is
+  d.bright = lerp(d.bright || 0.3, Math.max(0, Math.min(1, Math.log2(1 + cs / ct) / 6)), 0.15);
   const sp = f.loudness.specific, tot = Math.max(1e-6, f.loudness.total);
   d.bass = lerp(d.bass, Math.min(1, ((sp[0] + sp[1] + sp[2] + sp[3]) / tot) * 2.2), 0.1);
   let best = -1, bv = 0.45; f.chroma.forEach((v, i) => { if (v > bv) { bv = v; best = i; } }); d.pc = best;
+  if (!d.chroma) d.chroma = new Float32Array(12);
+  f.chroma.forEach((v, i) => { d.chroma[i] += (v - d.chroma[i]) * 0.35; });      // the whole chord, smoothed
 }
 
 /* ================================================================== look rail: what you see, always one tap away */
@@ -2217,6 +2243,11 @@ const NP_LAYERS = [
   lay('sand', 'sand', 'Texture', () => ico('texSand'), () => 'Sand whisper', 0, 0.3),
   lay('drops', 'drops', 'Texture', () => ico('texDrops'), () => 'Water drops', 0, 0.4),
   lay('fig', 'figamt', 'Figure', () => ico('fig' + ctl.fig.get()), () => figLabel(ctl.fig.get()), 0, 1),
+  // the cymatic plate, round or square: always listed here, so it can be switched on and off (switching one shape on switches the other off)
+  { key: 'plateRound', cat: 'Cymatic plate', icon: () => ico('plateRound'), name: () => 'Round plate · mandala', always: true,
+    active: () => ctl.platemode.get() === 2, off() { ctl.platemode.set(0, false); }, on() { ctl.platemode.set(2, false); } },
+  { key: 'plateSquare', cat: 'Cymatic plate', icon: () => ico('plateSquare'), name: () => 'Square plate · Chladni', always: true,
+    active: () => ctl.platemode.get() === 1, off() { ctl.platemode.set(0, false); }, on() { ctl.platemode.set(1, false); } },
   lay('gas', 'gas', 'Sky', () => ico('gas'), () => 'Gas clouds', 0, 0.7),
   lay('stars', 'stars', 'Sky', () => ico('stars'), () => 'Stars', 0, 0.6),
   lay('mand', 'mand', 'Sky', () => ico('fig0'), () => 'Lotus mandala', 0, 0.6),
@@ -2233,7 +2264,7 @@ const NP_LAYERS = [
 let npKey = '';
 function npRender(force) {
   if (!npEl || npEl.hidden) return;
-  const rows = NP_LAYERS.filter((L) => L.active() || L.key in NP_MEM);
+  const rows = NP_LAYERS.filter((L) => L.always || L.active() || L.key in NP_MEM);
   const key = rows.map((L) => L.key + (L.active() ? 1 : 0) + L.name()).join('|') + '|' + S.chakra + S.free + Object.keys(loadPresets()).join(',');
   if (!force && key === npKey) return;
   npKey = key;
@@ -2350,13 +2381,28 @@ async function boot() {
   }
   requestAnimationFrame(loop);
 }
+// Every visit opens on a new combination: a style, an instrument, a scale, a tempo and a chakra, drawn from what suits the hour,
+// never the same style or instrument as the last visit. (?c=3 still opens in the Heart.)
+function randomStart(qc) {
+  const m = moodNow() || MOODS.day; let last = {};
+  try { last = JSON.parse(localStorage.getItem('svara.last') || '{}'); } catch (e) { /* none yet */ }
+  const st = pickAvoid(m.styles, [last.st]), ins = pickAvoid(m.insts, [last.ins]), sc = pickAvoid([0, 1, 2, 3, 4, 5], [last.sc]);
+  const ch = qc >= 0 && qc <= 6 ? qc : pickAvoid([0, 1, 2, 3, 4, 5, 6], [last.ch]);
+  const b = Math.round(rr(m.bpm[0], m.bpm[1])), d = rr(m.den[0], m.den[1]);
+  ctl.inst.set(ins, true); audio.instrument = ins;
+  ctl.mscale.set(sc, true); audio.scaleIdx = sc;
+  ctl.bpm.set(b, true); audio.bpm = b; ctl.den.set(d, true); audio.density = d;
+  ctl.style.set(st, true); audio.setStyle(st);
+  selectChakra(ch, true);
+  try { localStorage.setItem('svara.last', JSON.stringify({ st, ins, sc, ch })); } catch (e) { /* private mode */ }
+}
 function startStudioAudio(showWelcome = true) {
   return audio.start().then(() => {
     audio.setAmp(S.amp); audio.setTimbre(0); audio.setFrequency(S.freq, true);
     if (S.pendingShare) { applyState(S.pendingShare); S.pendingShare = null; }
     else {
       const qc = parseInt(new URLSearchParams(location.search).get('c'), 10);      // ?c=3 opens in the Heart (used by the weekly email)
-      ctl.style.set(1, true); audio.setStyle(1); selectChakra(qc >= 0 && qc <= 6 ? qc : 0, true);   // begin with the Arpeggio Garden
+      randomStart(qc);
       if (S.wander && ctl.wscape.get() && !ctl.scape.get()) scapeDriftStart();
     }
     setTimeout(() => strike(), 250);
@@ -2390,8 +2436,12 @@ $('#enter').addEventListener('click', () => {
   startStudioAudio(true);
 });
 if (matchMedia('(prefers-reduced-motion: reduce)').matches) setTimeout(() => ctl.reduce && ctl.reduce.set(true), 0);
-if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1') && new URLSearchParams(location.search).get('debug') !== '1') {
   navigator.serviceWorker.register('sw.js').catch(() => {});
+} else if ('serviceWorker' in navigator && new URLSearchParams(location.search).get('debug') === '1') {
+  // debug mode: drop any worker and cache an earlier visit left behind, so edits always show on reload
+  navigator.serviceWorker.getRegistrations().then((rs) => rs.forEach((r) => r.unregister())).catch(() => {});
+  if (window.caches) caches.keys().then((ks) => ks.forEach((k) => caches.delete(k))).catch(() => {});
 }
 boot();
 if (location.hash === '#join') setTimeout(() => openJoin('link'), 600);

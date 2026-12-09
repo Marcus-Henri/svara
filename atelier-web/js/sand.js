@@ -331,7 +331,8 @@ uniform float uGeoAmt, uStars, uHero, uFigSize;
 uniform vec4 uModes;      // the plate's two crossfading modes: A.xy, B.xy
 uniform float uModeMix, uReson;
 uniform sampler2D uGas;     // coloured gas clouds (js/gas.js), screen space
-uniform float uGasAmt;
+uniform float uGasAmt, uGasStyle, uGasGain, uPass, uLineLight;
+uniform sampler2D uLines;   // the figure's line work, drawn small in its own pass, so the clouds can be lit by it
 float resField(vec2 q, vec2 md) {
   vec2 u = q * 0.5 + 0.5;
   const float RPI = 3.14159265;
@@ -348,6 +349,41 @@ float vnoise(vec2 p) {
   vec2 i = floor(p), f = fract(p);
   f = f * f * (3.0 - 2.0 * f);
   return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y);
+}
+// Sunset clouds: the dye is the cloud's body. A height field is built from it (round domes, bumped by cauliflower noise),
+// the low sun lights that surface from the left, so each puff is gold and rose where it faces the sun, dusky violet in its
+// shade, thin and bright at its rim, and tinted a little by the colours of the notes that made it.
+float fbm2(vec2 p) { return 0.55 * vnoise(p) + 0.30 * vnoise(p * 2.1 + 3.7) + 0.15 * vnoise(p * 4.3 - 1.9); }
+vec2 ghash(vec2 p) { p = vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3))); return -1.0 + 2.0 * fract(sin(p) * 43758.5453); }
+float gnoise(vec2 p) {
+  vec2 i = floor(p), f = fract(p), u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+  return mix(mix(dot(ghash(i), f), dot(ghash(i + vec2(1, 0)), f - vec2(1, 0)), u.x),
+             mix(dot(ghash(i + vec2(0, 1)), f - vec2(0, 1)), dot(ghash(i + vec2(1, 1)), f - vec2(1, 1)), u.x), u.y);
+}
+// Coloured smoke: the dye is the smoke's density and its colour is the colour of the sound that made it. It is drawn the way
+// smoke looks in a dark room: translucent, brightest where it is dense, with a soft glow along the edges of every wisp and curl.
+// The fluid does the shaping (the curls are real), so the shader adds only a fine shimmer and a little light from the low sun.
+float gdens(vec2 p) { vec3 d = texture(uGas, p).rgb; return clamp(max(d.r, max(d.g, d.b)) * uGasGain, 0.0, 2.0); }
+vec4 gasCloud(vec2 suv, vec3 lineLight, out vec3 nrm) {
+  float aspect = uRes.x / uRes.y, t = uTime * 0.02, e = 4.0 / uRes.y;
+  vec2 q = suv * vec2(aspect, 1.0);
+  vec2 w = 0.0022 * vec2(gnoise(q * 9.0 + t), gnoise(q * 9.0 - t + 7.0)) + 0.0010 * vec2(gnoise(q * 24.0 - t * 2.0), gnoise(q * 24.0 + t * 2.0 + 3.0));
+  vec2 p0 = suv + w, ex = vec2(e / aspect, 0.0), ey = vec2(0.0, e);
+  vec3 c0 = texture(uGas, p0).rgb * uGasGain;
+  float d0 = max(c0.r, max(c0.g, c0.b));
+  vec2 g = vec2(gdens(p0 + ex) - gdens(p0 - ex), gdens(p0 + ey) - gdens(p0 - ey)) / (2.0 * e);
+  vec3 N = normalize(vec3(-g * 0.05, 1.0));
+  nrm = N;
+  float a = 0.80 * (1.0 - exp(-pow(d0, 1.5) * 1.8));
+  vec3 S = normalize(vec3(-0.6, -0.4, 0.7));
+  float lit = clamp(dot(N, S), 0.0, 1.0);
+  vec3 chroma = c0 / max(d0, 0.001);
+  chroma = clamp(mix(vec3(dot(chroma, vec3(0.333))), chroma, 1.3), 0.0, 1.0);
+  vec3 c = chroma * (0.62 + 0.30 * lit) * (0.55 + 0.60 * smoothstep(0.0, 1.0, d0)) * 1.3;
+  float edge = clamp(length(g) * 0.030, 0.0, 1.0);
+  c += (chroma * 0.5 + 0.5) * edge * 0.18;
+  c += lineLight * 0.5 * (1.0 - smoothstep(0.0, 0.8, d0));
+  return vec4(c * a, a);
 }
 mat2 rot2(float a) { float c = cos(a), s = sin(a); return mat2(c, -s, s, c); }
 float segd(vec2 p, vec2 a, vec2 b) { vec2 pa = p - a, ba = b - a; float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0); return length(pa - ba * h); }
@@ -1190,6 +1226,11 @@ void main() {
   }
   float stars = uStars > 0.001 ? starfield(uv, aspect, ph) * uStars : 0.0;
 
+  vec3 lineCol = mix(mix(veil * 1.5 + 0.05, vec3(1.0), 0.35), hsv(0.105, 0.6, 1.0), gold * 0.88);
+  // the far-future figures glow in neon: cyan low down, magenta high up
+  vec3 neonCol = mix(vec3(0.22, 0.92, 1.0), vec3(1.0, 0.30, 0.82), smoothstep(0.22, -0.3, dg.y));
+  lineCol = mix(lineCol, neonCol * 1.1, neon);
+  if (uPass > 0.5) { o = vec4(lineCol * geo * (0.42 + 0.55 * uEnergy) + veil * (petal * 0.9 + hyp * 1.6) * (0.5 + 0.6 * uEnergy), 1.0); return; }     // the small pass that only draws the lines
   vec3 col = edge;
   col += veil * petal * (0.55 + 0.9 * uEnergy);
   col += veil * hyp * (1.0 + 1.4 * uEnergy);
@@ -1199,14 +1240,33 @@ void main() {
   // gas clouds: soft-clipped so they glow but never burn out, and dimmed toward the edges
   vec3 gas = vec3(0.0);
   if (uGasAmt > 0.001) {
-    gas = (1.0 - exp(-texture(uGas, gl_FragCoord.xy / uRes).rgb * 3.2)) * uGasAmt * 1.35;
-    col *= 1.0 - 0.42 * min(uGasAmt, 1.0);         // a deeper sky, so the clouds have something to glow against
-    col += gas * (1.0 - 0.25 * smoothstep(0.6, 1.2, r));
+    vec2 suv = gl_FragCoord.xy / uRes;
+    if (uGasStyle > 0.5) {
+      vec3 ll = vec3(0.0);
+      if (uLineLight > 0.001) {                                  // a soft blur of the small line pass: two rings of taps
+        for (int k = 0; k < 8; k++) {
+          float a = 0.7854 * float(k);
+          vec2 dv = vec2(cos(a) / aspect, sin(a));
+          ll += texture(uLines, suv + dv * 0.012).rgb * 0.7 + texture(uLines, suv + dv * 0.034).rgb * 0.5;
+        }
+        ll = (ll + texture(uLines, suv).rgb * 2.0) * uLineLight * 0.20;
+      }
+      vec3 cn; vec4 cl = gasCloud(suv, ll, cn);
+      float ga = min(uGasAmt, 1.0), edgeFade = 1.0 - 0.25 * smoothstep(0.6, 1.2, r);
+      // a dusk sky for the clouds to sit in: deep indigo overhead, rose and ember at the horizon, the sun low on the left
+      vec3 sky = mix(vec3(0.07, 0.06, 0.20), vec3(0.50, 0.20, 0.30), pow(1.0 - suv.y, 2.4));
+      vec2 sp = (suv - vec2(0.02, 0.10)) * vec2(aspect, 1.0);
+      sky += vec3(1.0, 0.52, 0.26) * 0.55 * exp(-length(sp) * 2.4) + vec3(1.0, 0.80, 0.55) * 0.35 * exp(-length(sp) * 7.0);
+      col = mix(col, sky * 0.20 + col * 0.35, 0.25 * ga);
+      col += ll * 0.30 * (1.0 - cl.a);                           // the same light, hazing the open sky round the lines
+      col = col * (1.0 - cl.a * ga * 0.88 * edgeFade) + cl.rgb * uGasAmt * edgeFade;
+      gas = cl.rgb * uGasAmt;
+    } else {
+      gas = (1.0 - exp(-texture(uGas, suv).rgb * 3.2)) * uGasAmt * 1.35;
+      col *= 1.0 - 0.42 * min(uGasAmt, 1.0);         // a deeper sky, so the clouds have something to glow against
+      col += gas * (1.0 - 0.25 * smoothstep(0.6, 1.2, r));
+    }
   }
-  vec3 lineCol = mix(mix(veil * 1.5 + 0.05, vec3(1.0), 0.35), hsv(0.105, 0.6, 1.0), gold * 0.88);
-  // the far-future figures glow in neon: cyan low down, magenta high up
-  vec3 neonCol = mix(vec3(0.22, 0.92, 1.0), vec3(1.0, 0.30, 0.82), smoothstep(0.22, -0.3, dg.y));
-  lineCol = mix(lineCol, neonCol * 1.1, neon);
   col += lineCol * geo * (0.42 + 0.55 * uEnergy);
   col += vec3(0.85, 0.9, 1.0) * stars * (0.8 + 0.4 * uEnergy);
   col += vec3(1.0, 0.8, 0.45) * sandLn * (0.10 + 0.22 * uEnergy);
@@ -1295,6 +1355,7 @@ export class SandPlate {
     this.plateOn = false; this._plateVis = 0;          // the sacred figure is the hero; the cymatic plate is optional
     this.figAmt = 1; this.stars = 0.6; this._figA = 1; this._figB = 1; this._figMix = 0;   // sacred figure and starfield
     this.reactive = true;
+    this.gasStyle = 1;         // 0 nebula, 1 sunset clouds
     this.gasAmt = 0.7;         // coloured gas clouds behind the mandala (0 turns them off)
     this.gasDrive = { level: 0, onset: false, bass: 0, pc: -1 };   // set each frame from the music (Meyda features)
     this.orbit = false;
@@ -1397,6 +1458,8 @@ export class SandPlate {
   }
 
   /* -------------------------------------------------------------- controls */
+  gasPoke(x, y, vx, vy) { if (this.gas) this.gas.poke(x, y, vx, vy); }          // the cursor stirs the smoke
+  gasBurst(x, y, hue, k) { if (this.gas) this.gas.burst(x, y, hue, k); }          // a click puffs smoke
   setFigure(i) {            // 0 none, 1 Flower of Life, 2 Metatron's Cube, 3 Infinity, 4 Golden tunnel, 5 Gold filigree
     if (i === this._figB) return;
     this._figA = this._figMix >= 0.5 ? this._figB : this._figA;
@@ -1542,8 +1605,25 @@ export class SandPlate {
       if (!this.paused) {
         const gdt = Math.min(dt, 0.033) * (0.35 + 0.65 * this.motion);
         const gd = this.gasDrive;
-        this.gas.feed(gdt, { hue: this.hue, sat: this.reactive ? this.sat : 0.3, level: gd.level, onset: gd.onset, bass: gd.bass, pc: gd.pc,
-          cx: 0.5 + this.panelShift * 0.5, cy: 1 - (0.52 - (this.panelShiftY - this.topShift) * 0.5) });
+        // where the plate's rim falls on the screen (an ellipse, as the plate is seen a little from above): the gas breathes out of it
+        let ring;
+        if (this._plateVis > 0.5) {
+          let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+          for (let k = 0; k < 24; k++) {
+            const a = k / 24 * 6.2832, x = 1.075 * Math.cos(a), z = 1.075 * Math.sin(a);
+            const iw = 1 / (vp[3] * x + vp[11] * z + vp[15]);
+            const nx = (vp[0] * x + vp[8] * z + vp[12]) * iw * 0.5 + 0.5, ny = (vp[1] * x + vp[9] * z + vp[13]) * iw * 0.5 + 0.5;
+            if (nx < x0) x0 = nx; if (nx > x1) x1 = nx; if (ny < y0) y0 = ny; if (ny > y1) y1 = ny;
+          }
+          ring = { cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, rx: (x1 - x0) / 2 * aspect, ry: (y1 - y0) / 2, shape: this.shape };
+        } else {          // no plate: a circle just round the sacred figure
+          const R = 0.36 * (this.figSize || 0.86);
+          ring = { cx: 0.5 + this.panelShift * 0.5, cy: 1 - (0.52 - (this.panelShiftY - this.topShift) * 0.5), rx: R, ry: R, shape: 1 };
+        }
+        this.gas.lines = this._ll ? this._ll.t : null;
+        this.gas.feed(gdt, { hue: this.hue, sat: this.reactive ? this.sat : 0.3, level: gd.level, onset: gd.onset, punch: gd.punch, bright: gd.bright, bass: gd.bass, pc: gd.pc, chroma: gd.chroma, amt: this.gasAmt, style: this.gasStyle,
+          cx: 0.5 + this.panelShift * 0.5, cy: 1 - (0.52 - (this.panelShiftY - this.topShift) * 0.5),
+          ring });
         gd.onset = false;
         this.gas.step(gdt);
       }
@@ -1565,7 +1645,30 @@ export class SandPlate {
     gl.uniform1f(B.uGeoAmt, this.figAmt); gl.uniform1f(B.uFigSize, this.figSize); gl.uniform4f(B.uModes, this.modeA[0], this.modeA[1], this.modeB[0], this.modeB[1]); gl.uniform1f(B.uModeMix, this.blend); gl.uniform1f(B.uReson, this.resonance * (1 - pvs)); gl.uniform1f(B.uHero, 1 - pvs); gl.uniform1f(B.uStars, this.stars * (1 - this._day));
     gl.uniform2f(B.uCentre, 0.5 + this.panelShift * 0.5, 0.52 - (this.panelShiftY - this.topShift) * 0.5);
     gl.uniform1f(B.uGasAmt, gasOn ? this.gasAmt : 0);
+    gl.uniform1f(B.uGasStyle, this.gasStyle); gl.uniform1f(B.uGasGain, this.gasGain || 3.0); gl.uniform1f(B.uPass, 0);
+    const lightOn = gasOn && this.gasStyle > 0.5 && (this.lineLight ?? 1) > 0.001;
+    gl.uniform1f(B.uLineLight, lightOn ? (this.lineLight ?? 1) : 0);
     if (gasOn) { gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, this.gas.texture); gl.uniform1i(B.uGas, 2); }
+    if (lightOn) {                                   // pass 1: just the lines, a third of the size
+      const lw = Math.max(64, Math.round(W / 3)), lh = Math.max(64, Math.round(H / 3));
+      if (!this._ll || this._ll.w !== lw || this._ll.h !== lh) {
+        if (this._ll) { gl.deleteTexture(this._ll.t); gl.deleteFramebuffer(this._ll.f); }
+        const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, t);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, lw, lh, 0, gl.RGBA, gl.HALF_FLOAT, null);
+        const f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+        this._ll = { t, f, w: lw, h: lh };
+      }
+      gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, null);      // the pass writes into the texture the sky later reads: unbind it, or the GPU sees a feedback loop
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this._ll.f); gl.viewport(0, 0, lw, lh);
+      gl.uniform2f(B.uRes, lw, lh); gl.uniform1f(B.uPass, 1);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.uniform2f(B.uRes, W, H); gl.uniform1f(B.uPass, 0);
+      gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, this._ll.t); gl.uniform1i(B.uLines, 3);
+    }
     gl.viewport(0, 0, W, H);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
@@ -1654,6 +1757,7 @@ export class FallbackPlate {
   pourProgress() { return this.pour.active ? Math.min(1, this.pour.time / this.pour.dur) : 1; }
   isPouring() { return this.pour.active && this.pour.time < this.pour.dur; }
   pickPlate() { return null; }
+  gasPoke() {} gasBurst() {}
   setCursor() {}
   frame(dt) {
     dt = Math.min(dt, 0.05);

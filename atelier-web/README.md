@@ -11,8 +11,15 @@ dependencies, no third-party code: plain HTML, CSS and ES modules.
   styles, eight scales, just or equal tuning, and rain / wind / sand ASMR beds.
 - **Colour:** the backdrop follows the chakra or the note: C red, D orange, E yellow,
   F green, G blue, A indigo, B violet, with slow hypnotic rings.
+- **Smoke:** coloured, translucent smoke breathes out of the plate's rim (or a circle round
+  the sacred figure when the plate is off) and off the figure's own lines. Each pitch class
+  has its own colour and place on a circle of fifths, so a chord glows as a smooth arc of
+  colour; beats make it breathe, bass runs it deep violet. The cursor stirs it, and a click
+  sounds a note and puffs smoke. A GPU fluid solver adapted from Pavel Dobryakov's
+  WebGL-Fluid-Simulation (MIT, see `js/vendor/LICENSES.txt`).
 - **Meditation:** lore reading room, chakra journey, breath guides, a stillness timer
   with bells and a fade to silence, and contemplations that appear below the plate.
+- **Every visit is new:** the style, instrument, scale, tempo, chakra and soundscape are drawn afresh each time (never the same style or instrument as the last visit).
 - **Studio:** 4K PNG, audio recording, saved scenes and share links.
 
 ## Run locally

@@ -23,11 +23,11 @@ out vec4 o;
 const FS = {
   clear: HEAD + `uniform sampler2D uTexture; uniform float value;
 void main() { o = value * texture(uTexture, vUv); }`,
-  splat: HEAD + `uniform sampler2D uTarget; uniform float aspectRatio, radius; uniform vec3 color; uniform vec2 point;
+  splat: HEAD + `uniform sampler2D uTarget; uniform float aspectRatio, radius, cap; uniform vec3 color; uniform vec2 point;
 void main() {
   vec2 p = vUv - point; p.x *= aspectRatio;
   vec3 s = exp(-dot(p, p) / radius) * color;
-  o = vec4(texture(uTarget, vUv).xyz + s, 1.0);
+  o = vec4(min(texture(uTarget, vUv).xyz + s, vec3(cap)), 1.0);
 }`,
   advect: HEAD + `uniform sampler2D uVelocity, uSource; uniform vec2 texelSize; uniform float dt, dissipation;
 void main() {
@@ -66,6 +66,87 @@ void main() {
   o = vec4(v, 0.0, 1.0);
 }`,
 };
+
+// The gas is breathed out evenly all round the plate's rim and from the background figure's own lines, not puffed in blobs.
+// Every frame the emitter relaxes the dye toward a target colour on those places (so the density can never pile up into a slab)
+// and gives the air there a gentle outward push and a little turbulence. The sound decides how much, how fast and in which
+// colour: each sounding note stains its own stretch of the rim (its pitch class always the same place), and the fluid
+// carries the stains out and winds them together.
+const EMIT = `
+uniform sampler2D uTarget, uLines;
+uniform float aspectRatio, dt, time, rate, push, kick, lineRate, turb, sink, bandW, ringOff, level, bass, bright, hue, sat, shape, lineOn;
+uniform vec2 centre, ringR;
+uniform float pcE[12], pcH[12];
+vec3 hsv3(float h, float s, float v) { vec3 k = clamp(abs(fract(h + vec3(0.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0) - 1.0, 0.0, 1.0); return v * mix(vec3(1.0), k, s); }
+float hn(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hn(i), hn(i + vec2(1, 0)), f.x), mix(hn(i + vec2(0, 1)), hn(i + vec2(1, 1)), f.x), f.y); }
+void emitter(out float m, out float mv, out vec3 c, out float boost, out vec2 p) {
+  p = (vUv - centre) * vec2(aspectRatio, 1.0);
+  vec2 q = p / ringR;
+  float rn = shape < 0.5 ? max(abs(q.x), abs(q.y)) : length(q);
+  float dist = (rn - 1.0) * 0.5 * (ringR.x + ringR.y);
+  float a = atan(q.y, q.x);
+  float nz = 0.45 + 1.20 * pow(0.5 + 0.5 * sin(a * 7.0 + time * 0.23 + 1.9 * sin(a * 4.0 - time * 0.13)), 1.3) * (0.75 + 0.25 * sin(a * 2.0 + time * 0.07));
+  float x = (dist - ringOff) / bandW, xv = (dist - ringOff) / (bandW * 2.4);
+  m = exp(-x * x) * nz; mv = exp(-xv * xv);
+  float hh = hue + 0.26 * sin(a * 2.0 + time * 0.11) + 0.14 * sin(a * 3.0 - time * 0.08 + dist * 6.0) + 0.60 * dist;
+  c = hsv3(hh, sat, 1.0);
+  float wsum = 0.0; vec3 nc = vec3(0.0);
+  for (int i = 0; i < 12; i++) {
+    float ang = mod(float(i) * 7.0, 12.0) / 12.0 * 6.2832 - 1.5708;
+    float da = abs(mod(a - ang + 3.1416, 6.2832) - 3.1416);
+    float w = pcE[i] * exp(-da * da / 0.20);
+    wsum += w; nc += w * hsv3(pcH[i], sat, 1.0);
+  }
+  c = mix(c, nc / max(wsum, 1e-4), clamp(wsum * 1.4, 0.0, 0.85));
+  c = mix(c, c * vec3(0.75, 0.45, 1.0), clamp(bass * 0.8, 0.0, 0.7));      // bass runs the colour deep and violet
+  boost = 1.0 + 1.3 * wsum;
+}
+`;
+FS.emitDye = HEAD + EMIT + `
+void main() {
+  float m, mv, boost; vec3 c; vec2 p;
+  emitter(m, mv, c, boost, p);
+  vec3 dye = texture(uTarget, vUv).rgb;
+  float lv = (0.55 + 0.9 * level) * (1.0 + 0.7 * kick);                  // a beat breathes out a little more
+  dye += max(vec3(0.0), c * (rate * lv * m * boost) - dye) * min(1.0, 1.8 * dt);
+  if (lineOn > 0.5) {                                    // the background figure breathes out too, from its own lines
+    vec3 lc = texture(uLines, vUv).rgb; float ll = max(lc.r, max(lc.g, lc.b));
+    vec3 lcol = mix(lc / max(ll, 1e-3), c, 0.85);
+    float lt = min(ll * lineRate, 0.7);
+    dye += max(vec3(0.0), lcol * (lt * rate * lv * (0.55 + 0.45 * boost)) - dye) * min(1.0, 1.4 * dt);
+  }
+  float outd = (length(p / ringR) - 1.0) * 0.5 * (ringR.x + ringR.y);   // how far outside the rim: the gas thins away out there, so it never floods a narrow screen
+  float eg = min(min(vUv.x, 1.0 - vUv.x), min(vUv.y, 1.0 - vUv.y));
+  dye *= 1.0 - min(1.0, dt * sink * max(smoothstep(0.22, 0.52, outd), 1.0 - smoothstep(0.02, 0.10, eg)));
+  o = vec4(dye, 1.0);
+}`;
+// the air round the emitters: before the pressure step it gets a little turbulence and the smoke's own buoyancy (so it rises
+// and rolls over into curls); after the pressure step it is eased toward an outward drift (an outward push made before the
+// pressure step would be cancelled by it, as the fluid cannot be squeezed, so the drift is set afterwards)
+FS.emitVel = HEAD + EMIT + `
+uniform sampler2D uDye; uniform float post, buoy;
+void main() {
+  float m, mv, boost; vec3 c; vec2 p;
+  emitter(m, mv, c, boost, p);
+  vec2 v = texture(uTarget, vUv).xy;
+  vec3 lc = lineOn > 0.5 ? texture(uLines, vUv).rgb : vec3(0.0);
+  float lm = clamp(max(lc.r, max(lc.g, lc.b)) * lineRate, 0.0, 1.0);
+  if (post > 0.5) {
+    vec2 dir = p / (length(p) + 1e-4);
+    float spd = push * (0.45 + 0.9 * level + 1.2 * bass + 1.5 * kick);
+    vec2 perp = vec2(-dir.y, dir.x);
+    float sw = 2.0 * vn(vec2(atan(p.y, p.x) * 2.2 + 6.0, time * 0.12)) - 1.0;       // the drift swings clockwise and anticlockwise along the rim, so the smoke rolls into curls
+    v = mix(v, dir * spd + perp * spd * 1.1 * sw, clamp(3.0 * dt * (mv + 0.5 * lm), 0.0, 0.6));
+  } else {
+    vec2 tp = p * (2.2 + 3.0 * bright) + time * 0.10;
+    v += turb * (vec2(vn(tp), vn(tp + 17.3)) - 0.5) * (mv + 1.0 * lm) * dt;
+    vec3 dd = texture(uDye, vUv).rgb;
+    v.y += buoy * max(dd.r, max(dd.g, dd.b)) * 3.0 * dt;
+  }
+  o = vec4(v, 0.0, 1.0);
+}`;
 
 // calm tuning (Pavel's defaults are 1, 0.2, 0.8, 20, 30, 6000, 0.25)
 const DYE_FADE = 0.8, VEL_FADE = 0.35, PRESSURE = 0.8, ITER = 16, SPLAT_FORCE = 900;
@@ -120,7 +201,7 @@ export class GasClouds {
   // the simulation grid follows the screen's shape; phones get a lighter grid
   resize(W, H) {
     const small = Math.min(W, H) < 700;
-    const base = small ? 96 : 128, dyeBase = small ? 320 : 448, a = W / Math.max(1, H);
+    const base = small ? 112 : 160, dyeBase = small ? 320 : 448, a = W / Math.max(1, H);
     const sw = a >= 1 ? Math.round(base * a) : base, sh = a >= 1 ? base : Math.round(base / a);
     const dw = a >= 1 ? Math.round(dyeBase * a) : dyeBase, dh = a >= 1 ? dyeBase : Math.round(dyeBase / a);
     if (sw === this.simW && sh === this.simH && dw === this.dyeW && dh === this.dyeH) return;
@@ -153,36 +234,181 @@ export class GasClouds {
     const rad = (r || 0.008) * (this.aspect > 1 ? this.aspect : 1);
     let u = this._use('splat', this.vel.write, this.vel.tx, this.vel.ty);
     this._tex(0, this.vel.read.t, u.uTarget);
-    gl.uniform1f(u.aspectRatio, this.aspect); gl.uniform2f(u.point, x, y); gl.uniform3f(u.color, dx * SPLAT_FORCE, dy * SPLAT_FORCE, 0); gl.uniform1f(u.radius, rad);
+    gl.uniform1f(u.aspectRatio, this.aspect); gl.uniform2f(u.point, x, y); gl.uniform3f(u.color, dx * SPLAT_FORCE, dy * SPLAT_FORCE, 0); gl.uniform1f(u.radius, rad); gl.uniform1f(u.cap, 1e4);
     this._draw(); this.vel.swap();
     u = this._use('splat', this.dye.write, this.dye.tx, this.dye.ty);
     this._tex(0, this.dye.read.t, u.uTarget);
-    gl.uniform1f(u.aspectRatio, this.aspect); gl.uniform2f(u.point, x, y); gl.uniform3f(u.color, color[0], color[1], color[2]); gl.uniform1f(u.radius, rad * 1.6);
+    gl.uniform1f(u.aspectRatio, this.aspect); gl.uniform2f(u.point, x, y); gl.uniform3f(u.color, color[0], color[1], color[2]); gl.uniform1f(u.radius, rad * 1.6); gl.uniform1f(u.cap, this.cloudy ? ((this.look && this.look.cap) || 0.9) : 1e4);
     this._draw(); this.dye.swap();
   }
 
-  /* The clouds listen: a soft puff every few seconds around the mandala, a brighter one when a note lands,
-     more swirl when the bass swells. d = { hue, sat, level 0..1, onset bool, bass 0..1, pc 0..11 or -1, cx, cy } */
+  /* The clouds play along. A sounding note puffs a cumulus at its own place around the mandala (its pitch class sets the
+     angle; a brighter sound floats higher and makes finer, crisper lumps; a low, bassy one sinks and spreads broad and flat),
+     as large as the note is firm and loud, in the colour of the note. The same note returns to the same place, so a
+     repeated melody grows one cloud instead of filling the sky. Colour threads wind through each new puff from the colour of
+     the last note to this one. Between notes a gentle cloud rises. Bass makes the whole sky swirl more.
+     d = { hue, sat, level 0..1, onset bool, punch 0..1, bright 0..1, bass 0..1, pc 0..11 or -1, cx, cy, style } */
   feed(dt, d) {
-    this.time += dt;
-    this.curlAmt += ((16 + 24 * (d.bass || 0)) - this.curlAmt) * Math.min(1, dt * 1.5);
+    this.time += dt; this.cloudy = d.style > 0.5;
+    const L = this.look = this.look || { fade: 0.03, size: 0.00026, curl: 1.0, spread: 0.11, ring: 0.30, dye: 0.20, cap: 0.6, hold: 3.0,
+      rate: 0.34, push: 22.0, buoy: 6.0, band: 0.018, ringOff: 0.012, lineRate: 2.4, turb: 3.0, sink: 0.4, bend: 6.0, vfade: 0.28 };
+    this.curlAmt += (((this.cloudy ? L.bend : L.curl) + 8 * (d.bass || 0)) - this.curlAmt) * Math.min(1, dt * 1.5);
     const lvl = Math.max(0, Math.min(1, d.level || 0));
-    const puff = (strong) => {
-      this._ang += 2.39996;                                   // the golden angle: puffs never bunch on one side
-      const ring = 0.26 + 0.22 * Math.random();             // around the plate, not under it
-      const x = d.cx + Math.cos(this._ang) * ring / this.aspect, y = d.cy + Math.sin(this._ang) * ring;
-      const tan = [-Math.sin(this._ang), Math.cos(this._ang)], out = [Math.cos(this._ang) / this.aspect, Math.sin(this._ang)];
-      const sp = (strong ? 0.11 : 0.06) * (0.5 + lvl), dir = Math.random() < 0.5 ? 1 : -1;
-      // colour: the jewel's hue, nudged a little toward the note that is sounding, never far
-      this._n = (this._n || 0) + 1;
-      const side = [0, 0.16, -0.16][this._n % 3];              // the jewel, and its two neighbours on the colour wheel
-      const hOff = side + (d.pc >= 0 ? ((d.pc / 12) - 0.5) * 0.08 : (Math.random() - 0.5) * 0.04);
-      const c = hsv(((d.hue + hOff) % 1 + 1) % 1, Math.min(1, 0.7 + 0.3 * (d.sat ?? 0.8)), (strong ? 0.4 : 0.26) * (0.75 + 0.5 * lvl));
-      this.splat(x, y, (tan[0] * dir + out[0] * 0.4) * sp, (tan[1] * dir + out[1] * 0.4) * sp, c, strong ? 0.006 : 0.0085);
+    if (this.cloudy) { this._breathe(dt, d); return; }
+    this._q = this._q || []; this._hist = this._hist || [];
+    if (this._mass) { const dec = Math.exp(-L.fade * dt); for (let i = 0; i < this._mass.length; i++) this._mass[i] *= dec; }
+    // a cumulus: a flat base of broad lobes, then rows of rounder, smaller lobes piled into a dome. It builds from the bottom
+    // up over several seconds, so it grows like a real one. Each lobe is a soft ball of dye; the sky shader lights the balls.
+    const cloud = (x, y, c, big, flat, fine, k) => {
+      const W = L.spread * big * (1 + 0.5 * flat), span = 4.0 + 6.0 * big, rows = [6, 5, 4, 3, 2], lobes = [];
+      for (let k = 0; k < 3; k++) lobes.push({ ox: (k - 1) * 0.62 * W, oy: -0.05 * W, s: 1.5 - 0.15 * Math.abs(k - 1), v: 1.1, row: 0 });
+      rows.forEach((n, r) => {
+        const half = (0.98 - 0.17 * r) * W, oy = (0.30 + 0.26 * r) * W * (1 - 0.35 * flat);
+        for (let j = 0; j < n; j++) {
+          const f = n === 1 ? 0 : (j / (n - 1)) * 2 - 1;
+          lobes.push({ ox: (f * 0.85 + (Math.random() - 0.5) * 0.35) * half, oy: oy + (Math.random() - 0.5) * 0.25 * W, s: (1.15 - 0.15 * r) * (0.85 + 0.3 * Math.random()), v: 1.0 - 0.08 * r, row: r + 1 });
+        }
+      });
+      for (const lb of lobes) {
+        const px = x + lb.ox / this.aspect, py = y + lb.oy;
+        const sz = L.size * lb.s * (1.2 - 0.4 * fine);
+        const col = c.map(q => q * L.dye * k * lb.v * (0.9 + 0.2 * Math.random()));
+        const at = this.time + lb.row * (span / 6) * (0.75 + 0.5 * Math.random());
+        const out = [lb.ox / (W + 1e-4) * 0.4, 0.25 + 0.2 * lb.row];
+        this._q.push({ at, f: () => this.splat(px, py, out[0] * 0.0015 / this.aspect, out[1] * 0.0015, col, sz) });
+      }
     };
+    // colour threads: a curl of small splats round the new puff, running from the last note's colour to this one's
+    const ribbon = (x, y, h0, h1, big, strength) => {
+      const n = 6, dir = Math.random() < 0.5 ? 1 : -1, a0 = Math.random() * 6.283;
+      for (let k = 0; k < n; k++) {
+        const t = k / (n - 1), a = a0 + dir * t * 2.4, rr = L.spread * big * (0.25 + 0.55 * t);
+        const px = x + Math.cos(a) * rr / this.aspect, py = y + Math.sin(a) * rr * 0.7;
+        const h = h0 + (h1 - h0) * t, c = hsv(((h % 1) + 1) % 1, 0.85, L.dye * 0.55 * (0.8 + 0.4 * strength));
+        this._q.push({ at: this.time + 0.6 + t * 2.2, f: () => this.splat(px, py, -Math.sin(a) * dir * 0.008 / this.aspect, Math.cos(a) * dir * 0.008, c, L.size * 0.6 * big) });
+      }
+    };
+    const puff = (strength, fromNote) => {
+      this._n = (this._n || 0) + 1;
+      const bass = d.bass || 0, bright = d.bright ?? 0.4;
+      let ang;
+      if (fromNote && d.pc >= 0) ang = (d.pc / 12) * 6.2832 - 1.5708;      // each pitch class has its own place on the ring
+      else { this._ang = (this._ang || 0) + 2.39996; ang = this._ang; }
+      const lift = fromNote ? (bright - 0.4) * 0.26 - bass * 0.14 : 0;
+      const ring = fromNote && d.pc >= 0 ? L.ring + 0.14 * (((d.pc * 5) % 12) / 12) : L.ring + 0.04 + 0.16 * Math.random();
+      const x = d.cx + Math.cos(ang) * ring / this.aspect, y = d.cy + Math.sin(ang) * ring + lift;
+      const side = [0, 0.14, -0.14][this._n % 3];
+      const hOff = (fromNote && d.pc >= 0) ? side * 0.5 + ((d.pc / 12) - 0.5) * 0.10 : side + (Math.random() - 0.5) * 0.04;
+      const hue = ((d.hue + hOff) % 1 + 1) % 1;
+      const c = hsv(hue, Math.min(1, 0.65 + 0.3 * (d.sat ?? 0.8)), 1);
+      const big = (0.75 + 0.55 * strength) * (0.85 + 0.35 * lvl) * (1 + 0.35 * bass);
+      // a place that is already full of cloud takes less new dye, so a repeated melody builds one cloud and then holds it
+      const key = fromNote && d.pc >= 0 ? d.pc : 12, M = this._mass = this._mass || new Array(13).fill(0);
+      const k = Math.max(0.15, Math.min(1, 1.25 - M[key] / L.hold));
+      M[key] += k;
+      cloud(x, y, c, big, bass * 0.9, bright, k);
+      if (fromNote && d.pc >= 0) {
+        const h1 = d.hue + ((d.pc / 12) - 0.5) * 0.32, prev = this._hist.length ? this._hist[this._hist.length - 1] : h1 + 0.12;
+        ribbon(x, y, prev, h1, big, strength);
+        this._hist.push(h1); if (this._hist.length > 3) this._hist.shift();
+      }
+    };
+    for (let i = this._q.length - 1; i >= 0; i--) if (this._q[i].at <= this.time) { this._q[i].f(); this._q.splice(i, 1); }
     this._puffT -= dt; this._onsetCool -= dt;
-    if (this._puffT <= 0) { puff(false); this._puffT = 2.4 + Math.random() * 2.6 - lvl * 0.8; }
-    if (d.onset && this._onsetCool <= 0) { puff(true); this._onsetCool = 0.9; }
+    if (this._puffT <= 0) { puff(0.2 + 0.3 * lvl, false); this._puffT = 6 - 3 * lvl + Math.random() * 3; }
+    if (d.onset && this._onsetCool <= 0 && (d.punch || 0.5) > 0.12) { puff(Math.max(0.2, d.punch || 0.5), true); this._onsetCool = 0.9; }
+  }
+
+  // the cursor: a passing pointer stirs the smoke (x, y 0..1 with y up; vx, vy in screen heights per second). Applied inside the next step.
+  poke(x, y, vx, vy) {
+    this._pk = this._pk || [];
+    if (this._pk.length < 48) this._pk.push({ k: 'v', x, y, vx, vy });
+  }
+  // a click: a small wreath of coloured smoke puffs out of the spot, as a tone sounds
+  burst(x, y, hue, strength) {
+    this._pk = this._pk || [];
+    if (this._pk.length < 48) this._pk.push({ k: 'b', x, y, hue, s: strength == null ? 1 : strength });
+  }
+  _applyPokes() {
+    const q = this._pk;
+    if (!q || !q.length) return;
+    const gl = this.gl;
+    for (const p of q) {
+      if (p.k === 'v') {
+        const sp = Math.hypot(p.vx, p.vy), k = sp > 0.9 ? 0.9 / sp : 1, cells = this.simH * 0.2 * k;
+        const u = this._use('splat', this.vel.write, this.vel.tx, this.vel.ty);
+        this._tex(0, this.vel.read.t, u.uTarget);
+        gl.uniform1f(u.aspectRatio, this.aspect); gl.uniform2f(u.point, p.x, p.y); gl.uniform3f(u.color, p.vx * cells, p.vy * cells, 0);
+        gl.uniform1f(u.radius, 0.0035 * (this.aspect > 1 ? this.aspect : 1)); gl.uniform1f(u.cap, 1e4);
+        this._draw(); this.vel.swap();
+      } else {
+        const s = p.s;
+        for (let i = 0; i < 7; i++) {
+          const a = i === 0 ? 0 : (i - 1) / 6 * 6.2832 + 0.3, rr = i === 0 ? 0 : 0.05 * s, ux = Math.cos(a), uy = Math.sin(a);
+          const c = hsv((((p.hue + (i === 0 ? 0 : (i - 4) * 0.025)) % 1) + 1) % 1, 0.85, 0.30 * s);
+          this.splat(p.x + ux * rr / this.aspect, p.y + uy * rr, i === 0 ? 0 : ux * 0.07 * s, i === 0 ? 0 : uy * 0.07 * s, c, i === 0 ? 0.0028 : 0.0020);
+        }
+      }
+    }
+    q.length = 0;
+  }
+
+  // the sound for the breathing emitter: each note stains its own stretch of the rim and kicks the air outward there
+  _breathe(dt, d) {
+    const E = this._pcE = this._pcE || new Float32Array(12), H = this._pcH = this._pcH || new Float32Array(12);
+    this._kick = (this._kick || 0) * Math.exp(-dt / 0.9);
+    this.snd = d;
+    // synaesthesia: every pitch class has its own colour and its own place round the rim, both laid out on the circle of fifths,
+    // so notes that sound well together sit side by side and glow in neighbouring colours (a chord is a smooth arc of colour);
+    // the tone's own colour tints the whole wheel. Each sector glows as long as its note sounds, and fades when it stops.
+    const loud = Math.min(1, (d.level || 0) * 4);
+    for (let i = 0; i < 12; i++) {
+      H[i] = ((((i * 7) % 12) / 12 + 0.35 * d.hue) % 1 + 1) % 1;
+      const c = d.chroma ? d.chroma[i] : (i === d.pc ? 1 : 0);
+      const t = Math.max(0, Math.min(1, (c - 0.5) / 0.5)) * loud;
+      E[i] += (t - E[i]) * Math.min(1, dt * (t > E[i] ? 7 : 1.1));
+    }
+    if (d.onset && (d.punch || 0.5) > 0.12) {
+      const punch = d.punch || 0.5;
+      this._kick = Math.max(this._kick, punch);
+      if (d.pc >= 0) E[d.pc] = Math.min(1.2, Math.max(E[d.pc], 0.45 + punch));
+    }
+  }
+
+  _emitSet(u, dt, d, R, L, lines) {
+    const gl = this.gl;
+    gl.uniform1f(u.aspectRatio, this.aspect); gl.uniform1f(u.dt, dt); gl.uniform1f(u.time, this.time);
+    gl.uniform1f(u.rate, L.rate * Math.max(0.3, Math.min(1.6, (d.amt ?? 0.7) / 0.7))); gl.uniform1f(u.push, L.push); gl.uniform1f(u.kick, this._kick || 0);
+    gl.uniform1f(u.lineRate, L.lineRate); gl.uniform1f(u.turb, L.turb); gl.uniform1f(u.sink, L.sink);
+    gl.uniform1f(u.bandW, L.band * (1 + 0.6 * (d.bass || 0))); gl.uniform1f(u.ringOff, L.ringOff);
+    gl.uniform1f(u.level, d.level || 0); gl.uniform1f(u.bass, d.bass || 0); gl.uniform1f(u.bright, d.bright ?? 0.4);
+    gl.uniform1f(u.hue, d.hue); gl.uniform1f(u.sat, Math.min(1, 0.62 + 0.3 * (d.sat ?? 0.8)));
+    gl.uniform1f(u.shape, R.shape); gl.uniform1f(u.lineOn, lines ? 1 : 0);
+    gl.uniform2f(u.centre, R.cx, R.cy); gl.uniform2f(u.ringR, R.rx, R.ry);
+    gl.uniform1fv(u['pcE[0]'], this._pcE || new Float32Array(12)); gl.uniform1fv(u['pcH[0]'], this._pcH || new Float32Array(12));
+  }
+
+  // the dye is breathed out, and the air gets its turbulence and buoyancy (all before the pressure step)
+  _emit(dt) {
+    const gl = this.gl, d = this.snd, R = d && d.ring, L = this.look;
+    if (!R) return;
+    const lines = this.lines || null;
+    let u = this._use('emitDye', this.dye.write, this.dye.tx, this.dye.ty);
+    this._tex(0, this.dye.read.t, u.uTarget); this._tex(2, lines || this.dye.read.t, u.uLines);
+    this._emitSet(u, dt, d, R, L, lines); this._draw(); this.dye.swap();
+    u = this._use('emitVel', this.vel.write, this.vel.tx, this.vel.ty);
+    this._tex(0, this.vel.read.t, u.uTarget); this._tex(2, lines || this.dye.read.t, u.uLines); this._tex(3, this.dye.read.t, u.uDye);
+    this._emitSet(u, dt, d, R, L, lines); gl.uniform1f(u.post, 0); gl.uniform1f(u.buoy, L.buoy); this._draw(); this.vel.swap();
+  }
+
+  // after the pressure step: the outward drift off the rim and the figure
+  _push(dt) {
+    const gl = this.gl, d = this.snd, R = d && d.ring, L = this.look;
+    if (!R) return;
+    const lines = this.lines || null;
+    const u = this._use('emitVel', this.vel.write, this.vel.tx, this.vel.ty);
+    this._tex(0, this.vel.read.t, u.uTarget); this._tex(2, lines || this.dye.read.t, u.uLines); this._tex(3, this.dye.read.t, u.uDye);
+    this._emitSet(u, dt, d, R, L, lines); gl.uniform1f(u.post, 1); gl.uniform1f(u.buoy, L.buoy); this._draw(); this.vel.swap();
   }
 
   step(dt) {
@@ -190,6 +416,8 @@ export class GasClouds {
     if (!this.dye) return;
     gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST);
     gl.bindVertexArray(this.vao);
+    this._applyPokes();
+    if (this.cloudy) this._emit(dt);
     const V = this.vel, tx = V.tx, ty = V.ty;
     let u = this._use('curl', this.curlT, tx, ty); this._tex(0, V.read.t, u.uVelocity); this._draw();
     u = this._use('vorticity', V.write, tx, ty); this._tex(0, V.read.t, u.uVelocity); this._tex(1, this.curlT.t, u.uCurl);
@@ -200,10 +428,11 @@ export class GasClouds {
       u = this._use('pressure', this.pres.write, tx, ty); this._tex(0, this.pres.read.t, u.uPressure); this._tex(1, this.div.t, u.uDivergence); this._draw(); this.pres.swap();
     }
     u = this._use('gradient', V.write, tx, ty); this._tex(0, this.pres.read.t, u.uPressure); this._tex(1, V.read.t, u.uVelocity); this._draw(); V.swap();
+    if (this.cloudy) this._push(dt);
     u = this._use('advect', V.write, tx, ty); this._tex(0, V.read.t, u.uVelocity); this._tex(1, V.read.t, u.uSource);
-    gl.uniform1f(u.dt, dt); gl.uniform1f(u.dissipation, VEL_FADE); this._draw(); V.swap();
+    gl.uniform1f(u.dt, dt); gl.uniform1f(u.dissipation, this.cloudy ? ((this.look && this.look.vfade) || 0.45) : VEL_FADE); this._draw(); V.swap();
     u = this._use('advect', this.dye.write, tx, ty); this._tex(0, V.read.t, u.uVelocity); this._tex(1, this.dye.read.t, u.uSource);
-    gl.uniform1f(u.dt, dt); gl.uniform1f(u.dissipation, DYE_FADE); this._draw(); this.dye.swap();
+    gl.uniform1f(u.dt, dt); gl.uniform1f(u.dissipation, (this.cloudy && this.look ? this.look.fade : DYE_FADE)); this._draw(); this.dye.swap();
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
 }
