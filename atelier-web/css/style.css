@@ -97,7 +97,9 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 8px 0 2px; width: 100
 .field .lab span:last-child { color: var(--gold-bright); }
 .atmo-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 2px; }
 .atmo-btn { padding: 9px 10px; border-radius: 11px; border: 1px solid var(--line); background: rgba(255,255,255,.035); color: var(--ivory); font-size: .82rem; text-align: left; transition: background .2s, border-color .2s; }
-.atmo-btn:hover { background: rgba(214,178,94,.12); border-color: rgba(214,178,94,.45); }
+.atmo-btn:hover, .atmo-btn.on, .atmo-btn[aria-pressed="true"] { background: rgba(214,178,94,.14); border-color: rgba(214,178,94,.58); }
+.atmo-btn.on b, .atmo-btn[aria-pressed="true"] b { color: var(--gold-bright); }
+body.day .atmo-btn:hover, body.day .atmo-btn.on, body.day .atmo-btn[aria-pressed="true"] { background: rgba(134,97,15,.14); border-color: rgba(134,97,15,.55); }
 .atmo-btn small { display: block; font-size: .7rem; color: var(--muted); margin-top: 2px; }
 select { width: 100%; background: rgba(255,255,255,.04); border: 1px solid var(--line); border-radius: 11px; padding: 10px 12px; appearance: none;
   background-image: linear-gradient(45deg, transparent 50%, var(--gold-dim) 50%), linear-gradient(135deg, var(--gold-dim) 50%, transparent 50%);

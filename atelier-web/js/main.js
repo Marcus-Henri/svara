@@ -417,7 +417,15 @@ const ATMOSPHERES = [
   { name: 'Quiet Rain', sub: 'Piano · storm', style: 15, inst: 7, scale: 4, chakra: 3, bpm: 40, den: 0.25, scape: 1, scapevol: 0.55, fig: 1, hush: true },
   { name: 'Evening Unwind', sub: 'Bowls · ocean', style: 7, inst: 0, scale: 0, chakra: 0, bpm: 36, den: 0.22, scape: 2, scapevol: 0.6, fig: 0, hush: true },
 ];
-function applyAtmosphere(a) {
+const atmoBtns = [];
+function syncAtmos() {
+  atmoBtns.forEach((b, i) => {
+    const on = S.atmoNow === i;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+}
+function applyAtmosphere(a, idx) {
   audio.crossfadeMusic(() => {
     ctl.inst.set(a.inst, true); audio.instrument = a.inst;
     ctl.mscale.set(a.scale, true); audio.scaleIdx = a.scale;
@@ -432,7 +440,7 @@ function applyAtmosphere(a) {
       else ctl.fig.set(a.fig, false);
     }
   });
-  S.wanderT = 0; syncScenes(); toast(a.name + '  \u00B7  ' + a.sub);
+  S.atmoNow = idx; S.sceneNow = null; S.wanderT = 0; syncAtmos(); syncScenes(); toast(a.name + '  \u00B7  ' + a.sub);
 }
 function moodNow() {
   const a = ctl.arc ? ctl.arc.get() : 1;
@@ -471,6 +479,7 @@ function wanderNext() {
     ctl.style.set(st, true); audio.setStyle(st);
     selectChakra(ch, true);
   });
+  S.atmoNow = -1; syncAtmos();
   toast(`${chakraName(ch)}  \u00B7  ${STYLES[st]}`);
 }
 function scapeDriftStart() {       // Drift is on from the start: begin with a soundscape that suits the hour, not three minutes of none
@@ -482,20 +491,21 @@ function scapeDriftStart() {       // Drift is on from the start: begin with a s
   // quick one-tap atmospheres for first-minute clarity
   cap(p, 'Atmospheres');
   const ag = el('div', 'atmo-grid');
-  ATMOSPHERES.forEach((a) => {
+  ATMOSPHERES.forEach((a, idx) => {
     const b = el('button', 'atmo-btn', `<b>${a.name}</b><small>${a.sub}</small>`); b.type = 'button';
-    b.addEventListener('click', () => applyAtmosphere(a));
-    ag.appendChild(b);
+    b.setAttribute('aria-pressed', 'false');
+    b.addEventListener('click', () => applyAtmosphere(a, idx));
+    ag.appendChild(b); atmoBtns.push(b);
   });
   p.appendChild(ag);
   // open on the tab: what is playing and how loud. Everything finer sits in the named sections below.
   cap(p, 'Music');
-  select(p, 'style', null, shown('style', STYLES), 1, (v) => { S.wanderT = 0; audio.setStyle(v); if (v > 0) { startMusicMode(); selectChakra(S.chakra, true); } else { selectChakra(S.chakra, true); } });
+  select(p, 'style', null, shown('style', STYLES), 1, (v) => { S.atmoNow = -1; syncAtmos(); S.wanderT = 0; audio.setStyle(v); if (v > 0) { startMusicMode(); selectChakra(S.chakra, true); } else { selectChakra(S.chakra, true); } });
   select(p, 'inst', null, shown('inst', INSTRUMENTS), 1, (v) => { audio.instrument = v; if (v >= 0 && audio.ready) audio.playNote(audio.scaleHz(0, 0), 0.6, v); });
   slider(p, 'vol', 'Music volume', 0, 1, 0.01, 0.75, (v) => v.toFixed(2), (v) => audio.setVolume(v));
   toggle(p, 'wander', 'Drift: the music changes on its own', true, (v) => { S.wander = v; S.wanderT = 0; });
   cap(p, 'Ambience');
-  select(p, 'scape', null, shown('scape', SCAPES), 0, (v) => { audio.setScape(v); if (v) { toast(SCAPES[v]); if (S.asmrAuto) { S.asmrAuto = false; ctl.asmrauto.set(false, true); } } });
+  select(p, 'scape', null, shown('scape', SCAPES), 0, (v) => { S.atmoNow = -1; syncAtmos(); audio.setScape(v); if (v) { toast(SCAPES[v]); if (S.asmrAuto) { S.asmrAuto = false; ctl.asmrauto.set(false, true); } } });
   slider(p, 'scapevol', 'Ambience volume', 0, 1, 0.01, 0.6, (v) => v.toFixed(2), (v) => audio.setScape(undefined, v));
 
   let f = fold(p, 'Drift settings', false, 'How often it changes, the mood, the ambience');
@@ -569,7 +579,7 @@ function applyScene(sc, quiet) {
   const rootTarget = sc.scale === 7 ? audio.scaleHz(0, 1) : audio.rootHz();
   applyFrequency(rootTarget, false);
   setReadout(audio.scaleHz(0, 1), sc.name, 'Soundscape'); S.wanderT = 0;
-  S.sceneNow = SCENES.indexOf(sc); S.sceneStyle = sc.style;
+  S.sceneNow = SCENES.indexOf(sc); S.sceneStyle = sc.style; S.atmoNow = -1; syncAtmos();
   if (ctl.scenefig && ctl.scenefig.get() && ctl.fig) {
     const fv = SCENE_FIG[S.sceneNow], g = GATES.fig;
     if (can(g.f) || g.ok(fv)) {
@@ -2686,7 +2696,7 @@ const NP_LAYERS = [
   lay('gas', 'gas', 'Sky', () => ico('gas'), () => 'Gas clouds', 0, 0.7),
   lay('stars', 'stars', 'Sky', () => ico('stars'), () => 'Stars', 0, 0.6),
   lay('mand', 'mand', 'Sky', () => ico('fig0'), () => 'Lotus mandala', 0, 0.6),
-  lay('quotes', 'quotes', 'Words', () => ico('quote'), () => { const t = ctl.quotes.el.options[ctl.quotes.el.selectedIndex].textContent.replace(/ \(.*\)/, ''); return t === 'Off' ? 'Quotes' : 'Quotes, ' + t.toLowerCase(); }, 0, 2),
+  Object.assign(lay('quotes', 'quotes', 'Words', () => ico('quote'), () => { const t = ctl.quotes.el.options[ctl.quotes.el.selectedIndex].textContent.replace(/ \(.*\)/, ''); return t === 'Off' ? 'Quotes (off)' : 'Quotes, ' + t.toLowerCase(); }, 0, 2), { always: true }),
   lay('breath', 'breath', 'Breath', () => ico('breath'), () => BREATHS[ctl.breath.get() || NP_MEM.breath || 3].label, 0, 3),
   lay('wander', 'wander', 'Drift', () => ico('fig6'), () => 'The music changes on its own', false, true),
   lay('scenedrift', 'scenedrift', 'Drift', () => ico('scenes'), () => 'Soundscape to soundscape', false, true),
