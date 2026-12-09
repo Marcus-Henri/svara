@@ -262,7 +262,10 @@ button, .orb, .tab, select { touch-action: manipulation; }
   body.zen #panel { transform: translateY(110%); }
   .grab { display: flex; justify-content: center; align-items: center; height: 44px; margin: 0 -14px; cursor: grab; touch-action: none; flex: none; }
   .grab span { width: 46px; height: 5px; border-radius: 3px; background: rgba(214,178,94,.48); }
-  .brand { display: none; }
+  .brand { display: flex; margin-bottom: 4px; align-items: baseline; }
+  .brand-title { font-size: 18px; letter-spacing: .22em; }
+  .brand-ver { font-size: 11px; margin-left: 8px; }
+  .brand-sub { display: none; }
   .readout { margin-top: 0; display: grid; grid-template-columns: auto 1fr; column-gap: 14px; align-items: end; }
   .hz { font-size: 40px; grid-row: 1 / span 3; align-self: center; }
   .hz i { font-size: 16px; margin-bottom: 6px; }
@@ -277,7 +280,7 @@ button, .orb, .tab, select { touch-action: manipulation; }
   .quick button:first-child { background: linear-gradient(180deg, rgba(214,178,94,.26), rgba(214,178,94,.09)); border-color: rgba(214,178,94,.6); color: var(--gold-bright); }
   .quick button:active { transform: scale(.97); }
   body[data-sheet="0"] .tabs, body[data-sheet="0"] .pages, body[data-sheet="0"] .foot { display: none; }
-  body[data-sheet="0"] #panel { height: calc(222px + env(safe-area-inset-bottom)); }
+  body[data-sheet="0"] #panel { height: calc(244px + env(safe-area-inset-bottom)); }
   .tabs { margin: 0 -4px; }
   .tab { min-height: 44px; font-size: 13.5px; }
   .pages { padding: 12px 2px 6px 0; }
@@ -309,7 +312,10 @@ button, .orb, .tab, select { touch-action: manipulation; }
 @media (max-height: 520px) and (orientation: landscape) {
   :root { --panel-w: 292px; }
   #panel { left: calc(8px + env(safe-area-inset-left)); top: calc(8px + env(safe-area-inset-top)); bottom: calc(8px + env(safe-area-inset-bottom)); width: 292px; padding: 10px 12px 8px; border-radius: 16px; }
-  .brand { display: none; }
+  .brand { display: flex; margin-bottom: 4px; align-items: baseline; }
+  .brand-title { font-size: 18px; letter-spacing: .22em; }
+  .brand-ver { font-size: 11px; margin-left: 8px; }
+  .brand-sub { display: none; }
   .readout { margin-top: 0; display: grid; grid-template-columns: auto 1fr; column-gap: 10px; align-items: end; }
   .hz { font-size: 34px; grid-row: 1 / span 3; align-self: center; }
   .hz i { font-size: 13px; margin-bottom: 4px; }
