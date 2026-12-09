@@ -50,6 +50,8 @@ var tool_seg: HBoxContainer
 var blueprint_btn: Button
 var voice_opt: OptionButton
 var room_opt: OptionButton
+var roomkind_opt: OptionButton
+var space_opt: OptionButton
 var bin_opt: OptionButton
 var mute_btn: Button
 var dual_opt: OptionButton
@@ -964,7 +966,7 @@ func _build_page_medium() -> void:
 	figsize_slider = _slider(p, "Figure Size  (mouse wheel)", 0.4, 1.4, 0.01, 0.86, "%.2f", main.on_figsize)
 	gas_slider = _slider(p, "Gas Clouds  (colour that drifts with the music)", 0.0, 1.5, 0.01, 0.7, "%.2f", main.on_gas)
 	glass_slider = _slider(p, "Glass Plate  (see the figure through it)", 0.0, 1.0, 0.01, 0.6, "%.2f", main.on_glass)
-	quotes_opt = _option(p, ["Quotes: Off", "Quotes: Slowly (a new line every 4 minutes)", "Quotes: Gently (every 90 seconds)", "Quotes: Often (every 45 seconds)"], 2, main.on_quotes)
+	quotes_opt = _option(p, ["Quotes: Off", "Quotes: Slowly (a new line every 4 minutes)", "Quotes: Gently (every minute)", "Quotes: Often (every 45 seconds)"], 2, main.on_quotes)
 
 	var f = _fold(p, "Sky and Light", false, "Stars, resonance, day and night, camera")
 	stars_slider = _slider(f, "Stars", 0.0, 1.5, 0.01, 0.6, "%.2f", main.on_stars)
@@ -1032,6 +1034,8 @@ func _build_page_sound() -> void:
 	f = _fold(p, "Voice and Space", false, "Timbre, room, binaural offset, two-tone interference")
 	voice_opt = _option(f, ["Crystal Singing Bowl", "Warm Felt Drone", "Tibetan Bronze Bell", "Pure Sine (Reference)"], 0, main.on_voice)
 	room_opt = _option(f, ["Dry Studio", "Cedar Temple", "Stone Cathedral"], 1, main.on_room)
+	roomkind_opt = _option(f, ["Room sound: Classic", "Room sound: Plate (smooth and long)"], 1, main.on_room_kind)
+	space_opt = _option(f, ["Ambience around you: Off", "Ambience around you: On (headphones)"], 1, main.on_space)
 	var bins: Array = []
 	for b in main.BINAURAL_PRESETS:
 		bins.append(b.label)
@@ -1383,6 +1387,29 @@ func _set_sanskrit(idx: int) -> void:
 		sans_label.modulate.a = 0.0
 		create_tween().tween_property(sans_label, "modulate:a", 1.0, 0.6)
 
+# The round buttons (Pause, Day, Now playing) step aside after about 4.5 s without input, so the scene is clear,
+# and come back on any input. They stay while paused or while Now playing is open.
+const BTN_IDLE_S := 4.5
+var _btn_idle: float = 0.0
+var _btn_a: float = 1.0
+
+func _input(e: InputEvent) -> void:
+	if e is InputEventMouseMotion or e is InputEventMouseButton or e is InputEventKey or e is InputEventScreenTouch or e is InputEventScreenDrag or e is InputEventMagnifyGesture or e is InputEventPanGesture:
+		_btn_idle = 0.0
+
+func _idle_buttons(delta: float) -> void:
+	if top_bar == null:
+		return
+	_btn_idle += delta
+	var hold: bool = _paused or (now_playing != null and now_playing.visible) or top_bar.get_global_rect().grow(8.0).has_point(top_bar.get_global_mouse_position())
+	var want: float = 1.0 if (hold or _btn_idle < BTN_IDLE_S) else 0.0
+	_btn_a = move_toward(_btn_a, want, delta * (4.0 if want > _btn_a else 1.2))
+	top_bar.modulate.a = _btn_a
+	var live: bool = _btn_a > 0.05
+	for b in [np_btn, theme_btn, pause_btn]:
+		if b != null:
+			b.mouse_filter = Control.MOUSE_FILTER_STOP if live else Control.MOUSE_FILTER_IGNORE
+
 func set_paused(on: bool) -> void:
 	_paused = on
 	pause_btn.tooltip_text = ("Resume" if on else "Pause") + "  [K]"
@@ -1598,6 +1625,7 @@ func nudge_zen_hint() -> void:
 		_zen_timer = 2.5
 
 func _process(delta: float) -> void:
+	_idle_buttons(delta)
 	_disp_hz = lerp(_disp_hz, _target_hz, clamp(delta * 9.0, 0.0, 1.0))
 	if absf(_disp_hz - _target_hz) < 0.05:
 		_disp_hz = _target_hz

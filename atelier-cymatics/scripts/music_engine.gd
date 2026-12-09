@@ -710,8 +710,46 @@ func _on_bank_ready() -> void:
 		add_child(p)
 		p.play()
 		_bed[key] = p
+		_make_around_bus(key)
+	set_spatial(spatial)
+
+# Ambience around you (best on headphones). Each bed gets its own bus with a slow stereo swing and a little width, so the rain,
+# the sea and the wind sit at different places and drift gently round the head. This is a likeness of the web edition's
+# Resonance Audio placement, not the same thing: Godot has no HRTF, so there is no real front, back or height, only left and
+# right movement, width and a touch of delay between the ears.
+var spatial: bool = true
+var _around: Dictionary = {}        # bed key -> {bus, pan, phase, rate}
+
+func _make_around_bus(key: String) -> void:
+	var nm: String = "AtelierAround_" + key
+	_add_bus(nm, _bus_main)
+	var idx: int = AudioServer.get_bus_index(nm)
+	var wide := AudioEffectStereoEnhance.new()
+	wide.pan_pullout = 1.3
+	wide.time_pullout_ms = 14.0
+	wide.surround = 0.2
+	AudioServer.add_bus_effect(idx, wide)
+	var pan := AudioEffectPanner.new()
+	AudioServer.add_bus_effect(idx, pan)
+	var h: int = key.hash()
+	_around[key] = {"bus": nm, "pan": pan, "phase": float(h % 628) / 100.0, "rate": 0.02 + float((h >> 8) % 100) / 100.0 * 0.05, "amp": 0.35 + float((h >> 16) % 100) / 100.0 * 0.35}
+
+func set_spatial(on: bool) -> void:
+	spatial = on
+	for key in _bed.keys():
+		var p: AudioStreamPlayer = _bed[key]
+		if _around.has(key):
+			p.bus = _around[key].bus if on else _bus_main
+
+func _swing_around() -> void:
+	if not spatial:
+		return
+	for key in _around.keys():
+		var a: Dictionary = _around[key]
+		(a.pan as AudioEffectPanner).pan = sin(_clock * TAU * float(a.rate) + float(a.phase)) * float(a.amp)
 
 func _update_bed(delta: float) -> void:
+	_swing_around()
 	var L: float = scape_level
 	var sc_rain: float = 0.75 * L if scape == 1 else 0.0
 	var sc_wind: float = [0.0, 0.4, 0.12, 0.16, 0.08, 0.0, 0.04, 0.0, 0.0, 0.05, 0.0][clampi(scape, 0, 10)] * L

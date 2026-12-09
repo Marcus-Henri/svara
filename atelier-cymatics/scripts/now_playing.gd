@@ -9,6 +9,7 @@ const PresetStore = preload("res://scripts/preset_store.gd")
 var main: Node
 var mem: Dictionary = {}           # what a layer was before it was switched off here, so on brings it back as it was
 var _layers: Array = []
+var _segs: Array = []              # pick-one rows: the plate (round, square, off) and the binaural beat
 var _scroll: ScrollContainer
 var _body: VBoxContainer
 var _rows: VBoxContainer
@@ -92,6 +93,7 @@ func setup(m: Node) -> void:
 	_mixes.add_theme_constant_override("separation", 6)
 	_body.add_child(_mixes)
 	_build_layers()
+	_build_segs()
 
 func open(on = null) -> void:
 	var show: bool = (not visible) if on == null else bool(on)
@@ -216,6 +218,57 @@ func _build_layers() -> void:
 		_run_layer("journey", "Journey", "journey", func(): return "Chakra journey", func(): return main.journey_active, func(): main._stop_journey(), func(): main._start_journey()),
 	]
 
+# pick-one rows, the same two as the web edition's NP_SEGS: the plate, and the beat between the ears
+func _build_segs() -> void:
+	var ui = main.ui
+	_segs = [
+		{"cat": "Cymatic plate", "icon": func(): return "plateRound" if main.plate_mode() != 1 else "plateSquare",
+			"opts": [[2, "Round"], [1, "Square"], [0, "Off"]],
+			"cur": func(): return main.plate_mode(),
+			"name": func(v: int): return ["No plate", "Square plate", "Round plate"][v],
+			"set": func(v: int): main.set_plate_mode(v)},
+		{"cat": "Binaural beat", "icon": func(): return "focus",
+			"opts": [[0, "Off"], [4, "Delta"], [1, "Theta"], [3, "Alpha"]],
+			"cur": func(): return ui.bin_opt.get_selected_id(),
+			"name": func(v: int):
+				var n: Dictionary = {0: "Off", 4: "Delta  ·  2 Hz", 1: "Theta  ·  4 Hz", 2: "Schumann  ·  7.83 Hz", 3: "Alpha  ·  10 Hz"}
+				return String(n.get(v, "Off")),
+			"set": func(v: int):
+				ui.pick(ui.bin_opt, v)
+				main.on_binaural(v)},
+	]
+
+func _seg_row(G: Dictionary) -> Control:
+	var cur: int = G.cur.call()
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 10)
+	h.custom_minimum_size = Vector2(0, 50)
+	h.add_child(_icon(String(G.icon.call()), 22.0, T.GOLD_BRIGHT))
+	var v := VBoxContainer.new()
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_theme_constant_override("separation", 0)
+	v.add_child(_small(String(G.cat).to_upper(), T.GOLD, 10))
+	v.add_child(_small(String(G.name.call(cur)), T.IVORY, 14))
+	h.add_child(v)
+	var g := HBoxContainer.new()
+	g.add_theme_constant_override("separation", 0)
+	g.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	for o in G.opts:
+		var b := Button.new()
+		b.text = String(o[1])
+		b.toggle_mode = true
+		b.theme_type_variation = "Segment"
+		b.set_pressed_no_signal(cur == int(o[0]))
+		var val: int = int(o[0])
+		b.pressed.connect(func():
+			G.set.call(val)
+			_key = ""
+			_t = 0.08)
+		g.add_child(b)
+	h.add_child(g)
+	return h
+
 # ------------------------------------------------------------------ drawing
 func _render() -> void:
 	var shown: Array = []
@@ -227,6 +280,8 @@ func _render() -> void:
 			key += "|" + L.key + ("1" if on else "0") + String(L.name.call())
 	var names: Array = main.presets.keys()
 	names.sort()
+	for G in _segs:
+		key += "|seg" + str(G.cur.call())
 	key += "|" + ",".join(names) + _del_armed
 	if key == _key:
 		return
@@ -238,6 +293,8 @@ func _render() -> void:
 	_rows.add_child(_row("tone", "Tone", tone, null))
 	for L in shown:
 		_rows.add_child(_row(String(L.icon.call()), String(L.cat), String(L.name.call()), L))
+	for G in _segs:
+		_rows.add_child(_seg_row(G))
 	if shown.is_empty():
 		_rows.add_child(_small("Only the tone is sounding. Choose music, a soundscape or an ambience, and it will appear here.", T.MUTED, 12))
 	for c in _mixes.get_children():

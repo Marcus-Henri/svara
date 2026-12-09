@@ -24,6 +24,10 @@ uniform float fig_size = 0.86;             // 0.86 fits the whole figure on scre
 uniform float reson = 0.0;                 // cymatics living inside the figure
 uniform sampler2D gas_tex : filter_linear, repeat_disable;   // coloured gas clouds (scripts/gas_clouds.gd)
 uniform float gas_amt = 0.0;
+uniform float gas_gain = 3.0;
+uniform float line_pass = 0.0;               // 1: draw only the figure's lines (a small pass the smoke is emitted from and lit by)
+uniform float line_light = 1.0;
+uniform sampler2D lines_tex : filter_linear, repeat_disable;
 
 float h21(vec2 p) {
 	p = fract(p * vec2(123.34, 456.21));
@@ -825,6 +829,38 @@ float res_field(vec2 q, vec2 md) {
 }
 
 
+float fbm2(vec2 p) { return 0.55 * vnoise(p) + 0.30 * vnoise(p * 2.1 + 3.7) + 0.15 * vnoise(p * 4.3 - 1.9); }
+vec2 ghash(vec2 p) { p = vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3))); return -1.0 + 2.0 * fract(sin(p) * 43758.5453); }
+float gnoise(vec2 p) {
+	vec2 i = floor(p), f = fract(p), u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+	return mix(mix(dot(ghash(i), f), dot(ghash(i + vec2(1, 0)), f - vec2(1, 0)), u.x),
+			   mix(dot(ghash(i + vec2(0, 1)), f - vec2(0, 1)), dot(ghash(i + vec2(1, 1)), f - vec2(1, 1)), u.x), u.y);
+}
+// Coloured smoke: the dye is the smoke's density and its colour is the colour of the sound that made it. Drawn the way smoke
+// looks in a dark room: translucent, brightest where it is dense, with a soft glow along the edges of every wisp and curl.
+// (The same as the web edition's gasCloud; uv here runs y down, the lighting works y up.)
+float gdens(vec2 p) { vec3 d = texture(gas_tex, p).rgb; return clamp(max(d.r, max(d.g, d.b)) * gas_gain, 0.0, 2.0); }
+vec4 gasCloud(vec2 uv, float aspect, float res_y, vec3 line_light_c) {
+	float tm = t * 0.02 * motion, e = 4.0 / res_y;
+	vec2 q = vec2(uv.x * aspect, 1.0 - uv.y);
+	vec2 w = 0.0022 * vec2(gnoise(q * 9.0 + tm), gnoise(q * 9.0 - tm + 7.0)) + 0.0010 * vec2(gnoise(q * 24.0 - tm * 2.0), gnoise(q * 24.0 + tm * 2.0 + 3.0));
+	vec2 p0 = uv + vec2(w.x, -w.y), ex = vec2(e / aspect, 0.0), ey = vec2(0.0, e);
+	vec3 c0 = texture(gas_tex, p0).rgb * gas_gain;
+	float d0 = max(c0.r, max(c0.g, c0.b));
+	vec2 g = vec2(gdens(p0 + ex) - gdens(p0 - ex), -(gdens(p0 + ey) - gdens(p0 - ey))) / (2.0 * e);
+	vec3 N = normalize(vec3(-g * 0.05, 1.0));
+	float a = 0.80 * (1.0 - exp(-pow(d0, 1.5) * 1.8));
+	vec3 S = normalize(vec3(-0.6, -0.4, 0.7));
+	float lit = clamp(dot(N, S), 0.0, 1.0);
+	vec3 chroma = c0 / max(d0, 0.001);
+	chroma = clamp(mix(vec3(dot(chroma, vec3(0.333))), chroma, 1.3), 0.0, 1.0);
+	vec3 c = chroma * (0.62 + 0.30 * lit) * (0.55 + 0.60 * smoothstep(0.0, 1.0, d0)) * 1.3;
+	float edge = clamp(length(g) * 0.030, 0.0, 1.0);
+	c += (chroma * 0.5 + 0.5) * edge * 0.18;
+	c += line_light_c * 0.5 * (1.0 - smoothstep(0.0, 0.8, d0));
+	return vec4(c * a, a);
+}
+
 void fragment() {
 	vec2 uv = UV;
 	float aspect = SCREEN_PIXEL_SIZE.y / SCREEN_PIXEL_SIZE.x;
@@ -882,7 +918,7 @@ void fragment() {
 		fig *= mix(1.0, 0.22 + 1.7 * nod, clamp(reson, 0.0, 1.0) * msk);
 		sand_ln = pow(nod, 3.0) * msk * reson * (0.55 + 0.9 * h21(floor(d * 380.0) + floor(ph * 1.5)));
 	}
-	float stars = stars_amt > 0.001 ? starfield(uv, aspect, ph) * stars_amt : 0.0;
+	float stars = (stars_amt > 0.001 && line_pass < 0.5) ? starfield(uv, aspect, ph) * stars_amt : 0.0;
 
 	vec3 col = edge_color;
 	col += veil_color * petal * (0.20 + 0.35 * energy);
@@ -891,17 +927,35 @@ void fragment() {
 	col += veil_color * curtain * (0.16 + 0.22 * energy) * wide;
 	// A breath of light at the horizon line
 	col += glow_color * 0.10 * exp(-abs(uv.y - 0.78) * 9.0) * (0.6 + energy);
-	// Gas clouds: soft-clipped so they glow but never burn out, over a slightly deeper sky
-	vec3 gas = vec3(0.0);
-	if (gas_amt > 0.001) {
-		gas = (1.0 - exp(-texture(gas_tex, uv).rgb * 3.2)) * gas_amt * 1.35;
-		col *= 1.0 - 0.42 * min(gas_amt, 1.0);
-		col += gas * (1.0 - 0.25 * smoothstep(0.6, 1.2, r));
-	}
 	vec3 line_col = mix(mix(veil_color * 1.5 + vec3(0.05), vec3(1.0), 0.35), vec3(1.0, 0.778, 0.4), gold * 0.88);
 	// the far-future figures glow in neon: cyan low down, magenta high up
 	vec3 neon_col = mix(vec3(0.22, 0.92, 1.0), vec3(1.0, 0.30, 0.82), smoothstep(0.22, -0.3, dg.y));
 	line_col = mix(line_col, neon_col * 1.1, neon);
+	vec3 lp_col = line_col * fig * (0.42 + 0.55 * energy) + veil_color * (petal * 0.9 + hyp * 1.6) * (0.5 + 0.6 * energy);   // the small pass that only draws the lines
+	// Smoke: translucent coloured smoke over a slightly deeper dusk sky, lit by the figure's lines
+	vec3 gas = vec3(0.0);
+	if (gas_amt > 0.001 && line_pass < 0.5) {
+		float res_y = 1.0 / SCREEN_PIXEL_SIZE.y;
+		vec3 ll = vec3(0.0);
+		if (line_light > 0.001) {                                  // a soft blur of the small line pass: two rings of taps
+			for (int k = 0; k < 8; k++) {
+				float ka = 0.7854 * float(k);
+				vec2 dv = vec2(cos(ka) / aspect, sin(ka));
+				ll += texture(lines_tex, uv + dv * 0.012).rgb * 0.7 + texture(lines_tex, uv + dv * 0.034).rgb * 0.5;
+			}
+			ll = (ll + texture(lines_tex, uv).rgb * 2.0) * line_light * 0.20;
+		}
+		vec4 cl = gasCloud(uv, aspect, res_y, ll);
+		float ga = min(gas_amt, 1.0), edge_fade = 1.0 - 0.25 * smoothstep(0.6, 1.2, r);
+		vec2 suv = vec2(uv.x, 1.0 - uv.y);
+		vec3 sky = mix(vec3(0.07, 0.06, 0.20), vec3(0.50, 0.20, 0.30), pow(1.0 - suv.y, 2.4));
+		vec2 sp = (suv - vec2(0.02, 0.10)) * vec2(aspect, 1.0);
+		sky += vec3(1.0, 0.52, 0.26) * 0.55 * exp(-length(sp) * 2.4) + vec3(1.0, 0.80, 0.55) * 0.35 * exp(-length(sp) * 7.0);
+		col = mix(col, sky * 0.20 + col * 0.35, 0.25 * ga);
+		col += ll * 0.30 * (1.0 - cl.a);
+		col = col * (1.0 - cl.a * ga * 0.88 * edge_fade) + cl.rgb * gas_amt * edge_fade;
+		gas = cl.rgb * gas_amt;
+	}
 	col += line_col * fig * (0.42 + 0.55 * energy);
 	col += vec3(0.85, 0.9, 1.0) * stars * (0.8 + 0.4 * energy);
 	col += vec3(1.0, 0.8, 0.45) * sand_ln * (0.10 + 0.22 * energy);
@@ -921,4 +975,5 @@ void fragment() {
 	// Fine film grain prevents banding in the dark gradients
 	col += (h21(uv * 1733.0 + fract(t)) - 0.5) * 0.012;
 	COLOR = vec4(max(col, vec3(0.0)), 1.0);
+	if (line_pass > 0.5) { COLOR = vec4(lp_col, 1.0); }
 }

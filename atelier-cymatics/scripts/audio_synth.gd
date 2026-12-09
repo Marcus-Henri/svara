@@ -71,7 +71,11 @@ func _setup_room_bus() -> void:
 	record_effect.set_recording_active(false)
 	set_room(RoomAcoustics.CEDAR_TEMPLE)
 
+var room_idx: int = 1
+var room_kind: int = 1                 # 0 classic, 1 plate (smoother and longer)
+
 func set_room(room: int) -> void:
+	room_idx = room
 	if reverb_effect == null:
 		return
 	match room:
@@ -87,6 +91,22 @@ func set_room(room: int) -> void:
 			reverb_effect.wet = 0.48
 			reverb_effect.room_size = 0.88
 			reverb_effect.damping = 0.22
+	# Room sound: the classic room as it is, or a plate-like one. The plate is built from Godot's own reverb (a Freeverb-style
+	# comb and all-pass tank) by giving it a short pre-delay, full stereo spread, less damping and a slightly longer tail with
+	# a touch less low end. It is a likeness of a plate, not the web edition's Dattorro plate (that one has a modulated
+	# figure-eight tank, which Godot's reverb does not offer).
+	reverb_effect.predelay_msec = 18.0 if room_kind == 1 else 150.0
+	reverb_effect.predelay_feedback = 0.0 if room_kind == 1 else 0.4
+	reverb_effect.spread = 1.0 if room_kind == 1 else 0.6
+	reverb_effect.hipass = 0.08 if room_kind == 1 else 0.0
+	if room_kind == 1 and room != RoomAcoustics.DRY_STUDIO:
+		reverb_effect.room_size = minf(0.96, reverb_effect.room_size + 0.1)
+		reverb_effect.damping = clampf(reverb_effect.damping * 0.7, 0.1, 1.0)
+		reverb_effect.wet = minf(0.6, reverb_effect.wet * 1.15)
+
+func set_room_kind(k: int) -> void:
+	room_kind = k
+	set_room(room_idx)
 
 func start_recording() -> void:
 	if record_effect != null and not record_effect.is_recording_active():

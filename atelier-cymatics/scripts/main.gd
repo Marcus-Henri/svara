@@ -92,7 +92,8 @@ const BINAURAL_PRESETS = [
 	{"label": "Off (0 Hz)", "hz": 0.0},
 	{"label": "Theta Deep (4.0 Hz)", "hz": 4.0},
 	{"label": "Schumann (7.83 Hz)", "hz": 7.83},
-	{"label": "Alpha Calm (10.0 Hz)", "hz": 10.0}
+	{"label": "Alpha Calm (10.0 Hz)", "hz": 10.0},
+	{"label": "Delta Deep Rest (2.0 Hz)", "hz": 2.0}
 ]
 
 const BREATH_PATTERNS = [
@@ -291,7 +292,7 @@ var quote_chakra: int = -1
 var quote_aff_until: float = 0.0        # ticks (seconds) until the affirmation has gone
 var quote_test: bool = false
 var quote_seen: Array = []
-const QUOTE_EVERY = [0.0, 240.0, 90.0, 45.0]
+const QUOTE_EVERY = [0.0, 240.0, 60.0, 45.0]
 const WANDER_SECS = [60.0, 120.0, 180.0, 300.0, 600.0]
 const DRIFT_SECS = [30.0, 60.0, 90.0]
 const DRIFT_PEAK = [0.5, 0.5, 0.45]                    # rain, wind, sand
@@ -1074,6 +1075,12 @@ func on_voice(i: int) -> void:
 
 func on_room(i: int) -> void:
 	synth.set_room(i)
+
+func on_room_kind(i: int) -> void:
+	synth.set_room_kind(i)
+
+func on_space(i: int) -> void:
+	music.set_spatial(i == 1)
 
 func on_binaural(i: int) -> void:
 	synth.set_binaural_offset(BINAURAL_PRESETS[i].hz)
@@ -2201,7 +2208,7 @@ func get_state() -> Dictionary:
 		"v": 1, "scale": current_scale_name, "chakra": current_chakra_idx, "free": free_mode_active,
 		"freq": synth.target_freq, "amp": ui.amp_slider.value, "medium": 1 if is_liquid_medium else 0,
 		"mat_a": current_atelier_preset, "mat_l": current_liquid_preset, "plate": int(engine.plate_shape),
-		"voice": ui.voice_opt.selected, "room": ui.room_opt.selected, "bin": ui.bin_opt.selected,
+		"voice": ui.voice_opt.selected, "room": ui.room_opt.selected, "rkind": ui.roomkind_opt.selected, "space": ui.space_opt.selected, "bin": ui.bin_opt.selected,
 		"dual": dual_idx, "dual_hz": dual_hz, "dual_mix": ui.dual_mix_slider.value,
 		"style": music.style, "inst": music.instrument, "mscale": music.scale_idx, "key": music.key_idx,
 		"just": 1 if music.just_tuning else 0, "ref": ui.ref_opt.selected, "bpm": music.bpm,
@@ -2257,6 +2264,8 @@ func apply_state(d: Dictionary) -> void:
 	if d.has("amp"): ui.amp_slider.value = float(d.amp)
 	if d.has("voice"): _opt(ui.voice_opt, d.voice, on_voice)
 	if d.has("room"): _opt(ui.room_opt, d.room, on_room)
+	if d.has("rkind"): _opt(ui.roomkind_opt, d.rkind, on_room_kind)
+	if d.has("space"): _opt(ui.space_opt, d.space, on_space)
 	if d.has("bin"): _opt(ui.bin_opt, d.bin, on_binaural)
 	if d.has("dual_mix"): ui.dual_mix_slider.value = float(d.dual_mix)
 	if d.has("dual_hz"): dual_hz = float(d.dual_hz)
@@ -2531,10 +2540,20 @@ func _fig_tick(delta: float) -> void:
 		fig_t = 0.0
 		backdrop.set_figure(_pick_avoid(FIG_DRIFT, [backdrop._fig_b]))
 
+func _ocean_sounding() -> bool:
+	if music == null or music.scape == 0:
+		return false
+	var nm: String = String(SCAPE_NAMES[music.scape]).to_lower()
+	return nm.contains("ocean") or nm.contains("sea") or nm.contains("wave")
+
 func _pick_quote() -> Dictionary:
 	var list: Array = []
 	if sit_active:
 		list = quotes_data.get("rest", [])
+	elif quotes_data.has("stars") and ui.stars_slider.value > 0.05 and randf() < 0.3:        # the stars are showing: a line about them
+		list = quotes_data.get("stars", [])
+	elif quotes_data.has("ocean") and _ocean_sounding() and randf() < 0.4:                    # the ocean is sounding
+		list = quotes_data.get("ocean", [])
 	elif not free_mode_active and randf() < 0.65:
 		var ch: Array = quotes_data.get("chakra", [])
 		list = ch[current_chakra_idx] if current_chakra_idx < ch.size() else quotes_data.get("general", [])
@@ -2921,6 +2940,8 @@ func _apply_cmdline_args() -> void:
 		elif a == "--day":
 			theme_pref = 1
 			_apply_theme()
+		elif a == "--pinch-test":          # eight pinch steps outward, a moment after start
+			get_tree().create_timer(2.0).timeout.connect(func(): for i in range(8): _pinch(1.2))
 		elif a == "--np":                  # open Now Playing a moment after start, for screenshots
 			get_tree().create_timer(2.0).timeout.connect(func(): ui.now_playing.open(true))
 		elif a.begins_with("--scape="):
@@ -2976,6 +2997,40 @@ func _apply_cmdline_args() -> void:
 			shot_frames_left = int(a.substr(14))
 
 # ------------------------------------------------------------------ frame loop
+# where the smoke comes from while the plate is showing: the plate's rim as the camera sees it (the figure's circle otherwise)
+func _update_smoke_ring() -> void:
+	if _plate_vis < 0.5 or camera == null:
+		backdrop.plate_ring = {}
+		return
+	var vs: Vector2 = get_viewport().get_visible_rect().size
+	var mn := Vector2(1e9, 1e9)
+	var mx := Vector2(-1e9, -1e9)
+	var round_plate: bool = engine.plate_shape > 0.5
+	for i in range(24):
+		var a: float = TAU * float(i) / 24.0
+		var d := Vector3(cos(a), 0.0, sin(a)) if round_plate else Vector3(clampf(cos(a) * 1.5, -1.0, 1.0), 0.0, clampf(sin(a) * 1.5, -1.0, 1.0))
+		var sp: Vector2 = camera.unproject_position(d * 2.15 * (0.08 + 0.92 * smoothstep(0.0, 1.0, _plate_vis)))
+		mn = mn.min(sp)
+		mx = mx.max(sp)
+	var c: Vector2 = (mn + mx) * 0.5
+	backdrop.plate_ring = {"c": Vector2(c.x / vs.x, c.y / vs.y), "r": Vector2((mx.x - mn.x) * 0.5 / vs.y, (mx.y - mn.y) * 0.5 / vs.y), "shape": 1.0 if round_plate else 0.0}
+
+# a click with no plate: a note of the scale, and a small wreath of smoke in that note's colour
+func _smoke_click(pos: Vector2) -> void:
+	if backdrop == null or backdrop.gas == null:
+		return
+	var vs: Vector2 = get_viewport().get_visible_rect().size
+	var fx: float = clampf(pos.x / vs.x, 0.0, 0.999)
+	var fy: float = clampf(pos.y / vs.y, 0.0, 0.999)
+	var hue: float = backdrop.hue
+	if play_plate and music != null and music.ready_flag:
+		music.play_at(fx * 2.0 - 1.0, 1.0 - fy * 2.0)
+		var deg: int = int(floor(fx * 8.0)) - 1
+		var hz: float = music.scale_hz(deg, 0 if (1.0 - fy * 2.0) > 0.15 else 1)
+		var pcn: int = posmod(int(round(12.0 * log(maxf(20.0, hz) / 261.63) / log(2.0))), 12)
+		hue = fposmod(float((pcn * 7) % 12) / 12.0 + 0.35 * backdrop.hue, 1.0)
+	backdrop.gas.burst(fx, fy, hue, 1.0, vs.x / maxf(vs.y, 1.0))
+
 func _screen_to_plate(screen_pos: Vector2) -> Dictionary:
 	var ray_origin = camera.project_ray_origin(screen_pos)
 	var ray_dir = camera.project_ray_normal(screen_pos)
@@ -2998,6 +3053,7 @@ func _process(delta: float) -> void:
 	plate_drop = lerpf(plate_drop, drop_to, minf(1.0, delta * 3.0))
 	camera.v_offset = plate_drop * 2.0 * 4.962 * tan(deg_to_rad(camera.fov) * 0.5)
 	backdrop.centre_y = 0.52 + plate_drop
+	_update_smoke_ring()
 	if sweep_active:
 		_sweep_tick(delta)
 	if journey_active:
@@ -3241,7 +3297,52 @@ func _process(delta: float) -> void:
 			get_viewport().get_texture().get_image().save_png(shot_path)
 			get_tree().quit()
 
+# Two-finger pinch (or a trackpad pinch) resizes the mandala: the figure when the plate is away, the view of the plate otherwise.
+# The web edition scales plate.viewScale (0.45 to 1.8) and the figure size (0.4 to 1.4); here the figure-size slider and the camera distance.
+var _touches: Dictionary = {}
+var _pinch_d: float = 0.0
+
+func _pinch(ratio: float) -> void:
+	if ratio <= 0.0 or is_nan(ratio):
+		return
+	ratio = clampf(ratio, 0.8, 1.25)
+	if _plate_vis < 0.5:
+		_nudge_figsize(ratio)
+	else:
+		var dist: float = clampf(camera.position.length() / ratio, CAM_HOME.length() / 1.8, CAM_HOME.length() / 0.45)
+		camera.position = camera.position.normalized() * dist
+
+func _touch_pinch(event: InputEvent) -> bool:
+	if event is InputEventMagnifyGesture:
+		_pinch(event.factor)
+		return true
+	if event is InputEventScreenTouch:
+		if event.pressed:
+			_touches[event.index] = event.position
+		else:
+			_touches.erase(event.index)
+		_pinch_d = 0.0
+		if _touches.size() == 2:
+			var k: Array = _touches.values()
+			_pinch_d = (k[0] as Vector2).distance_to(k[1])
+			is_orbiting_cam = false
+			engine.active_tool_mode = 0.0
+		return false
+	if event is InputEventScreenDrag:
+		_touches[event.index] = event.position
+		if _touches.size() == 2:
+			var k: Array = _touches.values()
+			var d: float = (k[0] as Vector2).distance_to(k[1])
+			if _pinch_d > 8.0:
+				_pinch(d / _pinch_d)
+			_pinch_d = d
+			return true
+	return false
+
 func _unhandled_input(event: InputEvent) -> void:
+	if _touch_pinch(event):
+		get_viewport().set_input_as_handled()
+		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
 			KEY_SPACE:
@@ -3298,6 +3399,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			if event.pressed:
 				if _plate_vis < 0.5:
 					on_strike()
+					_smoke_click(event.position)
 					return
 				var hit = _screen_to_plate(event.position)
 				if current_tool == CursorTool.ORBIT_CAMERA or not hit.hit:
@@ -3343,6 +3445,11 @@ func _unhandled_input(event: InputEvent) -> void:
 
 	elif event is InputEventMouseMotion:
 		idle_ms = Time.get_ticks_msec()
+		if not is_orbiting_cam and not is_orbiting_light and not is_left_down and backdrop != null and backdrop.gas != null:
+			var vsz: Vector2 = get_viewport().get_visible_rect().size       # the cursor passing through the smoke displaces it a little
+			var vel: Vector2 = event.velocity / maxf(vsz.y, 1.0)
+			if absf(vel.x) + absf(vel.y) > 0.01:
+				backdrop.gas.poke(event.position.x / vsz.x, event.position.y / vsz.y, vel.x, vel.y)
 		ui.nudge_zen_hint()
 		if is_orbiting_cam:
 			cam_pivot.rotate_y(-event.relative.x * 0.006)

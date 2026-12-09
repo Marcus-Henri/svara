@@ -33,6 +33,12 @@ var _fig_b: int = 1
 var _fig_mix: float = 0.0
 var gas: Node                      # coloured gas clouds (scripts/gas_clouds.gd)
 var gas_amt: float = 0.7
+var plate_ring: Dictionary = {}    # where the smoke comes from while the plate is showing: {c, r, shape}; empty when the plate is away
+var _ll_vp: SubViewport            # the figure's lines, drawn small, so the smoke can be breathed out of them and lit by them
+var _ll_mat: ShaderMaterial
+var _ll_t: float = 0.0
+const LINE_KEYS := ["glow_color", "veil_color", "edge_color", "energy", "t", "motion", "breath", "petals", "mandala", "day", "centre",
+	"geo", "geo_amt", "stars_amt", "hero", "fig_size", "reson", "modes", "mode_mix"]
 
 func set_figure(i: int) -> void:
 	if i == _fig_b:
@@ -53,6 +59,20 @@ func _init() -> void:
 	add_child(rect)
 	gas = load("res://scripts/gas_clouds.gd").new()
 	add_child(gas)
+	_ll_vp = SubViewport.new()
+	_ll_vp.size = Vector2i(640, 360)
+	_ll_vp.disable_3d = true
+	_ll_vp.transparent_bg = false
+	_ll_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	var llr := ColorRect.new()
+	llr.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_ll_mat = ShaderMaterial.new()
+	_ll_mat.shader = mat.shader
+	_ll_mat.set_shader_parameter("line_pass", 1.0)
+	llr.material = _ll_mat
+	_ll_vp.add_child(llr)
+	add_child(_ll_vp)
+	mat.set_shader_parameter("lines_tex", _ll_vp.get_texture())
 	_apply(0.0)
 
 # Colour language: the seven chakra colours, red to violet, matched to the seven notes
@@ -124,6 +144,23 @@ func _process(delta: float) -> void:
 		gas.amt = gas_amt
 		gas.reduced_motion = reduced_motion
 		var vs: Vector2 = get_viewport().get_visible_rect().size if is_inside_tree() else Vector2(16, 9)
+		# a third of the screen's size is plenty for a lines pass
+		_ll_t -= delta
+		if _ll_t <= 0.0:
+			_ll_t = 0.5
+			var want := Vector2i(maxi(int(vs.x / 3.0), 64), maxi(int(vs.y / 3.0), 36))
+			if _ll_vp.size != want:
+				_ll_vp.size = want
+		if not plate_ring.is_empty():
+			gas.ring_c = plate_ring.c
+			gas.ring_r = plate_ring.r
+			gas.ring_shape = plate_ring.shape
+		else:
+			gas.ring_c = Vector2(0.5, centre_y)
+			gas.ring_r = Vector2.ONE * 0.36 * fig_size
+			gas.ring_shape = 1.0
+		gas.lines_tex = _ll_vp.get_texture()
+		gas.lines_on = gas_amt > 0.001
 		gas.step(delta, hue if reactive else 0.09, sat if reactive else 0.30, Vector2(0.5, centre_y), vs.x / maxf(vs.y, 1.0))
 	_apply(delta)
 
@@ -154,3 +191,5 @@ func _apply(_delta: float) -> void:
 	mat.set_shader_parameter("gas_amt", gas_amt if gt != null else 0.0)
 	if gt != null:
 		mat.set_shader_parameter("gas_tex", gt)
+	for k in LINE_KEYS:
+		_ll_mat.set_shader_parameter(k, mat.get_shader_parameter(k))

@@ -1,57 +1,295 @@
 {
-  "note": "Quotes are public-domain or ancient texts. Where a line is a paraphrase or its source is traditional rather than certain, the by-line says so.",
+  "note": "Quotes are public-domain or ancient texts. Where a line is a paraphrase or its source is traditional rather than certain, the by-line says so. 'stars' lines appear while the Stars layer is on, 'ocean' lines while an ocean soundscape plays.",
   "chakra": [
     [
-      { "t": "Heaven is under our feet as well as over our heads.", "by": "Henry David Thoreau, Walden" },
-      { "t": "A journey of a thousand miles begins with a single step.", "by": "Lao Tzu, Tao Te Ching, chapter 64" },
-      { "t": "The earth, that is sufficient.", "by": "Walt Whitman, Song of Myself" }
+      {
+        "t": "Heaven is under our feet as well as over our heads.",
+        "by": "Henry David Thoreau, Walden"
+      },
+      {
+        "t": "A journey of a thousand miles begins with a single step.",
+        "by": "Lao Tzu, Tao Te Ching, chapter 64"
+      },
+      {
+        "t": "The earth, that is sufficient.",
+        "by": "Walt Whitman, Song of Myself"
+      }
     ],
     [
-      { "t": "Energy is eternal delight.", "by": "William Blake, The Marriage of Heaven and Hell" },
-      { "t": "Everything flows.", "by": "attributed to Heraclitus" },
-      { "t": "There is nothing in the world more soft and weak than water.", "by": "Lao Tzu, Tao Te Ching, chapter 78" }
+      {
+        "t": "Energy is eternal delight.",
+        "by": "William Blake, The Marriage of Heaven and Hell"
+      },
+      {
+        "t": "Everything flows.",
+        "by": "attributed to Heraclitus"
+      },
+      {
+        "t": "There is nothing in the world more soft and weak than water.",
+        "by": "Lao Tzu, Tao Te Ching, chapter 78"
+      }
     ],
     [
-      { "t": "Raise yourself by your own self; do not let yourself sink.", "by": "Bhagavad Gita 6.5, paraphrased" },
-      { "t": "Nothing great was ever achieved without enthusiasm.", "by": "Ralph Waldo Emerson, Circles" },
-      { "t": "Character is destiny.", "by": "Heraclitus, fragment 119" }
+      {
+        "t": "Raise yourself by your own self; do not let yourself sink.",
+        "by": "Bhagavad Gita 6.5, paraphrased"
+      },
+      {
+        "t": "Nothing great was ever achieved without enthusiasm.",
+        "by": "Ralph Waldo Emerson, Circles"
+      },
+      {
+        "t": "Character is destiny.",
+        "by": "Heraclitus, fragment 119"
+      }
     ],
     [
-      { "t": "Hatred does not cease by hatred, but only by love; this is the eternal rule.", "by": "Dhammapada, verse 5" },
-      { "t": "Love is an endless mystery, for it has nothing else to explain it.", "by": "Rabindranath Tagore, Stray Birds" },
-      { "t": "Be kind; for everyone you meet is fighting a hard battle.", "by": "Ian Maclaren (John Watson), often misattributed to Plato" }
+      {
+        "t": "Hatred does not cease by hatred, but only by love; this is the eternal rule.",
+        "by": "Dhammapada, verse 5"
+      },
+      {
+        "t": "Love is an endless mystery, for it has nothing else to explain it.",
+        "by": "Rabindranath Tagore, Stray Birds"
+      },
+      {
+        "t": "Be kind; for everyone you meet is fighting a hard battle.",
+        "by": "Ian Maclaren (John Watson), often misattributed to Plato"
+      }
     ],
     [
-      { "t": "In the beginning was the Word.", "by": "Gospel of John 1:1" },
-      { "t": "Nada Brahma: the world is sound.", "by": "Indian musical tradition" },
-      { "t": "Better than a thousand hollow words is one word that brings peace.", "by": "Dhammapada, verse 100, paraphrased" }
+      {
+        "t": "In the beginning was the Word.",
+        "by": "Gospel of John 1:1"
+      },
+      {
+        "t": "Nada Brahma: the world is sound.",
+        "by": "Indian musical tradition"
+      },
+      {
+        "t": "Better than a thousand hollow words is one word that brings peace.",
+        "by": "Dhammapada, verse 100, paraphrased"
+      }
     ],
     [
-      { "t": "If the doors of perception were cleansed, everything would appear to man as it is, infinite.", "by": "William Blake, The Marriage of Heaven and Hell" },
-      { "t": "The soul is dyed by its thoughts.", "by": "Marcus Aurelius, Meditations 5.16, paraphrased" },
-      { "t": "Lead me from the unreal to the real, from darkness to light.", "by": "Brihadaranyaka Upanishad 1.3.28" }
+      {
+        "t": "If the doors of perception were cleansed, everything would appear to man as it is, infinite.",
+        "by": "William Blake, The Marriage of Heaven and Hell"
+      },
+      {
+        "t": "The soul is dyed by its thoughts.",
+        "by": "Marcus Aurelius, Meditations 5.16, paraphrased"
+      },
+      {
+        "t": "Lead me from the unreal to the real, from darkness to light.",
+        "by": "Brihadaranyaka Upanishad 1.3.28"
+      }
     ],
     [
-      { "t": "Be still, and know that I am God.", "by": "Psalm 46:10" },
-      { "t": "Tat tvam asi: you are That.", "by": "Chandogya Upanishad 6.8.7" },
-      { "t": "Om: this syllable is all of this.", "by": "Mandukya Upanishad 1" },
-      { "t": "As rivers flowing into the sea lose their name and form, so the wise are freed from name and form.", "by": "Mundaka Upanishad 3.2.8, paraphrased" }
+      {
+        "t": "Be still, and know that I am God.",
+        "by": "Psalm 46:10"
+      },
+      {
+        "t": "Tat tvam asi: you are That.",
+        "by": "Chandogya Upanishad 6.8.7"
+      },
+      {
+        "t": "Om: this syllable is all of this.",
+        "by": "Mandukya Upanishad 1"
+      },
+      {
+        "t": "As rivers flowing into the sea lose their name and form, so the wise are freed from name and form.",
+        "by": "Mundaka Upanishad 3.2.8, paraphrased"
+      }
     ]
   ],
   "general": [
-    { "t": "There is geometry in the humming of the strings; there is music in the spacing of the spheres.", "by": "attributed to Pythagoras" },
-    { "t": "Music is the universal language of mankind.", "by": "Henry Wadsworth Longfellow, Outre-Mer" },
-    { "t": "Without music, life would be a mistake.", "by": "Friedrich Nietzsche, Twilight of the Idols" },
-    { "t": "The hidden harmony is better than the obvious.", "by": "Heraclitus, fragment 54" },
-    { "t": "Forever is composed of nows.", "by": "Emily Dickinson" },
-    { "t": "Heard melodies are sweet, but those unheard are sweeter.", "by": "John Keats, Ode on a Grecian Urn" }
+    {
+      "t": "There is geometry in the humming of the strings; there is music in the spacing of the spheres.",
+      "by": "attributed to Pythagoras"
+    },
+    {
+      "t": "Music is the universal language of mankind.",
+      "by": "Henry Wadsworth Longfellow, Outre-Mer"
+    },
+    {
+      "t": "Without music, life would be a mistake.",
+      "by": "Friedrich Nietzsche, Twilight of the Idols"
+    },
+    {
+      "t": "The hidden harmony is better than the obvious.",
+      "by": "Heraclitus, fragment 54"
+    },
+    {
+      "t": "Forever is composed of nows.",
+      "by": "Emily Dickinson"
+    },
+    {
+      "t": "Heard melodies are sweet, but those unheard are sweeter.",
+      "by": "John Keats, Ode on a Grecian Urn"
+    },
+    {
+      "t": "Work is love made visible.",
+      "by": "Kahlil Gibran, The Prophet"
+    },
+    {
+      "t": "The deeper that sorrow carves into your being, the more joy you can contain.",
+      "by": "Kahlil Gibran, The Prophet"
+    },
+    {
+      "t": "Let there be spaces in your togetherness, and let the winds of the heavens dance between you.",
+      "by": "Kahlil Gibran, The Prophet"
+    },
+    {
+      "t": "Beauty is eternity gazing at itself in a mirror.",
+      "by": "Kahlil Gibran, The Prophet"
+    },
+    {
+      "t": "Forget not that the earth delights to feel your bare feet and the winds long to play with your hair.",
+      "by": "Kahlil Gibran, The Prophet"
+    },
+    {
+      "t": "Love gives naught but itself and takes naught but from itself.",
+      "by": "Kahlil Gibran, The Prophet"
+    },
+    {
+      "t": "Let there be no purpose in friendship save the deepening of the spirit.",
+      "by": "Kahlil Gibran, The Prophet"
+    },
+    {
+      "t": "Consider the lilies of the field, how they grow; they toil not, neither do they spin.",
+      "by": "Gospel of Matthew 6:28, King James Version"
+    },
+    {
+      "t": "The wind bloweth where it listeth, and thou hearest the sound thereof, but canst not tell whence it cometh, and whither it goeth.",
+      "by": "Gospel of John 3:8, King James Version"
+    },
+    {
+      "t": "Peace I leave with you, my peace I give unto you. Let not your heart be troubled, neither let it be afraid.",
+      "by": "Gospel of John 14:27, King James Version"
+    },
+    {
+      "t": "The kingdom of God is within you.",
+      "by": "Gospel of Luke 17:21, King James Version"
+    },
+    {
+      "t": "Come unto me, all ye that labour and are heavy laden, and I will give you rest.",
+      "by": "Gospel of Matthew 11:28, King James Version"
+    },
+    {
+      "t": "Let your light so shine before men.",
+      "by": "Gospel of Matthew 5:16, King James Version"
+    },
+    {
+      "t": "Peace, be still. And the wind ceased, and there was a great calm.",
+      "by": "Gospel of Mark 4:39, King James Version"
+    },
+    {
+      "t": "Happy the moment when we are seated in the Palace, thou and I, with two forms and with two figures but with one soul, thou and I.",
+      "by": "Rumi, Divani Shamsi Tabriz, tr. R. A. Nicholson"
+    },
+    {
+      "t": "No lover ever seeks union with his beloved, but his beloved is also seeking union with him.",
+      "by": "Rumi, Masnavi, tr. E. H. Whinfield"
+    },
+    {
+      "t": "With thee a prison would be a rose-garden.",
+      "by": "Rumi, Masnavi, tr. E. H. Whinfield"
+    },
+    {
+      "t": "Silent? It would be hard to convey the stillness of it.",
+      "by": "H. G. Wells, The Time Machine"
+    },
+    {
+      "t": "To adorn themselves with flowers, to dance, to sing in the sunlight.",
+      "by": "H. G. Wells, The Time Machine"
+    }
   ],
   "rest": [
-    { "t": "How sweet the moonlight sleeps upon this bank! Here will we sit, and let the sounds of music creep in our ears.", "by": "William Shakespeare, The Merchant of Venice" },
-    { "t": "Let the muddy water stand still, and it will slowly become clear.", "by": "Lao Tzu, Tao Te Ching, chapter 15, paraphrased" },
-    { "t": "Nature does not hurry, yet everything is accomplished.", "by": "attributed to Lao Tzu" },
-    { "t": "Sleep is that golden chain that ties health and our bodies together.", "by": "Thomas Dekker, The Gull's Hornbook" },
-    { "t": "Heard melodies are sweet, but those unheard are sweeter.", "by": "John Keats, Ode on a Grecian Urn" },
-    { "t": "Forever is composed of nows.", "by": "Emily Dickinson" }
+    {
+      "t": "How sweet the moonlight sleeps upon this bank! Here will we sit, and let the sounds of music creep in our ears.",
+      "by": "William Shakespeare, The Merchant of Venice"
+    },
+    {
+      "t": "Let the muddy water stand still, and it will slowly become clear.",
+      "by": "Lao Tzu, Tao Te Ching, chapter 15, paraphrased"
+    },
+    {
+      "t": "Nature does not hurry, yet everything is accomplished.",
+      "by": "attributed to Lao Tzu"
+    },
+    {
+      "t": "Sleep is that golden chain that ties health and our bodies together.",
+      "by": "Thomas Dekker, The Gull's Hornbook"
+    },
+    {
+      "t": "Heard melodies are sweet, but those unheard are sweeter.",
+      "by": "John Keats, Ode on a Grecian Urn"
+    },
+    {
+      "t": "Forever is composed of nows.",
+      "by": "Emily Dickinson"
+    }
+  ],
+  "stars": [
+    {
+      "t": "We are all in the gutter, but some of us are looking at the stars.",
+      "by": "Oscar Wilde, Lady Windermere's Fan"
+    },
+    {
+      "t": "Look'd up in perfect silence at the stars.",
+      "by": "Walt Whitman, Leaves of Grass"
+    },
+    {
+      "t": "If the stars should appear one night in a thousand years, how would men believe and adore.",
+      "by": "Ralph Waldo Emerson, Nature"
+    },
+    {
+      "t": "Every night come out these envoys of beauty, and light the universe with their admonishing smile.",
+      "by": "Ralph Waldo Emerson, Nature"
+    },
+    {
+      "t": "The starry heavens above and the moral law within.",
+      "by": "Immanuel Kant, Critique of Practical Reason"
+    },
+    {
+      "t": "The stars we see on earth are the mere scattered survivors that penetrate our misty atmosphere.",
+      "by": "H. G. Wells, The First Men in the Moon"
+    },
+    {
+      "t": "The shape of the open window was marked by an infinite number of stars.",
+      "by": "H. G. Wells, The First Men in the Moon"
+    },
+    {
+      "t": "Out of the blackness shone brightly and steadily the pale white stars.",
+      "by": "H. G. Wells, The Time Machine"
+    },
+    {
+      "t": "The stars of heaven will come to gaze upon us; we shall show them the moon itself, thou and I.",
+      "by": "Rumi, Divani Shamsi Tabriz, tr. R. A. Nicholson"
+    },
+    {
+      "t": "My Soul sends up to Heaven each night the cry of Love! God's starry Beauty draws with might the cry of Love!",
+      "by": "Rumi, Divan, tr. William Hastie"
+    }
+  ],
+  "ocean": [
+    {
+      "t": "The sea is everything. It is an immense desert, where man is never lonely, for he feels life stirring on all sides.",
+      "by": "Jules Verne, Twenty Thousand Leagues Under the Seas"
+    },
+    {
+      "t": "Meditation and water are wedded for ever.",
+      "by": "Herman Melville, Moby-Dick"
+    },
+    {
+      "t": "Roll on, thou deep and dark blue Ocean — roll!",
+      "by": "Lord Byron, Childe Harold's Pilgrimage"
+    },
+    {
+      "t": "The sea whisper'd me.",
+      "by": "Walt Whitman, Out of the Cradle Endlessly Rocking"
+    }
   ]
 }
