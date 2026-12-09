@@ -13,6 +13,14 @@
       {
         "t": "The earth, that is sufficient.",
         "by": "Walt Whitman, Song of Myself"
+      },
+      {
+        "t": "Climb the mountains and get their good tidings. Nature's peace will flow into you as sunshine flows into trees.",
+        "by": "John Muir, Our National Parks"
+      },
+      {
+        "t": "She is beautiful like a chain of lightning and fine like a lotus fibre, and shines in the minds of the sages.",
+        "by": "Ṣaṭ-cakra-nirūpaṇa, verse 3, tr. Sir John Woodroffe, The Serpent Power"
       }
     ],
     [
@@ -27,6 +35,10 @@
       {
         "t": "There is nothing in the world more soft and weak than water.",
         "by": "Lao Tzu, Tao Te Ching, chapter 78"
+      },
+      {
+        "t": "The same stream of life that runs through my veins night and day runs through the world and dances in rhythmic measures.",
+        "by": "Rabindranath Tagore, Gitanjali 69"
       }
     ],
     [
@@ -41,6 +53,14 @@
       {
         "t": "Character is destiny.",
         "by": "Heraclitus, fragment 119"
+      },
+      {
+        "t": "It is not things that disturb us, but our judgments about them.",
+        "by": "Epictetus, Enchiridion 5, paraphrased"
+      },
+      {
+        "t": "The world is charged with the grandeur of God. It will flame out, like shining from shook foil.",
+        "by": "Gerard Manley Hopkins, God's Grandeur"
       }
     ],
     [
@@ -55,6 +75,10 @@
       {
         "t": "Be kind; for everyone you meet is fighting a hard battle.",
         "by": "Ian Maclaren (John Watson), often misattributed to Plato"
+      },
+      {
+        "t": "All shall be well, and all shall be well, and all manner of thing shall be well.",
+        "by": "Julian of Norwich, Revelations of Divine Love, chapter 27"
       }
     ],
     [
@@ -69,6 +93,14 @@
       {
         "t": "Better than a thousand hollow words is one word that brings peace.",
         "by": "Dhammapada, verse 100, paraphrased"
+      },
+      {
+        "t": "Rhythm and harmony find their way into the inner places of the soul.",
+        "by": "Plato, Republic, book 3, tr. Benjamin Jowett"
+      },
+      {
+        "t": "Music is the harmony of heaven and earth.",
+        "by": "Record of Music (Yueji), Book of Rites, paraphrased"
       }
     ],
     [
@@ -83,6 +115,22 @@
       {
         "t": "Lead me from the unreal to the real, from darkness to light.",
         "by": "Brihadaranyaka Upanishad 1.3.28"
+      },
+      {
+        "t": "With an eye made quiet by the power of harmony, and the deep power of joy, we see into the life of things.",
+        "by": "William Wordsworth, Lines Written above Tintern Abbey"
+      },
+      {
+        "t": "I become a transparent eye-ball; I am nothing; I see all; the currents of the Universal Being circulate through me.",
+        "by": "Ralph Waldo Emerson, Nature"
+      },
+      {
+        "t": "The lotus named Ajna is like the moon, beautifully white. It shines with the glory of Dhyana (meditation).",
+        "by": "Ṣaṭ-cakra-nirūpaṇa, verse 32, tr. Sir John Woodroffe, The Serpent Power"
+      },
+      {
+        "t": "The light of the body is the eye: if therefore thine eye be single, thy whole body shall be full of light.",
+        "by": "Gospel of Matthew 6:22, King James Version"
       }
     ],
     [
@@ -101,6 +149,18 @@
       {
         "t": "As rivers flowing into the sea lose their name and form, so the wise are freed from name and form.",
         "by": "Mundaka Upanishad 3.2.8, paraphrased"
+      },
+      {
+        "t": "Between the poles of the conscious and the unconscious, there has the mind made a swing: thereon hang all beings and all worlds, and that swing never ceases its sway.",
+        "by": "Kabir, Songs of Kabir, tr. Rabindranath Tagore"
+      },
+      {
+        "t": "I saw Eternity the other night, like a great ring of pure and endless light, all calm, as it was bright.",
+        "by": "Henry Vaughan, The World"
+      },
+      {
+        "t": "As one forces open a door with a key, so should the yogi open the door of liberation by the aid of Kundalini.",
+        "by": "Hatha Yoga Pradipika, chapter 3, paraphrased"
       }
     ]
   ],
@@ -204,6 +264,34 @@
     {
       "t": "To adorn themselves with flowers, to dance, to sing in the sunlight.",
       "by": "H. G. Wells, The Time Machine"
+    },
+    {
+      "t": "I call architecture frozen music.",
+      "by": "Johann Wolfgang von Goethe, in conversation with Eckermann, 1829"
+    },
+    {
+      "t": "The book of nature is written in the language of mathematics, and its characters are triangles, circles and other geometrical figures.",
+      "by": "Galileo Galilei, The Assayer, paraphrased"
+    },
+    {
+      "t": "If music be the food of love, play on.",
+      "by": "William Shakespeare, Twelfth Night"
+    },
+    {
+      "t": "I loafe and invite my soul, I lean and loafe at my ease observing a spear of summer grass.",
+      "by": "Walt Whitman, Song of Myself"
+    },
+    {
+      "t": "Hope is the thing with feathers that perches in the soul, and sings the tune without the words, and never stops at all.",
+      "by": "Emily Dickinson"
+    },
+    {
+      "t": "Look within. Within is the fountain of good, and it will ever bubble up, if thou wilt ever dig.",
+      "by": "Marcus Aurelius, Meditations 7.59, tr. George Long"
+    },
+    {
+      "t": "The old pond: a frog jumps in, the sound of water.",
+      "by": "Matsuo Bashō, 1686, in a common English rendering"
     }
   ],
   "rest": [
@@ -230,6 +318,22 @@
     {
       "t": "Silence is the sleep that nourishes wisdom.",
       "by": "Francis Bacon"
+    },
+    {
+      "t": "He maketh me to lie down in green pastures: he leadeth me beside the still waters. He restoreth my soul.",
+      "by": "Psalm 23:2-3, King James Version"
+    },
+    {
+      "t": "A noise like of a hidden brook in the leafy month of June, that to the sleeping woods all night singeth a quiet tune.",
+      "by": "Samuel Taylor Coleridge, The Rime of the Ancient Mariner"
+    },
+    {
+      "t": "Music that gentlier on the spirit lies, than tired eyelids upon tired eyes.",
+      "by": "Alfred, Lord Tennyson, The Lotos-Eaters"
+    },
+    {
+      "t": "And I shall have some peace there, for peace comes dropping slow, dropping from the veils of the morning.",
+      "by": "W. B. Yeats, The Lake Isle of Innisfree"
     }
   ],
   "stars": [
@@ -272,6 +376,26 @@
     {
       "t": "My Soul sends up to Heaven each night the cry of Love! God's starry Beauty draws with might the cry of Love!",
       "by": "Rumi, Divan, tr. William Hastie"
+    },
+    {
+      "t": "Day unto day uttereth speech, and night unto night sheweth knowledge. There is no speech nor language, where their voice is not heard.",
+      "by": "Psalm 19:2-3, King James Version"
+    },
+    {
+      "t": "The Love which moves the sun and the other stars.",
+      "by": "Dante, Paradiso 33, tr. Henry Wadsworth Longfellow"
+    },
+    {
+      "t": "Look how the floor of heaven is thick inlaid with patines of bright gold. There's not the smallest orb which thou behold'st but in his motion like an angel sings.",
+      "by": "William Shakespeare, The Merchant of Venice"
+    },
+    {
+      "t": "The heavenly motions are nothing but a continuous song for several voices, perceived by the intellect, not by the ear.",
+      "by": "Johannes Kepler, Harmonices Mundi, paraphrased"
+    },
+    {
+      "t": "In reason's ear they all rejoice, and utter forth a glorious voice, for ever singing as they shine.",
+      "by": "Joseph Addison, The Spacious Firmament on High"
     }
   ],
   "ocean": [
@@ -290,6 +414,18 @@
     {
       "t": "The sea whisper'd me.",
       "by": "Walt Whitman, Out of the Cradle Endlessly Rocking"
+    },
+    {
+      "t": "O ye who have your eyeballs vexed and tired, feast them upon the wideness of the Sea.",
+      "by": "John Keats, On the Sea"
+    },
+    {
+      "t": "The tide rises, the tide falls, the twilight darkens, the curlew calls.",
+      "by": "Henry Wadsworth Longfellow, The Tide Rises, the Tide Falls"
+    },
+    {
+      "t": "All the rivers run into the sea; yet the sea is not full; unto the place from whence the rivers come, thither they return again.",
+      "by": "Ecclesiastes 1:7, King James Version"
     }
   ]
 }
