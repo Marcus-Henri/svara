@@ -6,7 +6,7 @@
 importScripts('workbox/workbox-sw.js');
 workbox.setConfig({ modulePathPrefix: 'workbox/', debug: false });
 
-const REV = 'svara-v39';
+const REV = 'svara-v40';
 const ASSETS = [
   'index.html', 'legal.html', 'changelog.html',
   'css/style.css',

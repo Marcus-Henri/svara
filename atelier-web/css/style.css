@@ -173,7 +173,7 @@ body.zen .zenhint.show { opacity: .78; transition-delay: .22s; }
 .splash-mark { color: var(--gold); margin-bottom: 12px; animation: pulse 6s ease-in-out infinite; }
 @keyframes pulse { 0%,100% { opacity: .55; transform: scale(.96); } 50% { opacity: 1; transform: scale(1.04); } }
 #splash h1 { font-family: var(--serif); font-weight: 400; letter-spacing: .38em; font-size: 46px; color: var(--gold); margin: 0 0 8px; padding-left: .38em; }
-.splash-sub { font-size: 11px; letter-spacing: .26em; color: var(--muted); margin: 0 0 26px; }
+.splash-sub { font-size: 11px; letter-spacing: .26em; color: var(--muted); margin: 0 0 12px; padding-left: .26em; }
 .splash-copy { max-width: 360px; margin: 0 auto 30px; color: var(--ivory); opacity: .85; line-height: 1.6; font-size: 15px; }
 .splash-fine { font-size: 11px; color: var(--muted); margin-top: 22px; max-width: 420px; }
 .overlay { position: fixed; inset: 0; z-index: 15; background: rgba(3,4,6,.88); display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; padding: 3vh 3vw; }
@@ -264,7 +264,7 @@ button, .orb, .tab, select { touch-action: manipulation; }
   .toast { left: 50%; top: auto; bottom: calc(var(--sheet-h) + 12px); transform: translate(-50%, 10px); max-width: 90vw; text-align: center; }
   .toast.on { transform: translate(-50%, 0); }
   .zenhint { bottom: calc(18px + env(safe-area-inset-bottom)); font-size: 11px; width: 90vw; text-align: center; }
-  #splash h1 { font-size: 36px; letter-spacing: .3em; }
+  #splash h1 { font-size: 36px; letter-spacing: .3em; } .splash-deva { font-size: 30px; }
   .splash-copy { font-size: 14.5px; }
   /* lore: full-screen reader with a swipeable chip row */
   .overlay { padding: 0; }
@@ -411,8 +411,8 @@ body.paused #stage { filter: saturate(.8) brightness(.92); transition: filter .4
 .splash-fine a { color: var(--gold); text-decoration: none; border-bottom: 1px solid rgba(214,178,94,.35); }
 .splash-fine a:hover { color: var(--gold-bright); }
 
-.splash-word { margin: 0 0 18px; font-size: 14px; letter-spacing: .08em; color: var(--gold-dim); }
-.splash-word .deva { font-size: 20px; color: var(--gold); }
+.splash-word { margin: 0 0 18px; font-size: 14px; letter-spacing: .08em; color: var(--gold-dim); text-align: center; }
+.splash-deva { margin: 0 0 14px; font-size: 40px; line-height: 1.15; color: var(--gold); text-align: center; }
 
 /* sleep veil and daily ritual card */
 .sleepveil { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; z-index: 19; transition: opacity 2.4s ease; }
