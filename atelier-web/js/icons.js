@@ -262,6 +262,25 @@ const scene = [
   // Thunder Lullaby: a cloud, a bolt falling from it, two lines of rain
   P('M7.2 13.6h9.6a3.4 3.4 0 0 0 .3-6.8 5 5 0 0 0-9.5-1A3.9 3.9 0 0 0 7.2 13.6Z') + P('M12.8 13.6l-2.4 3.6h3.2l-2.4 3.8')
     + P('M7.6 16.2l-.7 2.2M17 16.2l-.7 2.2', O(0.55)),
+  // Mountain Stream: two peaks, the morning sun, a stream winding down
+  P('M2.8 15.4 8.6 7l3.4 4.8 2.6-3.6 6.6 7.2') + C(17.6, 4.6, 1.3, O(0.65))
+    + P('M9.4 21c1.4-1.5 3.8-1.3 4.8-2.7.6-.9.1-1.7 1.4-2.5', O(0.6)),
+  // Rainy Night Piano: a keyboard under two falling drops
+  R(3.6, 12, 16.8, 8.2, 1.4) + P('M7.8 16.4v3.8M12 16.4v3.8M16.2 16.4v3.8', O(0.6))
+    + R(6.9, 12, 1.8, 4.4, 0.4) + R(11.1, 12, 1.8, 4.4, 0.4) + R(15.3, 12, 1.8, 4.4, 0.4)
+    + P(drop(8.6, 7.4, 1.1, 2.6)) + P(drop(15.4, 6.2, 1.1, 2.6), O(0.6)),
+  // Starlit Bowls: a singing bowl under a small star and two points of light
+  P('M4 13h16a8 8 0 0 1-16 0Z') + P('M6.6 13c1.4 1 3.3 1.5 5.4 1.5s4-.5 5.4-1.5', O(0.55))
+    + P(star(4, 2.4, 0.8, -90, 8.4, 6)) + DOT(15.2, 4.6, 0.7) + DOT(18.6, 8, 0.6),
+  // Desert Dusk: the sun low on the horizon, dunes in front
+  P('M7.4 13.2a4.6 4.6 0 0 1 9.2 0') + P('M3.4 13.2h17.2', O(0.45))
+    + P('M2.8 18.4c3-3.2 6.4-3.4 9.4-1.3 2.6 1.8 5.6 2.1 9-.4') + P('M6 21.2c2.4-1.4 4.6-1.3 7 0', O(0.55)),
+  // Quiet Cloister: two arches on a floor, a candle point above
+  P('M4.4 19.6v-8a3.8 3.8 0 0 1 7.6 0v8M12 19.6v-8a3.8 3.8 0 0 1 7.6 0v8') + P('M3 19.6h18')
+    + P('M6.8 19.6v-6.2M17.2 19.6v-6.2', O(0.5)) + DOT(12, 4.4, 0.85),
+  // Morning Tide: the sun rising over two swells
+  P('M7 12.2a5 5 0 0 1 10 0') + P('M12 3.8v1.8M5.8 6.4l1.2 1.2M18.2 6.4 17 7.6', O(0.6))
+    + P(wave(3, 15.6, 18, 1.1, 4)) + P(wave(3, 19.4, 18, 1.1, 4), O(0.6)),
 ];
 
 /* ---------- music styles (order of STYLES) ---------- */

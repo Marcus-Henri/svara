@@ -508,9 +508,9 @@ func _build_hud(parent: Control) -> void:
 		scene_packs.append(bool(sc.get("pack", false)))
 		if bool(sc.get("off", false)):
 			scene_off.append(k)
-	scene_rail.setup({"names": scene_names, "packs": scene_packs, "hide": scene_off, "title": "Scenes", "right": 88,
-		"kinds": ["rain", "chimes", "crystal", "ripple", "dawn", "flame", "moon", "glass", "ocean", "leaf", "snow", "bolt"], "icon_prefix": "scene",
-		"drift_tip": "Drift: move from scene to scene on its own", "drift_short": "Drift between scenes"})
+	scene_rail.setup({"names": scene_names, "packs": scene_packs, "hide": scene_off, "title": "Soundscapes", "right": 88,
+		"kinds": ["rain", "chimes", "crystal", "ripple", "dawn", "flame", "moon", "glass", "ocean", "leaf", "snow", "bolt", "leaf", "glass", "crystal", "dawn", "chimes", "ocean"], "icon_prefix": "scene",
+		"drift_tip": "Drift: move from soundscape to soundscape on its own", "drift_short": "Drift between soundscapes"})
 	scene_rail.chosen.connect(main.on_scene_chip)
 	scene_rail.drift_toggled.connect(func(on: bool): scene_drift_btn.button_pressed = on)
 	scene_rail.fav_toggled.connect(main.on_scene_fav)
@@ -975,8 +975,8 @@ func _build_page_medium() -> void:
 	orbit_slider = _slider(f, "Orbit Speed", 0.02, 0.5, 0.01, 0.10, "%.2f", main.on_orbit_speed)
 	blueprint_btn = _toggle_button(f, "Sacred Geometry Blueprint", main.on_blueprint)
 
-	f = _fold(p, "Pairings", false, "Scenes and figures that bring each other")
-	scenefig_btn = _toggle_button(f, "Each Scene Brings Its Own Figure", main.on_scenefig)
+	f = _fold(p, "Pairings", false, "Soundscapes and figures that bring each other")
+	scenefig_btn = _toggle_button(f, "Each Soundscape Brings Its Own Figure", main.on_scenefig)
 	scenefig_btn.set_pressed_no_signal(true)
 	figmusic_btn = _toggle_button(f, "Each Figure Brings Its Own Music", main.on_figmusic)
 
@@ -1009,14 +1009,14 @@ func _build_page_sound() -> void:
 	mvol_slider = _slider(p, "Music Volume", 0.0, 1.0, 0.01, 0.75, "%.2f", main.on_music_vol)
 	cycle_btn = _toggle_button(p, "Drift: the music changes on its own", main.on_cycle)
 	cycle_btn.set_pressed_no_signal(true)
-	_caption(p, "Soundscape")
+	_caption(p, "Ambience")
 	scape_opt = _option(p, main.SCAPE_NAMES, 0, main.on_scape, main.GONE_SCAPES)
-	scape_slider = _slider(p, "Soundscape Volume", 0.0, 1.0, 0.01, 0.6, "%.2f", main.on_scape_vol)
+	scape_slider = _slider(p, "Ambience Volume", 0.0, 1.0, 0.01, 0.6, "%.2f", main.on_scape_vol)
 
-	var f = _fold(p, "Drift Settings", false, "How often it changes, the mood, the soundscape")
+	var f = _fold(p, "Drift Settings", false, "How often it changes, the mood, the ambience")
 	cycle_opt = _option(f, ["Every 1 minute", "Every 2 minutes", "Every 3 minutes", "Every 5 minutes", "Every 10 minutes"], 2, main.on_cycle_interval)
 	arc_opt = _option(f, ["Any mood", "Follow the time of day", "Always soft, for sleep"], 1, main.on_arc)
-	wscape_btn = _toggle_button(f, "Drift Changes the Soundscape Too", main.on_wscape)
+	wscape_btn = _toggle_button(f, "Drift Changes the Ambience Too", main.on_wscape)
 	wscape_btn.set_pressed_no_signal(true)
 
 	f = _fold(p, "Tone and Frequency", false, "Tuning, a free sweep, vibration")
@@ -1073,8 +1073,8 @@ func _build_page_sound() -> void:
 	wander_btn = _toggle_button(f, "Wandering Stereo", main.on_wander)
 	wander_btn.set_pressed_no_signal(true)
 
-	f = _fold(p, "Textures and Scenes", false, "Sand, rain and wind under the music")
-	_note(f, "Soft textures that sit under everything: whispering sand, rain, distant wind. Pouring sand and brushing add their own grain sounds; liquid drops chime as they land. Scenes are on the Scenes rail at the right.")
+	f = _fold(p, "Textures and Soundscapes", false, "Sand, rain and wind under the music")
+	_note(f, "Soft textures that sit under everything: whispering sand, rain, distant wind. Pouring sand and brushing add their own grain sounds; liquid drops chime as they land. Soundscapes are on the Soundscapes rail at the right.")
 	drift_btn = _toggle_button(f, "Drift: fade the textures in and out in turn", main.on_drift)
 	drift_btn.set_pressed_no_signal(false)
 	drift_opt = _option(f, ["Every 30 seconds", "Every 60 seconds", "Every 90 seconds"], 1, main.on_drift_interval)
@@ -1087,8 +1087,8 @@ func _build_page_sound() -> void:
 		if bool(main.SCENES[k].get("off", false)):
 			gone_scenes.append(k)
 	scene_opt = _option(_stash, main.SCENES.map(func(x): return x.name), 0, func(_i): pass, gone_scenes)   # scenes are chosen from the rail
-	scene_drift_btn = _toggle_button(f, "Drift between scenes", main.on_scene_drift)
-	scene_drift_opt = _option(f, ["Change scene every 3 minutes", "Every 5 minutes", "Every 10 minutes", "Every 20 minutes"], 1, func(_i): pass)
+	scene_drift_btn = _toggle_button(f, "Drift between soundscapes", main.on_scene_drift)
+	scene_drift_opt = _option(f, ["Change soundscape every 3 minutes", "Every 5 minutes", "Every 10 minutes", "Every 20 minutes"], 1, func(_i): pass)
 
 	f = _fold(p, "MIDI Keyboard", false, "Play the plate from a keyboard")
 	midi_btn = _toggle_button(f, "Listen to MIDI Input", main.on_midi)
@@ -1298,13 +1298,13 @@ func _build_page_studio() -> void:
 	_button(f, "Open Gallery", "", main.open_gallery)
 	_button(f, "Open Captures Folder", "", main.open_captures)
 
-	f = _fold(p, "Saved Scenes and Sharing", false, "Keep this sound and look, or share it as a code")
+	f = _fold(p, "Saved Settings and Sharing", false, "Keep this sound and look, or share it as a code")
 	preset_name = LineEdit.new()
-	preset_name.placeholder_text = "Name this scene…"
+	preset_name.placeholder_text = "Name these settings…"
 	preset_name.focus_mode = Control.FOCUS_CLICK
 	f.add_child(preset_name)
-	_button(f, "Save Current Scene", "Gold", main.save_preset)
-	preset_opt = _option(f, ["(no saved scenes)"], 0, func(_i): pass)
+	_button(f, "Save Current Settings", "Gold", main.save_preset)
+	preset_opt = _option(f, ["(nothing saved yet)"], 0, func(_i): pass)
 	var prow = HBoxContainer.new()
 	prow.add_theme_constant_override("separation", 6)
 	f.add_child(prow)
@@ -1328,7 +1328,7 @@ func _build_page_studio() -> void:
 
 	_build_view_section(_fold(p, "Display and Access", false, "Projector, gallery mode, VR, text size, language, keys"))
 	var mf = _fold(p, "Stay in Touch", false, "Email updates when something new arrives")
-	_note(mf, "New scenes, sessions and instruments are on the way. Leave your email on the web edition and we will send one short note when they arrive.")
+	_note(mf, "New soundscapes, sessions and instruments are on the way. Leave your email on the web edition and we will send one short note when they arrive.")
 	_button(mf, "Join the Mailing List", "Gold", main.open_signup)
 	var af = _fold(p, "About and Legal", false, "What Svara is, and your rights")
 	_note(af, "Svara is an instrument for contemplation, not a medical device.  © Svara. All rights reserved.")
@@ -1534,7 +1534,7 @@ func set_breath(text: String, level: float, visible_now: bool) -> void:
 func set_preset_names(names: Array, selected: int = 0) -> void:
 	preset_opt.clear()
 	if names.is_empty():
-		preset_opt.add_item("(no saved scenes)")
+		preset_opt.add_item("(nothing saved yet)")
 	for n in names:
 		preset_opt.add_item(n)
 	preset_opt.selected = clampi(selected, 0, max(0, preset_opt.item_count - 1))

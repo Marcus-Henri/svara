@@ -280,8 +280,8 @@ var fav_scenes: Array = []
 var fav_styles: Array = []
 var _favs_loaded: bool = false
 var _np_key: String = ""
-const SCENE_FIG = [1, 2, 5, 3, 0, 4, 2, 3, 1, 0, 5, 4]     # the sacred figure each scene brings with it
-const SCENE_PART = [[1, 2], [3], [0, 1], [0, 1], [0], [2], [2, 3], [3, 2], [1, 3], [0, 1], [2, 3], [3]]   # dayparts: 0 morning, 1 day, 2 evening, 3 night
+const SCENE_FIG = [1, 2, 5, 3, 0, 4, 2, 3, 1, 0, 5, 4, 1, 0, 2, 4, 3, 5]     # the sacred figure each scene brings with it
+const SCENE_PART = [[1, 2], [3], [0, 1], [0, 1], [0], [2], [2, 3], [3, 2], [1, 3], [0, 1], [2, 3], [3], [0, 1], [2, 3], [3], [2], [1, 2], [0]]   # dayparts: 0 morning, 1 day, 2 evening, 3 night
 var _rail_key: String = ""
 var quotes_data: Dictionary = {}
 var quote_t: float = 0.0
@@ -1399,6 +1399,19 @@ const SCENES = [
 		"sand": 0.0, "rain": 0.0, "wind": 0.0, "soft": 0.35, "drone": 0.15, "mvol": 0.65, "room": 0, "scape": 5, "scapevol": 0.55},
 	{"name": "Thunder Lullaby", "pack": true, "style": 3, "inst": 0, "mscale": 2, "key": 2, "bpm": 38, "dens": 0.20, "swing": 0.0,
 		"sand": 0.0, "rain": 0.0, "wind": 0.0, "soft": 0.50, "drone": 0.30, "mvol": 0.50, "room": 2, "scape": 1, "scapevol": 0.80},
+	# v3.7: six more soundscapes, all slow and soft, each a composed mood over one ambience
+	{"name": "Mountain Stream", "style": 4, "inst": 6, "mscale": 0, "key": 7, "bpm": 46, "dens": 0.30, "swing": 0.0,
+		"sand": 0.0, "rain": 0.0, "wind": 0.10, "soft": 0.35, "drone": 0.15, "mvol": 0.65, "room": 1, "scape": 6, "scapevol": 0.60},
+	{"name": "Rainy Night Piano", "style": 15, "inst": 7, "mscale": 3, "key": 5, "bpm": 40, "dens": 0.25, "swing": 0.0,
+		"sand": 0.0, "rain": 0.0, "wind": 0.0, "soft": 0.50, "drone": 0.20, "mvol": 0.60, "room": 2, "scape": 9, "scapevol": 0.55},
+	{"name": "Starlit Bowls", "style": 7, "inst": 0, "mscale": 7, "key": 0, "bpm": 36, "dens": 0.20, "swing": 0.0,
+		"sand": 0.0, "rain": 0.0, "wind": 0.0, "soft": 0.50, "drone": 0.30, "mvol": 0.60, "room": 2, "scape": 7, "scapevol": 0.45},
+	{"name": "Desert Dusk", "style": 13, "inst": 6, "mscale": 2, "key": 2, "bpm": 44, "dens": 0.30, "swing": 0.0,
+		"sand": 0.15, "rain": 0.0, "wind": 0.15, "soft": 0.45, "drone": 0.20, "mvol": 0.60, "room": 2, "scape": 8, "scapevol": 0.45},
+	{"name": "Quiet Cloister", "style": 11, "inst": 8, "mscale": 4, "key": 2, "bpm": 40, "dens": 0.30, "swing": 0.0,
+		"sand": 0.0, "rain": 0.0, "wind": 0.10, "soft": 0.50, "drone": 0.25, "mvol": 0.60, "room": 2, "scape": 10, "scapevol": 0.30},
+	{"name": "Morning Tide", "style": 12, "inst": 4, "mscale": 0, "key": 0, "bpm": 44, "dens": 0.30, "swing": 0.0,
+		"sand": 0.0, "rain": 0.0, "wind": 0.10, "soft": 0.35, "drone": 0.20, "mvol": 0.60, "room": 1, "scape": 2, "scapevol": 0.55},
 ]
 
 var music: Node
@@ -1580,7 +1593,7 @@ func on_scene_drift(on: bool) -> void:
 	scene_drift_t = 0.0
 	if on:
 		_scene_drift_next()
-	ui.toast("Drift on: the scene will keep changing" if on else "Drift off: the scene stays as it is")
+	ui.toast("Drift on: the soundscape will keep changing" if on else "Drift off: the soundscape stays as it is")
 
 func _part_now() -> int:
 	if arc_mode == 2:
@@ -1810,7 +1823,7 @@ func on_scene_chip(i: int) -> void:
 func on_scene(quiet: bool = false) -> void:
 	var sc = SCENES[ui.scene_opt.get_selected_id()]
 	if sc.get("pack", false) and not Features.can("packs"):
-		ui.toast("Night & Nature scenes are part of the full edition")
+		ui.toast("Night & Nature soundscapes are part of the full edition")
 		return
 	var sv: int = int(sc.get("scape", 0))
 	ui.pick(ui.scape_opt, sv)
@@ -1829,7 +1842,7 @@ func on_scene(quiet: bool = false) -> void:
 			ui.fig_opt.select(fv)
 			on_figure(fv)
 	if not quiet:
-		ui.toast("Scene  ·  %s" % sc.name)
+		ui.toast("Soundscape  ·  %s" % sc.name)
 
 func on_midi(on: bool) -> void:
 	midi_on = on
@@ -2292,12 +2305,12 @@ func _refresh_preset_list(select_name: String = "") -> void:
 func save_preset() -> void:
 	var nm: String = ui.preset_name.text.strip_edges()
 	if nm == "":
-		nm = "Scene %d" % (presets.size() + 1)
+		nm = "Saved %d" % (presets.size() + 1)
 	presets[nm] = get_state()
 	var ok: bool = load("res://scripts/preset_store.gd").save_all(presets)
 	_refresh_preset_list(nm)
 	ui.preset_name.text = ""
-	ui.toast(("Saved scene  ·  %s" % nm) if ok else "Could not write the presets file")
+	ui.toast(("Saved  ·  %s" % nm) if ok else "Could not write the presets file")
 
 func load_preset() -> void:
 	if presets.is_empty():
@@ -2305,7 +2318,7 @@ func load_preset() -> void:
 	var nm: String = ui.preset_opt.get_item_text(ui.preset_opt.selected)
 	if presets.has(nm):
 		apply_state(presets[nm])
-		ui.toast("Loaded scene  ·  %s" % nm)
+		ui.toast("Loaded  ·  %s" % nm)
 
 func delete_preset() -> void:
 	if presets.is_empty():
@@ -2314,7 +2327,7 @@ func delete_preset() -> void:
 	if presets.erase(nm):
 		load("res://scripts/preset_store.gd").save_all(presets)
 		_refresh_preset_list()
-		ui.toast("Deleted scene  ·  %s" % nm)
+		ui.toast("Deleted  ·  %s" % nm)
 
 func copy_share() -> void:
 	var code: String = load("res://scripts/preset_store.gd").encode(get_state())
@@ -2327,7 +2340,7 @@ func paste_share() -> void:
 		ui.toast("The clipboard does not hold an Svara share code")
 		return
 	apply_state(d)
-	ui.toast("Scene loaded from share code")
+	ui.toast("Settings loaded from share code")
 
 # ------------------------------------------------------------------ film, sweep film, gallery
 func capture_gif() -> void:

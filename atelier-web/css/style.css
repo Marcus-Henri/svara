@@ -166,7 +166,7 @@ body.zen .toast { left: 50%; }
 body.zen .zenhint.show { opacity: .78; transition-delay: .22s; }
 
 /* ---------- splash and overlays */
-#splash { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; background: radial-gradient(ellipse at 50% 45%, rgba(26,21,12,.86), rgba(4,5,7,.96) 72%); transition: opacity 1s ease, visibility 1s; }
+#splash { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; background: radial-gradient(ellipse at 50% 45%, #15120c, #050608 72%);   /* solid: only the SVARA mark, nothing behind it */ transition: opacity 1s ease, visibility 1s; }
 #splash.gone { opacity: 0; visibility: hidden; pointer-events: none; }
 .splash-card { text-align: center; padding: 24px; }
 .splash-mark { color: var(--gold); margin-bottom: 12px; animation: pulse 6s ease-in-out infinite; }
@@ -387,7 +387,6 @@ body.paused #stage { filter: saturate(.8) brightness(.92); transition: filter .4
 #panel { isolation: isolate; overflow: hidden; }
 #panel .motif { width: 640px; height: 640px; right: -270px; bottom: -190px; }
 #splash { isolation: isolate; overflow: hidden; }
-#splash .motif { width: min(130vmin, 1000px); height: min(130vmin, 1000px); left: 50%; top: 50%; margin: calc(min(130vmin, 1000px) / -2) 0 0 calc(min(130vmin, 1000px) / -2); opacity: .06; }
 .join-card { position: relative; isolation: isolate; overflow: hidden; width: min(520px, 100%); height: auto; }
 .join-card .motif { width: 520px; height: 520px; right: -190px; top: -190px; opacity: .08; }
 .join-copy { color: var(--ivory); font-size: 15px; line-height: 1.6; margin: 14px 0 18px; }

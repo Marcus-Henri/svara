@@ -163,7 +163,7 @@ func _build_layers() -> void:
 				if mem.has("wander"):
 					mem.erase("wander")
 					ui.cycle_btn.button_pressed = true},
-		{"key": "scape", "cat": "Soundscape", "icon": func(): return "scape%d" % scape_now.call(),
+		{"key": "scape", "cat": "Ambience", "icon": func(): return "scape%d" % scape_now.call(),
 			"name": func(): return main.SCAPE_NAMES[scape_now.call()],
 			"active": func(): return mu.scape != 0,
 			"off": func():
@@ -238,7 +238,7 @@ func _render() -> void:
 	for L in shown:
 		_rows.add_child(_row(String(L.icon.call()), String(L.cat), String(L.name.call()), L))
 	if shown.is_empty():
-		_rows.add_child(_small("Only the tone is sounding. Choose music or a soundscape from the rails, and it will appear here.", T.MUTED, 12))
+		_rows.add_child(_small("Only the tone is sounding. Choose music, a soundscape or an ambience, and it will appear here.", T.MUTED, 12))
 	for c in _mixes.get_children():
 		c.queue_free()
 	if names.is_empty():

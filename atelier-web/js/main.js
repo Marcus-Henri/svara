@@ -45,6 +45,13 @@ const SCENES = [
   { name: 'Forest Morning', pack: true, style: 4, inst: 2, scale: 3, key: 7, bpm: 50, den: 0.35, rain: 0, wind: 0.2, sand: 0, drops: 0, hush: false, scape: 3, scapevol: 0.6 },
   { name: 'Winter Hearth', off: true, pack: true, style: 5, inst: 1, scale: 1, key: 9, bpm: 54, den: 0.4, rain: 0, wind: 0, sand: 0, drops: 0, hush: false, scape: 5, scapevol: 0.55 },
   { name: 'Thunder Lullaby', pack: true, style: 3, inst: 4, scale: 2, key: 2, bpm: 38, den: 0.2, rain: 0, wind: 0, sand: 0, drops: 0, hush: true, scape: 1, scapevol: 0.8 },
+  // v3.7: six more soundscapes, all slow and soft, each a composed mood over one ambience
+  { name: 'Mountain Stream', style: 4, inst: 6, scale: 0, key: 7, bpm: 46, den: 0.3, rain: 0, wind: 0.1, sand: 0, drops: 0, hush: false, scape: 6, scapevol: 0.6 },
+  { name: 'Rainy Night Piano', style: 15, inst: 7, scale: 4, key: 5, bpm: 40, den: 0.25, rain: 0, wind: 0, sand: 0, drops: 0, hush: true, scape: 9, scapevol: 0.55 },
+  { name: 'Starlit Bowls', style: 7, inst: 0, scale: 7, key: 0, bpm: 36, den: 0.2, rain: 0, wind: 0, sand: 0, drops: 0, hush: true, scape: 7, scapevol: 0.45 },
+  { name: 'Desert Dusk', style: 13, inst: 6, scale: 2, key: 2, bpm: 44, den: 0.3, rain: 0, wind: 0.15, sand: 0.15, drops: 0, hush: true, scape: 8, scapevol: 0.45 },
+  { name: 'Quiet Cloister', style: 11, inst: 8, scale: 5, key: 2, bpm: 40, den: 0.3, rain: 0, wind: 0.1, sand: 0, drops: 0, hush: true, scape: 10, scapevol: 0.3 },
+  { name: 'Morning Tide', style: 12, inst: 4, scale: 0, key: 0, bpm: 44, den: 0.3, rain: 0, wind: 0.1, sand: 0, drops: 0, hush: false, scape: 2, scapevol: 0.55 },
 ];
 const TINTS = { Gold: [0.95, 0.74, 0.30], Silver: [0.86, 0.88, 0.92], Quartz: [0.97, 0.9, 0.88], Lapis: [0.36, 0.52, 0.98], Ember: [0.98, 0.45, 0.25],
   Jade: [0.50, 0.86, 0.66], Amethyst: [0.72, 0.58, 0.96], 'Rose Quartz': [1.0, 0.70, 0.76], Moonstone: [0.80, 0.88, 1.0] };
@@ -76,9 +83,9 @@ const GATES = {                 // control id -> the feature it needs, and which
 };
 const PRO_LIST = {
   free: ['Every chakra tone, free sweep and the sand plate', 'Focus: Calm Mind and Earth Resonance, 25 minutes', 'Arpeggio Garden with the crystal bowl', 'Rain and thunderstorm, summer crickets', 'Today\u2019s chakra and your listening streak', 'The full lore and the breath guide', 'Stillness timer up to 10 minutes', 'Sing to the sand: the plate follows your voice', 'Loop studio with one layer', 'Share cards and share links (with a small Svara mark)', 'Grounding session'],
-  pro: ['All composer styles and instruments', 'Wander and Drift: the music and textures move on their own', 'Ocean, forest and birdsong, a gentle stream, and layered soundscapes', 'Sleep mode with a slow fade and dimming', 'Night and Nature scene pack', 'Pour all the sand', 'Every Focus goal and journey, with 50 and 90-minute sessions', 'Guided journey, every session and the seven chakra sessions', 'Every sacred figure: Metatron\u2019s Cube, Infinity, Golden tunnel, Gold filigree', 'Loop studio with four layers', 'Longer stillness sessions up to 60 minutes', '4K stills, audio recording, saved scenes', 'Share cards without the mark'],
+  pro: ['All composer styles and instruments', 'Wander and Drift: the music and textures move on their own', 'Ocean, forest and birdsong, a gentle stream, and layered ambience', 'Sleep mode with a slow fade and dimming', 'Night and Nature soundscapes', 'Pour all the sand', 'Every Focus goal and journey, with 50 and 90-minute sessions', 'Guided journey, every session and the seven chakra sessions', 'Every sacred figure: Metatron\u2019s Cube, Infinity, Golden tunnel, Gold filigree', 'Loop studio with four layers', 'Longer stillness sessions up to 60 minutes', '4K stills, audio recording, saved settings', 'Share cards without the mark'],
 };
-const FEATURE_NAME = { focus: 'Every Focus goal and longer sessions', music: 'All styles and instruments', soundscapesAll: 'More soundscapes', asmr: 'Texture beds and scenes', wander: 'Wander', drift: 'Drift', circle: 'The mandala plate', stillnessLong: 'Longer stillness sessions', sleep: 'Sleep mode', packs: 'The Night and Nature scene pack', pour: 'Pour all the sand', journey: 'The guided journey', sessions: 'Guided sessions', chakraSessions: 'The seven chakra sessions', export: '4K stills and recording', presets: 'Saved scenes', loops: 'Layered loops', figures: 'More sacred figures' };
+const FEATURE_NAME = { focus: 'Every Focus goal and longer sessions', music: 'All styles and instruments', soundscapesAll: 'More ambience', asmr: 'Texture beds and soundscapes', wander: 'Wander', drift: 'Drift', circle: 'The mandala plate', stillnessLong: 'Longer stillness sessions', sleep: 'Sleep mode', packs: 'The Night and Nature soundscapes', pour: 'Pour all the sand', journey: 'The guided journey', sessions: 'Guided sessions', chakraSessions: 'The seven chakra sessions', export: '4K stills and recording', presets: 'Saved settings', loops: 'Layered loops', figures: 'More sacred figures' };
 function gate(feature) {
   if (can(feature)) return true;
   openPro(feature); return false;
@@ -396,14 +403,14 @@ function scapeDriftStart() {       // Drift is on from the start: begin with a s
   select(p, 'inst', null, shown('inst', INSTRUMENTS), 1, (v) => { audio.instrument = v; if (v >= 0 && audio.ready) audio.playNote(audio.scaleHz(0, 0), 0.6, v); });
   slider(p, 'vol', 'Music volume', 0, 1, 0.01, 0.75, (v) => v.toFixed(2), (v) => audio.setVolume(v));
   toggle(p, 'wander', 'Drift: the music changes on its own', true, (v) => { S.wander = v; S.wanderT = 0; });
-  cap(p, 'Soundscape');
+  cap(p, 'Ambience');
   select(p, 'scape', null, shown('scape', SCAPES), 0, (v) => { audio.setScape(v); if (v) { toast(SCAPES[v]); if (S.asmrAuto) { S.asmrAuto = false; ctl.asmrauto.set(false, true); } } });
-  slider(p, 'scapevol', 'Soundscape volume', 0, 1, 0.01, 0.6, (v) => v.toFixed(2), (v) => audio.setScape(undefined, v));
+  slider(p, 'scapevol', 'Ambience volume', 0, 1, 0.01, 0.6, (v) => v.toFixed(2), (v) => audio.setScape(undefined, v));
 
-  let f = fold(p, 'Drift settings', false, 'How often it changes, the mood, the soundscape');
+  let f = fold(p, 'Drift settings', false, 'How often it changes, the mood, the ambience');
   select(f, 'wandermin', null, ['Every 1 minute', 'Every 2 minutes', 'Every 3 minutes', 'Every 5 minutes', 'Every 10 minutes'], 2, () => { S.wanderT = 0; });
   select(f, 'arc', null, ['Any mood', 'Follow the time of day', 'Always soft, for sleep'], 1, () => { S.wanderT = 0; });
-  toggle(f, 'wscape', 'Drift changes the soundscape too', true, (v) => { if (v && audio.ready && !ctl.scape.get()) scapeDriftStart(); });
+  toggle(f, 'wscape', 'Drift changes the ambience too', true, (v) => { if (v && audio.ready && !ctl.scape.get()) scapeDriftStart(); });
 
   f = fold(p, 'Tone and frequency', false, 'Tuning, a free sweep, vibration');
   select(f, 'tuning', null, TUNING_NAMES, 0, (v) => { S.tuning = v; if (!S.free && audio.style === 0) selectChakra(S.chakra, true); else setOrbs(); });
@@ -432,7 +439,7 @@ function scapeDriftStart() {       // Drift is on from the start: begin with a s
   slider(f, 'bed', 'Drone bed under music', 0, 1, 0.01, 0.55, (v) => v.toFixed(2), (v) => audio.setDroneBed(v));
   toggle(f, 'playable', 'Playable plate (Tap plays notes)', false, (v) => { S.playable = v; if (v) ctl.tool.set(1); });
 
-  f = fold(p, 'Textures and scenes', false, 'Sand, rain, wind and water under the music');
+  f = fold(p, 'Textures and soundscapes', false, 'Sand, rain, wind and water under the music');
   note(f, 'Soft textures that sit under everything. Pouring sand and brushing add their own grain sounds; drops chime as they fall.');
   toggle(f, 'asmrauto', 'Drift: fade the textures in and out in turn', false, (v) => { S.asmrAuto = v; S.asmrT = 0; });
   select(f, 'asmrsec', null, ['Every 30 seconds', 'Every 60 seconds', 'Every 90 seconds'], 1, () => { S.asmrT = 0; });
@@ -444,9 +451,9 @@ function scapeDriftStart() {       // Drift is on from the start: begin with a s
   slider(f, 'drops', 'Water drops', 0, 1, 0.01, 0, (v) => v.toFixed(2), (v, user) => { manual(user); audio.setDrops(v); });
   toggle(f, 'hush', 'Hushed mix (rolls off the highs)', false, (v) => audio.setHush(v));
   select(stash, 'scene', null, SCENES.map((s) => (s.off ? null : s.name)), 0, () => {});      // scenes are chosen from the rail now
-  button(f, 'Choose a scene', 'gold', () => { if (sheetMQ.matches && sheetState > 0) applySheet(0); toggleDrawer(scenesEl); });
-  toggle(f, 'scenedrift', 'Drift between scenes', false, (v) => { S.sceneDrift = v; S.sdT = 0; if (v && audio.ready) sceneDriftNext(); toast(v ? 'Drift on: the scene will keep changing' : 'Drift off: the scene stays as it is', 2200); });
-  select(f, 'scenemin', null, ['Change scene every 3 minutes', 'Every 5 minutes', 'Every 10 minutes', 'Every 20 minutes'], 1, () => { S.sdT = 0; });
+  button(f, 'Choose a soundscape', 'gold', () => { if (sheetMQ.matches && sheetState > 0) applySheet(0); toggleDrawer(scenesEl); });
+  toggle(f, 'scenedrift', 'Drift between soundscapes', false, (v) => { S.sceneDrift = v; S.sdT = 0; if (v && audio.ready) sceneDriftNext(); toast(v ? 'Drift on: the soundscape will keep changing' : 'Drift off: the soundscape stays as it is', 2200); });
+  select(f, 'scenemin', null, ['Change soundscape every 3 minutes', 'Every 5 minutes', 'Every 10 minutes', 'Every 20 minutes'], 1, () => { S.sdT = 0; });
 }
 function applyScene(sc, quiet) {
   ctl.style.set(sc.style, true); audio.setStyle(sc.style); startMusicMode();
@@ -462,11 +469,11 @@ function applyScene(sc, quiet) {
   S.asmrAuto = false; ctl.asmrauto.set(false, true);
   const sv = sc.scape || 0; ctl.scape.set(sv, true); audio.setScape(sv, sc.scapevol); if (sc.scapevol != null) ctl.scapevol.set(sc.scapevol, true);
   applyFrequency(audio.rootHz(), false);
-  setReadout(audio.scaleHz(0, 1), sc.name, 'ASMR scene'); S.wanderT = 0;
+  setReadout(audio.scaleHz(0, 1), sc.name, 'Soundscape'); S.wanderT = 0;
   S.sceneNow = SCENES.indexOf(sc); S.sceneStyle = sc.style;
   if (ctl.scenefig && ctl.scenefig.get() && ctl.fig) { const fv = SCENE_FIG[S.sceneNow], g = GATES.fig; if (can(g.f) || g.ok(fv)) ctl.fig.set(fv, false); }
   syncScenes();
-  if (!quiet) toast('Scene: ' + sc.name);
+  if (!quiet) toast('Soundscape: ' + sc.name);
 }
 
 /* ---------- Plate page */
@@ -526,8 +533,8 @@ function pourAll() {
   toggle(f, 'orbit', 'Slow camera orbit', false, (v) => { plate.orbit = v && !S.reduce; });
   toggle(f, 'reduce', 'Reduce motion', false, (v) => { S.reduce = v; plate.motion = v ? 0 : 1; if (v) plate.orbit = false; });
 
-  f = fold(p, 'Pairings', false, 'Scenes and figures that bring each other');
-  toggle(f, 'scenefig', 'Each scene brings its own figure', true, () => {});
+  f = fold(p, 'Pairings', false, 'Soundscapes and figures that bring each other');
+  toggle(f, 'scenefig', 'Each soundscape brings its own figure', true, () => {});
   toggle(f, 'figmusic', 'Each figure brings its own music (chant, raga, neon)', false, () => {});
 
   f = fold(p, 'Sand and touch', false, 'Brush or tap, grain size, sand colour');
@@ -1100,7 +1107,7 @@ function applyState(o) {
 const loadPresets = () => { try { return JSON.parse(localStorage.getItem(PRESET_KEY) || '{}'); } catch (e) { return {}; } };
 function refreshPresets() {
   const names = Object.keys(loadPresets()); const s = ctl.preset.el; s.innerHTML = '';
-  if (!names.length) { const o = el('option'); o.value = ''; o.textContent = '(no saved scenes)'; s.appendChild(o); }
+  if (!names.length) { const o = el('option'); o.value = ''; o.textContent = '(nothing saved yet)'; s.appendChild(o); }
   names.forEach((n) => { const o = el('option'); o.value = n; o.textContent = n; s.appendChild(o); });
 }
 function download(blob, name) {
@@ -1353,14 +1360,14 @@ function voiceTick(dt) {
     try { await navigator.clipboard.writeText(link); toast('Share link copied'); } catch (e) { prompt('Copy this link', link); }
   });
 
-  f = fold(p, 'Saved scenes', false, 'Keep this sound and look to come back to');
-  const nm = el('input'); nm.type = 'text'; nm.placeholder = 'Name this scene…'; nm.setAttribute('aria-label', 'Scene name'); f.appendChild(nm);
-  const saveb = button(f, 'Save current scene', 'gold', () => {
+  f = fold(p, 'Saved settings', false, 'Keep this sound and look to come back to');
+  const nm = el('input'); nm.type = 'text'; nm.placeholder = 'Name these settings…'; nm.setAttribute('aria-label', 'Name for these settings'); f.appendChild(nm);
+  const saveb = button(f, 'Save current settings', 'gold', () => {
     if (!gate('presets')) return;
-    const n = nm.value.trim() || 'Scene ' + new Date().toLocaleTimeString(); const all = loadPresets(); all[n] = getState();
+    const n = nm.value.trim() || 'Saved ' + new Date().toLocaleTimeString(); const all = loadPresets(); all[n] = getState();
     localStorage.setItem(PRESET_KEY, JSON.stringify(all)); refreshPresets(); ctl.preset.el.value = n; nm.value = ''; toast('Saved ' + n);
   }); saveb.dataset.lock = 'presets';
-  select(f, 'preset', null, ['(no saved scenes)'], 0, () => {});
+  select(f, 'preset', null, ['(nothing saved yet)'], 0, () => {});
   const r = el('div', 'row'); f.appendChild(r);
   button(r, 'Load', '', () => { const a = loadPresets()[ctl.preset.el.value]; if (a) { applyState(a); toast('Loaded'); } });
   button(r, 'Delete', '', () => { const all = loadPresets(); delete all[ctl.preset.el.value]; localStorage.setItem(PRESET_KEY, JSON.stringify(all)); refreshPresets(); });
@@ -1374,7 +1381,7 @@ function voiceTick(dt) {
   note(f, 'Tab moves between controls; arrow keys adjust sliders. Svara is an instrument for contemplation, not a medical device.');
 
   f = fold(p, 'Stay in touch', false, 'Email updates, and Svara on your home screen');
-  note(f, 'New scenes, sessions and instruments are on the way. Leave your email and we will send one short note when they arrive.');
+  note(f, 'New soundscapes, sessions and instruments are on the way. Leave your email and we will send one short note when they arrive.');
   button(f, 'Join the mailing list', 'gold', () => openJoin('panel'));
   button(f, 'Install Svara on this device', '', () => installApp());
 }
@@ -1546,7 +1553,7 @@ function joinPromptTick(dt) {
   listenSecs += dt;
   if (listenSecs > 420 && $('#join').hidden && $('#lore').hidden && !S.sess && !S.sit) {
     try { localStorage.setItem(JOIN_KEY, 'asked'); } catch (e) { /* ignore */ }
-    toast('Enjoying this? Leave your email for new scenes  ·  tap here', 9000, true);
+    toast('Enjoying this? Leave your email for new soundscapes  ·  tap here', 9000, true);
     $('#toast').onclick = () => { openJoin('prompt'); $('#toast').onclick = null; };
   }
 }
@@ -1858,7 +1865,7 @@ const LOOKS = [
   { gallery: true, label: 'All sacred figures', svg: ICON('<rect x="4" y="4" width="6.4" height="6.4" rx="1.3"/><rect x="13.6" y="4" width="6.4" height="6.4" rx="1.3"/><rect x="4" y="13.6" width="6.4" height="6.4" rx="1.3"/><rect x="13.6" y="13.6" width="6.4" height="6.4" rx="1.3"/>') },
   { sep: true },
   { mrail: true, label: 'Music styles', svg: ICON('<path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/>') },
-  { scenes: true, label: 'Sound scenes', svg: ICON('<path d="M3 13c2-3.2 4-3.2 6 0s4 3.2 6 0 4-3.2 6 0"/><path d="M3 18c2-3.2 4-3.2 6 0s4 3.2 6 0 4-3.2 6 0" stroke-opacity=".6"/><path d="M12 4v3M8.5 5.5l1.5 1.8M15.5 5.5 14 7.3"/>') },
+  { scenes: true, label: 'Soundscapes', svg: ICON('<path d="M3 13c2-3.2 4-3.2 6 0s4 3.2 6 0 4-3.2 6 0"/><path d="M3 18c2-3.2 4-3.2 6 0s4 3.2 6 0 4-3.2 6 0" stroke-opacity=".6"/><path d="M12 4v3M8.5 5.5l1.5 1.8M15.5 5.5 14 7.3"/>') },
   { focus: true, label: 'Focus: binaural beats', svg: '' },
   { plate: true, label: 'Cymatic plate: off, round or square (D)', svg: ICON('<circle cx="12" cy="12" r="8.6"/><circle cx="12" cy="12" r="4.4" stroke-opacity=".6"/><path d="M12 3.4v17.2M3.4 12h17.2" stroke-opacity=".6"/>'),
     svgSquare: ICON('<rect x="4" y="4" width="16" height="16" rx="2.5"/><path d="M12 4v16M4 12h16"/><path d="m12 7.2 4.8 4.8-4.8 4.8L7.2 12Z"/>') },
@@ -2027,8 +2034,8 @@ document.addEventListener('pointerdown', (e) => {
 });
 
 /* ================================================================== scene and music rails: the sounds, always one tap away */
-const SCENE_FIG = [1, 2, 5, 3, 0, 4, 2, 3, 1, 0, 5, 4];     // the sacred figure each scene brings with it
-const SCENE_PART = [[1, 2], [3], [0, 1], [0, 1], [0], [2], [2, 3], [3, 2], [1, 3], [0, 1], [2, 3], [3]];   // dayparts: 0 morning, 1 day, 2 evening, 3 night
+const SCENE_FIG = [1, 2, 5, 3, 0, 4, 2, 3, 1, 0, 5, 4, 1, 0, 2, 4, 3, 5];     // the sacred figure each scene brings with it
+const SCENE_PART = [[1, 2], [3], [0, 1], [0, 1], [0], [2], [2, 3], [3, 2], [1, 3], [0, 1], [2, 3], [3], [0, 1], [2, 3], [3], [2], [1, 2], [0]];   // dayparts: 0 morning, 1 day, 2 evening, 3 night
 function dayPart() { const h = new Date().getHours(); return h >= 5 && h < 10 ? 0 : h >= 10 && h < 17 ? 1 : h >= 17 && h < 21 ? 2 : 3; }
 function partNow() { const a = ctl.arc ? ctl.arc.get() : 1; return a === 2 ? 3 : a === 0 ? null : dayPart(); }
 S.favs = (() => { try { const o = JSON.parse(localStorage.getItem('svara.favs') || '{}'); return { scene: (o.scene || []).filter((i) => SCENES[i] && !SCENES[i].off), style: (o.style || []).filter((i) => !GONE.style.includes(i)) }; } catch (e) { return { scene: [], style: [] }; } })();
@@ -2071,7 +2078,7 @@ const MUSIC_ICONS = [
   ICON('<path d="M3 20v-6h3v6M7 20V9h3v11M11 20v-8h3v8M15 20v-5h3v5M2.5 20h19"/><circle cx="18.5" cy="5.5" r="2.2"/>'),                                                     // Neon Nocturne
 ];
 // icon set v2 (js/icons.js, shared with the desktop app) replaces the drawings above; they stay as the fallback
-SCENE_ICONS.forEach((_, i) => { const b = ICONS['scene' + i]; if (b) SCENE_ICONS[i] = ICON(b); });
+SCENES.forEach((_, i) => { const b = ICONS['scene' + i]; if (b) SCENE_ICONS[i] = ICON(b); });
 STYLES.forEach((_, i) => { const b = ICONS['style' + i]; if (b) MUSIC_ICONS[i] = ICON(b); });
 function makeRail(root, cfg) {
   const grid = el('div', 'scenes-grid'), cap = el('div', 'scenes-cap'), btns = [];
@@ -2101,16 +2108,16 @@ function makeRail(root, cfg) {
   return { sync(n, d) { now = n; drift = !!d; paint(); } };
 }
 const sceneRail = makeRail($('#scenes'), {
-  title: 'Scenes',
+  title: 'Soundscapes',
   items: SCENES.map((sc, i) => ({ label: sc.name, hide: !!sc.off, svg: SCENE_ICONS[i] || SCENE_ICONS[0], pro: () => !can('asmr') || (sc.pack && !can('packs')) })),
   onPick: (i) => {
     const sc = SCENES[i];
     if (!gate('asmr')) return;
-    if (sc.pack && !gate('packs')) { toast('Night & Nature scenes are part of the full edition'); return; }
+    if (sc.pack && !gate('packs')) { toast('Night & Nature soundscapes are part of the full edition'); return; }
     ctl.scene.set(i, true); applyScene(sc);
   },
   favs: () => S.favs.scene, onFav: (i) => toggleFav('scene', i, SCENES[i].name),
-  driftTip: 'Drift: move from scene to scene on its own. Right-click or long-press an icon to favourite it; Drift then rotates only through your favourites.', driftShort: 'Drift between scenes',
+  driftTip: 'Drift: move from soundscape to soundscape on its own. Right-click or long-press an icon to favourite it; Drift then rotates only through your favourites.', driftShort: 'Drift between soundscapes',
   onDrift: () => {
     const nv = !S.sceneDrift;
     if (nv && !gate('asmr')) return;
@@ -2173,7 +2180,7 @@ const NP_LAYERS = [
     off() { NP_MEM.music = ctl.style.get(); S.npOff.music = true; if (S.wander) { NP_MEM.wander = true; ctl.wander.set(false, false); } ctl.style.set(0, false); },
     on() { delete S.npOff.music; ctl.style.set(NP_MEM.music || 2, false); if (NP_MEM.wander) { delete NP_MEM.wander; ctl.wander.set(true, false); } },
   }),
-  lay('scape', 'scape', 'Soundscape', () => ico('scape' + (ctl.scape.get() || NP_MEM.scape || 9)), () => SCAPES[ctl.scape.get() || NP_MEM.scape || 9], 0, 9),
+  lay('scape', 'scape', 'Ambience', () => ico('scape' + (ctl.scape.get() || NP_MEM.scape || 9)), () => SCAPES[ctl.scape.get() || NP_MEM.scape || 9], 0, 9),
   lay('rain', 'rain', 'Texture', () => ico('texRain'), () => 'Soft rain on the glass', 0, 0.4),
   lay('wind', 'wind', 'Texture', () => ico('texWind'), () => 'Distant wind', 0, 0.35),
   lay('sand', 'sand', 'Texture', () => ico('texSand'), () => 'Sand whisper', 0, 0.3),
@@ -2184,7 +2191,7 @@ const NP_LAYERS = [
   lay('quotes', 'quotes', 'Words', () => ico('quote'), () => { const t = ctl.quotes.el.options[ctl.quotes.el.selectedIndex].textContent.replace(/ \(.*\)/, ''); return t === 'Off' ? 'Quotes' : 'Quotes, ' + t.toLowerCase(); }, 0, 2),
   lay('breath', 'breath', 'Breath', () => ico('breath'), () => BREATHS[ctl.breath.get() || NP_MEM.breath || 3].label, 0, 3),
   lay('wander', 'wander', 'Drift', () => ico('fig6'), () => 'The music changes on its own', false, true),
-  lay('scenedrift', 'scenedrift', 'Drift', () => ico('scenes'), () => 'Scene to scene', false, true),
+  lay('scenedrift', 'scenedrift', 'Drift', () => ico('scenes'), () => 'Soundscape to soundscape', false, true),
   run('focus', 'Focus', () => ico('focus'), () => (S.focus ? S.focus.g.name : 'Binaural beats'), () => !!S.focus, () => focusStop(false), focusStart),
   run('sleep', 'Sleep', () => ico('sleep'), () => 'Sleep mode', () => !!S.sleep, () => sleepStop(false), sleepStart),
   run('sit', 'Stillness', () => ico('sit'), () => 'Stillness timer', () => !!S.sit, () => sitStop(false), sitStart),
@@ -2199,7 +2206,7 @@ function npRender(force) {
   if (!force && key === npKey) return;
   npKey = key;
   const hz = S.free ? Math.round(S.freq) + ' Hz' : `${chakraName(S.chakra)} · ${Math.round(S.freq * 10) / 10} Hz`;
-  const scene = S.sceneNow != null && SCENES[S.sceneNow] ? `<span class="np-scene">Scene: ${SCENES[S.sceneNow].name}</span>` : '';
+  const scene = S.sceneNow != null && SCENES[S.sceneNow] ? `<span class="np-scene">Soundscape: ${SCENES[S.sceneNow].name}</span>` : '';
   const list = npEl.querySelector('.np-list'); list.innerHTML = '';
   list.appendChild(el('div', 'np-tone', `${ico('tone')}<div><span class="np-cat">Tone</span><span class="np-name">${hz}</span>${scene}</div>`));
   rows.forEach((L) => {
@@ -2210,7 +2217,7 @@ function npRender(force) {
     sw.addEventListener('click', () => { if (L.active()) L.off(); else L.on(); syncLooks(); setTimeout(() => npRender(true), 60); });
     r.appendChild(sw); list.appendChild(r);
   });
-  if (!rows.length) list.appendChild(el('p', 'np-empty', 'Only the tone is sounding. Choose music or a soundscape from the rails, and it will appear here.'));
+  if (!rows.length) list.appendChild(el('p', 'np-empty', 'Only the tone is sounding. Choose music, a soundscape or an ambience, and it will appear here.'));
   // your mixes
   const mx = npEl.querySelector('.np-mixes'); mx.innerHTML = '';
   const all = loadPresets(), names = Object.keys(all);
