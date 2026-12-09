@@ -199,10 +199,10 @@ body.day #splash { background: radial-gradient(ellipse at 50% 45%, #f6eedc 0%, #
 .splash-inline { font-size: inherit; color: var(--gold); padding: 4px 2px; border-bottom: 1px solid rgba(214,178,94,.35); }
 .splash-inline[aria-pressed="true"] { color: var(--gold-bright); border-bottom-color: var(--gold-bright); }
 .splash-links a { display: inline-block; padding: 6px 4px; }
-.overlay { position: fixed; inset: 0; z-index: 15; background: rgba(3,4,6,.88); display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; padding: 3vh 3vw; }
+.overlay { position: fixed; inset: 0; z-index: 15; background: rgba(3,4,6,.88); display: flex; align-items: center; justify-content: center; overflow: hidden; padding: 3vh 3vw; }
 .overlay-card, .lore-body, .lore-text, .lore-nav { min-width: 0; }
 .overlay[hidden] { display: none; }
-.overlay-card { width: min(1080px, 100%); height: min(760px, 100%); display: flex; flex-direction: column; background: #0a0b0f; border: 1px solid var(--line); border-radius: 22px; padding: 22px 26px 16px; box-shadow: 0 40px 100px rgba(0,0,0,.6); }
+.overlay-card { width: min(1080px, 100%); height: min(760px, 92dvh); max-height: 92dvh; min-height: 0; overflow: hidden; display: flex; flex-direction: column; background: #0a0b0f; border: 1px solid var(--line); border-radius: 22px; padding: 22px 26px 16px; box-shadow: 0 40px 100px rgba(0,0,0,.6); }
 .overlay-head { display: flex; justify-content: space-between; align-items: center; }
 .overlay-head h2 { font-family: var(--serif); font-weight: 400; letter-spacing: .22em; color: var(--gold); margin: 0; font-size: 28px; }
 .overlay-head button { padding: 8px 20px; border-radius: 11px; border: 1px solid var(--gold); background: rgba(214,178,94,.14); color: var(--gold-bright); }
