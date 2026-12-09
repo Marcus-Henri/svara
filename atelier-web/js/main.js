@@ -279,7 +279,7 @@ const rule = (p) => p.appendChild(el('hr'));
 function slider(p, id, label, min, max, step, val, fmt, cb) {
   const f = el('div', 'field');
   const lab = el('div', 'lab', `<span>${label}</span><span></span>`);
-  const inp = el('input'); inp.type = 'range'; inp.min = min; inp.max = max; inp.step = step; inp.value = val;
+  const inp = el('input'); inp.type = 'range'; inp.name = 'sv_' + id; inp.autocomplete = 'off'; inp.min = min; inp.max = max; inp.step = step; inp.value = val; inp.defaultValue = String(val);
   inp.setAttribute('aria-label', label);
   const upd = () => { lab.lastChild.textContent = fmt(+inp.value); inp.style.setProperty('--p', ((inp.value - min) / (max - min) * 100) + '%'); };
   let lastOk = +val;
@@ -295,8 +295,8 @@ function slider(p, id, label, min, max, step, val, fmt, cb) {
 function select(p, id, label, options, val, cb) {
   const f = el('div', 'field');
   if (label) f.appendChild(el('div', 'lab', `<span>${label}</span>`));
-  const s = el('select'); s.setAttribute('aria-label', label || SELECT_LABELS[id] || id);
-  options.forEach((o, i) => { if (o == null) return; const op = el('option'); op.value = i; op.textContent = o; s.appendChild(op); });   // null: a retired choice keeps its number but is not offered
+  const s = el('select'); s.name = 'sv_' + id; s.autocomplete = 'off'; s.setAttribute('aria-label', label || SELECT_LABELS[id] || id);
+  options.forEach((o, i) => { if (o == null) return; const op = el('option'); op.value = i; op.textContent = o; if (i === val) op.defaultSelected = true; s.appendChild(op); });   // null: a retired choice keeps its number but is not offered
   s.value = val;
   let lastOk = +val;
   s.addEventListener('change', () => {
@@ -939,7 +939,7 @@ function showQuote(q) {
   const leaving = el.querySelectorAll('.qline:not(.out)');
   leaving.forEach((old) => { old.classList.remove('in'); old.classList.add('out'); setTimeout(() => old.remove(), 6000); });
   const line = document.createElement('div'); line.className = 'qline';
-  line.style.setProperty('--delay', leaving.length ? '1.9s' : '0s');
+  line.style.setProperty('--delay', leaving.length ? '1.1s' : '0s');
   const t = document.createElement('div'); t.className = 'qt';
   const words = q.t.split(/\s+/).filter(Boolean);
   words.forEach((w, i) => { if (i) t.append(' '); const s = document.createElement('span'); s.className = 'w'; s.style.setProperty('--i', i); s.textContent = w; t.append(s); });
