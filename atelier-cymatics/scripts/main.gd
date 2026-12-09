@@ -2210,7 +2210,7 @@ func get_state() -> Dictionary:
 		"drops": music.drop_rate, "bg": 1 if backdrop.reactive else 0, "orbit": orbit_on, "ospeed": orbit_speed,
 		"bp": blueprint_on,
 		# v3.7: a mix keeps everything Now Playing shows
-		"scape": music.scape, "scapevol": music.scape_level, "fig": ui.fig_opt.get_selected_id(), "figamt": ui.figamt_slider.value,
+		"scape": music.scape, "scapevol": music.scape_level, "fig": ui.fig_opt.get_selected_id(), "figamt": ui.figamt_slider.value, "gas": ui.gas_slider.value,
 		"stars": ui.stars_slider.value, "quotes": ui.quotes_opt.get_selected_id(), "breath": ui.breath_opt.get_selected_id(),
 		"wander": cycle_on,
 	}
@@ -2289,6 +2289,7 @@ func apply_state(d: Dictionary) -> void:
 	if d.has("scape"): _opt(ui.scape_opt, d.scape, on_scape)
 	if d.has("fig"): _opt(ui.fig_opt, d.fig, on_figure)
 	if d.has("figamt"): ui.figamt_slider.value = float(d.figamt)
+	if d.has("gas"): ui.gas_slider.value = float(d.gas)
 	if d.has("stars"): ui.stars_slider.value = float(d.stars)
 	if d.has("quotes"): _opt(ui.quotes_opt, d.quotes, on_quotes)
 	if d.has("breath"): _opt(ui.breath_opt, d.breath, on_breath)
@@ -2506,6 +2507,9 @@ func _plate_tick(delta: float) -> void:
 
 func on_figamt(v: float) -> void:
 	backdrop.fig_amt = v
+
+func on_gas(v: float) -> void:
+	backdrop.gas_amt = v
 
 func on_stars(v: float) -> void:
 	backdrop.stars = v
@@ -2885,6 +2889,8 @@ func _apply_cmdline_args() -> void:
 			on_instrument(int(a.substr(7)))
 		elif a == "--bell-test":
 			bell_test = true
+		elif a.begins_with("--gas="):
+			ui.gas_slider.value = float(a.substr(6))
 		elif a.begins_with("--scene="):
 			ui.pick(ui.scene_opt, int(a.substr(8)))
 			scene_test_delay = 20

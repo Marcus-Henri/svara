@@ -1,6 +1,8 @@
 // Svara (web): GPU sand on a Chladni plate, hypnotic backdrop, pouring physics.
 // WebGL2 only. 512x512 = 262,144 grains simulated in fragment shaders (ping-pong float textures).
 
+import { GasClouds } from './gas.js';
+
 export const SIM = 512;
 const COUNT = SIM * SIM;
 
@@ -328,6 +330,8 @@ uniform vec3 uGeo;        // x = figure A, y = figure B, z = crossfade
 uniform float uGeoAmt, uStars, uHero, uFigSize;
 uniform vec4 uModes;      // the plate's two crossfading modes: A.xy, B.xy
 uniform float uModeMix, uReson;
+uniform sampler2D uGas;     // coloured gas clouds (js/gas.js), screen space
+uniform float uGasAmt;
 float resField(vec2 q, vec2 md) {
   vec2 u = q * 0.5 + 0.5;
   const float RPI = 3.14159265;
@@ -1192,6 +1196,13 @@ void main() {
   col += glow * (halo * (0.85 + 0.9 * uEnergy) + wide * 0.22);
   col += veil * curtain * (0.16 + 0.22 * uEnergy) * wide;
   col += glow * 0.10 * exp(-abs(uv.y - 0.78) * 9.0) * (0.6 + uEnergy);
+  // gas clouds: soft-clipped so they glow but never burn out, and dimmed toward the edges
+  vec3 gas = vec3(0.0);
+  if (uGasAmt > 0.001) {
+    gas = (1.0 - exp(-texture(uGas, gl_FragCoord.xy / uRes).rgb * 3.2)) * uGasAmt * 1.35;
+    col *= 1.0 - 0.42 * min(uGasAmt, 1.0);         // a deeper sky, so the clouds have something to glow against
+    col += gas * (1.0 - 0.25 * smoothstep(0.6, 1.2, r));
+  }
   vec3 lineCol = mix(mix(veil * 1.5 + 0.05, vec3(1.0), 0.35), hsv(0.105, 0.6, 1.0), gold * 0.88);
   // the far-future figures glow in neon: cyan low down, magenta high up
   vec3 neonCol = mix(vec3(0.22, 0.92, 1.0), vec3(1.0, 0.30, 0.82), smoothstep(0.22, -0.3, dg.y));
@@ -1207,6 +1218,9 @@ void main() {
   dayCol -= (vec3(1.0) - hsv(h, 0.55, 0.52)) * (petal * (0.20 + 0.25 * uEnergy) + hyp * 0.75) * 0.6;
   dayCol -= (vec3(1.0) - hsv(h, 0.55, 0.52)) * (geo * 0.34 + sandLn * 0.07);
   dayCol *= 1.0 - smoothstep(0.55, 1.1, r) * 0.10;
+  // by day the clouds are a watercolour wash: they tint the paper toward their colour
+  float gl2 = max(gas.r, max(gas.g, gas.b));
+  if (gl2 > 0.0005) dayCol *= mix(vec3(1.0), 0.62 + 0.38 * gas / gl2, clamp(gl2 * 1.6, 0.0, 0.55));
   col = mix(col, dayCol, uDay);
   col += (h21(uv * 1733.0 + fract(uTime)) - 0.5) * 0.012;
   o = vec4(clamp(col, vec3(0.0), vec3(1.0)), 1.0);
@@ -1281,6 +1295,8 @@ export class SandPlate {
     this.plateOn = false; this._plateVis = 0;          // the sacred figure is the hero; the cymatic plate is optional
     this.figAmt = 1; this.stars = 0.6; this._figA = 1; this._figB = 1; this._figMix = 0;   // sacred figure and starfield
     this.reactive = true;
+    this.gasAmt = 0.7;         // coloured gas clouds behind the mandala (0 turns them off)
+    this.gasDrive = { level: 0, onset: false, bass: 0, pc: -1 };   // set each frame from the music (Meyda features)
     this.orbit = false;
     this.orbitSpeed = 0.05;
     this.yaw = 0; this.pitch = 1.5; this.dist = 4.2;      // looking down onto the plate, so the round plate reads as a circle
@@ -1340,6 +1356,7 @@ export class SandPlate {
     this.bgProg = this._program(VS_QUAD, FS_BACKDROP);
     this.flatProg = this._program(VS_FLAT, FS_FLAT);
     this.vao = gl.createVertexArray();
+    try { this.gas = new GasClouds(gl, this.vao); } catch (e) { console.warn('gas clouds unavailable', e); this.gas = null; }
 
     this.tex = [[this._tex(), this._tex()], [this._tex(), this._tex()]];   // [set][ping/pong]
     this.fbo = [0, 1].map(i => {
@@ -1518,6 +1535,21 @@ export class SandPlate {
     vp = M.mul(shift, vp);
     this.vp = vp;
 
+    // ---- gas clouds: fed by the music, stepped at the screen's own pace, frozen while paused
+    const gasOn = this.gas && this.gasAmt > 0.001;
+    if (gasOn) {
+      this.gas.resize(W, H);
+      if (!this.paused) {
+        const gdt = Math.min(dt, 0.033) * (0.35 + 0.65 * this.motion);
+        const gd = this.gasDrive;
+        this.gas.feed(gdt, { hue: this.hue, sat: this.reactive ? this.sat : 0.3, level: gd.level, onset: gd.onset, bass: gd.bass, pc: gd.pc,
+          cx: 0.5 + this.panelShift * 0.5, cy: 1 - (0.52 - (this.panelShiftY - this.topShift) * 0.5) });
+        gd.onset = false;
+        this.gas.step(gdt);
+      }
+      gl.bindVertexArray(this.vao);
+    }
+
     // ---- draw: backdrop
     gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
     gl.useProgram(this.bgProg.p);
@@ -1532,6 +1564,9 @@ export class SandPlate {
     const fm = this._figMix; gl.uniform3f(B.uGeo, this._figA, this._figB, fm * fm * (3 - 2 * fm));
     gl.uniform1f(B.uGeoAmt, this.figAmt); gl.uniform1f(B.uFigSize, this.figSize); gl.uniform4f(B.uModes, this.modeA[0], this.modeA[1], this.modeB[0], this.modeB[1]); gl.uniform1f(B.uModeMix, this.blend); gl.uniform1f(B.uReson, this.resonance * (1 - pvs)); gl.uniform1f(B.uHero, 1 - pvs); gl.uniform1f(B.uStars, this.stars * (1 - this._day));
     gl.uniform2f(B.uCentre, 0.5 + this.panelShift * 0.5, 0.52 - (this.panelShiftY - this.topShift) * 0.5);
+    gl.uniform1f(B.uGasAmt, gasOn ? this.gasAmt : 0);
+    if (gasOn) { gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, this.gas.texture); gl.uniform1i(B.uGas, 2); }
+    gl.viewport(0, 0, W, H);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
     // ---- draw: plate (it grows out of the centre when shown, and is skipped entirely when away)

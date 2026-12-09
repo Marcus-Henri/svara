@@ -31,6 +31,8 @@ var stars: float = 0.6
 var _fig_a: int = 1                # 0 none, 1 Flower of Life, 2 Metatron's Cube, 3 Infinity, 4 Golden tunnel, 5 Gold filigree
 var _fig_b: int = 1
 var _fig_mix: float = 0.0
+var gas: Node                      # coloured gas clouds (scripts/gas_clouds.gd)
+var gas_amt: float = 0.7
 
 func set_figure(i: int) -> void:
 	if i == _fig_b:
@@ -49,6 +51,8 @@ func _init() -> void:
 	mat.shader = load("res://shaders/backdrop.gdshader")
 	rect.material = mat
 	add_child(rect)
+	gas = load("res://scripts/gas_clouds.gd").new()
+	add_child(gas)
 	_apply(0.0)
 
 # Colour language: the seven chakra colours, red to violet, matched to the seven notes
@@ -116,6 +120,11 @@ func _process(delta: float) -> void:
 		if _fig_mix >= 1.0:
 			_fig_a = _fig_b
 			_fig_mix = 0.0
+	if gas != null:
+		gas.amt = gas_amt
+		gas.reduced_motion = reduced_motion
+		var vs: Vector2 = get_viewport().get_visible_rect().size if is_inside_tree() else Vector2(16, 9)
+		gas.step(delta, hue if reactive else 0.09, sat if reactive else 0.30, Vector2(0.5, centre_y), vs.x / maxf(vs.y, 1.0))
 	_apply(delta)
 
 func _apply(_delta: float) -> void:
@@ -141,3 +150,7 @@ func _apply(_delta: float) -> void:
 	mat.set_shader_parameter("reson", 0.0 if reduced_motion else reson)
 	mat.set_shader_parameter("modes", modes)
 	mat.set_shader_parameter("mode_mix", mode_mix)
+	var gt: Texture2D = gas.current() if gas != null else null
+	mat.set_shader_parameter("gas_amt", gas_amt if gt != null else 0.0)
+	if gt != null:
+		mat.set_shader_parameter("gas_tex", gt)

@@ -22,6 +22,8 @@ uniform vec4 modes = vec4(2.0, 5.0, 2.0, 5.0);   // the plate's two crossfading 
 uniform float mode_mix = 0.0;
 uniform float fig_size = 0.86;             // 0.86 fits the whole figure on screen
 uniform float reson = 0.0;                 // cymatics living inside the figure
+uniform sampler2D gas_tex : filter_linear, repeat_disable;   // coloured gas clouds (scripts/gas_clouds.gd)
+uniform float gas_amt = 0.0;
 
 float h21(vec2 p) {
 	p = fract(p * vec2(123.34, 456.21));
@@ -889,6 +891,13 @@ void fragment() {
 	col += veil_color * curtain * (0.16 + 0.22 * energy) * wide;
 	// A breath of light at the horizon line
 	col += glow_color * 0.10 * exp(-abs(uv.y - 0.78) * 9.0) * (0.6 + energy);
+	// Gas clouds: soft-clipped so they glow but never burn out, over a slightly deeper sky
+	vec3 gas = vec3(0.0);
+	if (gas_amt > 0.001) {
+		gas = (1.0 - exp(-texture(gas_tex, uv).rgb * 3.2)) * gas_amt * 1.35;
+		col *= 1.0 - 0.42 * min(gas_amt, 1.0);
+		col += gas * (1.0 - 0.25 * smoothstep(0.6, 1.2, r));
+	}
 	vec3 line_col = mix(mix(veil_color * 1.5 + vec3(0.05), vec3(1.0), 0.35), vec3(1.0, 0.778, 0.4), gold * 0.88);
 	// the far-future figures glow in neon: cyan low down, magenta high up
 	vec3 neon_col = mix(vec3(0.22, 0.92, 1.0), vec3(1.0, 0.30, 0.82), smoothstep(0.22, -0.3, dg.y));
@@ -905,6 +914,9 @@ void fragment() {
 	day_col -= (vec3(1.0) - clamp(veil_color * 1.7, 0.0, 1.0)) * (petal * (0.20 + 0.25 * energy) + hyp * 0.75) * 0.6;
 	day_col -= (vec3(1.0) - clamp(veil_color * 1.7, 0.0, 1.0)) * (fig * 0.34 + sand_ln * 0.07);
 	day_col *= 1.0 - smoothstep(0.55, 1.1, r) * 0.10;
+	// by day the clouds are a watercolour wash, tinting the paper toward their colour
+	float gl2 = max(gas.r, max(gas.g, gas.b));
+	if (gl2 > 0.0005) { day_col *= mix(vec3(1.0), vec3(0.62) + 0.38 * gas / gl2, clamp(gl2 * 1.6, 0.0, 0.55)); }
 	col = mix(col, day_col, day);
 	// Fine film grain prevents banding in the dark gradients
 	col += (h21(uv * 1733.0 + fract(t)) - 0.5) * 0.012;

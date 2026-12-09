@@ -190,6 +190,7 @@ func _build_layers() -> void:
 			"active": func(): return ui.figamt_slider.value > 0.001,
 			"off": func(): mem["fig"] = ui.figamt_slider.value; ui.figamt_slider.value = 0.0,
 			"on": func(): ui.figamt_slider.value = float(mem.get("fig", 1.0)) if float(mem.get("fig", 0.0)) > 0.001 else 1.0},
+		_slider_layer("gas", "Sky", "gas", "Gas clouds", ui.gas_slider, 0.7),
 		_slider_layer("stars", "Sky", "stars", "Stars", ui.stars_slider, 0.6),
 		_opt_layer("quotes", "Words", func(): return "quote",
 			func():

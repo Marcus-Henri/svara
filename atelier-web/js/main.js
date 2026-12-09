@@ -520,6 +520,7 @@ function pourAll() {
   cap(p, 'Figure');
   slider(p, 'figamt', 'Figure strength', 0, 1.5, 0.01, 1, (v) => v.toFixed(2), (v) => { plate.figAmt = v; });
   slider(p, 'figsize', 'Figure size  (mouse wheel, double-click to fit)', 0.4, 1.4, 0.01, 0.86, (v) => Math.round(v * 100) + '%', (v) => { plate.figSize = v; });
+  slider(p, 'gas', 'Gas clouds  (colour that drifts with the music)', 0, 1.5, 0.01, 0.7, (v) => (v < 0.01 ? 'Off' : Math.round(v * 100) + '%'), (v) => { plate.gasAmt = v; });
   slider(p, 'glass', 'Glass plate  (see the figure through the plate)', 0, 1, 0.01, 0.6, (v) => Math.round(v * 100) + '%', (v) => { plate.glass = v; });
   select(p, 'quotes', 'Quotes', ['Off', 'Slowly (a new line every 4 minutes)', 'Gently (every 90 seconds)', 'Often (every 45 seconds)'], 2, (v) => { if (S.qCur) S.qHold = quoteHold(S.qCur); updatePanelShift(); });
 
@@ -1823,10 +1824,40 @@ function frameTick(dt) {
   const brushing = drag && drag.kind === 'brush' ? Math.min(1, Math.hypot(plate.cursor.vx, plate.cursor.vy) * 40) : 0;
   S.flow = lerp(S.flow || 0, Math.max(pouring ? 1 : 0, brushing * 0.7), Math.min(1, dt * 4));
   if (audio.ready) { audio.setFlow(S.flow * 0.9); if (audio.style > 0) audio._applyDroneLevel(); }
+  gasDrive(dt);
   if (S.recT0 && audio._rec) { const s = (performance.now() - S.recT0) / 1000; $('#recstat').textContent = `Recording ${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`; }
   plate.frame(dt);
 }
 const lerp = (a, b, t) => a + (b - a) * t;
+
+/* Gas clouds listen through Meyda (js/vendor/meyda.min.js, MIT): loudness, the bass, note onsets and the sounding pitch class.
+   It reads the analyser that is already on the master bus, about 30 times a second; nothing extra sits in the audio path. */
+const GD = { buf: null, prev: null, mean: 1, t: 0, loading: false };
+function gasDrive(dt) {
+  if (!plate.gas || plate.gasAmt <= 0.001 || !audio.ready || S.paused) return;
+  const M = window.Meyda;
+  if (!M) {
+    if (!GD.loading) { GD.loading = true; const sc = document.createElement('script'); sc.src = 'js/vendor/meyda.min.js'; sc.async = true; document.head.appendChild(sc); }
+    plate.gasDrive.level = lerp(plate.gasDrive.level, Math.min(1, plate.energy * 1.5), 0.1);    // until Meyda arrives, the plain energy
+    return;
+  }
+  GD.t += dt; if (GD.t < 1 / 30) return; GD.t = 0;
+  const an = audio.analyser;
+  if (!GD.buf || GD.buf.length !== an.fftSize) { GD.buf = new Float32Array(an.fftSize); GD.prev = null; }
+  an.getFloatTimeDomainData(GD.buf);
+  M.bufferSize = GD.buf.length; M.sampleRate = audio.ctx.sampleRate;
+  let f; try { f = M.extract(['rms', 'amplitudeSpectrum', 'chroma', 'loudness'], GD.buf); } catch (e) { return; }
+  const amp = f.amplitudeSpectrum; let flux = 0;                     // spectral flux, by hand: Meyda's own needs a fix upstream
+  if (GD.prev) for (let i = 0; i < amp.length; i++) { const d = amp[i] - GD.prev[i]; if (d > 0) flux += d; }
+  GD.prev = Float32Array.from(amp);
+  const d = plate.gasDrive;
+  if (flux > GD.mean * 1.8 + 0.4 && f.rms > 0.008) d.onset = true;  // a note has landed
+  GD.mean += (flux - GD.mean) * 0.06;
+  d.level = lerp(d.level, Math.min(1, f.rms * 5), 0.25);
+  const sp = f.loudness.specific, tot = Math.max(1e-6, f.loudness.total);
+  d.bass = lerp(d.bass, Math.min(1, ((sp[0] + sp[1] + sp[2] + sp[3]) / tot) * 2.2), 0.1);
+  let best = -1, bv = 0.45; f.chroma.forEach((v, i) => { if (v > bv) { bv = v; best = i; } }); d.pc = best;
+}
 
 /* ================================================================== look rail: what you see, always one tap away */
 const ICON = (body) => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
@@ -2186,6 +2217,7 @@ const NP_LAYERS = [
   lay('sand', 'sand', 'Texture', () => ico('texSand'), () => 'Sand whisper', 0, 0.3),
   lay('drops', 'drops', 'Texture', () => ico('texDrops'), () => 'Water drops', 0, 0.4),
   lay('fig', 'figamt', 'Figure', () => ico('fig' + ctl.fig.get()), () => figLabel(ctl.fig.get()), 0, 1),
+  lay('gas', 'gas', 'Sky', () => ico('gas'), () => 'Gas clouds', 0, 0.7),
   lay('stars', 'stars', 'Sky', () => ico('stars'), () => 'Stars', 0, 0.6),
   lay('mand', 'mand', 'Sky', () => ico('fig0'), () => 'Lotus mandala', 0, 0.6),
   lay('quotes', 'quotes', 'Words', () => ico('quote'), () => { const t = ctl.quotes.el.options[ctl.quotes.el.selectedIndex].textContent.replace(/ \(.*\)/, ''); return t === 'Off' ? 'Quotes' : 'Quotes, ' + t.toLowerCase(); }, 0, 2),

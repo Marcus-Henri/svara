@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://bjkmcf64m8lin"
+path="res://.godot/imported/gas_fluid.glsl-30936385223f0a439e192fffb46c2924.res"
+
+[deps]
+
+source_file="res://shaders/gas_fluid.glsl"
+dest_files=["res://.godot/imported/gas_fluid.glsl-30936385223f0a439e192fffb46c2924.res"]
+
+[params]
+

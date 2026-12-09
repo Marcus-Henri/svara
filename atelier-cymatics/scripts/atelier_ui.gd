@@ -138,6 +138,7 @@ var theme_opt: OptionButton
 var fig_opt: OptionButton
 var figamt_slider: HSlider
 var stars_slider: HSlider
+var gas_slider: HSlider
 var quotes_opt: OptionButton
 var quote_box: Control
 var look_rail: PanelContainer
@@ -961,6 +962,7 @@ func _build_page_medium() -> void:
 	_caption(p, "Figure")
 	figamt_slider = _slider(p, "Figure Strength", 0.0, 1.5, 0.01, 1.0, "%.2f", main.on_figamt)
 	figsize_slider = _slider(p, "Figure Size  (mouse wheel)", 0.4, 1.4, 0.01, 0.86, "%.2f", main.on_figsize)
+	gas_slider = _slider(p, "Gas Clouds  (colour that drifts with the music)", 0.0, 1.5, 0.01, 0.7, "%.2f", main.on_gas)
 	glass_slider = _slider(p, "Glass Plate  (see the figure through it)", 0.0, 1.0, 0.01, 0.6, "%.2f", main.on_glass)
 	quotes_opt = _option(p, ["Quotes: Off", "Quotes: Slowly (a new line every 4 minutes)", "Quotes: Gently (every 90 seconds)", "Quotes: Often (every 45 seconds)"], 2, main.on_quotes)
 

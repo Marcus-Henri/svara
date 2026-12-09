@@ -81,6 +81,7 @@ const ICONS = {
 	"texDrops": "<path d=\"M12 3.6c3 4.4 5 7.2 5 9.6a5 5 0 0 1-10 0C7 10.8 9 8 12 3.6Z\"/><path d=\"M9.6 13.6a2.6 2.6 0 0 0 2.4 2.4\" stroke-opacity=\"0.6\"/>",
 	"breath": "<circle cx=\"12\" cy=\"12\" r=\"3.2\"/><circle cx=\"12\" cy=\"12\" r=\"6.2\" stroke-opacity=\"0.7\"/><circle cx=\"12\" cy=\"12\" r=\"9.2\" stroke-opacity=\"0.55\"/>",
 	"quote": "<circle cx=\"7.8\" cy=\"9.6\" r=\"2.4\"/><path d=\"M10.2 9.6c0 3.4-1.7 5.6-4.6 6.8\"/><circle cx=\"15.8\" cy=\"9.6\" r=\"2.4\"/><path d=\"M18.2 9.6c0 3.4-1.7 5.6-4.6 6.8\"/><path d=\"M5 20h14\" stroke-opacity=\"0.55\"/>",
+	"gas": "<path d=\"M4 15.4c0-2.6 2-4.4 4.4-4.4.6-2.8 3-4.6 5.8-4.2 2.6.4 4.4 2.6 4.4 5.2 1.6.4 2.6 1.8 2.6 3.4 0 2-1.6 3.4-3.6 3.4H7.4C5.5 18.8 4 17.4 4 15.4Z\"/><path d=\"M9.2 15c.2-1.6 1.6-2.6 3.2-2.4 1.4.2 2.2 1.4 2 2.6-.2 1-1.2 1.6-2.2 1.4\" stroke-opacity=\"0.6\"/>",
 	"stars": "<path d=\"M12 4.2l1.4 4.4 4.4 1.4-4.4 1.4L12 15.8l-1.4-4.4L6.2 10l4.4-1.4Z\"/><circle cx=\"18.4\" cy=\"17.4\" r=\"0.8\" fill=\"currentColor\" stroke=\"none\"/><circle cx=\"5.8\" cy=\"18\" r=\"0.65\" fill=\"currentColor\" stroke=\"none\"/><circle cx=\"19\" cy=\"4.8\" r=\"0.6\" fill=\"currentColor\" stroke=\"none\"/>",
 	"sleep": "<path d=\"M11.75 6.74A6.4 6.4 0 1 1 4.14 14.35A5.4 5.4 0 1 0 11.75 6.74Z\"/><path d=\"M15 4.2h3.6l-3.6 3.6h3.6\" stroke-opacity=\"0.7\"/>",
 	"sit": "<path d=\"M7 3.6h10M7 20.4h10\"/><path d=\"M8 3.6c0 5 8 4.8 8 8.4s-8 3.4-8 8.4M16 3.6c0 5-8 4.8-8 8.4s8 3.4 8 8.4\" stroke-opacity=\"0.7\"/><circle cx=\"12\" cy=\"17.6\" r=\"0.8\" fill=\"currentColor\" stroke=\"none\"/>",
