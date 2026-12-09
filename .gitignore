@@ -18,3 +18,4 @@ CLAUDE.md
 Thumbs.db
 desktop.ini
 .DS_Store
+!atelier-web/js/vendor/LICENSES.txt

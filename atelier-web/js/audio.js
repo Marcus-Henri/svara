@@ -1,5 +1,9 @@
 // Svara (web): everything you hear is synthesized live with the Web Audio API.
-// No sample files, no downloads, no third-party code.
+// No sample files. Two small open-source helpers are loaded with the audio: a plate reverb (Dattorro, public domain) and Google's
+// Resonance Audio (Apache 2.0), which places the ambience around the head. If either cannot load, the classic sound plays.
+const loadScript = (src) => new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = src; sc.async = true; sc.onload = res; sc.onerror = rej; document.head.appendChild(sc); });
+
+const PLATE_LEVEL = 1.0;     // how loud the plate reverb is against the room slider; set by ear
 
 export const SCALES = [
   { name: 'Major Pentatonic', steps: [0, 2, 4, 7, 9] },
@@ -71,8 +75,18 @@ export class AudioEngine {
 
   async start() {
     if (this.ctx) { if (this.ctx.state === 'suspended') await this.ctx.resume(); return; }
-    const ctx = this.ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'playback' });   // a roomy buffer: no crackle or dropouts when the device is busy (latency does not matter for slow ambient sound)
+    if (this._booting) return this._booting;
+    try { await (this._booting = this._boot()); } finally { this._booting = null; }
+  }
+  async _boot() {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'playback' });   // a roomy buffer: no crackle or dropouts when the device is busy (latency does not matter for slow ambient sound)
     const sr = ctx.sampleRate;
+    ctx.resume().catch(() => {});                                   // started by the tap that began the audio
+    // the plate reverb and the spatialiser; either one failing to load just leaves the classic sound
+    let plateNode = null, reso = null;
+    try { await ctx.audioWorklet.addModule('js/vendor/dattorro-reverb.js'); plateNode = new AudioWorkletNode(ctx, 'DattorroReverb', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2] }); } catch (e) { plateNode = null; }
+    try { if (!window.ResonanceAudio) await loadScript('js/vendor/resonance-audio.min.js'); reso = window.ResonanceAudio ? new window.ResonanceAudio(ctx, { ambisonicOrder: 1 }) : null; } catch (e) { reso = null; }
+    this.ctx = ctx;
 
     this.master = ctx.createGain(); this.master.gain.value = 0.9;
     this.fade = ctx.createGain(); this.fade.gain.value = 1;
@@ -88,19 +102,29 @@ export class AudioEngine {
       const d = ir.getChannelData(c); let lp = 0;
       for (let i = 0; i < rl; i++) { lp += (rnd(-1, 1) - lp) * 0.38; d[i] = lp * Math.pow(1 - i / rl, 2.6); }
     }
+    this.verbIn = ctx.createGain();                                   // everything that wants room sends here
     this.verb = ctx.createConvolver(); this.verb.buffer = ir;
     this.verbGain = ctx.createGain(); this.verbGain.gain.value = this.reverbMix;
-    this.verb.connect(this.verbGain); this.verbGain.connect(this.master);
+    this.verbIn.connect(this.verb); this.verb.connect(this.verbGain); this.verbGain.connect(this.master);
+    this.plate = plateNode; this.plateGain = ctx.createGain(); this.plateGain.gain.value = 0;
+    if (plateNode) {                                                  // a Dattorro plate: smooth, long and soft, with a little modulation
+      const P = (n, v) => { plateNode.parameters.get(n).value = v; };
+      P('dry', 0); P('wet', 1); P('decay', 0.8); P('damping', 0.3); P('bandwidth', 0.92); P('preDelay', Math.round(0.03 * sr));
+      this.verbIn.connect(plateNode); plateNode.connect(this.plateGain); this.plateGain.connect(this.master);
+    }
+    this.reverbKind = plateNode && this._wantPlate !== false ? 1 : 0;   // 1 plate, 0 classic
+    this._applyVerb();
 
     // music bus (hushed = rolled-off highs)
     this.musicLP = ctx.createBiquadFilter(); this.musicLP.type = 'lowpass'; this.musicLP.frequency.value = SOFT_TOP; this.musicLP.Q.value = 0.3;
     this.musicGain = ctx.createGain(); this.musicGain.gain.value = this.volume;
     this.musicLP.connect(this.musicGain); this.musicGain.connect(this.master);
     this.musicSend = ctx.createGain(); this.musicSend.gain.value = 0.55;
-    this.musicLP.connect(this.musicSend); this.musicSend.connect(this.verb);
+    this.musicLP.connect(this.musicSend); this.musicSend.connect(this.verbIn);
 
     this._buildDrone();
     this._buildBeds(sr);
+    this._placeBeds(reso);
 
     this._timer = setInterval(() => this._schedule(), 25);
     // recording tap
@@ -117,7 +141,7 @@ export class AudioEngine {
     this.merger = ctx.createChannelMerger(2);
     this.merger.connect(this.droneLP); this.droneLP.connect(this.droneOut);
     this.droneOut.connect(this.master);
-    this.droneSend = ctx.createGain(); this.droneSend.gain.value = this.reverbMix; this.droneOut.connect(this.droneSend); this.droneSend.connect(this.verb);
+    this.droneSend = ctx.createGain(); this.droneSend.gain.value = this.reverbMix; this.droneOut.connect(this.droneSend); this.droneSend.connect(this.verbIn);
     this.strikeEnv = ctx.createGain(); this.strikeEnv.gain.value = 0;
     this.strikeEnv.connect(this.droneOut);
     // partial oscillators: per partial one L and one R oscillator (R carries the binaural offset)
@@ -221,7 +245,40 @@ export class AudioEngine {
   }
   setAmp(a) { this.amp = a; this._applyDroneLevel(); }
   setMuted(m) { this.muted = m; if (this.ctx) this.master.gain.setTargetAtTime(m ? 0 : 0.9, this.ctx.currentTime, 0.05); }
-  setReverb(v) { this.reverbMix = v; if (this.ctx) { this.verbGain.gain.value = v; this.droneSend.gain.value = v; } }
+  setReverb(v) { this.reverbMix = v; if (this.ctx) { this.droneSend.gain.value = v; this._applyVerb(); } }
+  setReverbKind(k) { this._wantPlate = !!k; this.reverbKind = k; if (this.ctx) this._applyVerb(); }          // 0 classic, 1 plate
+  _applyVerb() {
+    const t = this.ctx.currentTime, plate = !!this.plate && this.reverbKind === 1;
+    this.verbGain.gain.setTargetAtTime(this.reverbMix * (plate ? 0.25 : 1), t, 0.15);
+    this.plateGain.gain.setTargetAtTime(plate ? this.reverbMix * PLATE_LEVEL : 0, t, 0.15);
+  }
+  /* The ambience (rain, wind, ocean, fire...) is placed around the head with Resonance Audio and drifts slowly, so on headphones it
+     surrounds you rather than sitting in the middle. Off, each bed goes straight to the music bus as before. */
+  _placeBeds(reso) {
+    this._spat = []; this.reso = reso; this.spatialOn = !!reso && this._wantSpatial !== false;
+    if (!reso) return;
+    reso.output.connect(this.musicLP);
+    // [bed gain, x, y, z, width in degrees, drift x, drift z, drift speed rad/s]
+    [[this.rainG, 0, 2.6, -0.6, 200, 0.6, 0.4, 0.05], [this.softG, 0, 2.6, -0.6, 220, 0.6, 0.4, 0.04], [this.windG, 0, 0.3, 0, 160, 3, 3, 0.035],
+     [this.sandG, 0, -1.2, -1.5, 120, 0.8, 0.3, 0.06], [this.flowG, 1.2, -0.8, -1.5, 90, 0.8, 0.3, 0.05], [this.oceanG, 0, 0, -3, 300, 2, 0.5, 0.045],
+     [this.fireG, 1.6, -0.4, -1.4, 60, 0.2, 0.2, 0.08], [this.cricketG, 0, 0.2, 0, 140, 3.2, 3.2, 0.03], [this.streamG, -1.8, -0.6, -1.2, 100, 0.5, 0.4, 0.05],
+     [this.stickG, 0, 0.8, -1.5, 100, 1.2, 0.3, 0.06]].forEach(([g, x, y, z, w, dx, dz, sp]) => {
+      if (!g) return;
+      const src = reso.createSource({ position: [x, y, z], sourceWidth: w, rolloff: 'none', gain: 0.8 });
+      this._spat.push({ g, src, x, y, z, dx, dz, sp, ph: rnd(0, 6.28) });
+      g.disconnect(this.musicLP); g.connect(this.spatialOn ? src.input : this.musicLP);
+    });
+    this._spatT = setInterval(() => {
+      if (!this.spatialOn || document.hidden || this.ctx.state !== 'running') return;
+      this._spat.forEach((b) => { b.ph += b.sp * 0.12; b.src.setPosition(b.x + b.dx * Math.sin(b.ph), b.y, b.z + b.dz * Math.cos(b.ph)); });
+    }, 120);
+  }
+  setSpatial(on) {
+    this._wantSpatial = on;
+    if (!this.reso || on === this.spatialOn) return;
+    this.spatialOn = on;
+    this._spat.forEach((b) => { b.g.disconnect(); b.g.connect(on ? b.src.input : this.musicLP); });
+  }
   // The zen bell, the same voice as the one in Icon Dance: a soft strike, a bright ring and a long fading hum,
   // seven partials with slightly detuned pairs for the slow shimmer of real bronze.
   playZenBell(vol = 0.8) {
@@ -693,7 +750,7 @@ export class AudioEngine {
     g.gain.linearRampToValueAtTime(0.34 * power, t + 1.3);                 // the roll
     g.gain.exponentialRampToValueAtTime(0.0005, t + 7.5);
     const p = ctx.createStereoPanner(); p.pan.value = rnd(-0.6, 0.6);
-    src.connect(lp); lp.connect(g); g.connect(p); p.connect(this.musicLP); p.connect(this.verb);
+    src.connect(lp); lp.connect(g); g.connect(p); p.connect(this.musicLP); p.connect(this.verbIn);
     src.start(t, rnd(0, 2)); src.stop(t + 8);
   }
   playBubble() {

@@ -421,10 +421,12 @@ function scapeDriftStart() {       // Drift is on from the start: begin with a s
   });
   slider(f, 'amp', 'Vibration energy and drone volume', 0, 1, 0.01, 0.65, (v) => v.toFixed(2), (v) => { S.amp = v; audio.setAmp(v); });
 
-  f = fold(p, 'Voice and space', false, 'Timbre, binaural offset, room, mute');
+  f = fold(p, 'Voice and space', false, 'Timbre, binaural offset, room, space, mute');
   select(f, 'timbre', null, TIMBRES, 0, (v) => audio.setTimbre(v));
   select(f, 'beat', 'Binaural offset', ['Off', 'Delta 2 Hz', 'Theta 4 Hz', 'Alpha 10 Hz'], 0, (v) => audio.setBeat([0, 2, 4, 10][v]));
   slider(f, 'rev', 'Room', 0, 0.9, 0.01, 0.35, (v) => v.toFixed(2), (v) => audio.setReverb(v));
+  select(f, 'revkind', 'Room sound', ['Classic', 'Plate (smooth and long)'], 1, (v) => audio.setReverbKind(v));
+  select(f, 'space', 'Ambience around you (headphones)', ['Off', 'On'], 1, (v) => audio.setSpatial(!!v));
   toggle(f, 'mute', 'Mute audio', false, (v) => audio.setMuted(v));
 
   f = fold(p, 'Scale, key and feel', false, 'Scale, key, tempo, density');
@@ -522,7 +524,7 @@ function pourAll() {
   slider(p, 'figsize', 'Figure size  (mouse wheel, double-click to fit)', 0.4, 1.4, 0.01, 0.86, (v) => Math.round(v * 100) + '%', (v) => { plate.figSize = v; });
   slider(p, 'gas', 'Gas clouds  (colour that drifts with the music)', 0, 1.5, 0.01, 0.7, (v) => (v < 0.01 ? 'Off' : Math.round(v * 100) + '%'), (v) => { plate.gasAmt = v; });
   slider(p, 'glass', 'Glass plate  (see the figure through the plate)', 0, 1, 0.01, 0.6, (v) => Math.round(v * 100) + '%', (v) => { plate.glass = v; });
-  select(p, 'quotes', 'Quotes', ['Off', 'Slowly (a new line every 4 minutes)', 'Gently (every 90 seconds)', 'Often (every 45 seconds)'], 2, (v) => { if (S.qCur) S.qHold = quoteHold(S.qCur); updatePanelShift(); });
+  select(p, 'quotes', 'Quotes', ['Off', 'Slowly (a new line every 4 minutes)', 'Gently (every minute)', 'Often (every 45 seconds)'], 2, (v) => { if (S.qCur) S.qHold = quoteHold(S.qCur); updatePanelShift(); });
 
   let f = fold(p, 'Sky and light', false, 'Stars, lotus, rings, day and night');
   slider(f, 'stars', 'Stars', 0, 1.5, 0.01, 0.6, (v) => v.toFixed(2), (v) => { plate.stars = v; });
@@ -778,6 +780,8 @@ function pickQuote() {
   const Q = S.quotes; if (!Q) return null;
   let list;
   if (S.sit) list = Q.rest;
+  else if (Q.stars && ctl.stars && ctl.stars.get() > 0.05 && Math.random() < 0.3) list = Q.stars;                    // the stars are showing: a line about them
+  else if (Q.ocean && ctl.scape && /ocean|sea|wave/i.test(SCAPES[ctl.scape.get()] || '') && Math.random() < 0.4) list = Q.ocean;   // the ocean is sounding
   else if (!S.free && Math.random() < 0.65) list = Q.chakra[S.chakra] || Q.general;
   else list = Q.general;
   const fresh = list.filter((q) => !S.qSeen.includes(q.t));
@@ -787,7 +791,7 @@ function pickQuote() {
 }
 /* A line is always on screen while Quotes is on. When it changes, the old words lift and dissolve while the new ones
    settle in one by one, arriving warm gold and cooling to ivory; a hairline draws in under them and a glint crosses it. */
-const QUOTE_EVERY = [0, 240, 90, 45];
+const QUOTE_EVERY = [0, 240, 60, 45];
 const quoteHold = (q) => Math.max(QUOTE_EVERY[ctl.quotes ? ctl.quotes.get() : 2] || 90, 10 + q.t.split(/\s+/).length * 0.45);
 function showQuote(q) {
   if (!q) return;
@@ -2394,7 +2398,7 @@ async function boot() {
     window.__atelier = { plate, audio, S, ctl, V, tick: (dt) => tick(dt), clock: (dt) => clockTick(dt), voiceSim: (hz) => { V.sim = hz; if (hz && !V.on) voiceBegin(); }, loop: { rec: loopRecToggle, clear: loopClear } };
   }
   try { S.lore = await (await fetch('data/lore.json?v=5')).json(); buildLore(); renderDaily(); } catch (e) { console.warn('lore unavailable', e); }
-  try { S.quotes = await (await fetch('data/quotes.json?v=1')).json(); } catch (e) { console.warn('quotes unavailable', e); }
+  try { S.quotes = await (await fetch('data/quotes.json?v=2')).json(); } catch (e) { console.warn('quotes unavailable', e); }
   try { S.affirm = (await (await fetch('data/affirmations.json?v=1')).json()).affirmations; } catch (e) { console.warn('affirmations unavailable', e); }
   refreshPresets();
   applyPlateMode(ctl.platemode.get());                // the round plate is shown from the start

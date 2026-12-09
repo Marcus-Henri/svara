@@ -6,14 +6,14 @@
 importScripts('workbox/workbox-sw.js');
 workbox.setConfig({ modulePathPrefix: 'workbox/', debug: false });
 
-const REV = 'svara-v38';
+const REV = 'svara-v39';
 const ASSETS = [
   'index.html', 'legal.html', 'changelog.html',
   'css/style.css',
   'fonts/cormorant-garamond-400.woff2', 'fonts/cormorant-garamond-400-italic.woff2', 'fonts/cormorant-garamond-500.woff2',
   'js/main.js', 'js/sand.js', 'js/gas.js', 'js/audio.js', 'js/features.js', 'js/voice.js', 'js/symbols.js', 'js/insights.js', 'js/icons.js',
-  'js/vendor/meyda.min.js',
-  'data/lore.json?v=5', 'data/quotes.json?v=1', 'data/affirmations.json?v=1',
+  'js/vendor/meyda.min.js', 'js/vendor/dattorro-reverb.js', 'js/vendor/resonance-audio.min.js',
+  'data/lore.json?v=5', 'data/quotes.json?v=2', 'data/affirmations.json?v=1',
   'icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/og-card.png', 'manifest.webmanifest',
 ];
 
