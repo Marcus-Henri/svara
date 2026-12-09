@@ -423,7 +423,10 @@ function scapeDriftStart() {       // Drift is on from the start: begin with a s
 
   f = fold(p, 'Voice and space', false, 'Timbre, binaural offset, room, space, mute');
   select(f, 'timbre', null, TIMBRES, 0, (v) => audio.setTimbre(v));
-  select(f, 'beat', 'Binaural offset', ['Off', 'Delta 2 Hz', 'Theta 4 Hz', 'Alpha 10 Hz'], 0, (v) => audio.setBeat([0, 2, 4, 10][v]));
+  select(f, 'beat', 'Binaural offset', ['Off', 'Delta 2 Hz', 'Theta 4 Hz', 'Alpha 10 Hz'], 0, (v) => {
+    if (v > 0 && !binauralOK()) { ctl.beat.set(0, true); audio.setBeat(0); askBinauralConsent(() => ctl.beat.set(v, false)); return; }
+    audio.setBeat([0, 2, 4, 10][v]);
+  });
   slider(f, 'rev', 'Room', 0, 0.9, 0.01, 0.35, (v) => v.toFixed(2), (v) => audio.setReverb(v));
   select(f, 'revkind', 'Room sound', ['Classic', 'Plate (smooth and long)'], 1, (v) => audio.setReverbKind(v));
   select(f, 'space', 'Ambience around you (headphones)', ['Off', 'On'], 1, (v) => audio.setSpatial(!!v));
@@ -479,10 +482,10 @@ function applyScene(sc, quiet) {
 }
 
 /* ---------- Plate page */
-// The cymatic plate is Off, Square (Chladni) or Round (mandala). Round is the default.
+// The cymatic plate is Off, Square (Chladni) or Round (mandala). Off is the default: the smoke and the sacred figure come first.
 const PLATE_MODES = ['Off', 'Square', 'Round'];
 const PLATE_TOAST = ['Sacred figure view', 'Square plate · Chladni', 'Round plate · mandala'];
-let plateShown = 2;                                   // the shape the plate comes back as when it is switched on again
+let plateShown = 2;                                   // the shape the plate comes back as when it is switched on again (round)
 function applyPlateMode(v) {
   if (!plate) return;
   if (v > 0) {
@@ -515,7 +518,7 @@ function pourAll() {
   select(stash, 'fig', 'Sacred figure', ['Lotus only', 'Flower of Life', 'Metatron\u2019s Cube', 'Infinity streams', 'Golden tunnel', 'Gold filigree', 'Drift: change every few minutes', 'Seed of Life', 'Vesica Piscis', 'Sri Yantra', 'Bagua and Yin Yang', 'Triple Moon', 'Girih star', 'Latin Cross', 'Ichthys (fish)', 'Dove', 'Chi-Rho', 'Triquetra', 'Gothic rose window', 'Event Horizon', 'Spiral Galaxy', 'Rain City', 'Neon Horizon', 'Orbital Station', 'Hyperspace'], 6, (v) => {
     S.figT = 0; plate.setFigure(v === 6 ? pickAvoid(DRIFT_POOL, [plate._figB]) : v); syncLooks();
   });
-  seg(stash, 'platemode', PLATE_MODES, 2, (v) => applyPlateMode(v));
+  seg(stash, 'platemode', PLATE_MODES, 0, (v) => applyPlateMode(v));
   // older share links and saved scenes carry 'plate' (on/off) and 'shape' (0 square, 1 circle)
   ctl.plate = { get: () => ctl.platemode.get() > 0, set: (v, silent) => ctl.platemode.set(v ? plateShown : 0, silent) };
   ctl.shape = { get: () => (plateShown === 2 ? 1 : 0), set: (v, silent) => { plateShown = v ? 2 : 1; if (ctl.platemode.get() > 0) ctl.platemode.set(plateShown, silent); } };
@@ -982,6 +985,7 @@ function focusStreak() {
   return n;
 }
 function focusStart() {
+  if (!binauralOK()) { askBinauralConsent(focusStart); return; }
   const g = FOCUS_GOALS[ctl.focusgoal.get()], mins = FOCUS_MINS[ctl.focusdur.get()];
   if ((g.pro || mins > 25) && !gate('focus')) return;
   if (!audio.ready) { toast('Tap Begin on the welcome screen first, to start the sound'); return; }
@@ -1400,9 +1404,44 @@ async function toggleRecord() {
 }
 function toggleZen(force) {
   S.zen = force != null ? force : !S.zen; document.body.classList.toggle('zen', S.zen);
+  clearTimeout(zenPeekT); document.body.classList.remove('zen-peek');
   $('#panel-toggle').textContent = S.zen ? 'Controls' : 'Zen';
   const h = $('#zenhint'); if (S.zen) { h.classList.add('show'); setTimeout(() => h.classList.remove('show'), 5000); }
 }
+/* In zen there are no buttons on the screen. One touch (or click, or key) anywhere brings back Pause, Day and night, Now playing
+   and the way out of zen for a few seconds, then they fade again. */
+let zenPeekT = 0;
+function zenPeek(e) {
+  if (!S.zen || document.body.classList.contains('on-splash')) return;
+  if (e && e.target && e.target.closest && e.target.closest('#np, .overlay, .lore, .about')) return;
+  document.body.classList.add('zen-peek');
+  clearTimeout(zenPeekT);
+  zenPeekT = setTimeout(() => {
+    if (document.body.classList.contains('paused') || (npEl && !npEl.hidden)) { zenPeek(); return; }
+    document.body.classList.remove('zen-peek');
+  }, 4500);
+}
+['pointerdown', 'touchstart', 'keydown'].forEach((t) => addEventListener(t, zenPeek, { passive: true }));
+
+/* ---------- binaural beats: a safety notice and the user's agreement come first (the beat, Focus and Sleep goals) */
+const BIN_KEY = 'svara.binaural.agreed';
+function binauralOK() { try { return !!localStorage.getItem(BIN_KEY); } catch (e) { return !!S.binAgreed; } }
+let binThen = null;
+function askBinauralConsent(then) {
+  binThen = typeof then === 'function' ? then : null;
+  openModal($('#safety'), $('#safety-agree'));
+}
+function binauralAgree() {
+  try { localStorage.setItem(BIN_KEY, new Date().toISOString()); } catch (e) { S.binAgreed = true; }
+  audio.binauralOK = true;
+  closeModal($('#safety'));
+  const f = binThen; binThen = null;
+  if (f) setTimeout(f, 60);
+}
+function binauralDecline() { binThen = null; closeModal($('#safety')); toast('Binaural beats stay off', 2200); }
+audio.binauralOK = binauralOK();
+$('#safety-agree').addEventListener('click', binauralAgree);
+$('#safety-no').addEventListener('click', binauralDecline);
 function toggleFullscreen() {
   if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.();
 }
@@ -1588,7 +1627,7 @@ addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT' && (e.target.type === 'text' || e.target.type === 'email')) return;
   if (e.target.tagName === 'SELECT') return;
   if (e.ctrlKey || e.metaKey || e.altKey) return;
-  if (e.key === 'Escape') { hideLoreCard(); if (npEl && !npEl.hidden) { npOpen(false); npBtn.focus(); } else if (!$('#pro').hidden) closeModal($('#pro')); else if (!$('#about').hidden) closeAbout(); else if (!$('#join').hidden) closeJoin(); else if (!$('#lore').hidden) closeLore(); else if (!gal.hidden || !$('#mrail').hidden || !$('#scenes').hidden) closeDrawers(); else if (S.zen) toggleZen(false); return; }
+  if (e.key === 'Escape') { hideLoreCard(); if (npEl && !npEl.hidden) { npOpen(false); npBtn.focus(); } else if (!$('#safety').hidden) binauralDecline(); else if (!$('#pro').hidden) closeModal($('#pro')); else if (!$('#about').hidden) closeAbout(); else if (!$('#join').hidden) closeJoin(); else if (!$('#lore').hidden) closeLore(); else if (!gal.hidden || !$('#mrail').hidden || !$('#scenes').hidden) closeDrawers(); else if (S.zen) toggleZen(false); return; }
   if (!plate || $('#splash').classList.contains('gone') === false) return;
   switch (e.key.toLowerCase()) {
     case ' ': if (e.target.tagName !== 'BUTTON') { e.preventDefault(); if (S.paused) togglePause(false); else strike(); } break;
@@ -2401,7 +2440,7 @@ async function boot() {
   try { S.quotes = await (await fetch('data/quotes.json?v=2')).json(); } catch (e) { console.warn('quotes unavailable', e); }
   try { S.affirm = (await (await fetch('data/affirmations.json?v=1')).json()).affirmations; } catch (e) { console.warn('affirmations unavailable', e); }
   refreshPresets();
-  applyPlateMode(ctl.platemode.get());                // the round plate is shown from the start
+  applyPlateMode(ctl.platemode.get());                // the plate starts off: the smoke and the figure are the hero
   if (ctl.fig.get() === 6) plate.setFigure(pickAvoid(DRIFT_POOL, [1]));   // figures Drift from the start
   syncLooks(); syncScenes();
   showTab(0);

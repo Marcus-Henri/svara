@@ -19,6 +19,7 @@ dependencies, no third-party code: plain HTML, CSS and ES modules.
   WebGL-Fluid-Simulation (MIT, see `js/vendor/LICENSES.txt`).
 - **Meditation:** lore reading room, chakra journey, breath guides, a stillness timer
   with bells and a fade to silence, and contemplations that appear below the plate.
+- **Safe by default:** the cymatic plate starts off (smoke and the sacred figure first). Binaural beats, Focus and Sleep wait for the listener to read and agree to a safety notice (not while driving or operating machinery); the agreement is kept in local storage and the audio engine refuses a beat until it is given. Zen removes every button, and one touch anywhere brings back Pause, Day and night, Now playing and the way out for a few seconds.
 - **Every visit is new:** the style, instrument, scale, tempo, chakra and soundscape are drawn afresh each time (never the same style or instrument as the last visit).
 - **Studio:** 4K PNG, audio recording, saved scenes and share links.
 

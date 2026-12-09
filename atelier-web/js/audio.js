@@ -185,7 +185,8 @@ export class AudioEngine {
       else { p.oL.frequency.setTargetAtTime(f, t, 0.05); p.oR.frequency.setTargetAtTime(f + this.beat, t, 0.05); }
     });
   }
-  setBeat(hz) { this.beat = hz; this.setFrequency(this.freq, true); }
+  setBeat(hz) { if (hz > 0 && !this.binauralOK) hz = 0;       // a binaural beat only after the user has agreed to the safety notice
+    this.beat = hz; this.setFrequency(this.freq, true); }
 
   /* -------------------------------------------------------------- Focus: binaural beats on a chakra-tuned carrier
      Two pure tones, carrier - beat/2 in the left ear and carrier + beat/2 in the right; the brain hears the difference
@@ -225,6 +226,7 @@ export class AudioEngine {
     }
   }
   focusStart(carrier, from, to, ramp, level) {
+    if (!this.binauralOK) return;
     if (!this.ctx) return;
     if (!this.fL) this._buildFocus();
     this._f = { carrier, from, to, ramp: Math.max(0, ramp), t0: this.ctx.currentTime };

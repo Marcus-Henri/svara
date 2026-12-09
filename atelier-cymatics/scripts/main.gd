@@ -332,7 +332,7 @@ func _ready() -> void:
 	add_child(audio_in)
 	_apply_atelier_preset(0)
 	liquid.apply_preset(LIQUID_PRESETS[0])
-	set_plate_mode(2)                   # the round plate is shown from the start
+	set_plate_mode(0)                   # the plate starts off: the smoke and the sacred figure come first
 	if not Features.can("figures"):
 		ui.fig_opt.select(1)            # free plan: Drift is part of the full edition, so begin with the Flower of Life
 	on_figure(ui.fig_opt.selected)      # figures Drift from the start
@@ -1082,7 +1082,55 @@ func on_room_kind(i: int) -> void:
 func on_space(i: int) -> void:
 	music.set_spatial(i == 1)
 
+# Binaural beats (the beat setting, Focus and its Sleep goal) wait for the listener's agreement to a safety notice.
+const SAFETY_FILE := "user://safety.cfg"
+var _bin_agreed_session: bool = false
+var _bin_dialog: ConfirmationDialog
+
+func _binaural_ok() -> bool:
+	if _bin_agreed_session:
+		return true
+	var cf := ConfigFile.new()
+	return cf.load(SAFETY_FILE) == OK and cf.has_section_key("binaural", "agreed")
+
+func _ask_binaural(then: Callable) -> void:
+	if _bin_dialog == null:
+		_bin_dialog = ConfirmationDialog.new()
+		_bin_dialog.title = "Before you use binaural beats"
+		_bin_dialog.ok_button_text = "I agree and understand"
+		_bin_dialog.cancel_button_text = "Not now"
+		_bin_dialog.dialog_autowrap = true
+		_bin_dialog.min_size = Vector2i(560, 0)
+		_bin_dialog.dialog_text = "DO NOT use the binaural beat, Focus or Sleep features while driving a car, riding, operating machinery or tools, or doing anything that needs your full attention.
+
+Binaural beats and slow, steady sound heard on headphones can relax you deeply and may bring on a drowsy, trance-like or hypnotic state. Use them only where it is safe and fine to relax, and never in a place where drifting off or losing focus could put you or anyone else at risk.
+
+Keep the volume low. Stop at once if you feel dizzy, unwell, anxious or uncomfortable. If you have epilepsy or a seizure disorder, a heart condition, a mental-health condition, or are pregnant, ask your doctor before using them. Svara is not a medical device and makes no medical claims.
+
+By choosing \"I agree and understand\" you confirm that you have read and understood this notice, that you will use these features safely, and that you accept responsibility for how and where you use them."
+		add_child(_bin_dialog)
+	for c in _bin_dialog.confirmed.get_connections():
+		_bin_dialog.confirmed.disconnect(c.callable)
+	for c in _bin_dialog.canceled.get_connections():
+		_bin_dialog.canceled.disconnect(c.callable)
+	_bin_dialog.confirmed.connect(func():
+		var cf := ConfigFile.new()
+		cf.set_value("binaural", "agreed", Time.get_datetime_string_from_system(true))
+		if cf.save(SAFETY_FILE) != OK:
+			_bin_agreed_session = true
+		if then.is_valid():
+			then.call())
+	_bin_dialog.canceled.connect(func(): ui.toast("Binaural beats stay off"))
+	_bin_dialog.popup_centered()
+
 func on_binaural(i: int) -> void:
+	if i != 0 and not _binaural_ok():
+		ui.pick(ui.bin_opt, 0)
+		synth.set_binaural_offset(0.0)
+		_ask_binaural(func():
+			ui.pick(ui.bin_opt, i)
+			on_binaural(i))
+		return
 	synth.set_binaural_offset(BINAURAL_PRESETS[i].hz)
 
 func on_mute(on: bool) -> void:
@@ -2717,6 +2765,9 @@ func _test_ear(pan: float) -> void:
 		synth.trigger_strike()
 
 func _start_focus() -> void:
+	if not _binaural_ok():
+		_ask_binaural(_start_focus)
+		return
 	var g: Dictionary = FOCUS_GOALS[ui.focus_goal_opt.selected]
 	var mins: int = FOCUS_MINUTES[ui.focus_dur_opt.selected]
 	if (bool(g.pro) or mins > 25) and not Features.can("focus"):

@@ -1393,7 +1393,12 @@ const BTN_IDLE_S := 4.5
 var _btn_idle: float = 0.0
 var _btn_a: float = 1.0
 
+var _zen_peek: float = 0.0
+
 func _input(e: InputEvent) -> void:
+	# in zen there are no buttons; one touch, click or key brings back pause, day and Now playing for a few seconds
+	if _zen and (e is InputEventMouseButton or e is InputEventScreenTouch or e is InputEventKey) and e.is_pressed():
+		_zen_peek = BTN_IDLE_S
 	if e is InputEventMouseMotion or e is InputEventMouseButton or e is InputEventKey or e is InputEventScreenTouch or e is InputEventScreenDrag or e is InputEventMagnifyGesture or e is InputEventPanGesture:
 		_btn_idle = 0.0
 
@@ -1403,6 +1408,9 @@ func _idle_buttons(delta: float) -> void:
 	_btn_idle += delta
 	var hold: bool = _paused or (now_playing != null and now_playing.visible) or top_bar.get_global_rect().grow(8.0).has_point(top_bar.get_global_mouse_position())
 	var want: float = 1.0 if (hold or _btn_idle < BTN_IDLE_S) else 0.0
+	if _zen:
+		_zen_peek = maxf(0.0, _zen_peek - delta)
+		want = 1.0 if (_zen_peek > 0.0 or (now_playing != null and now_playing.visible)) else 0.0
 	_btn_a = move_toward(_btn_a, want, delta * (4.0 if want > _btn_a else 1.2))
 	top_bar.modulate.a = _btn_a
 	var live: bool = _btn_a > 0.05
@@ -1603,9 +1611,15 @@ func set_zen(on: bool) -> void:
 	tw.tween_property(scene_rail, "modulate:a", 0.0 if on else 1.0, 0.4)
 	tw.tween_property(music_rail, "modulate:a", 0.0 if on else 1.0, 0.4)
 	if on:
-		tw.chain().tween_callback(func(): dock.visible = not _zen)
+		_zen_peek = 0.0
+		tw.chain().tween_callback(func():
+			dock.visible = not _zen
+			for r in [look_rail, scene_rail, music_rail]:      # nothing is left on screen to click
+				r.visible = not _zen)
 	else:
 		dock.visible = true
+		for r in [look_rail, scene_rail, music_rail]:
+			r.visible = true
 	if on:
 		_zen_timer = 4.5
 	else:

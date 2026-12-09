@@ -126,6 +126,13 @@ input[type=text] { width: 100%; background: rgba(255,255,255,.04); border: 1px s
 .dock button:hover { background: rgba(214,178,94,.12); }
 body.zen .dock { opacity: 0; pointer-events: none; transition: opacity .2s ease; }
 .panel-toggle { display: none; }
+.safety-card { max-width: 560px; }
+.safety-body p { font-size: 14px; line-height: 1.55; margin: 0 0 12px; color: var(--ivory); }
+.safety-body .safety-warn { border-left: 2px solid var(--gold); padding-left: 12px; color: var(--gold-bright); }
+/* zen: no buttons on the screen at all. One touch anywhere brings back pause, day and night, Now playing (and the way out) for a few seconds */
+body.zen:not(.zen-peek) .pause-btn, body.zen:not(.zen-peek):not(.on-splash) .panel-toggle, body.zen .quick, body.zen .looks, body.zen .looks:hover, body.zen .looks:focus-within { opacity: 0; pointer-events: none; }
+body.zen.zen-peek .pause-btn.pause-btn, body.zen.zen-peek:not(.on-splash) .panel-toggle { opacity: 1; pointer-events: auto; }
+body.zen .pause-btn, body.zen:not(.on-splash) .panel-toggle { transition: opacity .6s ease, background .3s, transform .3s, box-shadow .4s; }
 body.zen:not(.on-splash) .panel-toggle { display: block; position: fixed; left: 18px; top: 18px; right: auto; z-index: 7; min-height: 40px; padding: 8px 16px; border-radius: 999px; background: rgba(8,9,12,.72); border: 1px solid var(--line); color: var(--gold-bright); font-size: 13px; letter-spacing: .04em; backdrop-filter: blur(10px); opacity: .48; transition: opacity .25s ease, background .25s ease; }
 body.zen:not(.on-splash) .panel-toggle:hover, body.zen:not(.on-splash) .panel-toggle:focus-visible { opacity: 1; background: rgba(214,178,94,.16); }
 .breath { position: fixed; top: 34px; left: var(--stage-cx); transform: translateX(-50%); font-family: var(--serif); font-style: italic; font-size: 32px; color: var(--gold-bright); pointer-events: none; opacity: 0; z-index: 3; }
