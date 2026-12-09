@@ -1939,8 +1939,12 @@ func on_scene(quiet: bool = false) -> void:
 	if scene_fig_on:
 		var fv: int = int(SCENE_FIG[scene_now])
 		if fv <= 1 or Features.can("figures"):
-			ui.fig_opt.select(fv)
-			on_figure(fv)
+			if ui.fig_opt.selected == 6:
+				fig_t = 0.0
+				backdrop.set_figure(fv)
+			else:
+				ui.fig_opt.select(fv)
+				on_figure(fv)
 	if not quiet:
 		ui.toast("Soundscape  ·  %s" % sc.name)
 
@@ -2636,7 +2640,7 @@ func _fig_tick(delta: float) -> void:
 	if ui.fig_opt.selected != 6:
 		return
 	fig_t += delta
-	if fig_t > 150.0:
+	if fig_t >= 180.0:
 		fig_t = 0.0
 		backdrop.set_figure(_pick_avoid(FIG_DRIFT, [backdrop._fig_b]))
 

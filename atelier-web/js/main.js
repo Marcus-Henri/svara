@@ -229,6 +229,7 @@ const SELECT_LABELS = {
   sleepdur: 'Sleep duration', focusgoal: 'Focus goal', focusdur: 'Focus duration',
   session: 'Guided session', jdur: 'Chakra journey duration', breath: 'Breath guide pattern',
   sitdur: 'Stillness duration', sitbell: 'Interval bells', looplen: 'Loop length', preset: 'Saved settings',
+  figmin: 'Figure rotation interval',
 };
 
 /* ================================================================== UI builders */
@@ -426,7 +427,10 @@ function applyAtmosphere(a) {
     ctl.scape.set(a.scape, true); audio.setScape(a.scape, a.scapevol); ctl.scapevol.set(a.scapevol, true);
     ctl.style.set(a.style, true); audio.setStyle(a.style);
     selectChakra(a.chakra, true);
-    if (ctl.fig && (can('figures') || GATES.fig.ok(a.fig))) ctl.fig.set(a.fig, false);
+    if (ctl.fig && (can('figures') || GATES.fig.ok(a.fig))) {
+      if (ctl.fig.get() === 6) { S.figT = 0; plate.setFigure(a.fig); updateStageLabel(); }
+      else ctl.fig.set(a.fig, false);
+    }
   });
   S.wanderT = 0; syncScenes(); toast(a.name + '  \u00B7  ' + a.sub);
 }
@@ -566,7 +570,13 @@ function applyScene(sc, quiet) {
   applyFrequency(rootTarget, false);
   setReadout(audio.scaleHz(0, 1), sc.name, 'Soundscape'); S.wanderT = 0;
   S.sceneNow = SCENES.indexOf(sc); S.sceneStyle = sc.style;
-  if (ctl.scenefig && ctl.scenefig.get() && ctl.fig) { const fv = SCENE_FIG[S.sceneNow], g = GATES.fig; if (can(g.f) || g.ok(fv)) ctl.fig.set(fv, false); }
+  if (ctl.scenefig && ctl.scenefig.get() && ctl.fig) {
+    const fv = SCENE_FIG[S.sceneNow], g = GATES.fig;
+    if (can(g.f) || g.ok(fv)) {
+      if (ctl.fig.get() === 6) { S.figT = 0; plate.setFigure(fv); updateStageLabel(); }
+      else ctl.fig.set(fv, false);
+    }
+  }
   syncScenes();
   if (!quiet) toast('Soundscape: ' + sc.name);
 }
@@ -619,6 +629,7 @@ function pourAll() {
   button(p, 'Reset view', '', () => { plate.viewScale = 1; plate.yaw = 0; plate.pitch = 1.5; plate.dist = 4.2; ctl.figsize.set(0.86, false); toast('View reset', 1500); });
   slider(p, 'gas', 'Gas clouds  (colour that drifts with the music)', 0, 1.5, 0.01, 0.7, (v) => (v < 0.01 ? 'Off' : Math.round(v * 100) + '%'), (v) => { plate.gasAmt = v; });
   slider(p, 'glass', 'Glass plate  (see the figure through the plate)', 0, 1, 0.01, 0.6, (v) => Math.round(v * 100) + '%', (v) => { plate.glass = v; });
+  select(p, 'figmin', 'Figure rotation (in Drift)', ['Every 1 minute', 'Every 2 minutes', 'Every 3 minutes', 'Every 5 minutes', 'Every 10 minutes'], 2, () => { S.figT = 0; });
   select(p, 'quotes', 'Quotes', ['Off', 'Slowly (a new line every 4 minutes)', 'Gently (every minute)', 'Often (every 45 seconds)'], 2, (v) => { if (S.qCur) S.qHold = quoteHold(S.qCur); updatePanelShift(true); });
 
   let f = fold(p, 'Sky and light', false, 'Stars, lotus, rings, day and night');
@@ -888,10 +899,12 @@ function sleepStop(done) {
   else audio.setFade(1);
 }
 /* ---------- sacred figures drift, and a line to read fades in and out, matched to the sounding chakra */
+const FIG_SECS = [60, 120, 180, 300, 600];
 function figTick(dt) {
   if (!ctl.fig || ctl.fig.get() !== 6) return;
   S.figT += dt;
-  if (S.figT > 150) { S.figT = 0; plate.setFigure(pickAvoid(driftPoolNow(), [plate._figB])); updateStageLabel(); }
+  const every = FIG_SECS[ctl.figmin ? ctl.figmin.get() : 2] || 180;
+  if (S.figT >= every) { S.figT = 0; plate.setFigure(pickAvoid(driftPoolNow(), [plate._figB])); updateStageLabel(); }
 }
 function pickQuote() {
   const Q = S.quotes; if (!Q) return null;
@@ -2436,7 +2449,12 @@ function nextLook() {
   if (!order.length) return;
   for (let k = 1; k <= order.length; k++) {
     const v = order[(cur + k + order.length) % order.length], g = GATES.fig;
-    if (can(g.f) || g.ok(v)) { ctl.fig.set(v, false); toast(LOOKS.find((L) => L.fig === v).label, 1800); return; }
+    if (can(g.f) || g.ok(v)) {
+      if (ctl.fig.get() === 6) { S.figT = 0; plate.setFigure(v); updateStageLabel(); }
+      else ctl.fig.set(v, false);
+      toast(LOOKS.find((L) => L.fig === v).label, 1800);
+      return;
+    }
   }
 }
 
