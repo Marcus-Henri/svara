@@ -387,6 +387,32 @@ vec4 gasCloud(vec2 suv, vec3 lineLight, out vec3 nrm) {
   c += lineLight * 0.5 * (1.0 - smoothstep(0.0, 0.8, d0));
   return vec4(c * a, a);
 }
+// Colorful inky water (Suminagashi / Sumi-e): crisp marbled liquid-ink ribbons suspended in water,
+// with Beer-Lambert pigment depth, delicate swirling filament edges, and a quiet wet specular sheen.
+vec4 gasInk(vec2 suv, vec3 lineLight, out vec3 nrm) {
+  float aspect = uRes.x / uRes.y, t = uTime * uMotion * 0.012, e = 2.6 / uRes.y;
+  vec2 q = suv * vec2(aspect, 1.0);
+  vec2 w = 0.0014 * vec2(gnoise(q * 11.0 + t), gnoise(q * 11.0 - t + 5.0));
+  vec2 p0 = suv + w, ex = vec2(e / aspect, 0.0), ey = vec2(0.0, e);
+  vec3 c0 = texture(uGas, p0).rgb * (uGasGain * 1.12);
+  float d0 = max(c0.r, max(c0.g, c0.b));
+  vec2 g = vec2(gdens(p0 + ex) - gdens(p0 - ex), gdens(p0 + ey) - gdens(p0 - ey)) / (2.0 * e);
+  vec3 N = normalize(vec3(-g * 0.11, 1.0));
+  nrm = N;
+  // Marbled ribbon banding along the concentration slope (classic ink-in-water tendrils)
+  float ribbon = 0.78 + 0.22 * sin(d0 * 11.0 + gnoise(q * 18.0 + t * 1.4) * 2.2);
+  float a = 0.90 * (1.0 - exp(-pow(d0, 1.25) * 2.45));
+  vec3 chroma = c0 / max(d0, 0.001);
+  chroma = clamp(mix(vec3(dot(chroma, vec3(0.333))), chroma, 1.45), 0.0, 1.0);
+  // Deep liquid pigment core + luminous wet rim along eddy boundaries
+  vec3 inkBody = chroma * mix(0.28, 0.92, exp(-d0 * 0.55)) * ribbon;
+  float edge = clamp(length(g) * 0.048, 0.0, 1.0);
+  vec3 H = normalize(vec3(-0.35, -0.45, 1.15));
+  float sheen = pow(clamp(dot(N, H), 0.0, 1.0), 18.0) * smoothstep(0.08, 0.45, d0);
+  vec3 c = inkBody * 1.15 + mix(chroma, vec3(0.95, 0.88, 0.72), 0.45) * edge * 0.34 + vec3(0.92, 0.96, 1.0) * sheen * 0.24;
+  c += lineLight * 0.42 * (0.35 + 0.65 * edge);
+  return vec4(c * a, a);
+}
 mat2 rot2(float a) { float c = cos(a), s = sin(a); return mat2(c, -s, s, c); }
 float segd(vec2 p, vec2 a, vec2 b) { vec2 pa = p - a, ba = b - a; float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0); return length(pa - ba * h); }
 float glw(float d, float w) { float x = d / w; return exp(-x * x); }
@@ -1261,15 +1287,24 @@ void main() {
         }
         ll = (ll + texture(uLines, suv).rgb * 2.0) * uLineLight * 0.20;
       }
-      vec3 cn; vec4 cl = gasCloud(suv, ll, cn);
+      vec3 cn; vec4 cl = uGasStyle > 1.5 ? gasInk(suv, ll, cn) : gasCloud(suv, ll, cn);
       float ga = min(uGasAmt, 1.0), edgeFade = 1.0 - 0.25 * smoothstep(0.6, 1.2, r);
-      vec3 sky = mix(vec3(0.07, 0.06, 0.20), vec3(0.50, 0.20, 0.30), pow(1.0 - suv.y, 2.4));
-      vec2 sp = (suv - vec2(0.02, 0.10)) * vec2(aspect, 1.0);
-      sky += vec3(1.0, 0.52, 0.26) * 0.55 * exp(-length(sp) * 2.4) + vec3(1.0, 0.80, 0.55) * 0.35 * exp(-length(sp) * 7.0);
-      col = mix(col, sky * 0.20 + col * 0.35, 0.25 * ga);
-      col += ll * 0.30 * (1.0 - cl.a);
-      col = col * (1.0 - cl.a * ga * 0.88 * edgeFade) + cl.rgb * uGasAmt * edgeFade;
-      gas = cl.rgb * uGasAmt;
+      if (uGasStyle > 1.5) {
+        // Deep calm midnight water bed with translucent marbled ink currents
+        vec3 water = mix(vec3(0.02, 0.035, 0.06), vec3(0.04, 0.075, 0.11), 1.0 - smoothstep(0.0, 0.95, r));
+        col = mix(col, water * 0.65 + col * 0.55, 0.42 * ga);
+        col += ll * 0.24 * (1.0 - cl.a);
+        col = col * (1.0 - cl.a * ga * 0.82 * edgeFade) + cl.rgb * uGasAmt * edgeFade;
+        gas = cl.rgb * uGasAmt * 1.25;
+      } else {
+        vec3 sky = mix(vec3(0.07, 0.06, 0.20), vec3(0.50, 0.20, 0.30), pow(1.0 - suv.y, 2.4));
+        vec2 sp = (suv - vec2(0.02, 0.10)) * vec2(aspect, 1.0);
+        sky += vec3(1.0, 0.52, 0.26) * 0.55 * exp(-length(sp) * 2.4) + vec3(1.0, 0.80, 0.55) * 0.35 * exp(-length(sp) * 7.0);
+        col = mix(col, sky * 0.20 + col * 0.35, 0.25 * ga);
+        col += ll * 0.30 * (1.0 - cl.a);
+        col = col * (1.0 - cl.a * ga * 0.88 * edgeFade) + cl.rgb * uGasAmt * edgeFade;
+        gas = cl.rgb * uGasAmt;
+      }
     } else {
       gas = (1.0 - exp(-texture(uGas, suv).rgb * 3.2)) * uGasAmt * 1.35;
       col *= 1.0 - 0.42 * min(uGasAmt, 1.0);
@@ -1297,8 +1332,9 @@ void main() {
     float gl2 = max(gas.r, max(gas.g, gas.b));
     if (gl2 > 0.0005) {
       vec3 inkTint = gas / gl2;
-      vec3 absorb = exp(-clamp(gl2 * 1.4, 0.0, 1.4) * (vec3(0.68) - inkTint * 0.42));
-      dayCol *= mix(vec3(1.0), absorb, 0.85);
+      float inkDepth = uGasStyle > 1.5 ? 2.1 : 1.4;
+      vec3 absorb = exp(-clamp(gl2 * inkDepth, 0.0, 2.0) * (vec3(0.76) - inkTint * 0.48));
+      dayCol *= mix(vec3(1.0), absorb, uGasStyle > 1.5 ? 0.94 : 0.85);
     }
     if (uBreath > 0.001) {
       float brR = 0.14 + 0.18 * uBreath;

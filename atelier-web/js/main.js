@@ -637,7 +637,20 @@ function pourAll() {
   slider(p, 'figamt', 'Figure strength', 0, 1.5, 0.01, 1, (v) => v.toFixed(2), (v) => { plate.figAmt = v; });
   slider(p, 'figsize', 'Figure size  (pinch or scroll)', 0.4, 1.4, 0.01, 0.86, (v) => Math.round(v * 100) + '%', (v) => { plate.figSize = v; });
   button(p, 'Reset view', '', () => { plate.viewScale = 1; plate.yaw = 0; plate.pitch = 1.5; plate.dist = 4.2; ctl.figsize.set(0.86, false); toast('View reset', 1500); });
-  slider(p, 'gas', 'Gas clouds  (colour that drifts with the music)', 0, 1.5, 0.01, 0.7, (v) => (v < 0.01 ? 'Off' : Math.round(v * 100) + '%'), (v) => { plate.gasAmt = v; });
+  slider(p, 'gas', 'Fluid strength  (colour that drifts with the music)', 0, 1.5, 0.01, 0.7, (v) => (v < 0.01 ? 'Off' : Math.round(v * 100) + '%'), (v) => { plate.gasAmt = v; });
+  seg(p, 'gasstyle', ['Coloured clouds', 'Inky water'], 0, (v) => {
+    plate.gasStyle = v === 1 ? 2 : 1;
+    if (ctl.gas && ctl.gas.get() < 0.01) ctl.gas.set(0.75, false);
+    toast(v === 1 ? 'Inky water · colourful marbled ink' : 'Coloured clouds', 1800);
+  });
+  // combined mode accessor for Now Playing: 0 Off, 1 Coloured clouds, 2 Inky water
+  ctl.fluidmode = {
+    get: () => (ctl.gas.get() < 0.01 ? 0 : (ctl.gasstyle.get() === 1 ? 2 : 1)),
+    set: (v) => {
+      if (v === 0) { if (ctl.gas.get() > 0.01) NP_MEM.gas = ctl.gas.get(); ctl.gas.set(0, false); }
+      else { ctl.gasstyle.set(v === 2 ? 1 : 0, false); if (ctl.gas.get() < 0.01) ctl.gas.set(NP_MEM.gas || 0.75, false); }
+    },
+  };
   slider(p, 'glass', 'Glass plate  (see the figure through the plate)', 0, 1, 0.01, 0.6, (v) => Math.round(v * 100) + '%', (v) => { plate.glass = v; });
   select(p, 'figmin', 'Figure rotation (in Drift)', ['Every 1 minute', 'Every 2 minutes', 'Every 3 minutes', 'Every 5 minutes', 'Every 10 minutes'], 2, () => { S.figT = 0; });
   select(p, 'quotes', 'Quotes', ['Off', 'Slowly (a new line every 4 minutes)', 'Gently (every minute)', 'Often (every 45 seconds)'], 2, (v) => { if (S.qCur) S.qHold = quoteHold(S.qCur); updatePanelShift(true); });
@@ -1239,7 +1252,7 @@ function focusTestEars() {
 /* ---------- Studio page */
 const PRESET_KEY = 'atelier.web.presets';
 function getState() {
-  const o = {}; Object.keys(ctl).forEach((k) => { if (!['scene', 'bell', 'bellfrom', 'bellto', 'bellvol', 'bellaff', 'session', 'jdur', 'sitdur', 'sitbell', 'sleepdur', 'theme', 'looplen', 'pourkind', 'poursec'].includes(k)) o[k] = ctl[k].get(); });
+  const o = {}; Object.keys(ctl).forEach((k) => { if (!['scene', 'fluidmode', 'bell', 'bellfrom', 'bellto', 'bellvol', 'bellaff', 'session', 'jdur', 'sitdur', 'sitbell', 'sleepdur', 'theme', 'looplen', 'pourkind', 'poursec'].includes(k)) o[k] = ctl[k].get(); });
   o.chakra = S.chakra; o.free = S.free; o.v = 1; return o;
 }
 function cleanState(raw) {
@@ -2693,7 +2706,6 @@ const NP_LAYERS = [
   lay('sand', 'sand', 'Texture', () => ico('texSand'), () => 'Sand whisper', 0, 0.3),
   lay('drops', 'drops', 'Texture', () => ico('texDrops'), () => 'Water drops', 0, 0.4),
   lay('fig', 'figamt', 'Figure', () => ico('fig' + ctl.fig.get()), () => figLabel(ctl.fig.get()), 0, 1),
-  lay('gas', 'gas', 'Sky', () => ico('gas'), () => 'Gas clouds', 0, 0.7),
   lay('stars', 'stars', 'Sky', () => ico('stars'), () => 'Stars', 0, 0.6),
   lay('mand', 'mand', 'Sky', () => ico('fig0'), () => 'Lotus mandala', 0, 0.6),
   Object.assign(lay('quotes', 'quotes', 'Words', () => ico('quote'), () => { const t = ctl.quotes.el.options[ctl.quotes.el.selectedIndex].textContent.replace(/ \(.*\)/, ''); return t === 'Off' ? 'Quotes (off)' : 'Quotes, ' + t.toLowerCase(); }, 0, 2), { always: true }),
@@ -2707,6 +2719,8 @@ const NP_LAYERS = [
   run('journey', 'Journey', () => ico('journey'), () => 'Chakra journey', () => !!S.journey, () => stopJourney(false), () => { npOpen(false); if (S.zen) toggleZen(false); if (sheetMQ.matches && sheetState < 2) applySheet(2); openFold('journey-sec'); }),
 ];
 const NP_SEGS = [
+  { id: 'fluidmode', cat: 'Fluid backdrop', icon: () => ico('gas'), opts: [[1, 'Clouds'], [2, 'Inky water'], [0, 'Off']],
+    name: (v) => (v === 2 ? 'Inky water · marbled ink' : v === 1 ? 'Coloured clouds' : 'Off') },
   { id: 'platemode', cat: 'Cymatic plate', icon: () => ico('plateRound'), opts: [[2, 'Round'], [1, 'Square'], [0, 'Off']],
     name: (v) => (v === 2 ? 'Round plate · mandala' : v === 1 ? 'Square plate · Chladni' : 'No plate') },
   { id: 'beat', cat: 'Binaural beat', icon: () => ico('focus'), opts: [[0, 'Off'], [1, 'Delta'], [2, 'Theta'], [3, 'Alpha']],

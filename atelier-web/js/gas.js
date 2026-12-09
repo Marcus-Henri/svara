@@ -269,10 +269,11 @@ export class GasClouds {
      the last note to this one. Between notes a gentle cloud rises. Bass makes the whole sky swirl more.
      d = { hue, sat, level 0..1, onset bool, punch 0..1, bright 0..1, bass 0..1, pc 0..11 or -1, cx, cy, style } */
   feed(dt, d) {
-    this.time += dt; this.cloudy = d.style > 0.5;
+    this.time += dt; this.cloudy = d.style > 0.5; this.inky = d.style > 1.5;
     const L = this.look = this.look || { fade: 0.03, size: 0.00026, curl: 1.0, spread: 0.11, ring: 0.30, dye: 0.20, cap: 0.6, hold: 3.0,
       rate: 0.34, push: 22.0, buoy: 6.0, band: 0.018, ringOff: 0.012, lineRate: 2.4, turb: 3.0, sink: 0.4, bend: 6.0, vfade: 0.28 };
-    this.curlAmt += (((this.cloudy ? L.bend : L.curl) + 8 * (d.bass || 0)) - this.curlAmt) * Math.min(1, dt * 1.5);
+    const targetCurl = this.inky ? L.bend * 1.75 : (this.cloudy ? L.bend : L.curl);
+    this.curlAmt += ((targetCurl + 8 * (d.bass || 0)) - this.curlAmt) * Math.min(1, dt * 1.5);
     const lvl = Math.max(0, Math.min(1, d.level || 0));
     if (this.cloudy) { this._breathe(dt, d); return; }
     this._q = this._q || []; this._hist = this._hist || [];
@@ -418,7 +419,7 @@ export class GasClouds {
     this._emitSet(u, dt, d, R, L, lines); this._draw(); this.dye.swap();
     u = this._use('emitVel', this.vel.write, this.vel.tx, this.vel.ty);
     this._tex(0, this.vel.read.t, u.uTarget); this._tex(2, lines || this.dye.read.t, u.uLines); this._tex(3, this.dye.read.t, u.uDye);
-    this._emitSet(u, dt, d, R, L, lines); gl.uniform1f(u.post, 0); gl.uniform1f(u.buoy, L.buoy); this._draw(); this.vel.swap();
+    this._emitSet(u, dt, d, R, L, lines); gl.uniform1f(u.post, 0); gl.uniform1f(u.buoy, this.inky ? L.buoy * 0.22 : L.buoy); this._draw(); this.vel.swap();
   }
 
   // after the pressure step: the outward drift off the rim and the figure
@@ -428,7 +429,7 @@ export class GasClouds {
     const lines = this.lines || null;
     const u = this._use('emitVel', this.vel.write, this.vel.tx, this.vel.ty);
     this._tex(0, this.vel.read.t, u.uTarget); this._tex(2, lines || this.dye.read.t, u.uLines); this._tex(3, this.dye.read.t, u.uDye);
-    this._emitSet(u, dt, d, R, L, lines); gl.uniform1f(u.post, 1); gl.uniform1f(u.buoy, L.buoy); this._draw(); this.vel.swap();
+    this._emitSet(u, dt, d, R, L, lines); gl.uniform1f(u.post, 1); gl.uniform1f(u.buoy, this.inky ? L.buoy * 0.22 : L.buoy); this._draw(); this.vel.swap();
   }
 
   step(dt) {
@@ -450,9 +451,9 @@ export class GasClouds {
     u = this._use('gradient', V.write, tx, ty); this._tex(0, this.pres.read.t, u.uPressure); this._tex(1, V.read.t, u.uVelocity); this._draw(); V.swap();
     if (this.cloudy) this._push(dt);
     u = this._use('advect', V.write, tx, ty); this._tex(0, V.read.t, u.uVelocity); this._tex(1, V.read.t, u.uSource);
-    gl.uniform1f(u.dt, dt); gl.uniform1f(u.dissipation, this.cloudy ? ((this.look && this.look.vfade) || 0.45) : VEL_FADE); this._draw(); V.swap();
+    gl.uniform1f(u.dt, dt); gl.uniform1f(u.dissipation, this.inky ? 0.19 : (this.cloudy ? ((this.look && this.look.vfade) || 0.45) : VEL_FADE)); this._draw(); V.swap();
     u = this._use('advect', this.dye.write, tx, ty); this._tex(0, V.read.t, u.uVelocity); this._tex(1, this.dye.read.t, u.uSource);
-    gl.uniform1f(u.dt, dt); gl.uniform1f(u.dissipation, (this.cloudy && this.look ? this.look.fade : DYE_FADE)); this._draw(); this.dye.swap();
+    gl.uniform1f(u.dt, dt); gl.uniform1f(u.dissipation, this.inky ? 0.017 : (this.cloudy && this.look ? this.look.fade : DYE_FADE)); this._draw(); this.dye.swap();
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
 }
