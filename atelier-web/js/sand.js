@@ -335,6 +335,8 @@ uniform float uModeMix, uReson;
 uniform sampler2D uGas;     // coloured gas clouds (js/gas.js), screen space
 uniform float uGasAmt, uGasStyle, uGasGain, uPass, uLineLight;
 uniform sampler2D uLines;   // the figure's line work, drawn small in its own pass, so the clouds can be lit by it
+uniform sampler2D uHorizon; // active full-bleed Horizon World (compiled lazily per world for instant startup)
+uniform float uHorizonW;    // blend weight of Horizon World (0..1)
 float resField(vec2 q, vec2 md) {
   vec2 u = q * 0.5 + 0.5;
   const float RPI = 3.14159265;
@@ -1149,13 +1151,246 @@ bool isNeonFig(float f) { return f > 18.5 && f < 24.5; }
 
 bool isGoldFig(float f) { return (f > 3.5 && f < 5.5) || (f > 8.5 && f < 9.5) || (f > 11.5 && f < 13.5) || (f > 15.5 && f < 16.5); }
 
-bool isHorizonFig(float f) { return f > 24.5; }
+float figure(float i, vec2 d, float ph, float en, float br) {
+  if (i > 24.5) return 0.0;
+  if (i < 0.5) return 0.0;
+  if (i < 1.5) return flowerOfLife(d, ph, en, br);
+  if (i < 2.5) return metatron(d, ph, en, br);
+  if (i < 3.5) return infinityStreams(d, ph, en);
+  if (i < 4.5) return tunnelGrid(d, ph, en);
+  if (i < 5.5) return filigree(d, ph, en);
+  if (i < 6.5) return 0.0;
+  if (i < 7.5) return seedOfLife(d, ph, en, br);
+  if (i < 8.5) return vesicaPiscis(d, ph, en, br);
+  if (i < 9.5) return sriYantra(d, ph, en, br);
+  if (i < 10.5) return baguaYinYang(d, ph, en, br);
+  if (i < 11.5) return tripleMoon(d, ph, en, br);
+  if (i < 12.5) return girihStar(d, ph, en, br);
+  if (i < 13.5) return latinCross(d, ph, en, br);
+  if (i < 14.5) return ichthys(d, ph, en, br);
+  if (i < 15.5) return dove(d, ph, en, br);
+  if (i < 16.5) return chiRho(d, ph, en, br);
+  if (i < 17.5) return triquetra(d, ph, en, br);
+  if (i < 18.5) return roseWindow(d, ph, en, br);
+  if (i < 19.5) return eventHorizon(d, ph, en, br);
+  if (i < 20.5) return spiralGalaxy(d, ph, en, br);
+  if (i < 21.5) return rainCity(d, ph, en, br);
+  if (i < 22.5) return neonHorizon(d, ph, en, br);
+  if (i < 23.5) return orbitalStation(d, ph, en, br);
+  return hyperspace(d, ph, en, br);
+}
 
-// ---------- Full-bleed Horizon Worlds (edge-to-edge architectural & twilight windows) ----------
-// 25 Night Runway: elevated cockpit/concourse POV looking down two parallel wet-tarmac runways at night,
-// warm amber edge lamps, sapphire taxiways, emerald threshold bars, audio-reactive approach ripples,
-// and two asynchronous ultra-slow aircraft (one descending to land on the main runway, one taking off on the right).
-vec3 nightRunway(vec2 uv, float aspect, float ph, float en, float br, float day) {
+// A slow field of stars in three depths, each twinkling at its own pace.
+float starfield(vec2 uv, float aspect, float ph) {
+  float s = 0.0;
+  for (int l = 0; l < 3; l++) {
+    float sc = 22.0 + 17.0 * float(l);
+    vec2 g = vec2(uv.x * aspect, uv.y) * sc + vec2(ph * 0.012 * (1.0 + float(l)), float(l) * 7.3);
+    vec2 id = floor(g), f = fract(g) - 0.5;
+    float h = h21(id + float(l) * 31.7);
+    vec2 off = (vec2(h21(id + 3.1), h21(id + 7.7)) - 0.5) * 0.6;
+    float tw = 0.65 + 0.35 * sin(ph * (0.8 + h) + h * 40.0);
+    vec2 fo = f - off;
+    s += step(0.90 - 0.02 * float(l), h) * exp(-dot(fo, fo) * 90.0) * tw * (0.55 + 0.45 * h);
+  }
+  return s;
+}
+
+void main() {
+  vec2 uv = gl_FragCoord.xy / uRes;
+  uv.y = 1.0 - uv.y;
+  float aspect = uRes.x / uRes.y;
+  vec2 d = (uv - uCentre) * vec2(aspect, 1.0);
+  float r = length(d);
+  float ang = atan(d.y, d.x);
+  float ph = uTime * uMotion;
+  float en = uEnergy * (0.18 + 0.82 * uMotion);
+  float tt = ph * 0.06;
+  float h = uHsvHue.x;
+  vec3 glow = hsv(h, uSat, 0.25);
+  vec3 veil = hsv(fract(h + 0.04), uSat * 0.9, 0.30);
+  vec3 edge = hsv(h, 0.65, 0.045);
+
+  float hyp = 0.0;
+  if (uHypno > 0.001) {
+    float rings = pow(0.5 + 0.5 * sin(r * 22.0 - ph * 0.42 + 0.35 * sin(ang * 6.0 + ph * 0.07)), 7.0);
+    float rings2 = pow(0.5 + 0.5 * sin(r * 9.0 - ph * 0.17), 4.0);
+    float weave = (0.5 + 0.5 * cos(ang * 12.0 + r * 7.0 - ph * 0.09)) * (0.5 + 0.5 * sin(ang * 5.0 - r * 11.0 + ph * 0.06));
+    float breathe = 0.82 + 0.18 * sin(ph * 0.45) + 0.35 * uBreath;
+    hyp = (rings * 0.20 + rings2 * 0.11 + weave * 0.13) * exp(-r * 1.6) * smoothstep(0.12, 0.30, r) * breathe * uHypno;
+  }
+
+  // petal-count mandala: the lotus of the sounding chakra, crossfaded when it changes
+  float rot = ph * 0.012;
+  float petal = 0.0;
+  if (uMandala > 0.001) {
+    for (int k = 0; k < 2; k++) {
+      float wgt = k == 0 ? 1.0 - uPetals.z : uPetals.z;
+      if (wgt <= 0.001) continue;
+      float n = k == 0 ? uPetals.x : uPetals.y;
+      float a = ang + rot;
+      float m = lotus(n, a, r, 0.405, 0.075, 0.0) + 0.55 * lotus(n, a, r, 0.47, 0.06, 1.5708) + 0.30 * lotus(n, a, r, 0.34, 0.035, 0.0);
+      petal += m * wgt;
+    }
+    petal *= (0.55 + 0.30 * sin(ph * 0.33) + 0.5 * uBreath) * uMandala;
+  }
+
+  // sacred figures (single call-site loop keeps D3D11/ANGLE shader compile fast) + lazy-compiled Horizon Worlds (25..32)
+  vec2 dg = d / max(uFigSize, 0.2);          // the figure can be sized to the screen
+  float geo = 0.0, gold = 0.0, neon = 0.0;
+  float horizonW = uHorizonW;
+  vec3 horizonCol = horizonW > 0.001 ? texture(uHorizon, gl_FragCoord.xy / uRes).rgb : vec3(0.0);
+  if (uGeoAmt > 0.001) {
+    for (int k = 0; k < 2; k++) {
+      float w = k == 0 ? 1.0 - uGeo.z : uGeo.z;
+      float f = k == 0 ? uGeo.x : uGeo.y;
+      if (w <= 0.001 || f > 24.5) continue;
+      geo += figure(f, dg, ph, en, uBreath) * w;
+      if (isGoldFig(f)) gold += w;
+      if (isNeonFig(f)) neon += w;
+    }
+    geo *= uGeoAmt * (1.0 + 0.4 * uHero);
+  }
+  petal *= (1.0 - horizonW * 0.92);
+  hyp *= (1.0 - horizonW);
+  vec3 lineCol = mix(mix(veil * 1.5 + 0.05, vec3(1.0), 0.35), hsv(0.105, 0.6, 1.0), gold * 0.88);
+  vec3 neonCol = mix(vec3(0.22, 0.92, 1.0), vec3(1.0, 0.30, 0.82), smoothstep(0.22, -0.3, dg.y));
+  lineCol = mix(lineCol, neonCol * 1.1, neon);
+  // Early exit for pass 1 (line emission FBO) before computing halo/curtain/sandLn/starfield/clouds/dayCol
+  if (uPass > 0.5) { o = vec4(lineCol * geo * (0.42 + 0.55 * en) + horizonCol * horizonW * 0.65 + veil * (petal * 0.9 + hyp * 1.6) * (0.5 + 0.6 * en), 1.0); return; }
+
+  float halo = exp(-r * r * 3.6);
+  float wide = exp(-r * 1.4);
+  float n1 = vnoise(vec2(uv.x * 2.2 + tt, uv.y * 1.3 - tt * 0.7));
+  float n2 = vnoise(vec2(uv.x * 4.1 - tt * 1.3, uv.y * 2.4 + tt));
+  float curtain = smoothstep(0.35, 0.85, n1 * 0.65 + n2 * 0.35) * (1.0 - uv.y * 0.55);
+
+  // cymatics inside the figure: the lines glow where the standing wave is still
+  float sandLn = 0.0;
+  if (uReson > 0.001) {
+    vec2 q = dg / 0.54;
+    float f = mix(resField(q, uModes.xy), resField(q, uModes.zw), uModeMix) * (0.85 + 0.15 * sin(ph * 0.5 + uBreath));
+    float nod = exp(-abs(f) * 3.4);
+    float msk = smoothstep(1.1, 0.88, length(q));
+    geo *= mix(1.0, 0.22 + 1.7 * nod, clamp(uReson, 0.0, 1.0) * msk);
+    sandLn = pow(nod, 3.0) * msk * uReson * (0.55 + 0.9 * h21(floor(d * 380.0) + floor(ph * 1.5)));
+  }
+  float stars = uStars > 0.001 ? starfield(uv, aspect, ph) * uStars : 0.0;
+
+  vec3 col = edge;
+  col += veil * petal * (0.55 + 0.9 * en);
+  col += veil * hyp * (1.0 + 1.4 * en);
+  col += glow * (halo * (0.85 + 0.9 * en) + wide * 0.22);
+  col += veil * curtain * (0.16 + 0.22 * en) * wide;
+  col += glow * 0.10 * exp(-abs(uv.y - 0.78) * 9.0) * (0.6 + en);
+  // gas clouds: soft-clipped so they glow but never burn out, and dimmed toward the edges
+  vec3 gas = vec3(0.0);
+  if (uGasAmt > 0.001) {
+    vec2 suv = gl_FragCoord.xy / uRes;
+    if (uGasStyle > 0.5) {
+      vec3 ll = vec3(0.0);
+      if (uLineLight > 0.001) {                                  // a soft blur of the small line pass: two rings of taps
+        for (int k = 0; k < 8; k++) {
+          float a = 0.7854 * float(k);
+          vec2 dv = vec2(cos(a) / aspect, sin(a));
+          ll += texture(uLines, suv + dv * 0.012).rgb * 0.7 + texture(uLines, suv + dv * 0.034).rgb * 0.5;
+        }
+        ll = (ll + texture(uLines, suv).rgb * 2.0) * uLineLight * 0.20;
+      }
+      vec3 cn; vec4 cl = uGasStyle > 1.5 ? gasInk(suv, ll, cn) : gasCloud(suv, ll, cn);
+      float ga = min(uGasAmt, 1.0), edgeFade = 1.0 - 0.25 * smoothstep(0.6, 1.2, r);
+      if (uGasStyle > 1.5) {
+        // Deep calm midnight water bed with translucent marbled ink currents
+        vec3 water = mix(vec3(0.02, 0.035, 0.06), vec3(0.04, 0.075, 0.11), 1.0 - smoothstep(0.0, 0.95, r));
+        col = mix(col, water * 0.65 + col * 0.55, 0.42 * ga);
+        col += ll * 0.24 * (1.0 - cl.a);
+        col = col * (1.0 - cl.a * ga * 0.82 * edgeFade) + cl.rgb * uGasAmt * edgeFade;
+        gas = cl.rgb * uGasAmt * 1.25;
+      } else {
+        vec3 sky = mix(vec3(0.07, 0.06, 0.20), vec3(0.50, 0.20, 0.30), pow(1.0 - suv.y, 2.4));
+        vec2 sp = (suv - vec2(0.02, 0.10)) * vec2(aspect, 1.0);
+        sky += vec3(1.0, 0.52, 0.26) * 0.55 * exp(-length(sp) * 2.4) + vec3(1.0, 0.80, 0.55) * 0.35 * exp(-length(sp) * 7.0);
+        col = mix(col, sky * 0.20 + col * 0.35, 0.25 * ga);
+        col += ll * 0.30 * (1.0 - cl.a);
+        col = col * (1.0 - cl.a * ga * 0.88 * edgeFade) + cl.rgb * uGasAmt * edgeFade;
+        gas = cl.rgb * uGasAmt;
+      }
+    } else {
+      gas = (1.0 - exp(-texture(uGas, suv).rgb * 3.2)) * uGasAmt * 1.35;
+      col *= 1.0 - 0.42 * min(uGasAmt, 1.0);
+      col += gas * (1.0 - 0.25 * smoothstep(0.6, 1.2, r));
+    }
+  }
+  col += lineCol * geo * (0.42 + 0.55 * en);
+  // Blend full-bleed Horizon Worlds cleanly edge-to-edge while keeping stars & upper twilight clouds alive
+  if (horizonW > 0.001) {
+    vec3 skyStars = vec3(0.85, 0.9, 1.0) * stars * (0.75 + 0.35 * en) * smoothstep(0.52, 0.14, uv.y) * (1.0 - 0.75 * uDay);
+    vec3 skyGas = gas * smoothstep(0.70, 0.12, uv.y) * 0.38 * (1.0 - 0.45 * uDay);
+    vec3 hw = horizonCol + skyStars + skyGas;
+    col = mix(col, hw, horizonW);
+  } else {
+    col += vec3(0.85, 0.9, 1.0) * stars * (0.8 + 0.4 * en);
+  }
+  col += vec3(1.0, 0.8, 0.45) * sandLn * (0.10 + 0.22 * en) * (1.0 - horizonW * 0.9);
+  // Subtle golden breathing ring when breath guide is active
+  if (uBreath > 0.001) {
+    float brR = 0.14 + 0.18 * uBreath;
+    float brRing = exp(-pow((r - brR) / 0.004, 2.0)) * 0.32 * smoothstep(0.0, 0.06, uBreath);
+    col += vec3(0.94, 0.83, 0.54) * brRing;
+  }
+  col *= 1.0 - smoothstep(0.45, 1.05, r) * 0.55 * (1.0 - horizonW * 0.78);
+  // daylight: warm washi paper with Sumi-e ink-in-water Beer-Lambert absorption (only computed when uDay > 0.001)
+  if (uDay > 0.001) {
+    vec3 paper = vec3(0.955, 0.925, 0.855);
+    vec3 tint = hsv(h, 0.50, 0.96);
+    vec3 dayCol = mix(paper, tint, 0.20 * halo + 0.12 * wide);
+    dayCol -= (vec3(1.0) - hsv(h, 0.55, 0.52)) * (petal * (0.20 + 0.25 * en) + hyp * 0.75) * 0.6;
+    dayCol -= (vec3(1.0) - hsv(h, 0.55, 0.52)) * (geo * 0.34 + sandLn * 0.07);
+    dayCol *= 1.0 - smoothstep(0.55, 1.1, r) * 0.10;
+    float gl2 = max(gas.r, max(gas.g, gas.b));
+    if (gl2 > 0.0005) {
+      vec3 inkTint = gas / gl2;
+      float inkDepth = uGasStyle > 1.5 ? 2.1 : 1.4;
+      vec3 absorb = exp(-clamp(gl2 * inkDepth, 0.0, 2.0) * (vec3(0.76) - inkTint * 0.48));
+      dayCol *= mix(vec3(1.0), absorb, uGasStyle > 1.5 ? 0.94 : 0.85);
+    }
+    if (uBreath > 0.001) {
+      float brR = 0.14 + 0.18 * uBreath;
+      dayCol -= vec3(0.18, 0.24, 0.32) * exp(-pow((r - brR) / 0.004, 2.0)) * 0.28 * smoothstep(0.0, 0.06, uBreath);
+    }
+    col = mix(col, dayCol, uDay * (1.0 - horizonW));
+  }
+  col += (h21(uv * 1733.0 + fract(ph)) - 0.5) * 0.012;
+  o = vec4(clamp(col, vec3(0.0), vec3(1.0)), 1.0);
+}`;
+
+/* ------------------------------------------------------------------ lazy per-world Horizon shaders (25..32) */
+const HORIZON_HDR = `#version 300 es
+precision highp float;
+uniform vec2 uRes;
+uniform float uTime, uEnergy, uBreath, uMotion, uDay;
+out vec4 o;
+float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float vnoise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y);
+}
+float fbm2(vec2 p) { return 0.55 * vnoise(p) + 0.30 * vnoise(p * 2.1 + 3.7) + 0.15 * vnoise(p * 4.3 - 1.9); }
+mat2 rot2(float a) { float c = cos(a), s = sin(a); return mat2(c, -s, s, c); }
+float glw(float d, float w) { float x = d / w; return exp(-x * x); }
+`;
+const horizonFrag = (body, fn) => HORIZON_HDR + body + `
+void main() {
+  vec2 uv = gl_FragCoord.xy / uRes;
+  uv.y = 1.0 - uv.y;
+  float aspect = uRes.x / uRes.y;
+  float ph = uTime * uMotion;
+  float en = uEnergy * (0.18 + 0.82 * uMotion);
+  o = vec4(clamp(${fn}(uv, aspect, ph, en, uBreath, uDay), vec3(0.0), vec3(1.0)), 1.0);
+}`;
+const HORIZON_SRC = {
+  25: [`vec3 nightRunway(vec2 uv, float aspect, float ph, float en, float br, float day) {
   float hz = 0.43;
   vec3 skyNight = mix(vec3(0.015, 0.022, 0.048), vec3(0.055, 0.082, 0.145), pow(clamp(uv.y / hz, 0.0, 1.0), 1.7));
   vec3 skyDay = mix(vec3(0.56, 0.62, 0.72), vec3(0.88, 0.79, 0.70), pow(clamp(uv.y / hz, 0.0, 1.0), 1.4));
@@ -1276,9 +1511,8 @@ vec3 nightRunway(vec2 uv, float aspect, float ph, float en, float br, float day)
     }
   }
   return col;
-}
-
-// Helper for 26 Midnight Skyline: draws the layered skyline above wl (also called mirrored for harbour reflection)
+}`, 'nightRunway'],
+  26: [`// Helper for 26 Midnight Skyline: draws the layered skyline above wl (also called mirrored for harbour reflection)
 vec3 skylineSample(vec2 p, float wl, float ph, float en, float day) {
   vec3 c = vec3(0.0);
   // Subtle distant mountain ridge & harbour bridge necklace
@@ -1400,12 +1634,8 @@ vec3 midnightSkyline(vec2 uv, float aspect, float ph, float en, float br, float 
   float car2 = exp(-pow((uv.y - (wl + 0.003)) / 0.0028, 2.0)) * exp(-pow((fract(uv.x * 1.1 + ph * 0.036 + 0.35) - 0.5) / 0.055, 2.0));
   col += (vec3(0.90, 0.96, 1.0) * car1 * 0.65 + vec3(1.0, 0.42, 0.28) * car2 * 0.55) * (1.0 - 0.5 * day);
   return col;
-}
-
-// 27 2049 Rain: full-bleed Blade Runner-inspired nocturnal megacity canyon,
-// monumental sloped ziggurats, slow volumetric searchlights, restrained luminous holo-facades,
-// two slow-gliding aerial spinners, diagonal rain streaks, and liquid wet-street reflections.
-vec3 neoRainCity(vec2 uv, float aspect, float ph, float en, float br, float day) {
+}`, 'midnightSkyline'],
+  27: [`vec3 neoRainCity(vec2 uv, float aspect, float ph, float en, float br, float day) {
   float st = 0.74;
   float cx = (uv.x - 0.5) * aspect;
   // Deep teal-indigo atmospheric canyon fog (amber overcast haze in Day mode)
@@ -1533,11 +1763,8 @@ vec3 neoRainCity(vec2 uv, float aspect, float ph, float en, float br, float day)
     col += mix(vec3(0.60, 0.84, 0.96), vec3(1.0, 0.82, 0.56), step(0.82, rh)) * streak * (0.28 - 0.08 * fl) * (1.0 - 0.4 * day);
   }
   return col;
-}
-
-// 28 Midnight Lighthouse: dark glassy sea stretching edge-to-edge, a distant headland with one ultra-slow
-// sweeping golden lighthouse beam parting the mist, and a shimmering moonlight path that widens with the music.
-vec3 midnightLighthouse(vec2 uv, float aspect, float ph, float en, float br, float day) {
+}`, 'neoRainCity'],
+  28: [`vec3 midnightLighthouse(vec2 uv, float aspect, float ph, float en, float br, float day) {
   float hz = 0.48;
   float cx = (uv.x - 0.5) * aspect;
   vec3 skyN = mix(vec3(0.012, 0.020, 0.044), vec3(0.045, 0.075, 0.130), pow(clamp(uv.y / hz, 0.0, 1.0), 1.6));
@@ -1601,11 +1828,8 @@ vec3 midnightLighthouse(vec2 uv, float aspect, float ph, float en, float br, flo
     col += vec3(1.0, 0.80, 0.42) * lhRef * (0.24 + 0.18 * en) * (1.0 - 0.55 * day);
   }
   return col;
-}
-
-// 29 Alpine Cabin (Snowfall at Dusk): snow-dusted twilight mountain peaks, silhouetted pine ridges,
-// a warm glowing cabin hearth reflected in a dark frozen lake below, and weightless snowfall in 3 depths.
-vec3 alpineCabin(vec2 uv, float aspect, float ph, float en, float br, float day) {
+}`, 'midnightLighthouse'],
+  29: [`vec3 alpineCabin(vec2 uv, float aspect, float ph, float en, float br, float day) {
   float lk = 0.68;
   float cx = (uv.x - 0.5) * aspect;
   // Twilight alpine sky warming softly to rose-gold near the peaks
@@ -1671,9 +1895,8 @@ vec3 alpineCabin(vec2 uv, float aspect, float ph, float en, float br, float day)
     col += fCol * flake * (0.52 - fl * 0.11) * (0.85 + 0.25 * en);
   }
   return col;
-}
-
-// Helpers for 30 Rain on Penthouse Glass: lush soft-focus city bokeh + optically refracting sliding raindrops
+}`, 'alpineCabin'],
+  30: [`// Helpers for 30 Rain on Penthouse Glass: lush soft-focus city bokeh + optically refracting sliding raindrops
 vec3 bokehCity(vec2 uv, float aspect, float ph, float en, float day) {
   vec3 bgN = mix(vec3(0.016, 0.022, 0.044), vec3(0.048, 0.062, 0.105), smoothstep(0.15, 0.85, uv.y));
   vec3 bgD = mix(vec3(0.36, 0.41, 0.48), vec3(0.58, 0.56, 0.54), smoothstep(0.15, 0.85, uv.y));
@@ -1754,11 +1977,8 @@ vec3 penthouseRain(vec2 uv, float aspect, float ph, float en, float br, float da
   col *= (1.0 - upperShade * dropMask * 0.22) * (1.0 + dropMask * 0.14);
   col += mix(vec3(0.92, 0.96, 1.0), vec3(1.0, 0.86, 0.62), 0.42) * (lowerSpec * 0.64 + rimGlint * 0.14) * dropMask * (0.78 + 0.22 * en);
   return col;
-}
-
-// 31 Night Train (Window Seat): dark sleeper-train window gliding calmly past moonlit hills,
-// occasional warm distant village clusters, passing silhouette poles, and softly undulating telephone wires.
-vec3 nightTrain(vec2 uv, float aspect, float ph, float en, float br, float day) {
+}`, 'penthouseRain'],
+  31: [`vec3 nightTrain(vec2 uv, float aspect, float ph, float en, float br, float day) {
   float hz = 0.60;
   float cx = (uv.x - 0.5) * aspect;
   float scroll = ph * 0.24;
@@ -1814,11 +2034,8 @@ vec3 nightTrain(vec2 uv, float aspect, float ph, float en, float br, float day) 
   float frame = smoothstep(0.88, 1.02, max(edge.x, edge.y));
   col *= (1.0 - frame * 0.62);
   return col;
-}
-
-// 32 Cloud Sea (35,000 ft Window): endless moonlit blanket of slow-rolling high-altitude clouds
-// under a deep starfield, with a faint golden dawn rim glowing along the gently curved horizon.
-vec3 cloudSea(vec2 uv, float aspect, float ph, float en, float br, float day) {
+}`, 'nightTrain'],
+  32: [`vec3 cloudSea(vec2 uv, float aspect, float ph, float en, float br, float day) {
   float cx = (uv.x - 0.5) * aspect;
   // Gently curved high-altitude planetary horizon
   float hz = 0.54 + 0.048 * cx * cx;
@@ -1855,234 +2072,8 @@ vec3 cloudSea(vec2 uv, float aspect, float ph, float en, float br, float day) {
     col = mix(col, cloudCol, smoothstep(0.004, 0.032, dy));
   }
   return col;
-}
-
-vec3 horizonWorld(float i, vec2 uv, float aspect, float ph, float en, float br, float day) {
-  if (i < 25.5) return nightRunway(uv, aspect, ph, en, br, day);
-  if (i < 26.5) return midnightSkyline(uv, aspect, ph, en, br, day);
-  if (i < 27.5) return neoRainCity(uv, aspect, ph, en, br, day);
-  if (i < 28.5) return midnightLighthouse(uv, aspect, ph, en, br, day);
-  if (i < 29.5) return alpineCabin(uv, aspect, ph, en, br, day);
-  if (i < 30.5) return penthouseRain(uv, aspect, ph, en, br, day);
-  if (i < 31.5) return nightTrain(uv, aspect, ph, en, br, day);
-  return cloudSea(uv, aspect, ph, en, br, day);
-}
-
-float figure(float i, vec2 d, float ph, float en, float br) {
-  if (i > 24.5) return 0.0;
-  if (i < 0.5) return 0.0;
-  if (i < 1.5) return flowerOfLife(d, ph, en, br);
-  if (i < 2.5) return metatron(d, ph, en, br);
-  if (i < 3.5) return infinityStreams(d, ph, en);
-  if (i < 4.5) return tunnelGrid(d, ph, en);
-  if (i < 5.5) return filigree(d, ph, en);
-  if (i < 6.5) return 0.0;
-  if (i < 7.5) return seedOfLife(d, ph, en, br);
-  if (i < 8.5) return vesicaPiscis(d, ph, en, br);
-  if (i < 9.5) return sriYantra(d, ph, en, br);
-  if (i < 10.5) return baguaYinYang(d, ph, en, br);
-  if (i < 11.5) return tripleMoon(d, ph, en, br);
-  if (i < 12.5) return girihStar(d, ph, en, br);
-  if (i < 13.5) return latinCross(d, ph, en, br);
-  if (i < 14.5) return ichthys(d, ph, en, br);
-  if (i < 15.5) return dove(d, ph, en, br);
-  if (i < 16.5) return chiRho(d, ph, en, br);
-  if (i < 17.5) return triquetra(d, ph, en, br);
-  if (i < 18.5) return roseWindow(d, ph, en, br);
-  if (i < 19.5) return eventHorizon(d, ph, en, br);
-  if (i < 20.5) return spiralGalaxy(d, ph, en, br);
-  if (i < 21.5) return rainCity(d, ph, en, br);
-  if (i < 22.5) return neonHorizon(d, ph, en, br);
-  if (i < 23.5) return orbitalStation(d, ph, en, br);
-  return hyperspace(d, ph, en, br);
-}
-
-// A slow field of stars in three depths, each twinkling at its own pace.
-float starfield(vec2 uv, float aspect, float ph) {
-  float s = 0.0;
-  for (int l = 0; l < 3; l++) {
-    float sc = 22.0 + 17.0 * float(l);
-    vec2 g = vec2(uv.x * aspect, uv.y) * sc + vec2(ph * 0.012 * (1.0 + float(l)), float(l) * 7.3);
-    vec2 id = floor(g), f = fract(g) - 0.5;
-    float h = h21(id + float(l) * 31.7);
-    vec2 off = (vec2(h21(id + 3.1), h21(id + 7.7)) - 0.5) * 0.6;
-    float tw = 0.65 + 0.35 * sin(ph * (0.8 + h) + h * 40.0);
-    vec2 fo = f - off;
-    s += step(0.90 - 0.02 * float(l), h) * exp(-dot(fo, fo) * 90.0) * tw * (0.55 + 0.45 * h);
-  }
-  return s;
-}
-
-void main() {
-  vec2 uv = gl_FragCoord.xy / uRes;
-  uv.y = 1.0 - uv.y;
-  float aspect = uRes.x / uRes.y;
-  vec2 d = (uv - uCentre) * vec2(aspect, 1.0);
-  float r = length(d);
-  float ang = atan(d.y, d.x);
-  float ph = uTime * uMotion;
-  float en = uEnergy * (0.18 + 0.82 * uMotion);
-  float tt = ph * 0.06;
-  float h = uHsvHue.x;
-  vec3 glow = hsv(h, uSat, 0.25);
-  vec3 veil = hsv(fract(h + 0.04), uSat * 0.9, 0.30);
-  vec3 edge = hsv(h, 0.65, 0.045);
-
-  float hyp = 0.0;
-  if (uHypno > 0.001) {
-    float rings = pow(0.5 + 0.5 * sin(r * 22.0 - ph * 0.42 + 0.35 * sin(ang * 6.0 + ph * 0.07)), 7.0);
-    float rings2 = pow(0.5 + 0.5 * sin(r * 9.0 - ph * 0.17), 4.0);
-    float weave = (0.5 + 0.5 * cos(ang * 12.0 + r * 7.0 - ph * 0.09)) * (0.5 + 0.5 * sin(ang * 5.0 - r * 11.0 + ph * 0.06));
-    float breathe = 0.82 + 0.18 * sin(ph * 0.45) + 0.35 * uBreath;
-    hyp = (rings * 0.20 + rings2 * 0.11 + weave * 0.13) * exp(-r * 1.6) * smoothstep(0.12, 0.30, r) * breathe * uHypno;
-  }
-
-  // petal-count mandala: the lotus of the sounding chakra, crossfaded when it changes
-  float rot = ph * 0.012;
-  float petal = 0.0;
-  if (uMandala > 0.001) {
-    for (int k = 0; k < 2; k++) {
-      float wgt = k == 0 ? 1.0 - uPetals.z : uPetals.z;
-      if (wgt <= 0.001) continue;
-      float n = k == 0 ? uPetals.x : uPetals.y;
-      float a = ang + rot;
-      float m = lotus(n, a, r, 0.405, 0.075, 0.0) + 0.55 * lotus(n, a, r, 0.47, 0.06, 1.5708) + 0.30 * lotus(n, a, r, 0.34, 0.035, 0.0);
-      petal += m * wgt;
-    }
-    petal *= (0.55 + 0.30 * sin(ph * 0.33) + 0.5 * uBreath) * uMandala;
-  }
-
-  // sacred figures (crossfading from one to the next) + full-bleed Horizon Worlds (25..27)
-  vec2 dg = d / max(uFigSize, 0.2);          // the figure can be sized to the screen
-  float geo = 0.0, gold = 0.0, neon = 0.0, horizonW = 0.0;
-  vec3 horizonCol = vec3(0.0);
-  if (uGeoAmt > 0.001) {
-    float wa = 1.0 - uGeo.z, wb = uGeo.z;
-    if (wa > 0.001) {
-      if (isHorizonFig(uGeo.x)) { horizonCol += horizonWorld(uGeo.x, uv, aspect, ph, en, uBreath, uDay) * wa; horizonW += wa; }
-      else geo += figure(uGeo.x, dg, ph, en, uBreath) * wa;
-    }
-    if (wb > 0.001) {
-      if (isHorizonFig(uGeo.y)) { horizonCol += horizonWorld(uGeo.y, uv, aspect, ph, en, uBreath, uDay) * wb; horizonW += wb; }
-      else geo += figure(uGeo.y, dg, ph, en, uBreath) * wb;
-    }
-    gold = (isGoldFig(uGeo.x) ? wa : 0.0) + (isGoldFig(uGeo.y) ? wb : 0.0);
-    neon = (isNeonFig(uGeo.x) ? wa : 0.0) + (isNeonFig(uGeo.y) ? wb : 0.0);
-    geo *= uGeoAmt * (1.0 + 0.4 * uHero);
-    horizonW *= clamp(uGeoAmt, 0.0, 1.0);
-  }
-  petal *= (1.0 - horizonW * 0.92);
-  hyp *= (1.0 - horizonW);
-  vec3 lineCol = mix(mix(veil * 1.5 + 0.05, vec3(1.0), 0.35), hsv(0.105, 0.6, 1.0), gold * 0.88);
-  vec3 neonCol = mix(vec3(0.22, 0.92, 1.0), vec3(1.0, 0.30, 0.82), smoothstep(0.22, -0.3, dg.y));
-  lineCol = mix(lineCol, neonCol * 1.1, neon);
-  // Early exit for pass 1 (line emission FBO) before computing halo/curtain/sandLn/starfield/clouds/dayCol
-  if (uPass > 0.5) { o = vec4(lineCol * geo * (0.42 + 0.55 * en) + horizonCol * horizonW * 0.65 + veil * (petal * 0.9 + hyp * 1.6) * (0.5 + 0.6 * en), 1.0); return; }
-
-  float halo = exp(-r * r * 3.6);
-  float wide = exp(-r * 1.4);
-  float n1 = vnoise(vec2(uv.x * 2.2 + tt, uv.y * 1.3 - tt * 0.7));
-  float n2 = vnoise(vec2(uv.x * 4.1 - tt * 1.3, uv.y * 2.4 + tt));
-  float curtain = smoothstep(0.35, 0.85, n1 * 0.65 + n2 * 0.35) * (1.0 - uv.y * 0.55);
-
-  // cymatics inside the figure: the lines glow where the standing wave is still
-  float sandLn = 0.0;
-  if (uReson > 0.001) {
-    vec2 q = dg / 0.54;
-    float f = mix(resField(q, uModes.xy), resField(q, uModes.zw), uModeMix) * (0.85 + 0.15 * sin(ph * 0.5 + uBreath));
-    float nod = exp(-abs(f) * 3.4);
-    float msk = smoothstep(1.1, 0.88, length(q));
-    geo *= mix(1.0, 0.22 + 1.7 * nod, clamp(uReson, 0.0, 1.0) * msk);
-    sandLn = pow(nod, 3.0) * msk * uReson * (0.55 + 0.9 * h21(floor(d * 380.0) + floor(ph * 1.5)));
-  }
-  float stars = uStars > 0.001 ? starfield(uv, aspect, ph) * uStars : 0.0;
-
-  vec3 col = edge;
-  col += veil * petal * (0.55 + 0.9 * en);
-  col += veil * hyp * (1.0 + 1.4 * en);
-  col += glow * (halo * (0.85 + 0.9 * en) + wide * 0.22);
-  col += veil * curtain * (0.16 + 0.22 * en) * wide;
-  col += glow * 0.10 * exp(-abs(uv.y - 0.78) * 9.0) * (0.6 + en);
-  // gas clouds: soft-clipped so they glow but never burn out, and dimmed toward the edges
-  vec3 gas = vec3(0.0);
-  if (uGasAmt > 0.001) {
-    vec2 suv = gl_FragCoord.xy / uRes;
-    if (uGasStyle > 0.5) {
-      vec3 ll = vec3(0.0);
-      if (uLineLight > 0.001) {                                  // a soft blur of the small line pass: two rings of taps
-        for (int k = 0; k < 8; k++) {
-          float a = 0.7854 * float(k);
-          vec2 dv = vec2(cos(a) / aspect, sin(a));
-          ll += texture(uLines, suv + dv * 0.012).rgb * 0.7 + texture(uLines, suv + dv * 0.034).rgb * 0.5;
-        }
-        ll = (ll + texture(uLines, suv).rgb * 2.0) * uLineLight * 0.20;
-      }
-      vec3 cn; vec4 cl = uGasStyle > 1.5 ? gasInk(suv, ll, cn) : gasCloud(suv, ll, cn);
-      float ga = min(uGasAmt, 1.0), edgeFade = 1.0 - 0.25 * smoothstep(0.6, 1.2, r);
-      if (uGasStyle > 1.5) {
-        // Deep calm midnight water bed with translucent marbled ink currents
-        vec3 water = mix(vec3(0.02, 0.035, 0.06), vec3(0.04, 0.075, 0.11), 1.0 - smoothstep(0.0, 0.95, r));
-        col = mix(col, water * 0.65 + col * 0.55, 0.42 * ga);
-        col += ll * 0.24 * (1.0 - cl.a);
-        col = col * (1.0 - cl.a * ga * 0.82 * edgeFade) + cl.rgb * uGasAmt * edgeFade;
-        gas = cl.rgb * uGasAmt * 1.25;
-      } else {
-        vec3 sky = mix(vec3(0.07, 0.06, 0.20), vec3(0.50, 0.20, 0.30), pow(1.0 - suv.y, 2.4));
-        vec2 sp = (suv - vec2(0.02, 0.10)) * vec2(aspect, 1.0);
-        sky += vec3(1.0, 0.52, 0.26) * 0.55 * exp(-length(sp) * 2.4) + vec3(1.0, 0.80, 0.55) * 0.35 * exp(-length(sp) * 7.0);
-        col = mix(col, sky * 0.20 + col * 0.35, 0.25 * ga);
-        col += ll * 0.30 * (1.0 - cl.a);
-        col = col * (1.0 - cl.a * ga * 0.88 * edgeFade) + cl.rgb * uGasAmt * edgeFade;
-        gas = cl.rgb * uGasAmt;
-      }
-    } else {
-      gas = (1.0 - exp(-texture(uGas, suv).rgb * 3.2)) * uGasAmt * 1.35;
-      col *= 1.0 - 0.42 * min(uGasAmt, 1.0);
-      col += gas * (1.0 - 0.25 * smoothstep(0.6, 1.2, r));
-    }
-  }
-  col += lineCol * geo * (0.42 + 0.55 * en);
-  // Blend full-bleed Horizon Worlds cleanly edge-to-edge while keeping stars & upper twilight clouds alive
-  if (horizonW > 0.001) {
-    vec3 skyStars = vec3(0.85, 0.9, 1.0) * stars * (0.75 + 0.35 * en) * smoothstep(0.52, 0.14, uv.y) * (1.0 - 0.75 * uDay);
-    vec3 skyGas = gas * smoothstep(0.70, 0.12, uv.y) * 0.38 * (1.0 - 0.45 * uDay);
-    vec3 hw = horizonCol + skyStars + skyGas;
-    col = mix(col, hw, horizonW);
-  } else {
-    col += vec3(0.85, 0.9, 1.0) * stars * (0.8 + 0.4 * en);
-  }
-  col += vec3(1.0, 0.8, 0.45) * sandLn * (0.10 + 0.22 * en) * (1.0 - horizonW * 0.9);
-  // Subtle golden breathing ring when breath guide is active
-  if (uBreath > 0.001) {
-    float brR = 0.14 + 0.18 * uBreath;
-    float brRing = exp(-pow((r - brR) / 0.004, 2.0)) * 0.32 * smoothstep(0.0, 0.06, uBreath);
-    col += vec3(0.94, 0.83, 0.54) * brRing;
-  }
-  col *= 1.0 - smoothstep(0.45, 1.05, r) * 0.55 * (1.0 - horizonW * 0.78);
-  // daylight: warm washi paper with Sumi-e ink-in-water Beer-Lambert absorption (only computed when uDay > 0.001)
-  if (uDay > 0.001) {
-    vec3 paper = vec3(0.955, 0.925, 0.855);
-    vec3 tint = hsv(h, 0.50, 0.96);
-    vec3 dayCol = mix(paper, tint, 0.20 * halo + 0.12 * wide);
-    dayCol -= (vec3(1.0) - hsv(h, 0.55, 0.52)) * (petal * (0.20 + 0.25 * en) + hyp * 0.75) * 0.6;
-    dayCol -= (vec3(1.0) - hsv(h, 0.55, 0.52)) * (geo * 0.34 + sandLn * 0.07);
-    dayCol *= 1.0 - smoothstep(0.55, 1.1, r) * 0.10;
-    float gl2 = max(gas.r, max(gas.g, gas.b));
-    if (gl2 > 0.0005) {
-      vec3 inkTint = gas / gl2;
-      float inkDepth = uGasStyle > 1.5 ? 2.1 : 1.4;
-      vec3 absorb = exp(-clamp(gl2 * inkDepth, 0.0, 2.0) * (vec3(0.76) - inkTint * 0.48));
-      dayCol *= mix(vec3(1.0), absorb, uGasStyle > 1.5 ? 0.94 : 0.85);
-    }
-    if (uBreath > 0.001) {
-      float brR = 0.14 + 0.18 * uBreath;
-      dayCol -= vec3(0.18, 0.24, 0.32) * exp(-pow((r - brR) / 0.004, 2.0)) * 0.28 * smoothstep(0.0, 0.06, uBreath);
-    }
-    col = mix(col, dayCol, uDay * (1.0 - horizonW));
-  }
-  col += (h21(uv * 1733.0 + fract(ph)) - 0.5) * 0.012;
-  o = vec4(clamp(col, vec3(0.0), vec3(1.0)), 1.0);
-}`;
+}`, 'cloudSea'],
+};
 
 const VS_FLAT = `#version 300 es
 precision highp float;
@@ -2139,7 +2130,7 @@ export class SandPlate {
     this.preserveGas = false;
     canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.contextLost = true; }, false);
     canvas.addEventListener('webglcontextrestored', () => {
-      this.contextLost = false; this._ll = null;
+      this.contextLost = false; this._ll = null; this._hz = null; this._hzProgs = {};
       try { this._build(); this.resize(); this.scatter(); } catch (err) { console.warn('WebGL restore failed', err); }
     }, false);
 
@@ -2222,6 +2213,8 @@ export class SandPlate {
     this.grainProg = this._program(VS_GRAIN, FS_GRAIN);
     this.plateProg = this._program(VS_PLATE, FS_PLATE);
     this.bgProg = this._program(VS_QUAD, FS_BACKDROP);
+    this._hzProgs = {};
+    this._hz = null;
     this.flatProg = this._program(VS_FLAT, FS_FLAT);
     this.vao = gl.createVertexArray();
     try { this.gas = new GasClouds(gl, this.vao); } catch (e) { console.warn('gas clouds unavailable', e); this.gas = null; }
@@ -2263,6 +2256,16 @@ export class SandPlate {
     const h = this.forceSize ? this.forceSize[1] : Math.max(2, Math.floor(this.canvas.clientHeight * dpr));
     if (this.canvas.width !== w || this.canvas.height !== h) { this.canvas.width = w; this.canvas.height = h; }
     this.dpr = dpr;
+  }
+
+  _horizonProg(id) {
+    const k = Math.round(id);
+    if (this._hzProgs[k]) return this._hzProgs[k];
+    const spec = HORIZON_SRC[k];
+    if (!spec) return null;
+    try { this._hzProgs[k] = this._program(VS_QUAD, horizonFrag(spec[0], spec[1])); }
+    catch (e) { console.warn('Horizon shader ' + k + ' failed:', e); this._hzProgs[k] = null; }
+    return this._hzProgs[k];
   }
 
   /* -------------------------------------------------------------- controls */
@@ -2440,8 +2443,50 @@ export class SandPlate {
       gl.bindVertexArray(this.vao);
     }
 
-    // ---- draw: backdrop
+    // ---- draw: optional lazy-compiled full-bleed Horizon World pass (25..32)
+    this._day += (this.day - this._day) * (1 - Math.exp(-3.6 * Math.max(dt, 0.001)));
+    const fm = this._figMix, gMix = fm * fm * (3 - 2 * fm);
+    const wa = 1 - gMix, wb = gMix;
+    const hzA = this._figA >= 25 && wa > 0.001, hzB = this._figB >= 25 && wb > 0.001;
+    const hzW = ((hzA ? wa : 0) + (hzB ? wb : 0)) * Math.min(1, Math.max(0, this.figAmt));
     gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
+    if (hzW > 0.001) {
+      if (!this._hz || this._hz.w !== W || this._hz.h !== H) {
+        if (this._hz) { gl.deleteTexture(this._hz.t); gl.deleteFramebuffer(this._hz.f); }
+        const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, t);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, W, H, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+        const f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+        this._hz = { t, f, w: W, h: H };
+      }
+      gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, null);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this._hz.f); gl.viewport(0, 0, W, H);
+      const drawHz = (id) => {
+        const hp = this._horizonProg(id); if (!hp) return;
+        gl.useProgram(hp.p);
+        const HU = hp.u;
+        gl.uniform2f(HU.uRes, W, H);
+        gl.uniform1f(HU.uTime, this.time); gl.uniform1f(HU.uEnergy, this.energy);
+        gl.uniform1f(HU.uBreath, this.breath); gl.uniform1f(HU.uMotion, this.motion);
+        gl.uniform1f(HU.uDay, this._day);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+      };
+      if (hzA && hzB) {
+        drawHz(this._figA);
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.CONSTANT_ALPHA, gl.ONE_MINUS_CONSTANT_ALPHA);
+        gl.blendColor(0, 0, 0, wb / (wa + wb));
+        drawHz(this._figB);
+        gl.disable(gl.BLEND);
+      } else {
+        drawHz(hzA ? this._figA : this._figB);
+      }
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    }
+
+    // ---- draw: backdrop
     gl.useProgram(this.bgProg.p);
     const B = this.bgProg.u;
     gl.uniform2f(B.uRes, W, H);
@@ -2449,9 +2494,10 @@ export class SandPlate {
     gl.uniform1f(B.uMotion, this.motion); gl.uniform1f(B.uHypno, this.hypno); gl.uniform1f(B.uSat, this.reactive ? this.sat : 0.3);
     gl.uniform3f(B.uHsvHue, this.hue, 0, 0);
     gl.uniform3f(B.uPetals, this._petA, this._petB, this._petMix * this._petMix * (3 - 2 * this._petMix));
-    this._day += (this.day - this._day) * (1 - Math.exp(-3.6 * Math.max(dt, 0.001)));
     gl.uniform1f(B.uMandala, this.mandala); gl.uniform1f(B.uDay, this._day);
-    const fm = this._figMix; gl.uniform3f(B.uGeo, this._figA, this._figB, fm * fm * (3 - 2 * fm));
+    gl.uniform3f(B.uGeo, this._figA, this._figB, gMix);
+    gl.uniform1f(B.uHorizonW, hzW);
+    if (hzW > 0.001 && this._hz) { gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, this._hz.t); gl.uniform1i(B.uHorizon, 4); }
     gl.uniform1f(B.uGeoAmt, this.figAmt); gl.uniform1f(B.uFigSize, this.figSize); gl.uniform4f(B.uModes, this.modeA[0], this.modeA[1], this.modeB[0], this.modeB[1]); gl.uniform1f(B.uModeMix, this.blend); gl.uniform1f(B.uReson, this.resonance * (1 - pvs)); gl.uniform1f(B.uHero, 1 - pvs); gl.uniform1f(B.uStars, this.stars * (1 - this._day));
     gl.uniform2f(B.uCentre, 0.5 + this.panelShift * 0.5, 0.52 - (this.panelShiftY - this.topShift) * 0.5);
     gl.uniform1f(B.uGasAmt, gasOn ? this.gasAmt : 0);

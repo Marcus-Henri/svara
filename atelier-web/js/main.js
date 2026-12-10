@@ -2881,7 +2881,10 @@ async function boot() {
     console.warn('WebGL2 float plate unavailable, using 2D canvas fallback:', err);
     plate = new FallbackPlate(canvas);
     if (plate.canvas && plate.canvas !== canvas) { canvas = plate.canvas; bindCanvas(canvas); }
-    $('#splash-fine').textContent = 'Running in lightweight 2D visual mode on this device — full audio, tones and sessions are ready.';
+    const dbg = new URLSearchParams(location.search).get('debug') === '1';
+    $('#splash-fine').textContent = dbg
+      ? 'WebGL fallback: ' + (err && err.message ? err.message : String(err)).slice(0, 320)
+      : 'Running in lightweight 2D visual mode on this device — full audio, tones and sessions are ready.';
   }
   if (new URLSearchParams(location.search).get('debug') === '1') {
     window.__atelier = { plate, audio, S, ctl, V, tick: (dt) => tick(dt), clock: (dt) => clockTick(dt), voiceSim: (hz) => { V.sim = hz; if (hz && !V.on) voiceBegin(); }, loop: { rec: loopRecToggle, clear: loopClear } };
@@ -2915,6 +2918,10 @@ async function boot() {
     addEventListener('pointerdown', wake, { once: true });
     addEventListener('keydown', wake, { once: true });
     setTimeout(() => toast('Welcome back · tap anywhere or press Space to start sound', 3600), 300);
+  }
+  if (S._enterPending) {
+    S._enterPending = false;
+    startStudioAudio(true);
   }
   requestAnimationFrame(loop);
 }
@@ -2982,7 +2989,12 @@ $('#enter').addEventListener('click', () => {
   document.body.classList.remove('on-splash');
   S._layoutDirty = true;
   try { sessionStorage.setItem('svara.entered', '1'); } catch (e) { /* ignore */ }
-  // audio may only start from a user gesture: do it here, but never block the visuals on it
+  // Unlock Web Audio synchronously inside the user gesture even if plate boot is still finishing
+  if (!plate) {
+    audio.start().catch(() => {});
+    S._enterPending = true;
+    return;
+  }
   startStudioAudio(true);
 });
 if (matchMedia('(prefers-reduced-motion: reduce)').matches) setTimeout(() => ctl.reduce && ctl.reduce.set(true), 0);
@@ -2993,5 +3005,5 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
   navigator.serviceWorker.getRegistrations().then((rs) => rs.forEach((r) => r.unregister())).catch(() => {});
   if (window.caches) caches.keys().then((ks) => ks.forEach((k) => caches.delete(k))).catch(() => {});
 }
-boot();
+requestAnimationFrame(() => boot());
 if (location.hash === '#join') setTimeout(() => openJoin('link'), 600);
