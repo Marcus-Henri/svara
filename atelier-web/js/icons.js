@@ -229,6 +229,27 @@ fig[27] = P('M3 20.2 5.4 5.4h3.2l1 14.8M21 20.2 18.6 5.4h-3.2l-1 14.8')
   + P('M3 20.2h18', O(0.6)) + P('M12 20.2 8.2 7.2M12 20.2 16 7.8', O(0.55))
   + P('M11.6 4.4l-.6 2.2M14.2 6.2l-.6 2.2', O(0.7)) + DOT(12, 11.4, 0.7);
 
+// 28 Midnight Lighthouse: headland lighthouse sweeping a beam over calm moonlit sea
+fig[28] = P('M6.8 16.4 7.8 8.4h2.2l1 8Z') + P('M7.4 8.4 8.9 5.8 10.4 8.4') + P('M10.4 7.6 20.6 5.2M10.4 8.6 20.4 10.8', O(0.65))
+  + P('M3 16.4h18') + P(wave(3.4, 19.4, 17.2, 0.9, 4), O(0.65)) + DOT(8.9, 7.4, 0.8);
+
+// 29 Alpine Cabin: twilight mountain peak, tiny glowing cabin window, falling snow over frozen lake
+fig[29] = P('M3 15.8 9.2 7.2l4.4 5.6 2.6-3.2L21 15.8') + P('M3 15.8h18', O(0.6))
+  + R(14.4, 13.4, 2.8, 2.4, 0.4) + P('M6 18.6h12M8.4 20.6h7.2', O(0.55))
+  + DOT(5.8, 5.4, 0.7) + DOT(12.8, 4.6, 0.65) + DOT(18.2, 6.4, 0.7) + DOT(7.4, 11.8, 0.6);
+
+// 30 Rain on Glass: penthouse window frame, soft out-of-focus bokeh circles and sliding raindrops
+fig[30] = R(3.6, 3.6, 16.8, 16.8, 2.2) + C(8.8, 13.4, 2.6, O(0.55)) + C(15.2, 14.8, 2.1, O(0.55))
+  + P(drop(9.6, 9.6, 1.35, 3.2)) + P(drop(15.2, 10.4, 1.15, 2.8), O(0.8)) + DOT(12.2, 6.8, 0.65);
+
+// 31 Night Train: cabin window looking out at rolling moonlit hills and undulating telephone wires
+fig[31] = R(3.2, 4.4, 17.6, 15.2, 2.4) + P('M3.2 14.8c4-3.2 8.2-3 12-.4 2 1.4 3.8 1.4 5.6.2', O(0.7))
+  + P('M3.2 11.2Q12 13.8 20.8 11.2', O(0.55)) + P(moon(7.6, 8, 2, 1, 1.8, -140), O(0.8)) + DOT(15.6, 16.8, 0.7);
+
+// 32 Cloud Sea: curved high-altitude horizon rim above a softly billowing sea of clouds under stars
+fig[32] = P('M3 13.2Q12 10.4 21 13.2') + P('M3.6 17.4c2.4-2.2 4.8-2.2 7.2 0s4.8 2.2 9.6-.4', O(0.75))
+  + P('M6 20c2.4-1.4 4.8-1.4 7.2 0s3.4 1.2 5.2 0', O(0.55)) + DOT(7.2, 6.2, 0.75) + DOT(12, 4.8, 0.85) + DOT(17.4, 6.8, 0.7);
+
 /* ---------- rail ---------- */
 const gallery = R(4, 4, 6.8, 6.8, 1.6) + R(13.2, 4, 6.8, 6.8, 1.6) + R(4, 13.2, 6.8, 6.8, 1.6) + R(13.2, 13.2, 6.8, 6.8, 1.6, O(0.6))
   + DOT(16.6, 16.6, 0.8);
@@ -305,6 +326,21 @@ const scene = [
   P('M7.6 20 9.6 6.4h4.8l2 13.6Z') + P('M3 20h18', O(0.55))
     + P('M4.6 5.2l-1 3M19.8 5.8l-1 3M5.4 11.4l-.8 2.4M18.6 12l-.8 2.4', O(0.65))
     + P('M12 20 17.8 4.4', O(0.55)) + DOT(12, 10.6, 0.75),
+  // Midnight Lighthouse: coastal beam parting mist over dark waves
+  P('M6.8 16.4 7.8 8.4h2.2l1 8Z') + P('M10.4 7.6 20.6 5.2M10.4 8.6 20.4 10.8', O(0.65))
+    + P(wave(3.4, 19.2, 17.2, 0.9, 4), O(0.65)) + DOT(8.9, 7.4, 0.8),
+  // Alpine Cabin: snowy mountain silhouette, warm window and falling snow
+  P('M3 16 9.4 7.4l4.2 5.2 2.4-3L21 16') + R(14.4, 13.6, 2.8, 2.4, 0.4)
+    + P('M5.4 19h13.2', O(0.55)) + DOT(6.4, 5.4, 0.7) + DOT(13.2, 4.8, 0.65) + DOT(18.2, 6.6, 0.7),
+  // Penthouse Rain: soft bokeh lights behind sliding raindrops on glass
+  R(3.6, 3.6, 16.8, 16.8, 2.2) + C(8.8, 13.6, 2.5, O(0.55)) + C(15.2, 14.8, 2, O(0.55))
+    + P(drop(9.6, 9.6, 1.35, 3.2)) + P(drop(15.2, 10.4, 1.15, 2.8), O(0.8)),
+  // Night Train: sleeper cabin window gazing out at moonlit hills and wires
+  R(3.2, 4.4, 17.6, 15.2, 2.4) + P('M3.2 14.8c4-3.2 8.2-3 12-.4 2 1.4 3.8 1.4 5.6.2', O(0.7))
+    + P('M3.2 11.2Q12 13.8 20.8 11.2', O(0.55)) + DOT(7.6, 8, 0.85),
+  // Cloud Sea 35,000 ft: curved twilight horizon above rolling moonlit clouds
+  P('M3 13.2Q12 10.4 21 13.2') + P('M3.6 17.4c2.4-2.2 4.8-2.2 7.2 0s4.8 2.2 9.6-.4', O(0.75))
+    + DOT(7.2, 6.2, 0.75) + DOT(12, 4.8, 0.85) + DOT(17.4, 6.8, 0.7),
 ];
 
 /* ---------- music styles (order of STYLES) ---------- */
@@ -386,6 +422,12 @@ style[17] = R(4.2, 6.2, 15.6, 7.6, 1.3) + P('M8.1 6.2v7.6M12 6.2v7.6M15.9 6.2v7.
 // 18 Tears in Rain: a sweeping analog brass wave behind slanted midnight rain
 style[18] = P('M3 14.4c3-5.2 6-5.2 9 0s6 5.2 9 0') + P('M3 17.6c3-3 6-3 9 0s6 3 9 0', O(0.55))
   + P('M7.6 4.4l-1.2 3.8M12.6 3.8l-1.2 3.8M17.6 4.8l-1.2 3.8', O(0.7)) + DOT(12, 14.4, 0.8);
+// 19 Winter Hearth: quiet piano keys beneath drifting winter snow
+style[19] = R(4.2, 11.4, 15.6, 8.2, 1.3) + P('M8.1 11.4v8.2M12 11.4v8.2M15.9 11.4v8.2', O(0.6)) + P('M6.6 11.4v4.2M10.4 11.4v4.2M14 11.4v4.2M17.4 11.4v4.2')
+  + DOT(6.8, 5.4, 0.75) + DOT(12, 4.4, 0.8) + DOT(17.2, 6, 0.75) + DOT(9.6, 8.2, 0.6) + DOT(14.8, 8.4, 0.6);
+// 20 Night Train: two parallel rails gliding toward a distant moonlit horizon
+style[20] = P('M3 10h18', O(0.55)) + P('M9.2 10 4.2 20.2M14.8 10 19.8 20.2')
+  + P('M7.4 13.6h9.2M6 16.6h12M4.8 19.4h14.4', O(0.6)) + P(moon(12, 5.6, 2.2, 1.1, 1.9, -140), O(0.8));
 
 // Soundscapes, for the Now Playing window (0 off, 4 and 5 retired)
 const cloud = 'M7.2 15.6h9.6a3.4 3.4 0 0 0 .4-6.8 5 5 0 0 0-9.6 1A2.9 2.9 0 0 0 7.2 15.6Z';

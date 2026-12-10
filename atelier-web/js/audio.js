@@ -18,7 +18,7 @@ export const SCALES = [
 export const KEYS = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
 export const STYLES = ['Off (drone only)', 'Arpeggio Garden', 'Rain of Notes', 'Chord Pads', 'Melody Drift', 'Euclidean Pulse',
   'Wind Chimes', 'Bowl Swells', 'Tanpura Drone', 'Lullaby Box', 'Gamelan Dream', 'Gregorian Chant', 'Raga Dawn', 'Nile Evening', 'Neon Nocturne',
-  'Piano Nocturne', 'Airports Drift', 'Harbour Nocturne', 'Tears in Rain'];
+  'Piano Nocturne', 'Airports Drift', 'Harbour Nocturne', 'Tears in Rain', 'Winter Hearth', 'Night Train'];
 const SOFT_TOP = 4200;     // Hz: the music bus rolls off here, so nothing is thin or piercing
 export const INSTRUMENTS = ['Crystal Bowl', 'Handpan', 'Kalimba', 'Tubular Chime', 'Glass Pad',
   'Music Box', 'Soft Harp', 'Felt Piano', 'Singing Swell', 'Tanpura', 'Gamelan'];
@@ -998,7 +998,7 @@ export class AudioEngine {
   /* -------------------------------------------------------------- composer */
   setStyle(i) {
     this.style = i; this._step = 0; this._next = 0; this._arp = 0; this._chord = 0; this._motif = []; this._pat = null;
-    this._gustAt = 0; this._swAt = 0; this._lull = null; this._gam = null; this._chn = null; this._rag = null; this._nile = null; this._neon = null; this._noc = null; this._air = null; this._harb = null; this._tears = null;
+    this._gustAt = 0; this._swAt = 0; this._lull = null; this._gam = null; this._chn = null; this._rag = null; this._nile = null; this._neon = null; this._noc = null; this._air = null; this._harb = null; this._tears = null; this._wint = null; this._trn = null;
     this._applyDroneLevel();
   }
 
@@ -1016,10 +1016,12 @@ export class AudioEngine {
     if (this.scape === 3 && now > (this._birdAt || 0)) { if (this._birdAt) this.playBird(); this._birdAt = now + rnd(0.7, 5.5) / (0.5 + this.scapeLevel); }
     this.energy *= 0.99;
     if (this.style === 0 || this._transitioning) return;
-    // Continuous non-grid ambient engines: Airports Drift (16), Harbour Nocturne (17), Tears in Rain (18)
+    // Continuous non-grid ambient engines: Airports Drift (16), Harbour Nocturne (17), Tears in Rain (18), Winter Hearth (19), Night Train (20)
     if (this.style === 16) { this._tickAirports(now); return; }
     if (this.style === 17) { this._tickHarbour(now); return; }
     if (this.style === 18) { this._tickTears(now); return; }
+    if (this.style === 19) { this._tickWinter(now); return; }
+    if (this.style === 20) { this._tickTrain(now); return; }
     if (this._next < now) this._next = now + 0.05;
     const stepLen = 60 / this.bpm / 2;      // eighth notes
     while (this._next < now + 0.18) {
@@ -1390,6 +1392,71 @@ export class AudioEngine {
     if (now >= T.nextEp) {
       this.playNote(hz(r + pick([0, 2, 4, 6, 7]), 1, 260, 520), rnd(0.14, 0.24), 16, rnd(-0.72, 0.72), true, now + 0.04);
       T.nextEp = now + rnd(3.2, 7.2) / (0.55 + this.density * 0.9);
+    }
+  }
+
+  // Winter Hearth (Style 19): Satie × Ólafur Arnalds intimate snowy felt piano.
+  // Slow breathing waltz-like left-hand root + open triad over warm glass pad, with high crystal music-box snowfall.
+  _tickWinter(now) {
+    const MAJ = [0, 2, 4, 5, 7, 9, 11];
+    const PROG = [0, 4, 5, 3, 1, 4, 2, 5];
+    const hz = (deg, oct = 0, lo = 110, hi = 560) => this._modeHz(MAJ, deg, oct, lo, hi);
+    if (!this._wint) this._wint = { c: -1, nextBar: now + 0.2, nextFlake: now + 2.8, deg: 7 };
+    const W = this._wint;
+    if (now >= W.nextBar) {
+      W.c = (W.c + 1) % PROG.length;
+      const r = PROG[W.c], t0 = now + 0.05, beat = rnd(1.55, 1.85);
+      // Warm gymnopedie-style 3-beat sway on Felt Piano
+      this.playNote(hz(r, -1, 98, 196), rnd(0.32, 0.40), 7, -0.26, false, t0);
+      this.playNote(hz(r + 2, 0, 196, 392), rnd(0.22, 0.28), 7, 0.10, true, t0 + beat);
+      this.playNote(hz(r + 4, 0, 220, 440), rnd(0.20, 0.26), 7, 0.22, true, t0 + beat * 1.04);
+      this.playNote(hz(r + 6, 0, 240, 480), rnd(0.16, 0.22), 7, 0.16, true, t0 + beat * 2.02);
+      if (Math.random() < 0.72) {
+        W.deg = Math.random() < 0.5 ? pick([r + 4, r + 6, r + 7, r + 9]) : clamp(W.deg + pick([-2, -1, 1, 2]), 4, 12);
+        this.playNote(hz(W.deg, 0, 280, 560), rnd(0.20, 0.30), 7, rnd(-0.1, 0.35), false, t0 + beat * rnd(1.3, 2.2));
+      }
+      if (W.c % 2 === 0) this.playNote(hz(r, -1, 98, 196), 0.20, 4, 0, true, t0 + 0.2);
+      W.nextBar = now + beat * 3.1;
+    }
+    if (now >= W.nextFlake) {
+      const r = PROG[Math.max(W.c, 0)];
+      this.playNote(hz(r + pick([4, 6, 7, 9, 11]), 1, 360, 650), rnd(0.10, 0.18), 5, rnd(-0.7, 0.7), true, now + 0.04);
+      W.nextFlake = now + rnd(3.6, 8.2) / (0.6 + this.density * 0.8);
+    }
+  }
+
+  // Night Train (Style 20): hypnotic, velvety sleeper-train rail cadence.
+  // Soft muted handpan + felt piano 6/8 nocturnal sway gliding over slow harmonic pad changes.
+  _tickTrain(now) {
+    const DOR = [0, 2, 3, 5, 7, 9, 10];
+    const PROG = [0, 3, 5, 4];
+    const hz = (deg, oct = 0, lo = 110, hi = 520) => this._modeHz(DOR, deg, oct, lo, hi);
+    if (!this._trn) this._trn = { step: 0, c: 0, nextStep: now + 0.15, nextPad: now + 0.25 };
+    const T = this._trn;
+    if (now >= T.nextPad) {
+      T.c = (T.c + 1) % PROG.length;
+      const r = PROG[T.c], t0 = now + 0.04;
+      this.playNote(hz(r, -1, 98, 196), 0.26, 4, -0.30, true, t0);
+      this.playNote(hz(r + 4, 0, 196, 392), 0.20, 4, 0.30, true, t0 + 0.4);
+      T.nextPad = now + rnd(13.0, 17.0);
+    }
+    if (now >= T.nextStep) {
+      const r = PROG[T.c], s = T.step % 6;
+      const stepDur = 60 / clamp(this.bpm, 36, 78) * 0.42;
+      const pat = [0, 4, 2, 4, 6, 4];
+      const accent = s === 0 ? 0.28 : s === 3 ? 0.22 : 0.14;
+      // Soft muted rail pulse: Handpan on beat 0/3, quiet Felt Piano / Kalimba in between
+      if (s === 0 || s === 3 || Math.random() < 0.45 + this.density * 0.45) {
+        const ins = (s === 0 || s === 3) ? 1 : (Math.random() < 0.65 ? 7 : 2);
+        const oct = s === 0 ? -1 : 0;
+        this.playNote(hz(r + pat[s], oct, 130, 460), accent * rnd(0.88, 1.08), ins, (s - 2.5) * 0.16, s !== 0, now + 0.03);
+      }
+      // Occasional distant high chime passing like a station light
+      if (s === 4 && Math.random() < 0.14 + this.density * 0.18) {
+        this.playNote(hz(r + pick([7, 9, 11]), 1, 330, 620), rnd(0.12, 0.20), 6, rnd(-0.6, 0.6), true, now + 0.05);
+      }
+      T.step++;
+      T.nextStep = now + stepDur * (s % 3 === 0 ? 1.04 : 0.98);
     }
   }
 

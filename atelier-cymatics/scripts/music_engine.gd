@@ -14,7 +14,7 @@ const INST_GAIN = [0.85, 0.95, 0.9, 0.55, 0.60, 0.9, 0.9, 0.85, 0.55, 0.7, 0.8, 
 
 const STYLES = ["Off  (drone only)", "Arpeggio Garden", "Rain of Notes", "Chord Pads", "Melody Drift", "Euclidean Pulse",
 	"Wind Chimes", "Bowl Swells", "Tanpura Drone", "Lullaby Box", "Gamelan Dream", "Gregorian Chant", "Raga Dawn", "Nile Evening", "Neon Nocturne",
-	"Piano Nocturne", "Airports Drift", "Harbour Nocturne", "Tears in Rain"]
+	"Piano Nocturne", "Airports Drift", "Harbour Nocturne", "Tears in Rain", "Winter Hearth", "Night Train"]
 
 const SCALE_DEFS = [
 	{"name": "Major Pentatonic", "st": [0, 2, 4, 7, 9]},
@@ -86,9 +86,12 @@ var _xf_start: float = 1.0
 var _xf_cb: Callable = Callable()
 var _transitioning: bool = false
 const LYDIAN = [0, 2, 4, 6, 7, 9, 11]
+const MAJOR_S = [0, 2, 4, 5, 7, 9, 11]
 var _air: Array = []
 var _harb: Dictionary = {}
 var _tears: Dictionary = {}
+var _wint: Dictionary = {}
+var _trn: Dictionary = {}
 
 var _accum: float = 0.0
 var _step: int = 0
@@ -153,6 +156,8 @@ func _xf_tick(delta: float) -> void:
 			_air = []
 			_harb = {}
 			_tears = {}
+			_wint = {}
+			_trn = {}
 			var fn: Callable = _xf_cb
 			_xf_cb = Callable()
 			if fn.is_valid():
@@ -869,6 +874,61 @@ func _tick_tears() -> void:
 		play_note(_mode_hz(AEOLIAN, r + int(ed[_rng.randi_range(0, 4)]), 260.0, 520.0), _rng.randf_range(0.14, 0.24), Inst.EPIANO, _rng.randf_range(-0.72, 0.72))
 		_tears.next_ep = _clock + _rng.randf_range(3.2, 7.2) / (0.55 + density * 0.9)
 
+# Winter Hearth (Style 19): Satie / Ólafur Arnalds snowy intimate felt piano & music-box snowfall.
+func _tick_winter() -> void:
+	const PROG = [0, 4, 5, 3, 1, 4, 2, 5]
+	if _wint.is_empty():
+		_wint = {"c": -1, "next_bar": _clock + 0.2, "next_flake": _clock + 2.8, "deg": 7}
+	if _clock >= float(_wint.next_bar):
+		_wint.c = (int(_wint.c) + 1) % PROG.size()
+		var r: int = int(PROG[int(_wint.c)])
+		var beat: float = _rng.randf_range(1.55, 1.85)
+		play_note(_mode_hz(MAJOR_S, r, 98.0, 196.0), _rng.randf_range(0.32, 0.40), Inst.PIANO, -0.26)
+		_defer(beat, play_note.bind(_mode_hz(MAJOR_S, r + 2, 196.0, 392.0), _rng.randf_range(0.22, 0.28), Inst.PIANO, 0.10))
+		_defer(beat * 1.04, play_note.bind(_mode_hz(MAJOR_S, r + 4, 220.0, 440.0), _rng.randf_range(0.20, 0.26), Inst.PIANO, 0.22))
+		_defer(beat * 2.02, play_note.bind(_mode_hz(MAJOR_S, r + 6, 240.0, 480.0), _rng.randf_range(0.16, 0.22), Inst.PIANO, 0.16))
+		if _rng.randf() < 0.72:
+			var picks = [r + 4, r + 6, r + 7, r + 9]
+			var steps = [-2, -1, 1, 2]
+			_wint.deg = int(picks[_rng.randi_range(0, 3)]) if _rng.randf() < 0.5 else clampi(int(_wint.deg) + int(steps[_rng.randi_range(0, 3)]), 4, 12)
+			_defer(beat * _rng.randf_range(1.3, 2.2), play_note.bind(_mode_hz(MAJOR_S, int(_wint.deg), 280.0, 560.0), _rng.randf_range(0.20, 0.30), Inst.PIANO, _rng.randf_range(-0.1, 0.35)))
+		if int(_wint.c) % 2 == 0:
+			_defer(0.2, play_note.bind(_mode_hz(MAJOR_S, r, 98.0, 196.0), 0.20, Inst.PAD, 0.0))
+		_wint.next_bar = _clock + beat * 3.1
+	if _clock >= float(_wint.next_flake):
+		var r: int = int(PROG[maxi(int(_wint.c), 0)])
+		var fd = [4, 6, 7, 9, 11]
+		play_note(_mode_hz(MAJOR_S, r + int(fd[_rng.randi_range(0, 4)]), 360.0, 650.0), _rng.randf_range(0.10, 0.18), Inst.MUSICBOX, _rng.randf_range(-0.7, 0.7))
+		_wint.next_flake = _clock + _rng.randf_range(3.6, 8.2) / (0.6 + density * 0.8)
+
+# Night Train (Style 20): hypnotic muted 6/8 rail cadence on handpan & felt piano over warm pad swells.
+func _tick_train() -> void:
+	const PROG = [0, 3, 5, 4]
+	const PAT = [0, 4, 2, 4, 6, 4]
+	if _trn.is_empty():
+		_trn = {"step": 0, "c": 0, "next_step": _clock + 0.15, "next_pad": _clock + 0.25}
+	if _clock >= float(_trn.next_pad):
+		_trn.c = (int(_trn.c) + 1) % PROG.size()
+		var r: int = int(PROG[int(_trn.c)])
+		play_note(_mode_hz(DORIAN, r, 98.0, 196.0), 0.26, Inst.PAD, -0.30)
+		_defer(0.4, play_note.bind(_mode_hz(DORIAN, r + 4, 196.0, 392.0), 0.20, Inst.PAD, 0.30))
+		_trn.next_pad = _clock + _rng.randf_range(13.0, 17.0)
+	if _clock >= float(_trn.next_step):
+		var r: int = int(PROG[int(_trn.c)])
+		var s: int = int(_trn.step) % 6
+		var step_dur: float = 60.0 / clampf(bpm, 36.0, 78.0) * 0.42
+		var accent: float = 0.28 if s == 0 else (0.22 if s == 3 else 0.14)
+		if s == 0 or s == 3 or _rng.randf() < 0.45 + density * 0.45:
+			var ins: int = Inst.HANDPAN if (s == 0 or s == 3) else (Inst.PIANO if _rng.randf() < 0.65 else Inst.KALIMBA)
+			var lo: float = 110.0 if s == 0 else 160.0
+			var hi: float = 240.0 if s == 0 else 460.0
+			play_note(_mode_hz(DORIAN, r + int(PAT[s]), lo, hi), accent * _rng.randf_range(0.88, 1.08), ins, (float(s) - 2.5) * 0.16)
+		if s == 4 and _rng.randf() < 0.14 + density * 0.18:
+			var hd = [7, 9, 11]
+			play_note(_mode_hz(DORIAN, r + int(hd[_rng.randi_range(0, 2)]), 330.0, 620.0), _rng.randf_range(0.12, 0.20), Inst.HARP, _rng.randf_range(-0.6, 0.6))
+		_trn.step = int(_trn.step) + 1
+		_trn.next_step = _clock + step_dur * (1.04 if s % 3 == 0 else 0.98)
+
 # ------------------------------------------------------------------ frame
 func _process(delta: float) -> void:
 	if not ready_flag:
@@ -889,6 +949,10 @@ func _process(delta: float) -> void:
 				_tick_harbour()
 			elif style == 18:
 				_tick_tears()
+			elif style == 19:
+				_tick_winter()
+			elif style == 20:
+				_tick_train()
 	elif style > 0:
 		if not _transitioning:
 			_accum += delta

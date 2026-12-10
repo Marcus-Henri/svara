@@ -240,10 +240,10 @@ const KEY_OF_CHAKRA = [0, 2, 4, 5, 7, 9, 11]            # C D E F G A B
 # Endless: Wander never repeats a style straight away, drifts to neighbouring chakras, changes instrument and scale
 # now and then, and (optionally) the soundscape. Moods follow the time of day.
 const MOODS = {
-	"morning": {"styles": [1, 4, 6, 9, 2, 10, 12, 16, 17], "insts": [2, 5, 6, 1], "scapes": [3, 6, 8], "bpm": [54.0, 64.0], "den": [0.42, 0.6], "soft": 0.0},
-	"day": {"styles": [1, 4, 2, 5, 6, 3, 10, 12, 15, 16, 17], "insts": [1, 6, 7, 0, 2], "scapes": [6, 3, 2, 8], "bpm": [48.0, 58.0], "den": [0.35, 0.5], "soft": 0.0},
-	"evening": {"styles": [3, 7, 4, 2, 9, 10, 11, 13, 14, 15, 16, 17, 18], "insts": [0, 4, 7, 5, 6], "scapes": [2, 1, 6, 8, 9], "bpm": [40.0, 48.0], "den": [0.25, 0.38], "soft": 0.0},
-	"night": {"styles": [7, 3, 9, 6, 10, 11, 13, 15, 16, 17, 18], "insts": [0, 4, 5, 7, 6], "scapes": [2, 7, 9], "bpm": [34.0, 42.0], "den": [0.18, 0.3], "soft": 0.5},
+	"morning": {"styles": [1, 4, 6, 9, 2, 10, 12, 16, 17, 19], "insts": [2, 5, 6, 1], "scapes": [3, 6, 8], "bpm": [54.0, 64.0], "den": [0.42, 0.6], "soft": 0.0},
+	"day": {"styles": [1, 4, 2, 5, 6, 3, 10, 12, 15, 16, 17, 19, 20], "insts": [1, 6, 7, 0, 2], "scapes": [6, 3, 2, 8], "bpm": [48.0, 58.0], "den": [0.35, 0.5], "soft": 0.0},
+	"evening": {"styles": [3, 7, 4, 2, 9, 10, 11, 13, 14, 15, 16, 17, 18, 19, 20], "insts": [0, 4, 7, 5, 6], "scapes": [2, 1, 6, 8, 9], "bpm": [40.0, 48.0], "den": [0.25, 0.38], "soft": 0.0},
+	"night": {"styles": [7, 3, 9, 6, 10, 11, 13, 15, 16, 17, 18, 19, 20], "insts": [0, 4, 5, 7, 6], "scapes": [2, 7, 9], "bpm": [34.0, 42.0], "den": [0.18, 0.3], "soft": 0.5},
 }
 var arc_mode: int = 1
 var wander_scape: bool = true       # Drift is on from the start: the soundscape changes with the music
@@ -283,8 +283,8 @@ var fav_scenes: Array = []
 var fav_styles: Array = []
 var _favs_loaded: bool = false
 var _np_key: String = ""
-const SCENE_FIG = [1, 2, 5, 3, 0, 4, 2, 3, 1, 0, 5, 4, 1, 0, 2, 4, 3, 5, 25, 26, 27]     # the sacred figure each scene brings with it
-const SCENE_PART = [[1, 2], [3], [0, 1], [0, 1], [0], [2], [2, 3], [3, 2], [1, 3], [0, 1], [2, 3], [3], [0, 1], [2, 3], [3], [2], [1, 2], [0], [0, 1, 2, 3], [2, 3], [2, 3]]   # dayparts: 0 morning, 1 day, 2 evening, 3 night
+const SCENE_FIG = [1, 2, 5, 3, 0, 4, 2, 3, 1, 0, 5, 4, 1, 0, 2, 4, 3, 5, 25, 26, 27, 28, 29, 30, 31, 32]     # the sacred figure each scene brings with it
+const SCENE_PART = [[1, 2], [3], [0, 1], [0, 1], [0], [2], [2, 3], [3, 2], [1, 3], [0, 1], [2, 3], [3], [0, 1], [2, 3], [3], [2], [1, 2], [0], [0, 1, 2, 3], [2, 3], [2, 3], [2, 3], [2, 3], [0, 1, 2, 3], [2, 3], [0, 1, 2, 3]]   # dayparts: 0 morning, 1 day, 2 evening, 3 night
 var _rail_key: String = ""
 var quotes_data: Dictionary = {}
 var quote_t: float = 0.0
@@ -355,7 +355,7 @@ func _begin_music() -> void:
 	if OS.get_cmdline_user_args().size() > 0 and not OS.get_cmdline_user_args().has("--autostart"):
 		return
 	var m: Dictionary = _mood_now()
-	var styles: Array = m.styles if not m.is_empty() else [1, 2, 3, 4, 7, 10, 15, 16, 17, 18]
+	var styles: Array = m.styles if not m.is_empty() else [1, 2, 3, 4, 7, 10, 15, 16, 17, 18, 19, 20]
 	var insts: Array = m.insts if not m.is_empty() else [0, 1, 2, 4, 6, 7]
 	var cf := ConfigFile.new()
 	var last_st: int = -1
@@ -618,8 +618,8 @@ func _start_sleep() -> void:
 		ui.pick(ui.scape_opt, 2)
 		on_scape(2)
 		ui.scape_slider.value = 0.55
-	if not [3, 7, 9, 10, 15, 16, 17, 18].has(music.style):       # a soft style for the night
-		var st: int = [7, 3, 9, 10, 15, 16, 17, 18][randi() % 8]
+	if not [3, 7, 9, 10, 15, 16, 17, 18, 19, 20].has(music.style):       # a soft style for the night
+		var st: int = [7, 3, 9, 10, 15, 16, 17, 18, 19, 20][randi() % 10]
 		music.crossfade_to(func():
 			ui.pick(ui.style_opt, st)
 			_apply_style_now(st, true)
@@ -656,7 +656,7 @@ func _stop_sleep(finished: bool) -> void:
 
 # All-night variety: a gentle change every 7 to 12 minutes, never a jolt.
 func _sleep_shift() -> void:
-	var st: int = _pick_avoid([7, 3, 9, 2, 6, 10, 15, 16, 17, 18], [music.style])
+	var st: int = _pick_avoid([7, 3, 9, 2, 6, 10, 15, 16, 17, 18, 19, 20], [music.style])
 	var steps = [1, 2, -1, 3]
 	var next_ch: int = posmod(current_chakra_idx + int(steps[randi() % 4]), 7)
 	music.crossfade_to(func():
@@ -959,7 +959,7 @@ func _mood_now() -> Dictionary:
 
 func _wander_next() -> void:
 	var m: Dictionary = _mood_now()
-	var st_pool: Array = fav_styles if not fav_styles.is_empty() else (m.styles if not m.is_empty() else [1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18])
+	var st_pool: Array = fav_styles if not fav_styles.is_empty() else (m.styles if not m.is_empty() else [1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20])
 	var st: int = _pick_avoid(st_pool, [music.style] + wander_recent)   # always a different style from the one playing
 	wander_recent.push_front(st)
 	while wander_recent.size() > 3:
@@ -1523,6 +1523,16 @@ const SCENES = [
 		"sand": 0.0, "rain": 0.0, "wind": 0.08, "soft": 0.50, "drone": 0.18, "mvol": 0.65, "room": 2, "scape": 2, "scapevol": 0.32},
 	{"name": "Tears in Rain", "style": 18, "inst": 4, "mscale": 4, "key": 0, "bpm": 40, "dens": 0.28, "swing": 0.0,
 		"sand": 0.0, "rain": 0.22, "wind": 0.10, "soft": 0.50, "drone": 0.20, "mvol": 0.65, "room": 2, "scape": 9, "scapevol": 0.52},
+	{"name": "Midnight Lighthouse", "style": 7, "inst": 0, "mscale": 3, "key": 7, "bpm": 38, "dens": 0.24, "swing": 0.0,
+		"sand": 0.0, "rain": 0.0, "wind": 0.14, "soft": 0.50, "drone": 0.22, "mvol": 0.65, "room": 2, "scape": 2, "scapevol": 0.58},
+	{"name": "Alpine Cabin", "style": 19, "inst": 7, "mscale": 0, "key": 2, "bpm": 44, "dens": 0.30, "swing": 0.0,
+		"sand": 0.0, "rain": 0.0, "wind": 0.12, "soft": 0.50, "drone": 0.18, "mvol": 0.65, "room": 2, "scape": 9, "scapevol": 0.22},
+	{"name": "Penthouse Rain", "style": 16, "inst": 7, "mscale": 3, "key": 5, "bpm": 50, "dens": 0.28, "swing": 0.0,
+		"sand": 0.0, "rain": 0.16, "wind": 0.04, "soft": 0.55, "drone": 0.16, "mvol": 0.65, "room": 2, "drops": 0.18, "scape": 9, "scapevol": 0.62},
+	{"name": "Night Train", "style": 20, "inst": 1, "mscale": 4, "key": 9, "bpm": 54, "dens": 0.36, "swing": 0.0,
+		"sand": 0.0, "rain": 0.0, "wind": 0.08, "soft": 0.55, "drone": 0.15, "mvol": 0.65, "room": 2, "scape": 10, "scapevol": 0.26},
+	{"name": "Cloud Sea 35,000 ft", "style": 16, "inst": 4, "mscale": 3, "key": 0, "bpm": 46, "dens": 0.26, "swing": 0.0,
+		"sand": 0.0, "rain": 0.0, "wind": 0.05, "soft": 0.55, "drone": 0.18, "mvol": 0.65, "room": 2, "scape": 7, "scapevol": 0.38},
 ]
 
 var music: Node
@@ -1590,6 +1600,8 @@ func _apply_style_now(i: int, slow_glide: bool = false) -> void:
 	music._air = []
 	music._harb = {}
 	music._tears = {}
+	music._wint = {}
+	music._trn = {}
 	_refresh_drone()
 	if i > 0:
 		_stop_journey()
@@ -2545,7 +2557,7 @@ func _load_quotes() -> void:
 			quotes_data = parsed
 
 const LookRailS = preload("res://scripts/look_rail.gd")
-const FIG_DRIFT: Array = [1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27]
+const FIG_DRIFT: Array = [1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32]
 var fig_music_on: bool = false      # the figures Drift may wander through
 
 func chakra_label(c: int) -> String:
@@ -2679,8 +2691,12 @@ func _ocean_sounding() -> bool:
 
 func _pick_quote() -> Dictionary:
 	var list: Array = []
+	var cur_fig: int = backdrop._fig_b if backdrop != null else 0
+	var is_future: bool = (cur_fig >= 19 and cur_fig <= 32) or [14, 16, 17, 18, 20].has(music.style)
 	if sit_active:
 		list = quotes_data.get("rest", [])
+	elif quotes_data.has("future") and is_future and randf() < 0.52:
+		list = quotes_data.get("future", [])
 	elif quotes_data.has("stars") and ui.stars_slider.value > 0.05 and randf() < 0.3:        # the stars are showing: a line about them
 		list = quotes_data.get("stars", [])
 	elif quotes_data.has("ocean") and _ocean_sounding() and randf() < 0.4:                    # the ocean is sounding

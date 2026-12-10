@@ -6,7 +6,7 @@
 importScripts('workbox/workbox-sw.js');
 workbox.setConfig({ modulePathPrefix: 'workbox/', debug: false });
 
-const REV = 'svara-v53';
+const REV = 'svara-v54';
 const PAGE_CACHE = 'svara-pages-' + REV;
 const CODE_CACHE = 'svara-code-' + REV;
 const PAGES = ['index.html', 'legal.html', 'changelog.html'];
@@ -14,7 +14,7 @@ const CODE_ASSETS = [
   'css/style.css',
   'js/main.js', 'js/sand.js', 'js/gas.js', 'js/audio.js', 'js/features.js', 'js/voice.js', 'js/symbols.js', 'js/insights.js', 'js/icons.js',
   'js/vendor/meyda.min.js', 'js/vendor/dattorro-reverb.js', 'js/vendor/LICENSES.txt',
-  'data/lore.json?v=6', 'data/quotes.json?v=4', 'data/affirmations.json?v=1',
+  'data/lore.json?v=6', 'data/quotes.json?v=5', 'data/affirmations.json?v=1',
   'manifest.webmanifest',
 ];
 const STATIC_MEDIA = [
