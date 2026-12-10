@@ -38,6 +38,9 @@ const LOOKS = [
 	{"fig": 22, "kind": "synthsun", "tip": "Neon Horizon"},
 	{"fig": 23, "kind": "station", "tip": "Orbital Station"},
 	{"fig": 24, "kind": "warp", "tip": "Hyperspace"},
+	{"fig": 25, "kind": "runway", "tip": "Night Runway"},
+	{"fig": 26, "kind": "skyline", "tip": "Midnight Skyline"},
+	{"fig": 27, "kind": "neorain", "tip": "2049 Rain"},
 ]
 const PINS_PATH = "user://look_pins.cfg"
 const DEFAULT_PINS = [1, 2, 3, 4, 5, 0, 6]

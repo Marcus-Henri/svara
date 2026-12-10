@@ -35,12 +35,16 @@ const INFO = {
 	22: {"n": "Neon Horizon", "kind": "synthsun", "c": 2, "m": 14, "lore": "A banded sun going down behind the hills, and a grid of light running out to meet it."},
 	23: {"n": "Orbital Station", "kind": "station", "c": 3, "m": 14, "lore": "A great wheel turning above the curve of a world, its windows lit, the night all round it."},
 	24: {"n": "Hyperspace", "kind": "warp", "c": 4, "m": 14, "lore": "Stars drawn out into lines as you drift towards a single point of light."},
+	25: {"n": "Night Runway", "kind": "runway", "c": 3, "m": 16, "lore": "Parallel wet-tarmac runways stretching into twilight mist, warm amber lamps, and slow silent departures and arrivals."},
+	26: {"n": "Midnight Skyline", "kind": "skyline", "c": 5, "m": 17, "lore": "Glass towers reflected in dark harbour water, warm apartment windows waking and sleeping, and a distant plane crossing the stars."},
+	27: {"n": "2049 Rain", "kind": "neorain", "c": 6, "m": 18, "lore": "Monumental rain-veiled monoliths, slow sweeping searchlights, gliding spinners, and wet mirror streets in midnight fog."},
 	3: {"n": "Infinity streams", "kind": "inf", "c": 3, "lore": "One unbroken loop, with no start and no end."},
 	4: {"n": "Golden tunnel", "kind": "tunnel", "c": 5, "lore": "A corridor of light that draws the eye to a still point."},
 	5: {"n": "Gold filigree", "kind": "fili", "c": 2, "lore": "Lace of gold, folded twelve ways, like the screen of a quiet courtyard."},
 }
 const GROUPS = [
 	["Essentials", [0, 6]],
+	["Horizons · night worlds", [25, 26, 27]],
 	["Sacred geometry", [1, 2, 7, 8]],
 	["Hindu · Tantric", [9]],
 	["Taoist", [10]],

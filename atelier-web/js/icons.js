@@ -215,6 +215,20 @@ fig[23] = P(ellP(12, 9.4, 8.8, 3.1, 0)) + C(12, 9.4, 1.4) + P('M3.2 9.4h7.4M13.4
   fig[24] = P(main) + P(faint, O(0.55)) + C(12, 12, 2, O(0.6)) + DOT(12, 12, 0.9);
 }
 
+// 25 Night Runway: converging twilight runway rails, centerline dashes, and a distant approaching craft
+fig[25] = P('M3 10.6h18', O(0.55)) + P('M9.4 10.6 4.2 20.4M14.6 10.6 19.8 20.4')
+  + P('M12 12.2v1.6M12 15.2v2M12 18.6v1.8', O(0.75))
+  + P('M9.2 6.6h5.6M12 4.6v2.6', O(0.85)) + DOT(12, 6.6, 0.75) + DOT(6.8, 15.6, 0.6) + DOT(17.2, 15.6, 0.6);
+
+// 26 Midnight Skyline: sleek towers over a calm harbour reflection, a tiny distant craft in the sky
+fig[26] = P('M3 15.2h18') + P('M4.6 15.2v-5.6h2.8v5.6M8.6 15.2V6.4h3v8.8M12.8 15.2V8.4h2.8v6.8M16.8 15.2v-4.2h2.6v4.2')
+  + P('M10.1 6.4V4.2', O(0.7)) + P('M5.4 17.8h13.2M7.6 20h8.8', O(0.55)) + DOT(17.8, 5.4, 0.75);
+
+// 27 2049 Rain: sloped megastructure canyon, sweeping searchlight shafts, and fine slanted rain
+fig[27] = P('M3 20.2 5.4 5.4h3.2l1 14.8M21 20.2 18.6 5.4h-3.2l-1 14.8')
+  + P('M3 20.2h18', O(0.6)) + P('M12 20.2 8.2 7.2M12 20.2 16 7.8', O(0.55))
+  + P('M11.6 4.4l-.6 2.2M14.2 6.2l-.6 2.2', O(0.7)) + DOT(12, 11.4, 0.7);
+
 /* ---------- rail ---------- */
 const gallery = R(4, 4, 6.8, 6.8, 1.6) + R(13.2, 4, 6.8, 6.8, 1.6) + R(4, 13.2, 6.8, 6.8, 1.6) + R(13.2, 13.2, 6.8, 6.8, 1.6, O(0.6))
   + DOT(16.6, 16.6, 0.8);
@@ -284,6 +298,13 @@ const scene = [
   // Airports Lounge: a tall concourse arch framing a quiet horizon and drifting vapour
   P('M5.4 20V10.4a6.6 6.6 0 0 1 13.2 0V20') + P('M3 20h18')
     + P('M5.4 15.2h13.2', O(0.55)) + P('M8.2 10.6c1.4-1.2 2.8-1.2 4.2 0s2.6 1.2 3.8 0', O(0.7)) + DOT(12, 6.8, 0.7),
+  // Midnight Harbour: glass towers above shimmering water ripples
+  P('M4.8 14.8v-5.2h2.8v5.2M8.8 14.8V6.2h3.2v8.6M13.2 14.8V8.8h2.8v6M17.2 14.8v-4h2v4')
+    + P(wave(3, 17.2, 18, 0.9, 4), O(0.7)) + P(wave(5.4, 20, 13.2, 0.8, 3), O(0.55)) + DOT(10.4, 4.4, 0.7),
+  // Tears in Rain: a tall ziggurat monolith lit by a sweeping beam in slanting rain
+  P('M7.6 20 9.6 6.4h4.8l2 13.6Z') + P('M3 20h18', O(0.55))
+    + P('M4.6 5.2l-1 3M19.8 5.8l-1 3M5.4 11.4l-.8 2.4M18.6 12l-.8 2.4', O(0.65))
+    + P('M12 20 17.8 4.4', O(0.55)) + DOT(12, 10.6, 0.75),
 ];
 
 /* ---------- music styles (order of STYLES) ---------- */
@@ -359,6 +380,12 @@ style[15] = R(3.4, 11, 17.2, 9, 1.4) + P('M7.7 11v9M12 11v9M16.3 11v9', O(0.6)) 
 // 16 Airports Drift: two asynchronous tape loops turning on offset centres
 style[16] = C(8.6, 11.4, 5.2) + C(15.6, 13, 4.4, O(0.75)) + C(8.6, 11.4, 1.5, O(0.65)) + C(15.6, 13, 1.3, O(0.65))
   + P('M4.2 18.8c4.4 1.6 11.2 1.6 15.6 0', O(0.55)) + DOT(8.6, 6.2, 0.75) + DOT(19.9, 13, 0.7);
+// 17 Harbour Nocturne: quiet keys suspended above calm harbour ripples
+style[17] = R(4.2, 6.2, 15.6, 7.6, 1.3) + P('M8.1 6.2v7.6M12 6.2v7.6M15.9 6.2v7.6', O(0.6)) + P('M6.6 6.2v4M10.4 6.2v4M14 6.2v4M17.4 6.2v4')
+  + P(wave(3.4, 17, 17.2, 0.9, 4), O(0.7)) + P(wave(6, 20, 12, 0.8, 3), O(0.55));
+// 18 Tears in Rain: a sweeping analog brass wave behind slanted midnight rain
+style[18] = P('M3 14.4c3-5.2 6-5.2 9 0s6 5.2 9 0') + P('M3 17.6c3-3 6-3 9 0s6 3 9 0', O(0.55))
+  + P('M7.6 4.4l-1.2 3.8M12.6 3.8l-1.2 3.8M17.6 4.8l-1.2 3.8', O(0.7)) + DOT(12, 14.4, 0.8);
 
 // Soundscapes, for the Now Playing window (0 off, 4 and 5 retired)
 const cloud = 'M7.2 15.6h9.6a3.4 3.4 0 0 0 .4-6.8 5 5 0 0 0-9.6 1A2.9 2.9 0 0 0 7.2 15.6Z';

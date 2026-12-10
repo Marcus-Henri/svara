@@ -14,7 +14,7 @@ const INST_GAIN = [0.85, 0.95, 0.9, 0.55, 0.60, 0.9, 0.9, 0.85, 0.55, 0.7, 0.8, 
 
 const STYLES = ["Off  (drone only)", "Arpeggio Garden", "Rain of Notes", "Chord Pads", "Melody Drift", "Euclidean Pulse",
 	"Wind Chimes", "Bowl Swells", "Tanpura Drone", "Lullaby Box", "Gamelan Dream", "Gregorian Chant", "Raga Dawn", "Nile Evening", "Neon Nocturne",
-	"Piano Nocturne", "Airports Drift"]
+	"Piano Nocturne", "Airports Drift", "Harbour Nocturne", "Tears in Rain"]
 
 const SCALE_DEFS = [
 	{"name": "Major Pentatonic", "st": [0, 2, 4, 7, 9]},
@@ -87,6 +87,8 @@ var _xf_cb: Callable = Callable()
 var _transitioning: bool = false
 const LYDIAN = [0, 2, 4, 6, 7, 9, 11]
 var _air: Array = []
+var _harb: Dictionary = {}
+var _tears: Dictionary = {}
 
 var _accum: float = 0.0
 var _step: int = 0
@@ -149,6 +151,8 @@ func _xf_tick(delta: float) -> void:
 			_xf_t = 0.0
 			_transitioning = false
 			_air = []
+			_harb = {}
+			_tears = {}
 			var fn: Callable = _xf_cb
 			_xf_cb = Callable()
 			if fn.is_valid():
@@ -797,6 +801,74 @@ func _tick_airports() -> void:
 			var degs3 = [3, 6, 4, 1]
 			play_note(_mode_hz(LYDIAN, int(degs3[_rng.randi_range(0, 3)]), 349.0, 620.0), _rng.randf_range(0.22, 0.30), Inst.SWELL, _rng.randf_range(-0.45, 0.45))
 
+# Harbour Nocturne (Style 17): Sakamoto / Yoshimura inspired glass-tower ambient in Lydian.
+func _tick_harbour() -> void:
+	const PROG = [0, 5, 3, 1, 4, 2]
+	if _harb.is_empty():
+		_harb = {"c": -1, "next_chord": _clock + 0.2, "next_mel": _clock + 4.8, "next_spark": _clock + 3.2, "deg": 4}
+	if _clock >= float(_harb.next_chord):
+		_harb.c = (int(_harb.c) + 1) % PROG.size()
+		var r: int = int(PROG[int(_harb.c)])
+		play_note(_mode_hz(LYDIAN, r, 110.0, 220.0), _rng.randf_range(0.30, 0.38), Inst.PIANO, -0.28)
+		_defer(_rng.randf_range(0.65, 0.95), play_note.bind(_mode_hz(LYDIAN, r + 4, 146.0, 294.0), _rng.randf_range(0.22, 0.29), Inst.PIANO, -0.10))
+		_defer(_rng.randf_range(1.5, 2.0), play_note.bind(_mode_hz(LYDIAN, r + 8, 240.0, 520.0), _rng.randf_range(0.24, 0.32), Inst.PIANO, 0.16))
+		_defer(_rng.randf_range(2.8, 3.6), play_note.bind(_mode_hz(LYDIAN, r + 6, 220.0, 480.0), _rng.randf_range(0.18, 0.25), Inst.PIANO, 0.32))
+		if int(_harb.c) % 2 == 0:
+			_defer(0.25, play_note.bind(_mode_hz(LYDIAN, r, 98.0, 196.0), 0.22, Inst.PAD, -0.22))
+			_defer(0.9, play_note.bind(_mode_hz(LYDIAN, r + 2, 196.0, 392.0), 0.15, Inst.PAD, 0.22))
+		_harb.next_chord = _clock + _rng.randf_range(10.5, 14.5)
+	var r: int = int(PROG[maxi(int(_harb.c), 0)])
+	if _clock >= float(_harb.next_mel):
+		var picks = [r + 2, r + 4, r + 6, r + 8]
+		var steps = [-2, -1, 1, 2]
+		_harb.deg = int(picks[_rng.randi_range(0, 3)]) if _rng.randf() < 0.55 else clampi(int(_harb.deg) + int(steps[_rng.randi_range(0, 3)]), 0, 12)
+		play_note(_mode_hz(LYDIAN, int(_harb.deg), 260.0, 560.0), _rng.randf_range(0.20, 0.30), Inst.PIANO, _rng.randf_range(-0.1, 0.45))
+		_harb.next_mel = _clock + _rng.randf_range(6.5, 11.5)
+	if _clock >= float(_harb.next_spark):
+		var sp_degs = [4, 6, 8, 11]
+		var sp_inst: int = Inst.HARP if _rng.randf() < 0.6 else Inst.MUSICBOX
+		play_note(_mode_hz(LYDIAN, r + int(sp_degs[_rng.randi_range(0, 3)]), 330.0, 650.0), _rng.randf_range(0.12, 0.20), sp_inst, _rng.randf_range(-0.68, 0.68))
+		_harb.next_spark = _clock + _rng.randf_range(4.5, 9.5) / (0.6 + density * 0.8)
+
+# Tears in Rain (Style 18): Vangelis / Blade Runner homage — lush CS-80 brass swells, sub-bass, crying glissando lead,
+# ethereal wordless choir veil, and Memories-of-Green electric-piano droplets in long reverb.
+func _tick_tears() -> void:
+	const PROG = [0, 5, 3, 4]
+	if _tears.is_empty():
+		_tears = {"c": -1, "next_pad": _clock + 0.2, "next_lead": _clock + 4.5, "next_choir": _clock + 9.5, "next_ep": _clock + 2.8, "deg": 4}
+	if _clock >= float(_tears.next_pad):
+		_tears.c = (int(_tears.c) + 1) % PROG.size()
+		var r: int = int(PROG[int(_tears.c)])
+		var dur: float = _rng.randf_range(13.5, 17.5)
+		var offs = [0, 2, 4, 6]
+		for k in range(4):
+			var hz: float = _mode_hz(AEOLIAN, r + int(offs[k]), 110.0, 240.0)
+			var v: float = 0.34 - float(k) * 0.045
+			var pn: float = (float(k) - 1.5) * 0.40
+			if k == 0:
+				_brass_note(hz, v, dur, pn)
+			else:
+				_defer(float(k) * 0.55, _brass_note.bind(hz, v, dur - float(k) * 0.7, pn))
+		play_held("bass", 55.0, _mode_hz(AEOLIAN, r, 73.0, 146.0), 0.46, dur + 1.0, 0.0, 0.0, 0.5)
+		_tears.next_pad = _clock + dur * 0.92
+	var r: int = int(PROG[maxi(int(_tears.c), 0)])
+	if _clock >= float(_tears.next_lead):
+		var prev: int = int(_tears.deg)
+		var picks = [r, r + 2, r + 4, r + 6]
+		var steps = [-2, -1, 1, 2, 3]
+		_tears.deg = int(picks[_rng.randi_range(0, 3)]) if _rng.randf() < 0.55 else clampi(prev + int(steps[_rng.randi_range(0, 4)]), 0, 9)
+		var ldur: float = _rng.randf_range(5.2, 8.4)
+		play_held("brass_hi", 294.0, _mode_hz(AEOLIAN, int(_tears.deg), 174.0, 349.0), _rng.randf_range(0.34, 0.46), ldur, _rng.randf_range(-0.22, 0.22), _mode_hz(AEOLIAN, prev, 174.0, 349.0), 0.48)
+		_tears.next_lead = _clock + ldur + _rng.randf_range(6.5, 13.5)
+	if _clock >= float(_tears.next_choir):
+		var cd = [2, 4, 7]
+		_play_chant(_mode_hz(AEOLIAN, r + int(cd[_rng.randi_range(0, 2)]), 165.0, 330.0), _rng.randf_range(0.20, 0.28), _rng.randf_range(7.5, 10.5), _rng.randf_range(-0.5, 0.5), _rng.randi_range(0, 1))
+		_tears.next_choir = _clock + _rng.randf_range(18.0, 28.0)
+	if _clock >= float(_tears.next_ep):
+		var ed = [0, 2, 4, 6, 7]
+		play_note(_mode_hz(AEOLIAN, r + int(ed[_rng.randi_range(0, 4)]), 260.0, 520.0), _rng.randf_range(0.14, 0.24), Inst.EPIANO, _rng.randf_range(-0.72, 0.72))
+		_tears.next_ep = _clock + _rng.randf_range(3.2, 7.2) / (0.55 + density * 0.9)
+
 # ------------------------------------------------------------------ frame
 func _process(delta: float) -> void:
 	if not ready_flag:
@@ -808,10 +880,15 @@ func _process(delta: float) -> void:
 	_clock += delta
 	_xf_tick(delta)
 
-	if style == 16:
+	if style >= 16:
 		_accum = 0.0
 		if not _transitioning:
-			_tick_airports()
+			if style == 16:
+				_tick_airports()
+			elif style == 17:
+				_tick_harbour()
+			elif style == 18:
+				_tick_tears()
 	elif style > 0:
 		if not _transitioning:
 			_accum += delta

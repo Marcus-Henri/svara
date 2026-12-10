@@ -18,7 +18,7 @@ export const SCALES = [
 export const KEYS = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
 export const STYLES = ['Off (drone only)', 'Arpeggio Garden', 'Rain of Notes', 'Chord Pads', 'Melody Drift', 'Euclidean Pulse',
   'Wind Chimes', 'Bowl Swells', 'Tanpura Drone', 'Lullaby Box', 'Gamelan Dream', 'Gregorian Chant', 'Raga Dawn', 'Nile Evening', 'Neon Nocturne',
-  'Piano Nocturne', 'Airports Drift'];
+  'Piano Nocturne', 'Airports Drift', 'Harbour Nocturne', 'Tears in Rain'];
 const SOFT_TOP = 4200;     // Hz: the music bus rolls off here, so nothing is thin or piercing
 export const INSTRUMENTS = ['Crystal Bowl', 'Handpan', 'Kalimba', 'Tubular Chime', 'Glass Pad',
   'Music Box', 'Soft Harp', 'Felt Piano', 'Singing Swell', 'Tanpura', 'Gamelan'];
@@ -998,7 +998,7 @@ export class AudioEngine {
   /* -------------------------------------------------------------- composer */
   setStyle(i) {
     this.style = i; this._step = 0; this._next = 0; this._arp = 0; this._chord = 0; this._motif = []; this._pat = null;
-    this._gustAt = 0; this._swAt = 0; this._lull = null; this._gam = null; this._chn = null; this._rag = null; this._nile = null; this._neon = null; this._noc = null; this._air = null;
+    this._gustAt = 0; this._swAt = 0; this._lull = null; this._gam = null; this._chn = null; this._rag = null; this._nile = null; this._neon = null; this._noc = null; this._air = null; this._harb = null; this._tears = null;
     this._applyDroneLevel();
   }
 
@@ -1016,8 +1016,10 @@ export class AudioEngine {
     if (this.scape === 3 && now > (this._birdAt || 0)) { if (this._birdAt) this.playBird(); this._birdAt = now + rnd(0.7, 5.5) / (0.5 + this.scapeLevel); }
     this.energy *= 0.99;
     if (this.style === 0 || this._transitioning) return;
-    // Airports Drift (16): six incommensurable prime-length continuous tape loops (non-grid)
+    // Continuous non-grid ambient engines: Airports Drift (16), Harbour Nocturne (17), Tears in Rain (18)
     if (this.style === 16) { this._tickAirports(now); return; }
+    if (this.style === 17) { this._tickHarbour(now); return; }
+    if (this.style === 18) { this._tickTears(now); return; }
     if (this._next < now) this._next = now + 0.05;
     const stepLen = 60 / this.bpm / 2;      // eighth notes
     while (this._next < now + 0.18) {
@@ -1244,12 +1246,13 @@ export class AudioEngine {
 
   // Airports Drift (Style 16): homage to Brian Eno's incommensurable tape-loop ambient architecture.
   // Six non-divisible loops (17.3 s, 23.1 s, 29.7 s, 37.4 s, 43.9 s, 53.2 s) drift endlessly in and out of phase
-  // over non-resolving Lydian intervals (Felt Piano, Wordless Vowel Choir, Warm Glass Pad, and delicate high swell).
+  // over non-resolving Lydian intervals with subtle analog tape-wow drift (±4 cents) and breathing dynamics.
   _tickAirports(now) {
     const LYD = [0, 2, 4, 6, 7, 9, 11];
-    const hz = (deg, oct = 0, lo = 130, hi = 520) => this._modeHz(LYD, deg, oct, lo, hi);
+    // Subtle analog reel-to-reel tape wow (±4 cents) so timbre and tuning gently breathe over long sessions
+    const wow = 1 + 0.0022 * Math.sin(now * 0.17) + 0.0011 * Math.sin(now * 0.071 + 1.4);
+    const hz = (deg, oct = 0, lo = 130, hi = 520) => this._modeHz(LYD, deg, oct, lo, hi) * wow;
     if (!this._air) {
-      // Staggered initial openings so the room blooms immediately, then drifts apart over hours
       this._air = {
         loops: [
           { len: 17.3, next: now + 0.25, cyc: 0 },   // 0: Felt Piano sparse motif A (3 notes + open air)
@@ -1262,48 +1265,131 @@ export class AudioEngine {
       };
     }
     const L = this._air.loops;
-    // Loop 0 (17.3 s): Sparse 3-note Felt Piano motif
+    const dyn = 0.86 + 0.14 * Math.sin(now * 0.043);
     if (now >= L[0].next) {
-      L[0].next = now + L[0].len; L[0].cyc++;
+      L[0].next = now + L[0].len * rnd(0.96, 1.04); L[0].cyc++;
       const phrase = L[0].cyc % 3 === 0 ? [9, 6, 4] : [7, 4, 2];
       const t0 = now + 0.04;
-      this.playNote(hz(phrase[0], 0, 220, 480), rnd(0.24, 0.34), 7, -0.34, false, t0);
-      this.playNote(hz(phrase[1], 0, 220, 480), rnd(0.20, 0.29), 7, -0.22, true, t0 + rnd(1.5, 1.9));
-      this.playNote(hz(phrase[2], 0, 220, 480), rnd(0.18, 0.26), 7, -0.14, true, t0 + rnd(3.7, 4.3));
+      this.playNote(hz(phrase[0], 0, 220, 480), rnd(0.24, 0.34) * dyn, 7, -0.34, false, t0);
+      this.playNote(hz(phrase[1], 0, 220, 480), rnd(0.20, 0.29) * dyn, 7, -0.22, true, t0 + rnd(1.5, 1.9));
+      this.playNote(hz(phrase[2], 0, 220, 480), rnd(0.18, 0.26) * dyn, 7, -0.14, true, t0 + rnd(3.7, 4.3));
     }
-    // Loop 1 (23.1 s): Tender 2-note Felt Piano interval
     if (now >= L[1].next) {
-      L[1].next = now + L[1].len; L[1].cyc++;
+      L[1].next = now + L[1].len * rnd(0.96, 1.04); L[1].cyc++;
       const pair = L[1].cyc % 2 === 0 ? [11, 7] : [4, 0];
       const t0 = now + 0.04;
-      this.playNote(hz(pair[0], 0, 200, 460), rnd(0.20, 0.30), 7, 0.36, false, t0);
-      this.playNote(hz(pair[1], 0, 180, 420), rnd(0.18, 0.26), 7, 0.24, true, t0 + rnd(2.5, 3.1));
+      this.playNote(hz(pair[0], 0, 200, 460), rnd(0.20, 0.30) * dyn, 7, 0.36, false, t0);
+      this.playNote(hz(pair[1], 0, 180, 420), rnd(0.18, 0.26) * dyn, 7, 0.24, true, t0 + rnd(2.5, 3.1));
     }
-    // Loop 2 (29.7 s): Sustained wordless choir vowel 'ah' (homage to 2/1)
     if (now >= L[2].next) {
-      L[2].next = now + L[2].len; L[2].cyc++;
+      L[2].next = now + L[2].len * rnd(0.96, 1.04); L[2].cyc++;
       const deg = pick([4, 7, 9]);
-      this._fx = { dur: rnd(6.8, 8.4), vowel: 0 };
-      this.playNote(hz(deg, 0, 174, 349), rnd(0.24, 0.32), 12, -0.44, false, now + 0.05);
+      this._fx = { dur: rnd(6.8, 8.6), vowel: L[2].cyc % 3 === 0 ? 2 : 0 };
+      this.playNote(hz(deg, 0, 174, 349), rnd(0.24, 0.32) * dyn, 12, -0.44, false, now + 0.05);
     }
-    // Loop 3 (37.4 s): Sustained wordless choir vowel 'oh' (drifting in/out of phase with Loop 2)
     if (now >= L[3].next) {
-      L[3].next = now + L[3].len; L[3].cyc++;
+      L[3].next = now + L[3].len * rnd(0.96, 1.04); L[3].cyc++;
       const deg = pick([0, 2, 6]);
       this._fx = { dur: rnd(7.6, 9.4), vowel: 1 };
-      this.playNote(hz(deg, 0, 146, 294), rnd(0.24, 0.32), 12, 0.46, true, now + 0.05);
+      this.playNote(hz(deg, 0, 146, 294), rnd(0.24, 0.32) * dyn, 12, 0.46, true, now + 0.05);
     }
-    // Loop 4 (43.9 s): Deep warm analog pad breath (homage to 2/2)
     if (now >= L[4].next) {
-      L[4].next = now + L[4].len; L[4].cyc++;
+      L[4].next = now + L[4].len * rnd(0.96, 1.04); L[4].cyc++;
       const t0 = now + 0.05;
-      this.playNote(hz(0, -1, 110, 220), rnd(0.22, 0.30), 4, -0.18, true, t0);
-      this.playNote(hz(4, -1, 130, 260), rnd(0.16, 0.24), 4, 0.18, true, t0 + 0.45);
+      this.playNote(hz(0, -1, 110, 220), rnd(0.22, 0.30) * dyn, 4, -0.18, true, t0);
+      this.playNote(hz(4, -1, 130, 260), rnd(0.16, 0.24) * dyn, 4, 0.18, true, t0 + 0.45);
     }
-    // Loop 5 (53.2 s): Solitary upper-register crystalline shimmer
     if (now >= L[5].next) {
-      L[5].next = now + L[5].len; L[5].cyc++;
-      this.playNote(hz(pick([6, 9, 11]), 1, 349, 660), rnd(0.15, 0.22), 8, rnd(-0.5, 0.5), true, now + 0.05);
+      L[5].next = now + L[5].len * rnd(0.96, 1.04); L[5].cyc++;
+      this.playNote(hz(pick([6, 9, 11]), 1, 349, 660), rnd(0.15, 0.22) * dyn, 8, rnd(-0.5, 0.5), true, now + 0.05);
+    }
+  }
+
+  // Harbour Nocturne (Style 17): inspired by Ryuichi Sakamoto & Hiroshi Yoshimura's nocturnal architectural ambient.
+  // Intimate felt-piano maj9 / add9 voicings hanging in quiet air over a warm glass pad, with delicate harp & music-box
+  // harmonics glistening like city windows reflected on dark harbour water.
+  _tickHarbour(now) {
+    const LYD = [0, 2, 4, 6, 7, 9, 11];
+    const PROG = [0, 5, 3, 1, 4, 2]; // Imaj9 -> VIm9 -> IVmaj9 -> IIm9 -> Vadd9 -> IIIm7
+    const hz = (deg, oct = 0, lo = 110, hi = 560) => this._modeHz(LYD, deg, oct, lo, hi);
+    if (!this._harb) {
+      this._harb = { c: -1, nextChord: now + 0.2, nextSpark: now + 3.2, nextMel: now + 4.8, deg: 4 };
+    }
+    const H = this._harb;
+    if (now >= H.nextChord) {
+      H.c = (H.c + 1) % PROG.length;
+      const r = PROG[H.c], t0 = now + 0.05;
+      // Soft left-hand open fifth + gently rolled upper 9th & 3rd on Felt Piano
+      this.playNote(hz(r, -1, 110, 220), rnd(0.30, 0.38), 7, -0.28, false, t0);
+      this.playNote(hz(r + 4, -1, 146, 294), rnd(0.22, 0.29), 7, -0.10, true, t0 + rnd(0.65, 0.95));
+      this.playNote(hz(r + 8, 0, 240, 520), rnd(0.24, 0.32), 7, 0.16, true, t0 + rnd(1.5, 2.0));
+      this.playNote(hz(r + 6, 0, 220, 480), rnd(0.18, 0.25), 7, 0.32, true, t0 + rnd(2.8, 3.6));
+      // Warm breathing Glass Pad on alternate bars
+      if (H.c % 2 === 0) {
+        this.playNote(hz(r, -1, 98, 196), 0.22, 4, -0.22, true, t0 + 0.25);
+        this.playNote(hz(r + 2, 0, 196, 392), 0.15, 4, 0.22, true, t0 + 0.9);
+      }
+      H.nextChord = now + rnd(10.5, 14.5);
+    }
+    const r = PROG[Math.max(H.c, 0)];
+    if (now >= H.nextMel) {
+      H.deg = Math.random() < 0.55 ? pick([r + 2, r + 4, r + 6, r + 8]) : clamp(H.deg + pick([-2, -1, 1, 2]), 0, 12);
+      const t0 = now + 0.05;
+      this.playNote(hz(H.deg, 0, 260, 560), rnd(0.20, 0.30), 7, rnd(-0.1, 0.45), false, t0);
+      if (Math.random() < 0.45) this.playNote(hz(H.deg + pick([-1, 1, 2]), 0, 260, 560), rnd(0.15, 0.24), 7, rnd(0.0, 0.5), true, t0 + rnd(1.8, 2.8));
+      H.nextMel = now + rnd(6.5, 11.5);
+    }
+    if (now >= H.nextSpark) {
+      const sparkInst = Math.random() < 0.6 ? 6 : 5; // Soft Harp or Music Box harbour light shimmer
+      this.playNote(hz(r + pick([4, 6, 8, 11]), 1, 330, 650), rnd(0.12, 0.20), sparkInst, rnd(-0.68, 0.68), true, now + 0.04);
+      H.nextSpark = now + rnd(4.5, 9.5) / (0.6 + this.density * 0.8);
+    }
+  }
+
+  // Tears in Rain (Style 18): contemplative homage to Vangelis's Blade Runner (Blade Runner Blues, Rachel's Song,
+  // Memories of Green, Tears in Rain). Colossal CS-80 brass swells over sub-bass, aching slow ribbon-glissando lead,
+  // ethereal wordless choir veil, and sparse electric-piano raindrops echoing in long plate reverb.
+  _tickTears(now) {
+    const AE = [0, 2, 3, 5, 7, 8, 10]; // Aeolian minor gravity
+    const PROG = [0, 5, 3, 4];         // i -> VI(maj7) -> iv(9) -> v(sus)
+    const hz = (deg, oct = 0, lo = 98, hi = 440) => this._modeHz(AE, deg, oct, lo, hi);
+    if (!this._tears) {
+      this._tears = { c: -1, nextPad: now + 0.2, nextLead: now + 4.5, nextChoir: now + 9.5, nextEp: now + 2.8, deg: 4 };
+    }
+    const T = this._tears;
+    if (now >= T.nextPad) {
+      T.c = (T.c + 1) % PROG.length;
+      const r = PROG[T.c], dur = rnd(13.5, 17.5), t0 = now + 0.06;
+      // Colossal slow-opening CS-80 brass chord (4 staggered voices + deep sub-octave analog bass)
+      [0, 2, 4, 6].forEach((o, k) => {
+        this._fx = { dur: dur - k * 0.7 };
+        this.playNote(hz(r + o, 0, 110, 240), (0.34 - k * 0.045), 15, (k - 1.5) * 0.40, k > 0, t0 + k * 0.55);
+      });
+      this._fx = { dur: dur + 1.0, sub: true };
+      this.playNote(hz(r, -1, 73, 146), 0.44, 15, 0, true, t0);
+      T.nextPad = now + dur * 0.92;
+    }
+    const r = PROG[Math.max(T.c, 0)];
+    // Expressive crying CS-80 solo ribbon-glissando phrase, then long rainy silence
+    if (now >= T.nextLead) {
+      const prev = T.deg;
+      T.deg = Math.random() < 0.55 ? pick([r, r + 2, r + 4, r + 6]) : clamp(T.deg + pick([-2, -1, 1, 2, 3]), 0, 9);
+      const dur = rnd(5.2, 8.4), t0 = now + 0.05;
+      this._fx = { dur, from: hz(prev, 0, 174, 349), lead: true };
+      this.playNote(hz(T.deg, 0, 174, 349), rnd(0.34, 0.46), 15, rnd(-0.22, 0.22), false, t0);
+      T.nextLead = now + dur + rnd(6.5, 13.5);
+    }
+    // Ethereal Rachel's Song wordless vowel choir floating gently above the brass
+    if (now >= T.nextChoir) {
+      const dur = rnd(7.5, 10.5);
+      this._fx = { dur, vowel: pick([0, 1, 2]) };
+      this.playNote(hz(r + pick([2, 4, 7]), 0, 165, 330), rnd(0.20, 0.28), 12, rnd(-0.5, 0.5), true, now + 0.06);
+      T.nextChoir = now + rnd(18.0, 28.0);
+    }
+    // Memories of Green glassy electric-piano bell droplets echoing through the fog
+    if (now >= T.nextEp) {
+      this.playNote(hz(r + pick([0, 2, 4, 6, 7]), 1, 260, 520), rnd(0.14, 0.24), 16, rnd(-0.72, 0.72), true, now + 0.04);
+      T.nextEp = now + rnd(3.2, 7.2) / (0.55 + this.density * 0.9);
     }
   }
 
