@@ -2884,7 +2884,7 @@ async function boot() {
     const dbg = new URLSearchParams(location.search).get('debug') === '1';
     $('#splash-fine').textContent = dbg
       ? 'WebGL fallback: ' + (err && err.message ? err.message : String(err)).slice(0, 320)
-      : 'Running in lightweight 2D visual mode on this device — full audio, tones and sessions are ready.';
+      : 'WebGL2 graphics are paused in this browser — restart the browser to restore clouds & horizons, or continue in 2D audio mode.';
   }
   if (new URLSearchParams(location.search).get('debug') === '1') {
     window.__atelier = { plate, audio, S, ctl, V, tick: (dt) => tick(dt), clock: (dt) => clockTick(dt), voiceSim: (hz) => { V.sim = hz; if (hz && !V.on) voiceBegin(); }, loop: { rec: loopRecToggle, clear: loopClear } };

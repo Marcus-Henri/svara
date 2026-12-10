@@ -177,9 +177,9 @@ body.zen .quote { left: 50%; }
 body.day .quote { text-shadow: 0 1px 14px rgba(255,250,235,.95); background: radial-gradient(ellipse at center, rgba(246,238,220,.72) 0%, rgba(246,238,220,0) 76%); }
 body.day .quote .qb { color: var(--gold-bright); }
 @media (max-width: 860px) and (orientation: portrait) { .quote { left: 50%; width: 90vw; padding: 4px 12px; } .quote .qt { font-size: 1rem; } .quote .qb { font-size: .64rem; letter-spacing: .12em; margin-top: 6px; } .qline .qr { margin-top: 10px; } }
-.toast { position: fixed; left: var(--stage-cx); transform: translate(-50%, -10px); top: 20px; bottom: auto; padding: 9px 18px; border-radius: 999px; background: rgba(8,9,12,.9); border: 1px solid var(--line); font-size: .85rem; opacity: 0; pointer-events: none; transition: opacity .35s, transform .35s; z-index: 8; box-shadow: 0 10px 30px rgba(0,0,0,.35); }
+.toast { position: fixed; left: var(--stage-cx); transform: translate(-50%, 10px); top: auto; bottom: 84px; padding: 9px 18px; border-radius: 999px; background: rgba(8,9,12,.9); border: 1px solid var(--line); font-size: .85rem; opacity: 0; pointer-events: none; transition: opacity .35s, transform .35s; z-index: 8; box-shadow: 0 10px 30px rgba(0,0,0,.35); max-width: min(560px, 86vw); text-align: center; }
 .toast.on { opacity: 1; transform: translate(-50%, 0); }
-body.zen .toast { left: 50%; }
+body.zen .toast { left: 50%; bottom: 48px; }
 .zenhint { position: fixed; left: 50%; transform: translateX(-50%); bottom: 24px; font-size: .75rem; color: var(--gold); opacity: 0; transition: opacity .5s ease; pointer-events: none; z-index: 4; }
 .zenhint .zh-touch { display: none; }
 @media (pointer: coarse), (max-width: 860px) { .zenhint .zh-desk { display: none; } .zenhint .zh-touch { display: inline; } }
@@ -550,7 +550,6 @@ body.day .lorecard .lc-seed .rom { color: #2b2518; }
 /* loop studio badge, sing-to-the-sand glow */
 .loopbadge { position: fixed; top: 18px; left: var(--stage-cx); transform: translateX(-50%); padding: 7px 16px 9px; border-radius: 999px; font-size: 12.5px; letter-spacing: .16em; background: rgba(8,9,12,.82); border: 1px solid var(--line); color: var(--gold-bright); z-index: 6; overflow: hidden; backdrop-filter: blur(8px); }
 .loopbadge[hidden] { display: none; }
-.loopbadge:not([hidden]) ~ .toast { top: 64px; }
 .loopbadge::after { content: ''; position: absolute; left: 0; bottom: 0; height: 3px; width: calc(var(--p, 0) * 100%); background: var(--gold); opacity: .8; }
 .loopbadge.rec { color: #ff9a8a; border-color: rgba(255,130,110,.6); }
 .loopbadge.armed { color: var(--ivory); }

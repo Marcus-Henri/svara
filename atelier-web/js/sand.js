@@ -2120,7 +2120,9 @@ export function modeForHz(hz, shape) {
 export class SandPlate {
   constructor(canvas) {
     this.canvas = canvas;
-    const gl = canvas.getContext('webgl2', { antialias: true, alpha: false, preserveDrawingBuffer: false, powerPreference: 'high-performance' });
+    const gl = canvas.getContext('webgl2', { antialias: true, alpha: false, preserveDrawingBuffer: false, powerPreference: 'high-performance' })
+      || canvas.getContext('webgl2', { antialias: false, alpha: false })
+      || canvas.getContext('webgl2');
     if (!gl) throw new Error('WebGL2 is not available in this browser.');
     if (!gl.getExtension('EXT_color_buffer_float')) throw new Error('This device cannot render to float textures (EXT_color_buffer_float).');
     gl.getExtension('OES_texture_float_linear');
