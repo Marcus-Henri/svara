@@ -240,10 +240,10 @@ const KEY_OF_CHAKRA = [0, 2, 4, 5, 7, 9, 11]            # C D E F G A B
 # Endless: Wander never repeats a style straight away, drifts to neighbouring chakras, changes instrument and scale
 # now and then, and (optionally) the soundscape. Moods follow the time of day.
 const MOODS = {
-	"morning": {"styles": [1, 4, 6, 9, 2, 10], "insts": [2, 5, 6, 1], "scapes": [3, 6, 8], "bpm": [54.0, 64.0], "den": [0.42, 0.6], "soft": 0.0},
-	"day": {"styles": [1, 4, 2, 5, 6, 3, 10, 15], "insts": [1, 6, 7, 0, 2], "scapes": [6, 3, 2, 8], "bpm": [48.0, 58.0], "den": [0.35, 0.5], "soft": 0.0},
-	"evening": {"styles": [3, 7, 4, 2, 9, 10, 15], "insts": [0, 4, 7, 5, 6], "scapes": [2, 1, 6, 8, 9], "bpm": [40.0, 48.0], "den": [0.25, 0.38], "soft": 0.0},
-	"night": {"styles": [7, 3, 9, 6, 10, 15], "insts": [0, 4, 5, 7, 6], "scapes": [2, 7, 9], "bpm": [34.0, 42.0], "den": [0.18, 0.3], "soft": 0.5},
+	"morning": {"styles": [1, 4, 6, 9, 2, 10, 12, 16], "insts": [2, 5, 6, 1], "scapes": [3, 6, 8], "bpm": [54.0, 64.0], "den": [0.42, 0.6], "soft": 0.0},
+	"day": {"styles": [1, 4, 2, 5, 6, 3, 10, 12, 15, 16], "insts": [1, 6, 7, 0, 2], "scapes": [6, 3, 2, 8], "bpm": [48.0, 58.0], "den": [0.35, 0.5], "soft": 0.0},
+	"evening": {"styles": [3, 7, 4, 2, 9, 10, 11, 13, 14, 15, 16], "insts": [0, 4, 7, 5, 6], "scapes": [2, 1, 6, 8, 9], "bpm": [40.0, 48.0], "den": [0.25, 0.38], "soft": 0.0},
+	"night": {"styles": [7, 3, 9, 6, 10, 11, 13, 15, 16], "insts": [0, 4, 5, 7, 6], "scapes": [2, 7, 9], "bpm": [34.0, 42.0], "den": [0.18, 0.3], "soft": 0.5},
 }
 var arc_mode: int = 1
 var wander_scape: bool = true       # Drift is on from the start: the soundscape changes with the music
@@ -283,8 +283,8 @@ var fav_scenes: Array = []
 var fav_styles: Array = []
 var _favs_loaded: bool = false
 var _np_key: String = ""
-const SCENE_FIG = [1, 2, 5, 3, 0, 4, 2, 3, 1, 0, 5, 4, 1, 0, 2, 4, 3, 5]     # the sacred figure each scene brings with it
-const SCENE_PART = [[1, 2], [3], [0, 1], [0, 1], [0], [2], [2, 3], [3, 2], [1, 3], [0, 1], [2, 3], [3], [0, 1], [2, 3], [3], [2], [1, 2], [0]]   # dayparts: 0 morning, 1 day, 2 evening, 3 night
+const SCENE_FIG = [1, 2, 5, 3, 0, 4, 2, 3, 1, 0, 5, 4, 1, 0, 2, 4, 3, 5, 7]     # the sacred figure each scene brings with it
+const SCENE_PART = [[1, 2], [3], [0, 1], [0, 1], [0], [2], [2, 3], [3, 2], [1, 3], [0, 1], [2, 3], [3], [0, 1], [2, 3], [3], [2], [1, 2], [0], [0, 1, 2, 3]]   # dayparts: 0 morning, 1 day, 2 evening, 3 night
 var _rail_key: String = ""
 var quotes_data: Dictionary = {}
 var quote_t: float = 0.0
@@ -355,7 +355,7 @@ func _begin_music() -> void:
 	if OS.get_cmdline_user_args().size() > 0 and not OS.get_cmdline_user_args().has("--autostart"):
 		return
 	var m: Dictionary = _mood_now()
-	var styles: Array = m.styles if not m.is_empty() else [1, 2, 3, 4, 7, 10, 15]
+	var styles: Array = m.styles if not m.is_empty() else [1, 2, 3, 4, 7, 10, 15, 16]
 	var insts: Array = m.insts if not m.is_empty() else [0, 1, 2, 4, 6, 7]
 	var cf := ConfigFile.new()
 	var last_st: int = -1
@@ -380,8 +380,8 @@ func _begin_music() -> void:
 	music.instrument = ins
 	ui.pick(ui.inst_opt, ins)
 	ui.pick(ui.style_opt, st)
-	on_style(st)
-	_music_to_chakra(ch)
+	on_style(st, true)
+	_music_to_chakra(ch, true, false)
 	cf.set_value("last", "st", st)
 	cf.set_value("last", "in", ins)
 	cf.set_value("last", "ch", ch)
@@ -564,13 +564,15 @@ func on_chakra(idx: int) -> void:
 	_select_chakra(idx)
 	_loop_capture(synth.target_freq, Vector2.ZERO)
 
-func _music_to_chakra(idx: int) -> void:
+func _music_to_chakra(idx: int, silent: bool = false, slow_glide: bool = false) -> void:
 	current_chakra_idx = clampi(idx, 0, 6)
 	music.key_idx = KEY_OF_CHAKRA[current_chakra_idx]
 	ui.key_opt.select(music.key_idx)
 	ui.select_orb(current_chakra_idx)
+	synth.set_frequency(_fold_hz(music.scale_hz(0, -1), 100.0, 260.0), slow_glide)
 	_refresh_music_readout(music_hz)
-	_preview_note()
+	if not silent:
+		_preview_note()
 
 func _refresh_music_readout(freq: float) -> void:
 	var item = SCALES[current_scale_name][current_chakra_idx]
@@ -616,11 +618,12 @@ func _start_sleep() -> void:
 		ui.pick(ui.scape_opt, 2)
 		on_scape(2)
 		ui.scape_slider.value = 0.55
-	if not [3, 7, 9, 10].has(music.style):       # a soft style for the night
-		var st: int = [7, 3, 9, 10][randi() % 4]
-		ui.pick(ui.style_opt, st)
-		on_style(st)
-		_music_to_chakra(current_chakra_idx)
+	if not [3, 7, 9, 10, 15, 16].has(music.style):       # a soft style for the night
+		var st: int = [7, 3, 9, 10, 15, 16][randi() % 6]
+		music.crossfade_to(func():
+			ui.pick(ui.style_opt, st)
+			_apply_style_now(st, true)
+			_music_to_chakra(current_chakra_idx, true, true), 1.5, 0.35, 1.8)
 	music.bpm = minf(music.bpm, 40.0)
 	music.density = minf(music.density, 0.26)
 	sleep_den0 = music.density
@@ -653,15 +656,17 @@ func _stop_sleep(finished: bool) -> void:
 
 # All-night variety: a gentle change every 7 to 12 minutes, never a jolt.
 func _sleep_shift() -> void:
-	var st: int = _pick_avoid([7, 3, 9, 2, 6, 10, 15], [music.style])
-	ui.pick(ui.style_opt, st)
-	on_style(st)
-	if randf() < 0.6:
-		var ins: int = _pick_avoid([0, 4, 5, 6, 7], [music.instrument])
-		ui.pick(ui.inst_opt, ins)
-		music.instrument = ins
+	var st: int = _pick_avoid([7, 3, 9, 2, 6, 10, 15, 16], [music.style])
 	var steps = [1, 2, -1, 3]
-	_music_to_chakra(posmod(current_chakra_idx + int(steps[randi() % 4]), 7))
+	var next_ch: int = posmod(current_chakra_idx + int(steps[randi() % 4]), 7)
+	music.crossfade_to(func():
+		ui.pick(ui.style_opt, st)
+		_apply_style_now(st, true)
+		if randf() < 0.6:
+			var ins: int = _pick_avoid([0, 4, 5, 6, 7], [music.instrument])
+			ui.pick(ui.inst_opt, ins)
+			music.instrument = ins
+		_music_to_chakra(next_ch, true, true), 3.5, 0.6, 4.0)
 
 func _sleep_tick(delta: float) -> void:
 	sleep_elapsed += delta
@@ -954,41 +959,42 @@ func _mood_now() -> Dictionary:
 
 func _wander_next() -> void:
 	var m: Dictionary = _mood_now()
-	var st_pool: Array = fav_styles if not fav_styles.is_empty() else (m.styles if not m.is_empty() else [1, 2, 3, 4, 5, 6, 7, 9, 10, 15])
+	var st_pool: Array = fav_styles if not fav_styles.is_empty() else (m.styles if not m.is_empty() else [1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 12, 13, 14, 15, 16])
 	var st: int = _pick_avoid(st_pool, [music.style] + wander_recent)   # always a different style from the one playing
 	wander_recent.push_front(st)
 	while wander_recent.size() > 3:
 		wander_recent.pop_back()
 	var steps = [1, 1, 2, -1, -2, 3]
 	var ch: int = posmod(current_chakra_idx + int(steps[randi() % steps.size()]), 7)
-	if randf() < 0.55:
-		var ins: int = _pick_avoid(m.insts if not m.is_empty() else [0, 1, 2, 3, 4, 5, 6, 7], [music.instrument])
-		ui.pick(ui.inst_opt, ins)
-		music.instrument = ins
-	if randf() < 0.25:
-		var sc: int = _pick_avoid([0, 1, 2, 3, 4, 5], [music.scale_idx])
-		ui.mscale_opt.select(sc)
-		music.scale_idx = sc
-	if not m.is_empty():
-		var b: float = roundf(randf_range(float(m.bpm[0]), float(m.bpm[1])))
-		var d: float = randf_range(float(m.den[0]), float(m.den[1]))
-		music.bpm = b
-		music.density = d
-		ui.set_slider_silent(ui.bpm_slider, b)
-		ui.set_slider_silent(ui.dens_slider, d)
-		music.softness = float(m.soft)
-		ui.set_slider_silent(ui.soft_slider, float(m.soft))
-	if wander_scape and not np_off.has("scape"):        # a soundscape switched off in Now Playing stays off
-		var pool: Array = m.scapes if not m.is_empty() else [1, 2, 3, 6, 7, 8, 9]
-		var sv: int = _pick_avoid(pool, [music.scape])
-		music.scape = sv
-		music._event_armed = false
-		music._event_t = 0.0
-		ui.pick(ui.scape_opt, sv)
-	ui.pick(ui.style_opt, st)
-	on_style(st)
-	_music_to_chakra(ch)
-	ui.toast("%s  ·  %s" % [SCALES[current_scale_name][current_chakra_idx].name, music.STYLES[st]])
+	music.crossfade_to(func():
+		if randf() < 0.55:
+			var ins: int = _pick_avoid(m.insts if not m.is_empty() else [0, 1, 2, 3, 4, 5, 6, 7], [music.instrument])
+			ui.pick(ui.inst_opt, ins)
+			music.instrument = ins
+		if randf() < 0.25:
+			var sc: int = _pick_avoid([0, 1, 2, 3, 4, 5], [music.scale_idx])
+			ui.mscale_opt.select(sc)
+			music.scale_idx = sc
+		if not m.is_empty():
+			var b: float = roundf(randf_range(float(m.bpm[0]), float(m.bpm[1])))
+			var d: float = randf_range(float(m.den[0]), float(m.den[1]))
+			music.bpm = b
+			music.density = d
+			ui.set_slider_silent(ui.bpm_slider, b)
+			ui.set_slider_silent(ui.dens_slider, d)
+			music.softness = float(m.soft)
+			ui.set_slider_silent(ui.soft_slider, float(m.soft))
+		if wander_scape and not np_off.has("scape"):        # a soundscape switched off in Now Playing stays off
+			var pool: Array = m.scapes if not m.is_empty() else [1, 2, 3, 6, 7, 8, 9]
+			var sv: int = _pick_avoid(pool, [music.scape])
+			music.scape = sv
+			music._event_armed = false
+			music._event_t = 0.0
+			ui.pick(ui.scape_opt, sv)
+		ui.pick(ui.style_opt, st)
+		_apply_style_now(st, true)
+		_music_to_chakra(ch, true, true), 3.0, 0.6, 3.5)
+	ui.toast("%s  ·  %s" % [SCALES[current_scale_name][ch].name, music.STYLES[st]])
 
 # Small changes between the big ones, so even a long stretch never sits still.
 func _drift_nudge() -> void:
@@ -1511,6 +1517,8 @@ const SCENES = [
 		"sand": 0.0, "rain": 0.0, "wind": 0.10, "soft": 0.50, "drone": 0.25, "mvol": 0.60, "room": 2, "scape": 10, "scapevol": 0.30},
 	{"name": "Morning Tide", "style": 12, "inst": 4, "mscale": 0, "key": 0, "bpm": 44, "dens": 0.30, "swing": 0.0,
 		"sand": 0.0, "rain": 0.0, "wind": 0.10, "soft": 0.35, "drone": 0.20, "mvol": 0.60, "room": 1, "scape": 2, "scapevol": 0.55},
+	{"name": "Airports Lounge", "style": 16, "inst": 7, "mscale": 3, "key": 5, "bpm": 56, "dens": 0.30, "swing": 0.0,
+		"sand": 0.0, "rain": 0.0, "wind": 0.06, "soft": 0.55, "drone": 0.16, "mvol": 0.65, "room": 2, "scape": 9, "scapevol": 0.28},
 ]
 
 var music: Node
@@ -1566,7 +1574,7 @@ func _stop_music() -> void:
 func _refresh_drone() -> void:
 	synth.drone_mix = drone_bed if music.style > 0 else 1.0
 
-func on_style(i: int) -> void:
+func _apply_style_now(i: int, slow_glide: bool = false) -> void:
 	music.bump_generation()
 	music.style = i
 	music._accum = 0.0
@@ -1575,6 +1583,7 @@ func on_style(i: int) -> void:
 	music._gust_cool = 0
 	music._swell_cool = 0
 	music._lull_a = []
+	music._air = []
 	_refresh_drone()
 	if i > 0:
 		_stop_journey()
@@ -1582,7 +1591,7 @@ func on_style(i: int) -> void:
 		cycle_t = 0.0
 		ui.select_orb(current_chakra_idx)
 		_refresh_music_readout(music_hz)
-		synth.set_frequency(_fold_hz(music.scale_hz(0, -1), 100.0, 260.0))
+		synth.set_frequency(_fold_hz(music.scale_hz(0, -1), 100.0, 260.0), slow_glide)
 	else:
 		_refresh_drone()
 		if free_mode_active:
@@ -1591,9 +1600,15 @@ func on_style(i: int) -> void:
 			var item = SCALES[current_scale_name][current_chakra_idx]
 			engine.n_mode = item.n
 			engine.m_mode = item.m
-			synth.set_frequency(item.hz)
+			synth.set_frequency(item.hz, slow_glide)
 			ui.select_orb(current_chakra_idx)
 			ui.set_readout(item.hz, item.name, item.theme)
+
+func on_style(i: int, immediate: bool = false) -> void:
+	if immediate or not music.ready_flag or paused:
+		_apply_style_now(i, false)
+	else:
+		music.crossfade_to(func(): _apply_style_now(i, true), 1.5, 0.35, 1.5)
 
 func _music_title() -> String:
 	return "%s  %s" % [music.KEY_NAMES[music.key_idx], music.SCALE_DEFS[music.scale_idx].name]
@@ -1726,14 +1741,9 @@ func _scene_drift_next() -> void:
 			pool = fit
 	_crossfade_scene(int(pool[randi() % pool.size()]))
 
-func _crossfade_scene(i: int) -> void:           # the old scene dims over a few seconds, the new one rises slowly
-	var target: float = ui.mvol_slider.value
-	var tw = create_tween()
-	tw.tween_property(music, "volume", target * 0.1, 3.0)
-	tw.tween_callback(func():
-		ui.pick(ui.scene_opt, i)
-		on_scene(true))
-	tw.tween_property(music, "volume", target, 6.0)
+func _crossfade_scene(i: int) -> void:           # automatic drift: velvet 3.0 s fade-out, 0.6 s breath, 3.5 s fade-in
+	ui.pick(ui.scene_opt, i)
+	on_scene(true, 3.0, 0.6, 3.5)
 
 func _load_favs() -> void:
 	_favs_loaded = true
@@ -1903,15 +1913,16 @@ func _rail_tick() -> void:
 		return
 	if not _favs_loaded:
 		_load_favs()
-	var nk: String = "%d|%d" % [music.style, scene_now]
+	var cur_st: int = ui.style_opt.get_selected_id() if ui.style_opt != null and ui.style_opt.selected >= 0 else music.style
+	var nk: String = "%d|%d" % [cur_st, scene_now]
 	if _np_key != "" and nk != _np_key:
 		_show_now_playing()
 	_np_key = nk
-	var k: String = "%d|%s|%d|%s" % [music.style, str(cycle_on), scene_now, str(scene_drift)]
+	var k: String = "%d|%s|%d|%s" % [cur_st, str(cycle_on), scene_now, str(scene_drift)]
 	if k == _rail_key:
 		return
 	_rail_key = k
-	ui.music_rail.sync(music.style)
+	ui.music_rail.sync(cur_st)
 	ui.music_rail.set_drift(cycle_on)
 	ui.scene_rail.sync(scene_now)
 	ui.scene_rail.set_drift(scene_drift)
@@ -1920,21 +1931,27 @@ func on_scene_chip(i: int) -> void:
 	ui.pick(ui.scene_opt, i)
 	on_scene()
 
-func on_scene(quiet: bool = false) -> void:
-	var sc = SCENES[ui.scene_opt.get_selected_id()]
+func on_scene(quiet: bool = false, fade_out: float = 1.5, hold: float = 0.35, fade_in: float = 1.5) -> void:
+	var idx: int = ui.scene_opt.get_selected_id()
+	var sc = SCENES[idx]
 	if sc.get("pack", false) and not Features.can("packs"):
 		ui.toast("Night & Nature soundscapes are part of the full edition")
 		return
-	var sv: int = int(sc.get("scape", 0))
-	ui.pick(ui.scape_opt, sv)
-	on_scape(sv)
-	if sc.has("scapevol"):
-		ui.scape_slider.value = float(sc.scapevol)
-	apply_state(sc)
-	if sc.has("pour"):
-		pour_kind = int(sc.pour)
-		on_pour_all()
-	scene_now = ui.scene_opt.get_selected_id()
+	var apply_fn := func():
+		var sv: int = int(sc.get("scape", 0))
+		ui.pick(ui.scape_opt, sv)
+		on_scape(sv)
+		if sc.has("scapevol"):
+			ui.scape_slider.value = float(sc.scapevol)
+		apply_state(sc, true)
+		if sc.has("pour"):
+			pour_kind = int(sc.pour)
+			on_pour_all()
+	if music.ready_flag and not paused:
+		music.crossfade_to(apply_fn, fade_out, hold, fade_in)
+	else:
+		apply_fn.call()
+	scene_now = idx
 	scene_style = int(sc.style)
 	if scene_fig_on:
 		var fv: int = int(SCENE_FIG[scene_now])
@@ -2329,7 +2346,7 @@ func _opt(o: OptionButton, v, handler: Callable) -> void:
 	o.select(k)
 	handler.call(i)
 
-func apply_state(raw: Dictionary) -> void:
+func apply_state(raw: Dictionary, immediate_style: bool = false) -> void:
 	var d: Dictionary = raw.duplicate(true)
 	if d.has("style") and GONE_STYLES.has(int(d.style)):     # an old share code may ask for a retired sound
 		d.style = 15
@@ -2408,8 +2425,12 @@ func apply_state(raw: Dictionary) -> void:
 	if d.has("breath"): _opt(ui.breath_opt, d.breath, on_breath)
 	if d.has("wander"): ui.cycle_btn.button_pressed = bool(d.wander)
 	if d.has("style"):
-		ui.pick(ui.style_opt, clampi(int(d.style), 0, music.STYLES.size() - 1))
-		on_style(int(d.style))
+		var st_i: int = clampi(int(d.style), 0, music.STYLES.size() - 1)
+		ui.pick(ui.style_opt, st_i)
+		if immediate_style:
+			_apply_style_now(st_i, true)
+		else:
+			on_style(st_i)
 
 func _refresh_preset_list(select_name: String = "") -> void:
 	var names: Array = presets.keys()

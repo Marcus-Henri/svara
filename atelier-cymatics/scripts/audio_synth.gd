@@ -9,6 +9,7 @@ var sample_rate: float = 44100.0
 
 var target_freq: float = 528.0
 var current_freq: float = 528.0
+var freq_glide: float = 0.0007
 var target_amp: float = 0.65
 var current_amp: float = 0.0
 var is_muted: bool = false
@@ -129,8 +130,9 @@ func stop_recording(path: String) -> bool:
 		return false
 	return rec.save_to_wav(path) == OK
 
-func set_frequency(hz: float) -> void:
+func set_frequency(hz: float, slow: bool = false) -> void:
 	target_freq = clamp(hz, 60.0, 2000.0)
+	freq_glide = 0.000035 if slow else 0.0007
 
 func set_second_tone(hz: float, mix: float) -> void:
 	target_freq2 = clamp(hz, 60.0, 2400.0)
@@ -184,7 +186,9 @@ func _process(_delta: float) -> void:
 			w0 = 1.0; w1 = 0.0; w2 = 0.0; w3 = 0.0
 
 	for i in range(frames_available):
-		current_freq = lerp(current_freq, target_freq, 0.0007)
+		current_freq = lerp(current_freq, target_freq, freq_glide)
+		if absf(current_freq - target_freq) < 0.2:
+			freq_glide = 0.0007
 		current_amp = lerp(current_amp, goal_amp, 0.0014)
 		current_freq2 = lerp(current_freq2, target_freq2, 0.0007)
 		current_mix2 = lerp(current_mix2, target_mix2, 0.0014)

@@ -281,6 +281,9 @@ const scene = [
   // Morning Tide: the sun rising over two swells
   P('M7 12.2a5 5 0 0 1 10 0') + P('M12 3.8v1.8M5.8 6.4l1.2 1.2M18.2 6.4 17 7.6', O(0.6))
     + P(wave(3, 15.6, 18, 1.1, 4)) + P(wave(3, 19.4, 18, 1.1, 4), O(0.6)),
+  // Airports Lounge: a tall concourse arch framing a quiet horizon and drifting vapour
+  P('M5.4 20V10.4a6.6 6.6 0 0 1 13.2 0V20') + P('M3 20h18')
+    + P('M5.4 15.2h13.2', O(0.55)) + P('M8.2 10.6c1.4-1.2 2.8-1.2 4.2 0s2.6 1.2 3.8 0', O(0.7)) + DOT(12, 6.8, 0.7),
 ];
 
 /* ---------- music styles (order of STYLES) ---------- */
@@ -353,6 +356,9 @@ style[14] = P('M3 20.4h18') + P('M4.2 20.4v-6h3v6M8.6 20.4V10.2h3.2v10.2M13.2 20
 // 15 Piano Nocturne: a short keyboard under a crescent moon
 style[15] = R(3.4, 11, 17.2, 9, 1.4) + P('M7.7 11v9M12 11v9M16.3 11v9', O(0.6)) + P('M6 11v4.6M10.2 11v4.6M13.8 11v4.6M18 11v4.6')
   + P(moon(15.6, 5.6, 2.8, 1.4, 2.4, -150), O(0.7)) + DOT(8.4, 5.4, 0.6);
+// 16 Airports Drift: two asynchronous tape loops turning on offset centres
+style[16] = C(8.6, 11.4, 5.2) + C(15.6, 13, 4.4, O(0.75)) + C(8.6, 11.4, 1.5, O(0.65)) + C(15.6, 13, 1.3, O(0.65))
+  + P('M4.2 18.8c4.4 1.6 11.2 1.6 15.6 0', O(0.55)) + DOT(8.6, 6.2, 0.75) + DOT(19.9, 13, 0.7);
 
 // Soundscapes, for the Now Playing window (0 off, 4 and 5 retired)
 const cloud = 'M7.2 15.6h9.6a3.4 3.4 0 0 0 .4-6.8 5 5 0 0 0-9.6 1A2.9 2.9 0 0 0 7.2 15.6Z';

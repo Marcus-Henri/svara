@@ -14,7 +14,7 @@ const INST_GAIN = [0.85, 0.95, 0.9, 0.55, 0.60, 0.9, 0.9, 0.85, 0.55, 0.7, 0.8, 
 
 const STYLES = ["Off  (drone only)", "Arpeggio Garden", "Rain of Notes", "Chord Pads", "Melody Drift", "Euclidean Pulse",
 	"Wind Chimes", "Bowl Swells", "Tanpura Drone", "Lullaby Box", "Gamelan Dream", "Gregorian Chant", "Raga Dawn", "Nile Evening", "Neon Nocturne",
-	"Piano Nocturne"]
+	"Piano Nocturne", "Airports Drift"]
 
 const SCALE_DEFS = [
 	{"name": "Major Pentatonic", "st": [0, 2, 4, 7, 9]},
@@ -70,8 +70,23 @@ var _bed: Dictionary = {}
 var _bus_l: String = "AtelierMusicL"
 var _bus_c: String = "AtelierMusicC"
 var _bus_r: String = "AtelierMusicR"
+var _bus_voices: String = "AtelierVoices"
 var _bus_main: String = "AtelierMusic"
+var _voices_bus_idx: int = -1
 var _lp: AudioEffectLowPassFilter
+
+# Velvet crossfade state: half-cosine S-curve on the voices bus so Master reverb tails ring out naturally
+var _xf_phase: int = 0          # 0 idle, 1 fading out, 2 holding breath, 3 fading in
+var _xf_t: float = 0.0
+var _xf_out: float = 1.5
+var _xf_hold: float = 0.35
+var _xf_in: float = 1.5
+var _xf_gain: float = 1.0
+var _xf_start: float = 1.0
+var _xf_cb: Callable = Callable()
+var _transitioning: bool = false
+const LYDIAN = [0, 2, 4, 6, 7, 9, 11]
+var _air: Array = []
 
 var _accum: float = 0.0
 var _step: int = 0
@@ -91,8 +106,61 @@ func _defer(delay: float, fn: Callable) -> void:
 	var g: int = _gen
 	var t := get_tree().create_timer(delay)
 	t.timeout.connect(func():
-		if g == _gen and not paused and style > 0:
+		if g == _gen and not paused and not _transitioning and style > 0:
 			fn.call())
+
+# Velvet transition: half-cosine fade-out on the voices bus (letting Master reverb ring out),
+# a brief quiet breath, parameter swap, then half-cosine fade-in. Rapid calls re-target cleanly.
+func crossfade_to(cb: Callable, fade_out: float = 1.5, hold: float = 0.35, fade_in: float = 1.5) -> void:
+	bump_generation()
+	if not ready_flag or paused or _voices_bus_idx < 0:
+		_transitioning = false
+		_xf_phase = 0
+		_xf_gain = 1.0
+		_air = []
+		if cb.is_valid():
+			cb.call()
+		return
+	_transitioning = true
+	_xf_cb = cb
+	_xf_start = _xf_gain
+	_xf_out = maxf(0.18, fade_out * maxf(0.12, _xf_gain))
+	_xf_hold = maxf(0.05, hold)
+	_xf_in = maxf(0.2, fade_in)
+	_xf_t = 0.0
+	_xf_phase = 1
+
+func _xf_tick(delta: float) -> void:
+	if _xf_phase == 0:
+		return
+	_xf_t += delta
+	if _xf_phase == 1:
+		var u: float = clampf(_xf_t / maxf(0.05, _xf_out), 0.0, 1.0)
+		var e: float = 0.5 - 0.5 * cos(PI * u)
+		_xf_gain = lerpf(_xf_start, 0.0, e)
+		if u >= 1.0:
+			_xf_gain = 0.0
+			_xf_phase = 2
+			_xf_t = 0.0
+	elif _xf_phase == 2:
+		_xf_gain = 0.0
+		if _xf_t >= _xf_hold:
+			_xf_phase = 3
+			_xf_t = 0.0
+			_transitioning = false
+			_air = []
+			var fn: Callable = _xf_cb
+			_xf_cb = Callable()
+			if fn.is_valid():
+				fn.call()
+	elif _xf_phase == 3:
+		var u2: float = clampf(_xf_t / maxf(0.05, _xf_in), 0.0, 1.0)
+		_xf_gain = 0.5 - 0.5 * cos(PI * u2)
+		if u2 >= 1.0:
+			_xf_gain = 1.0
+			_xf_phase = 0
+	if _voices_bus_idx >= 0:
+		AudioServer.set_bus_volume_db(_voices_bus_idx, -80.0 if _xf_gain < 0.0005 else linear_to_db(_xf_gain))
 
 func _exit_tree() -> void:
 	_gen += 1
@@ -172,8 +240,10 @@ func _build_buses() -> void:
 	var lim = AudioEffectHardLimiter.new()
 	lim.ceiling_db = -1.5
 	AudioServer.add_bus_effect(main_idx, lim)
+	_add_bus(_bus_voices, _bus_main)
+	_voices_bus_idx = AudioServer.get_bus_index(_bus_voices)
 	for pair in [[_bus_l, -0.7], [_bus_c, 0.0], [_bus_r, 0.7]]:
-		_add_bus(pair[0], _bus_main)
+		_add_bus(pair[0], _bus_voices)
 		var pan = AudioEffectPanner.new()
 		pan.pan = pair[1]
 		AudioServer.add_bus_effect(AudioServer.get_bus_index(pair[0]), pan)
@@ -679,6 +749,54 @@ func _nocturne() -> void:
 	if _rng.randf() < 0.18:
 		_noc_rest = _clock + _step_len(0) * _rng.randf_range(6.0, 14.0)     # a breath between phrases
 
+# Airports Drift: inspired by Brian Eno's Ambient 1: Music for Airports.
+# Six independent incommensurable tape loops (17.3 s, 23.1 s, 29.7 s, 37.4 s, 43.9 s, 53.2 s) in Lydian suspension:
+# two hushed felt-piano motifs, two wordless vowel choir swells, a deep warm glass pad, and a rare high shimmer.
+func _tick_airports() -> void:
+	if _air.is_empty():
+		var t0: float = _clock
+		_air = [
+			{"period": 17.3, "next": t0 + 0.25, "kind": "pianoA"},
+			{"period": 23.1, "next": t0 + 4.8,  "kind": "pianoB"},
+			{"period": 29.7, "next": t0 + 2.4,  "kind": "choirA"},
+			{"period": 37.4, "next": t0 + 11.6, "kind": "choirB"},
+			{"period": 43.9, "next": t0 + 0.9,  "kind": "pad"},
+			{"period": 53.2, "next": t0 + 19.2, "kind": "shimmer"},
+		]
+	for lp in _air:
+		if _clock < float(lp.next):
+			continue
+		lp.next = _clock + float(lp.period) * _rng.randf_range(0.96, 1.04)
+		var kind: String = str(lp.kind)
+		if kind == "pianoA":
+			var motif: Array = [[0, 0.0, 0.36], [4, 2.6, 0.30], [2, 5.8, 0.24]] if _rng.randf() < 0.65 else [[0, 0.0, 0.34], [6, 3.1, 0.26], [4, 6.4, 0.22]]
+			for item in motif:
+				var hz: float = _mode_hz(LYDIAN, int(item[0]), 174.0, 349.0)
+				var dt: float = float(item[1])
+				var vel: float = float(item[2]) * _rng.randf_range(0.9, 1.06)
+				if dt <= 0.01:
+					play_note(hz, vel, Inst.PIANO, -0.22)
+				else:
+					_defer(dt, play_note.bind(hz, vel, Inst.PIANO, -0.22 + dt * 0.05))
+		elif kind == "pianoB":
+			var pair: Array = [1, 3] if _rng.randf() < 0.5 else [4, 5]
+			play_note(_mode_hz(LYDIAN, int(pair[0]), 261.0, 523.0), _rng.randf_range(0.24, 0.32), Inst.PIANO, 0.28)
+			_defer(_rng.randf_range(3.2, 4.6), play_note.bind(_mode_hz(LYDIAN, int(pair[1]), 261.0, 523.0), _rng.randf_range(0.20, 0.28), Inst.PIANO, 0.16))
+		elif kind == "choirA":
+			var degs = [0, 4, 2, 6]
+			var hz: float = _mode_hz(LYDIAN, int(degs[_rng.randi_range(0, 3)]), 174.0, 349.0)
+			_play_chant(hz, _rng.randf_range(0.32, 0.42), _rng.randf_range(6.8, 9.2), -0.32, 0)
+		elif kind == "choirB":
+			var degs2 = [4, 1, 5, 0]
+			var hz2: float = _mode_hz(LYDIAN, int(degs2[_rng.randi_range(0, 3)]), 130.0, 261.0)
+			_play_chant(hz2, _rng.randf_range(0.30, 0.40), _rng.randf_range(7.8, 10.6), 0.32, 1)
+		elif kind == "pad":
+			play_note(_mode_hz(LYDIAN, 0, 87.0, 174.0), 0.34, Inst.PAD, -0.18)
+			_defer(0.55, play_note.bind(_mode_hz(LYDIAN, 4, 130.0, 261.0), 0.26, Inst.PAD, 0.18))
+		elif kind == "shimmer":
+			var degs3 = [3, 6, 4, 1]
+			play_note(_mode_hz(LYDIAN, int(degs3[_rng.randi_range(0, 3)]), 349.0, 620.0), _rng.randf_range(0.22, 0.30), Inst.SWELL, _rng.randf_range(-0.45, 0.45))
+
 # ------------------------------------------------------------------ frame
 func _process(delta: float) -> void:
 	if not ready_flag:
@@ -688,14 +806,20 @@ func _process(delta: float) -> void:
 
 	energy = maxf(0.0, energy - delta * (0.30 + energy * 0.55))
 	_clock += delta
+	_xf_tick(delta)
 
-	if style > 0:
-		_accum += delta
-		var guard: int = 0
-		while _accum >= _step_len(_step) and guard < 4:
-			_accum -= _step_len(_step)
-			_tick_step()
-			guard += 1
+	if style == 16:
+		_accum = 0.0
+		if not _transitioning:
+			_tick_airports()
+	elif style > 0:
+		if not _transitioning:
+			_accum += delta
+			var guard: int = 0
+			while _accum >= _step_len(_step) and guard < 4:
+				_accum -= _step_len(_step)
+				_tick_step()
+				guard += 1
 	else:
 		_accum = 0.0
 
@@ -784,7 +908,7 @@ func _update_bed(delta: float) -> void:
 	}
 	var gain = {"sand": 0.55, "rain": 0.60, "wind": 0.70, "brush": 0.45, "ocean": 0.80, "stream": 0.60, "hum": 0.55, "rainstick": 0.55, "softrain": 0.5, "brown": 0.5}
 	for key in target.keys():
-		_bed_vol[key] = lerpf(_bed_vol[key], target[key], clampf(delta * 1.2, 0.0, 1.0))
+		_bed_vol[key] = lerpf(_bed_vol[key], target[key], clampf(delta * 0.7, 0.0, 1.0))
 		var lin: float = _bed_vol[key] * gain[key] * volume
 		(_bed[key] as AudioStreamPlayer).volume_db = -80.0 if lin < 0.003 else linear_to_db(lin)
 	_scape_events(delta)

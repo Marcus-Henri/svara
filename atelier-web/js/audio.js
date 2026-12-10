@@ -18,7 +18,7 @@ export const SCALES = [
 export const KEYS = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
 export const STYLES = ['Off (drone only)', 'Arpeggio Garden', 'Rain of Notes', 'Chord Pads', 'Melody Drift', 'Euclidean Pulse',
   'Wind Chimes', 'Bowl Swells', 'Tanpura Drone', 'Lullaby Box', 'Gamelan Dream', 'Gregorian Chant', 'Raga Dawn', 'Nile Evening', 'Neon Nocturne',
-  'Piano Nocturne'];
+  'Piano Nocturne', 'Airports Drift'];
 const SOFT_TOP = 4200;     // Hz: the music bus rolls off here, so nothing is thin or piercing
 export const INSTRUMENTS = ['Crystal Bowl', 'Handpan', 'Kalimba', 'Tubular Chime', 'Glass Pad',
   'Music Box', 'Soft Harp', 'Felt Piano', 'Singing Swell', 'Tanpura', 'Gamelan'];
@@ -247,21 +247,22 @@ export class AudioEngine {
     this.droneLP.frequency.setTargetAtTime(i === 1 ? 1800 : 9000, t, 0.1);
   }
 
-  setFrequency(hz, instant) {
+  setFrequency(hz, instant, glide = 0.05) {
     this.freq = hz;
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
+    const tau = Math.max(0.02, glide || 0.05);
     // keep binaural offset psychoacoustically valid: apply only to fundamental (folded <= 300 Hz when active)
     this.dp.forEach((p, idx) => {
       let f = hz * p.r;
       const b = (idx === 0 && this.beat > 0) ? this.beat : 0;
       if (b > 0) { while (f > 300) f /= 2; }
       if (instant) { p.oL.frequency.setValueAtTime(f - b * 0.5, t); p.oR.frequency.setValueAtTime(f + b * 0.5, t); }
-      else { p.oL.frequency.setTargetAtTime(f - b * 0.5, t, 0.05); p.oR.frequency.setTargetAtTime(f + b * 0.5, t, 0.05); }
+      else { p.oL.frequency.setTargetAtTime(f - b * 0.5, t, tau); p.oR.frequency.setTargetAtTime(f + b * 0.5, t, tau); }
     });
     if (this.omOscs) {
       let omHz = hz; while (omHz > 130) omHz /= 2; while (omHz < 65) omHz *= 2;
-      this.omOscs.forEach((o) => o.frequency.setTargetAtTime(omHz, t, 0.15));
+      this.omOscs.forEach((o) => o.frequency.setTargetAtTime(omHz, t, Math.max(0.15, tau)));
     }
     // reduce mono-summing reverb send on binaural drone so reverb doesn't turn it into a monaural beat
     if (this.droneSend) this.droneSend.gain.setTargetAtTime(this.beat > 0 ? this.reverbMix * 0.18 : this.reverbMix, t, 0.1);
@@ -428,19 +429,49 @@ export class AudioEngine {
       this.ambBus.gain.setTargetAtTime(1, this.ctx.currentTime, 0.08);
     }, 65);
   }
-  // Smooth crossfade for Wander/Drift style or key changes (prevents bitonal clashes)
-  crossfadeMusic(fn) {
-    if (!this.ctx || !this.musicXfade) { fn(); return; }
-    const t = this.ctx.currentTime;
-    this.musicXfade.gain.cancelScheduledValues(t);
-    this.musicXfade.gain.setTargetAtTime(0.08, t, 0.75);
+  _cosineCurve(from, to, n = 48) {
+    const out = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      const k = 0.5 - 0.5 * Math.cos(Math.PI * (i / (n - 1)));
+      out[i] = from + (to - from) * k;
+    }
+    return out;
+  }
+  // Unified velvet crossfade for manual clicks (1.5 s out / 0.35 s breath / 1.5 s in) and automatic Drift (3.0 s / 0.6 s / 3.5 s).
+  // Immediately halts new outgoing note scheduling so ringing tails bloom cleanly into the reverb before the new style enters.
+  crossfadeMusic(fn, opts = {}) {
+    if (!this.ctx || !this.musicXfade || !this.ready) { fn(); return; }
+    const fadeOut = opts.fadeOut ?? 1.5;
+    const hold = opts.hold ?? 0.35;
+    const fadeIn = opts.fadeIn ?? 1.5;
+    const gen = (this._xfGen = (this._xfGen || 0) + 1);
     clearTimeout(this._xfTO);
+    this._transitioning = true;
+    const g = this.musicXfade.gain, t = this.ctx.currentTime;
+    const cur = clamp(g.value, 0.0005, 1);
+    const effOut = Math.max(0.18, fadeOut * cur);
+    try {
+      g.cancelScheduledValues(t);
+      g.setValueAtTime(cur, t);
+      g.setValueCurveAtTime(this._cosineCurve(cur, 0.0005), t, effOut);
+    } catch (e) {
+      g.setTargetAtTime(0.0005, t, effOut / 3.5);
+    }
     this._xfTO = setTimeout(() => {
-      fn();
+      if (gen !== this._xfGen) return;
+      this._xfGlide = Math.max(1.2, fadeIn * 0.8);
+      try { fn(); } finally { this._xfGlide = 0; }
+      this._transitioning = false;
       const t2 = this.ctx.currentTime;
-      this.musicXfade.gain.cancelScheduledValues(t2);
-      this.musicXfade.gain.setTargetAtTime(1, t2, 1.4);
-    }, 2100);
+      this._next = t2 + 0.06;
+      try {
+        g.cancelScheduledValues(t2);
+        g.setValueAtTime(0.0005, t2);
+        g.setValueCurveAtTime(this._cosineCurve(0.0005, 1.0), t2, fadeIn);
+      } catch (e) {
+        g.setTargetAtTime(1.0, t2, fadeIn / 3.5);
+      }
+    }, Math.round((effOut + hold) * 1000));
   }
   _applyMusicFilter() {
     if (!this.ctx || !this.musicLP) return;
@@ -944,16 +975,16 @@ export class AudioEngine {
   _bedLevels() {
     if (!this.ctx) return;
     const t = this.ctx.currentTime, sc = this._sc || { rain: 0, wind: 0 }, L = this.scapeLevel || 0, k = this.scape || 0;
-    this.rainG.gain.setTargetAtTime(Math.max(this.rainLevel, sc.rain) * 0.55, t, 0.6);
-    this.windG.gain.setTargetAtTime(Math.max(this.windLevel, sc.wind) * 0.9, t, 0.6);
-    this.sandG.gain.setTargetAtTime(this.sandLevel * 1.2, t, 0.4);
+    this.rainG.gain.setTargetAtTime(Math.max(this.rainLevel, sc.rain) * 0.55, t, 1.45);
+    this.windG.gain.setTargetAtTime(Math.max(this.windLevel, sc.wind) * 0.9, t, 1.45);
+    this.sandG.gain.setTargetAtTime(this.sandLevel * 1.2, t, 0.8);
     if (this.oceanG) {
-      this.oceanG.gain.setTargetAtTime(k === 2 ? 1.1 * L : 0, t, 1.2);
-      this.streamG.gain.setTargetAtTime(k === 6 ? 1.0 * L : 0, t, 1.4);
-      this.humG.gain.setTargetAtTime(k === 7 ? 0.85 * L : 0, t, 2.0);
+      this.oceanG.gain.setTargetAtTime(k === 2 ? 1.1 * L : 0, t, 1.45);
+      this.streamG.gain.setTargetAtTime(k === 6 ? 1.0 * L : 0, t, 1.45);
+      this.humG.gain.setTargetAtTime(k === 7 ? 0.85 * L : 0, t, 1.8);
       this.stickG.gain.setTargetAtTime(k === 8 ? 1.0 * L : 0, t, 1.5);
-      this.softG.gain.setTargetAtTime(k === 9 ? 0.9 * L : 0, t, 1.6);
-      this.brownG.gain.setTargetAtTime(k === 10 ? 0.8 * L : 0, t, 2.0);
+      this.softG.gain.setTargetAtTime(k === 9 ? 0.9 * L : 0, t, 1.5);
+      this.brownG.gain.setTargetAtTime(k === 10 ? 0.8 * L : 0, t, 1.8);
     }
   }
   setFlow(v) {
@@ -967,7 +998,7 @@ export class AudioEngine {
   /* -------------------------------------------------------------- composer */
   setStyle(i) {
     this.style = i; this._step = 0; this._next = 0; this._arp = 0; this._chord = 0; this._motif = []; this._pat = null;
-    this._gustAt = 0; this._swAt = 0; this._lull = null; this._gam = null; this._chn = null; this._rag = null; this._nile = null; this._neon = null; this._noc = null;
+    this._gustAt = 0; this._swAt = 0; this._lull = null; this._gam = null; this._chn = null; this._rag = null; this._nile = null; this._neon = null; this._noc = null; this._air = null;
     this._applyDroneLevel();
   }
 
@@ -984,7 +1015,9 @@ export class AudioEngine {
     if (this.scape === 6 && now > (this._bubAt || 0)) { if (this._bubAt) this.playBubble(); this._bubAt = now + rnd(0.3, 2.6) / (0.4 + this.scapeLevel); }
     if (this.scape === 3 && now > (this._birdAt || 0)) { if (this._birdAt) this.playBird(); this._birdAt = now + rnd(0.7, 5.5) / (0.5 + this.scapeLevel); }
     this.energy *= 0.99;
-    if (this.style === 0) return;
+    if (this.style === 0 || this._transitioning) return;
+    // Airports Drift (16): six incommensurable prime-length continuous tape loops (non-grid)
+    if (this.style === 16) { this._tickAirports(now); return; }
     if (this._next < now) this._next = now + 0.05;
     const stepLen = 60 / this.bpm / 2;      // eighth notes
     while (this._next < now + 0.18) {
@@ -1206,6 +1239,71 @@ export class AudioEngine {
         break;
       }
       default: break;
+    }
+  }
+
+  // Airports Drift (Style 16): homage to Brian Eno's incommensurable tape-loop ambient architecture.
+  // Six non-divisible loops (17.3 s, 23.1 s, 29.7 s, 37.4 s, 43.9 s, 53.2 s) drift endlessly in and out of phase
+  // over non-resolving Lydian intervals (Felt Piano, Wordless Vowel Choir, Warm Glass Pad, and delicate high swell).
+  _tickAirports(now) {
+    const LYD = [0, 2, 4, 6, 7, 9, 11];
+    const hz = (deg, oct = 0, lo = 130, hi = 520) => this._modeHz(LYD, deg, oct, lo, hi);
+    if (!this._air) {
+      // Staggered initial openings so the room blooms immediately, then drifts apart over hours
+      this._air = {
+        loops: [
+          { len: 17.3, next: now + 0.25, cyc: 0 },   // 0: Felt Piano sparse motif A (3 notes + open air)
+          { len: 23.1, next: now + 4.1, cyc: 0 },    // 1: Felt Piano questioning interval B
+          { len: 29.7, next: now + 6.8, cyc: 0 },    // 2: Wordless choir vowel 'ah' (upper airy)
+          { len: 37.4, next: now + 11.4, cyc: 0 },   // 3: Wordless choir vowel 'oh' (warm mid)
+          { len: 43.9, next: now + 15.8, cyc: 0 },   // 4: Deep warm analog glass pad breath
+          { len: 53.2, next: now + 23.5, cyc: 0 },   // 5: Distant sunlit bell shimmer
+        ],
+      };
+    }
+    const L = this._air.loops;
+    // Loop 0 (17.3 s): Sparse 3-note Felt Piano motif
+    if (now >= L[0].next) {
+      L[0].next = now + L[0].len; L[0].cyc++;
+      const phrase = L[0].cyc % 3 === 0 ? [9, 6, 4] : [7, 4, 2];
+      const t0 = now + 0.04;
+      this.playNote(hz(phrase[0], 0, 220, 480), rnd(0.24, 0.34), 7, -0.34, false, t0);
+      this.playNote(hz(phrase[1], 0, 220, 480), rnd(0.20, 0.29), 7, -0.22, true, t0 + rnd(1.5, 1.9));
+      this.playNote(hz(phrase[2], 0, 220, 480), rnd(0.18, 0.26), 7, -0.14, true, t0 + rnd(3.7, 4.3));
+    }
+    // Loop 1 (23.1 s): Tender 2-note Felt Piano interval
+    if (now >= L[1].next) {
+      L[1].next = now + L[1].len; L[1].cyc++;
+      const pair = L[1].cyc % 2 === 0 ? [11, 7] : [4, 0];
+      const t0 = now + 0.04;
+      this.playNote(hz(pair[0], 0, 200, 460), rnd(0.20, 0.30), 7, 0.36, false, t0);
+      this.playNote(hz(pair[1], 0, 180, 420), rnd(0.18, 0.26), 7, 0.24, true, t0 + rnd(2.5, 3.1));
+    }
+    // Loop 2 (29.7 s): Sustained wordless choir vowel 'ah' (homage to 2/1)
+    if (now >= L[2].next) {
+      L[2].next = now + L[2].len; L[2].cyc++;
+      const deg = pick([4, 7, 9]);
+      this._fx = { dur: rnd(6.8, 8.4), vowel: 0 };
+      this.playNote(hz(deg, 0, 174, 349), rnd(0.24, 0.32), 12, -0.44, false, now + 0.05);
+    }
+    // Loop 3 (37.4 s): Sustained wordless choir vowel 'oh' (drifting in/out of phase with Loop 2)
+    if (now >= L[3].next) {
+      L[3].next = now + L[3].len; L[3].cyc++;
+      const deg = pick([0, 2, 6]);
+      this._fx = { dur: rnd(7.6, 9.4), vowel: 1 };
+      this.playNote(hz(deg, 0, 146, 294), rnd(0.24, 0.32), 12, 0.46, true, now + 0.05);
+    }
+    // Loop 4 (43.9 s): Deep warm analog pad breath (homage to 2/2)
+    if (now >= L[4].next) {
+      L[4].next = now + L[4].len; L[4].cyc++;
+      const t0 = now + 0.05;
+      this.playNote(hz(0, -1, 110, 220), rnd(0.22, 0.30), 4, -0.18, true, t0);
+      this.playNote(hz(4, -1, 130, 260), rnd(0.16, 0.24), 4, 0.18, true, t0 + 0.45);
+    }
+    // Loop 5 (53.2 s): Solitary upper-register crystalline shimmer
+    if (now >= L[5].next) {
+      L[5].next = now + L[5].len; L[5].cyc++;
+      this.playNote(hz(pick([6, 9, 11]), 1, 349, 660), rnd(0.15, 0.22), 8, rnd(-0.5, 0.5), true, now + 0.05);
     }
   }
 
