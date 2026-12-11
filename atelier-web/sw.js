@@ -6,7 +6,7 @@
 importScripts('workbox/workbox-sw.js');
 workbox.setConfig({ modulePathPrefix: 'workbox/', debug: false });
 
-const REV = 'svara-v81';
+const REV = 'svara-v82';
 const PAGE_CACHE = 'svara-pages-' + REV;
 const CODE_CACHE = 'svara-code-' + REV;
 const PAGES = ['index.html', 'legal.html', 'changelog.html'];
@@ -19,7 +19,7 @@ const CODE_ASSETS = [
 ];
 const STATIC_MEDIA = [
   'fonts/cormorant-garamond-400.woff2', 'fonts/cormorant-garamond-400-italic.woff2', 'fonts/cormorant-garamond-500.woff2',
-  'icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/og-card.png', 'img/geisha-svara.jpg',
+  'icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/og-card.png', 'img/geisha-svara.jpg', 'img/geisha-svara-smile.jpg',
 ];
 
 const { precaching, routing, strategies, expiration, core } = workbox;

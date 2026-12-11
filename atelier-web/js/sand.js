@@ -1416,6 +1416,8 @@ uniform vec4 uAstro; // x=moonPhase[0..1], y=dayCoVis[0..1], z=sunOff, w=moonOff
 uniform vec4 uAstro2; // x=yearFrac[0..1], y=meteorAmt[0..1], z=fullMoonHalo[0..1], w=solsticeTint
 uniform sampler2D uGeisha;
 uniform float uGeishaReady;
+uniform sampler2D uGeisha2;
+uniform float uGeishaReady2;
 uniform vec4 uWeather; // x=rain[0..1], y=wind[0..1], z=ocean[0..1], w=scenePulse[0..1]
 uniform float uStarHover;
 uniform vec4 uEvent; // x=xmas, y=newYear (2.0 = Midnight Finale), z=starlink, w=starship
@@ -1430,6 +1432,45 @@ float vnoise(vec2 p) {
 float fbm2(vec2 p) { return 0.55 * vnoise(p) + 0.30 * vnoise(p * 2.1 + 3.7) + 0.15 * vnoise(p * 4.3 - 1.9); }
 mat2 rot2(float a) { float c = cos(a), s = sin(a); return mat2(c, -s, s, c); }
 float glw(float d, float w) { float x = d / w; return exp(-x * x); }
+// Living SVARA Geisha Hologram sampler: slow head-turn to look at you & smile + graceful fan waft + Spinner wake ripple!
+vec3 sampleLivingGeisha(vec2 huv, float ph, float pulse, float spDist, float wakeOn, out float fanMask, out vec2 outUv) {
+  float hu = huv.x, hv = huv.y;
+  fanMask = smoothstep(0.51, 0.62, hv) * smoothstep(0.98, 0.85, hv) * smoothstep(0.02, 0.15, hu) * smoothstep(0.97, 0.80, hu);
+  vec2 gUv = huv;
+  // Graceful, unmistakably visible slow fan movement (+/-6.6 deg) pivoting on the wooden hinge (0.42, 0.85)
+  float fanAng = 0.115 * (sin(ph * 0.56) + 0.22 * sin(ph * 1.12));
+  vec2 pivot = vec2(0.42, 0.85);
+  gUv = pivot + rot2(fanAng * fanMask) * (gUv - pivot);
+  gUv.y += 0.0075 * cos(ph * 0.56) * fanMask;
+  // Weightless holographic float + volumetric disturbance ripple when a Blade Runner Spinner flies through her light!
+  gUv.x += 0.0028 * sin(ph * 0.28 + hv * 2.4);
+  gUv.y += 0.0040 * cos(ph * 0.22);
+  if (wakeOn > 0.01 && spDist < 0.16) {
+    gUv.x += sin(spDist * 135.0 - ph * 11.0) * exp(-spDist * 18.0) * 0.020 * wakeOn;
+    gUv.y += cos(spDist * 110.0 - ph * 9.0) * exp(-spDist * 20.0) * 0.008 * wakeOn;
+  }
+  outUv = clamp(gUv, 0.002, 0.998);
+  // Slow ~22 s cycle: serene side gaze -> slowly turns head to look at you & smile -> holds warm gaze -> turns gently back
+  float turnCyc = fract(ph / 22.0 + 0.16);
+  float gazeW = clamp(smoothstep(0.24, 0.44, turnCyc) * smoothstep(0.92, 0.72, turnCyc) + pulse * 0.85, 0.0, 1.0);
+  float headM = smoothstep(0.56, 0.32, hv);
+  vec2 uvA = clamp(outUv + vec2(-0.012 * gazeW * headM, 0.0), 0.002, 0.998);
+  vec2 uvB = clamp(outUv + vec2( 0.012 * (1.0 - gazeW) * headM, 0.0), 0.002, 0.998);
+  vec3 pA = texture(uGeisha, uvA).rgb;
+  vec3 pB = uGeishaReady2 > 0.5 ? texture(uGeisha2, uvB).rgb : pA;
+  vec3 portrait = mix(pA, pB, gazeW * uGeishaReady2);
+  // Subtle slow-motion eye-blink (~once every 18 s)
+  float bCyc = fract(ph / 18.0);
+  float blinkAmt = smoothstep(0.955, 0.975, bCyc) * smoothstep(0.998, 0.978, bCyc);
+  if (blinkAmt > 0.001 && uGeishaReady > 0.5) {
+    vec2 eL = mix(vec2(0.365, 0.342), vec2(0.400, 0.336), gazeW);
+    vec2 eR = mix(vec2(0.465, 0.338), vec2(0.548, 0.328), gazeW);
+    float eyeL = exp(-dot((huv - eL) * vec2(1.0, 2.8), (huv - eL) * vec2(1.0, 2.8)) / 0.0012);
+    float eyeR = exp(-dot((huv - eR) * vec2(1.0, 2.8), (huv - eR) * vec2(1.0, 2.8)) / 0.0015);
+    portrait = mix(portrait, vec3(0.76, 0.70, 0.64), clamp(eyeL + eyeR, 0.0, 1.0) * blinkAmt * 0.60);
+  }
+  return portrait;
+}
 // Astronomically lit 3D lunar sphere matching Earth's real live moon phase (uAstro.x: 0=New, 0.25=1st Qtr, 0.5=Full, 0.75=Last Qtr)
 vec3 realMoon(vec2 d, float rad, float phase, float dayAmt) {
   float r = length(d) / rad;
@@ -2560,26 +2601,32 @@ vec3 midnightSkyline(vec2 uv, float aspect, float ph, float en, float br, float 
     vec2 hSpill = vec2((cx - 0.385) * 1.4, (uv.y - 0.415) * 1.1);
     col += mix(vec3(0.30, 0.72, 0.92), vec3(1.0, 0.82, 0.48), 0.55) * exp(-dot(hSpill, hSpill) / 0.042) * (0.14 + 0.10 * en + 0.16 * uWeather.w) * (1.0 - 0.55 * day);
 
-    if (hu >= 0.0 && hu <= 1.0 && hv >= 0.0 && hv <= 1.0) {
-      vec2 gUv = vec2(hu, hv);
-      // Gentle fan-waft (+/-1.4 deg every 14 s) around the SVARA folding fan hinge
-      float fanW = smoothstep(0.53, 0.64, hv) * smoothstep(0.96, 0.84, hv) * smoothstep(0.03, 0.16, hu) * smoothstep(0.95, 0.78, hu);
-      vec2 pivot = vec2(0.42, 0.85);
-      gUv = pivot + rot2(0.024 * sin(ph * 0.45) * fanW) * (gUv - pivot);
-      // Slow weightless holographic float in the rainy sky
-      gUv.x += 0.0028 * sin(ph * 0.28 + hv * 2.4);
-      gUv.y += 0.0040 * cos(ph * 0.22);
-      gUv = clamp(gUv, 0.002, 0.998);
+  // Compute Hero Spinner #1 path first so on alternating passes it flies STRAIGHT THROUGH the translucent Geisha hologram!
+  float u1 = fract(ph * 0.0345 + 0.18);
+  float spFade1 = smoothstep(0.0, 0.09, u1) * smoothstep(1.0, 0.90, u1);
+  float passThru = mod(floor(ph * 0.0345 + 0.18), 2.0) < 0.5 ? 1.0 : 0.0;
+  float sx1 = mix(-0.54, 0.74, u1);
+  float sy1 = mix(0.38, 0.43, u1) + 0.008 * sin(ph * 0.65);
+  float spDist1 = length(vec2(cx - sx1, uv.y - sy1));
+  if (passThru > 0.5) {
+    vec2 dp = vec2(cx - sx1, uv.y - sy1);
+    vec2 rp = rot2(0.14) * dp;
+    float hull = smoothstep(0.032, 0.024, abs(rp.x)) * smoothstep(0.011, 0.006, abs(rp.y));
+    float podL = exp(-dot(rp - vec2(-0.022, 0.005), rp - vec2(-0.022, 0.005)) / 0.00012);
+    float podR = exp(-dot(rp - vec2( 0.024, 0.004), rp - vec2( 0.024, 0.004)) / 0.00012);
+    col = mix(col, vec3(0.016, 0.022, 0.034), clamp(hull * 0.95, 0.0, 1.0) * spFade1 * step(uv.y, st));
+    float belly = exp(-pow(rp.x / 0.018, 2.0)) * exp(-pow((rp.y - 0.006) / 0.005, 2.0)) * 1.45;
+    float beacon = exp(-dot(rp - vec2(0.004, -0.010), rp - vec2(0.004, -0.010)) / 0.000042) * (0.65 + 0.35 * sin(ph * 1.4));
+    float fwd = max(rp.x - 0.018, 0.0);
+    float cone = exp(-pow((rp.y - 0.003) / (0.005 + fwd * 0.18), 2.0)) * smoothstep(0.0, 0.016, fwd) * exp(-fwd * 6.0);
+    col += (vec3(0.95, 0.97, 1.0) * (belly + (podL + podR) * 0.88) + vec3(0.32, 0.82, 1.0) * cone * 0.45 + vec3(1.0, 0.30, 0.24) * beacon * 1.65) * spFade1 * step(uv.y, st);
+  }
 
-      vec3 portrait = texture(uGeisha, gUv).rgb;
-      // Subtle slow-motion eye-blink (~once every 18 s)
-      float bCyc = fract(ph / 18.0);
-      float blinkAmt = smoothstep(0.955, 0.975, bCyc) * smoothstep(0.998, 0.978, bCyc);
-      if (blinkAmt > 0.001 && uGeishaReady > 0.5) {
-        float eyeL = exp(-dot((vec2(hu, hv) - vec2(0.365, 0.342)) * vec2(1.0, 2.8), (vec2(hu, hv) - vec2(0.365, 0.342)) * vec2(1.0, 2.8)) / 0.0012);
-        float eyeR = exp(-dot((vec2(hu, hv) - vec2(0.465, 0.338)) * vec2(1.0, 2.8), (vec2(hu, hv) - vec2(0.465, 0.338)) * vec2(1.0, 2.8)) / 0.0015);
-        portrait = mix(portrait, vec3(0.76, 0.70, 0.64), clamp(eyeL + eyeR, 0.0, 1.0) * blinkAmt * 0.62);
-      }
+    if (hu >= 0.0 && hu <= 1.0 && hv >= 0.0 && hv <= 1.0) {
+      float fanW = 0.0;
+      vec2 gUv = vec2(hu, hv);
+      float wakeOn = passThru * spFade1;
+      vec3 portrait = sampleLivingGeisha(vec2(hu, hv), ph, uWeather.w, spDist1, wakeOn, fanW, gUv);
 
       // TRUE Luma-Keyed Translucent Hologram! Pure black background dissolves 100% into the rainy sky!
       float luma = dot(portrait, vec3(0.299, 0.587, 0.114));
@@ -2596,31 +2643,35 @@ vec3 midnightSkyline(vec2 uv, float aspect, float ph, float en, float br, float 
       holoCol *= (1.0 + fanW * (0.18 + 0.16 * en + 0.40 * uWeather.w));
       holoCol += vec3(1.0, 0.84, 0.46) * fanW * (0.06 * en + 0.22 * uWeather.w);
 
-      // Additive + translucent holographic composite so distant sky, stars & towers remain softly visible behind her!
-      float vis = holoAlpha * softFade * (0.76 + 0.16 * en + 0.06 * br) * (1.0 - 0.35 * day);
-      col = mix(col, col * 0.38 + holoCol * scan * wave * 1.18, clamp(vis, 0.0, 0.92));
-    }
-  }
+      // Volumetric interference wake ring & dispersion shimmer right where the Spinner slices through the hologram!
+      float pierceRing = 0.0;
+      float partHole = 1.0;
+      if (wakeOn > 0.01 && spDist1 < 0.15) {
+        pierceRing = exp(-pow((spDist1 - 0.040) / 0.016, 2.0)) * wakeOn;
+        partHole = 1.0 - 0.42 * exp(-spDist1 * spDist1 / 0.0012) * wakeOn;
+        holoCol += mix(vec3(0.32, 0.92, 1.0), vec3(1.0, 0.78, 0.46), 0.45) * pierceRing * 1.35;
+      }
 
-  // =========================================================================
-  // HERO GLIDING SPINNER CRAFT (Gliding between the Tyrell Pyramid & SVARA Hologram!)
-  // =========================================================================
-  {
-    float u1 = fract(ph * 0.0345 + 0.18);
-    float spFade1 = smoothstep(0.0, 0.09, u1) * smoothstep(1.0, 0.90, u1);
-    float sx1 = mix(-0.46, 0.34, u1);
-    float sy1 = mix(0.37, 0.44, u1) + 0.008 * sin(ph * 0.65);
-    vec2 dp = vec2(cx - sx1, uv.y - sy1);
-    vec2 rp = rot2(0.16) * dp;
-    float hull = smoothstep(0.032, 0.024, abs(rp.x)) * smoothstep(0.011, 0.006, abs(rp.y));
-    float podL = exp(-dot(rp - vec2(-0.022, 0.005), rp - vec2(-0.022, 0.005)) / 0.00012);
-    float podR = exp(-dot(rp - vec2( 0.024, 0.004), rp - vec2( 0.024, 0.004)) / 0.00012);
-    col = mix(col, vec3(0.016, 0.022, 0.034), clamp(hull * 0.95, 0.0, 1.0) * spFade1 * step(uv.y, st));
-    float belly = exp(-pow(rp.x / 0.018, 2.0)) * exp(-pow((rp.y - 0.006) / 0.005, 2.0)) * 1.40;
-    float beacon = exp(-dot(rp - vec2(0.004, -0.010), rp - vec2(0.004, -0.010)) / 0.000042) * (0.65 + 0.35 * sin(ph * 1.4));
-    float fwd = max(rp.x - 0.018, 0.0);
-    float cone = exp(-pow((rp.y - 0.003) / (0.005 + fwd * 0.18), 2.0)) * smoothstep(0.0, 0.016, fwd) * exp(-fwd * 6.0);
-    col += (vec3(0.95, 0.97, 1.0) * (belly + (podL + podR) * 0.85) + vec3(0.32, 0.82, 1.0) * cone * 0.40 + vec3(1.0, 0.30, 0.24) * beacon * 1.65) * spFade1 * step(uv.y, st);
+      // Additive + translucent holographic composite so Spinner headlights & sky shine right through her projected light!
+      float vis = holoAlpha * softFade * partHole * (0.74 + 0.16 * en + 0.06 * br) * (1.0 - 0.35 * day);
+      float bgKeep = mix(0.42, 0.78, wakeOn * exp(-spDist1 * 8.0));
+      col = mix(col, col * bgKeep + holoCol * scan * wave * 1.18, clamp(vis, 0.0, 0.90));
+    }
+
+    // HERO GLIDING SPINNER CRAFT (Alternates between flying IN FRONT vs. THROUGH the SVARA Hologram!)
+    if (passThru < 0.5) {
+      vec2 dp = vec2(cx - sx1, uv.y - sy1);
+      vec2 rp = rot2(0.14) * dp;
+      float hull = smoothstep(0.032, 0.024, abs(rp.x)) * smoothstep(0.011, 0.006, abs(rp.y));
+      float podL = exp(-dot(rp - vec2(-0.022, 0.005), rp - vec2(-0.022, 0.005)) / 0.00012);
+      float podR = exp(-dot(rp - vec2( 0.024, 0.004), rp - vec2( 0.024, 0.004)) / 0.00012);
+      col = mix(col, vec3(0.016, 0.022, 0.034), clamp(hull * 0.95, 0.0, 1.0) * spFade1 * step(uv.y, st));
+      float belly = exp(-pow(rp.x / 0.018, 2.0)) * exp(-pow((rp.y - 0.006) / 0.005, 2.0)) * 1.40;
+      float beacon = exp(-dot(rp - vec2(0.004, -0.010), rp - vec2(0.004, -0.010)) / 0.000042) * (0.65 + 0.35 * sin(ph * 1.4));
+      float fwd = max(rp.x - 0.018, 0.0);
+      float cone = exp(-pow((rp.y - 0.003) / (0.005 + fwd * 0.18), 2.0)) * smoothstep(0.0, 0.016, fwd) * exp(-fwd * 6.0);
+      col += (vec3(0.95, 0.97, 1.0) * (belly + (podL + podR) * 0.85) + vec3(0.32, 0.82, 1.0) * cone * 0.40 + vec3(1.0, 0.30, 0.24) * beacon * 1.65) * spFade1 * step(uv.y, st);
+    }
 
     float u2 = fract(ph * 0.024 + 0.62);
     float spFade2 = smoothstep(0.0, 0.12, u2) * smoothstep(1.0, 0.88, u2);
@@ -3593,35 +3644,40 @@ vec3 nightTrain(vec2 uv, float aspect, float ph, float en, float br, float day) 
       float cone = exp(-pow((cx - gX) / max(coneW, 0.002), 2.0)) * smoothstep(0.0, 0.15, up) * exp(-up * 2.2);
       col += mix(vec3(0.32, 0.78, 1.0), vec3(1.0, 0.84, 0.48), 0.38) * cone * 0.26 * (1.0 - mistAmt * 0.6) * wCity * nightMul;
     }
+    // Futuristic Spinner craft gliding straight THROUGH the floating SVARA Geisha sky hologram!
+    float spU = fract(ph * 0.042 + 0.15);
+    float spX = mix(0.76, -0.76, spU);
+    float spY = gTop + gH * 0.52 + 0.018 * sin(spU * 6.283);
+    vec2 dSp = vec2(cx - spX, uv.y - spY);
+    float spDistT = length(dSp);
+    float spHull = smoothstep(0.022, 0.016, abs(dSp.x)) * smoothstep(0.008, 0.004, abs(dSp.y));
+    col = mix(col, vec3(0.016, 0.022, 0.034), spHull * 0.92 * wCity);
+    float spHead = exp(-dot(dSp, dSp) / 0.000045) * 1.65;
+    float spTail = exp(-pow(dSp.y / 0.0032, 2.0)) * smoothstep(0.09, 0.0, dSp.x) * step(0.0, dSp.x) * 0.55;
+    col += (vec3(0.68, 0.92, 1.0) * spHead + vec3(1.0, 0.42, 0.32) * spTail) * wCity * nightMul;
+
     float hu = (cx - (gX - gW * 0.5)) / max(gW, 0.001);
     float hv = (uv.y - gTop) / max(gH, 0.001);
     if (hu >= 0.0 && hu <= 1.0 && hv >= 0.0 && hv <= 1.0 && uGeishaReady > 0.5) {
+      float fanW = 0.0;
       vec2 gUv = vec2(hu, hv);
-      // Gentle fan-waft around the SVARA / स्वर folding fan
-      float fanW = smoothstep(0.53, 0.64, hv) * smoothstep(0.96, 0.84, hv) * smoothstep(0.03, 0.16, hu) * smoothstep(0.95, 0.78, hu);
-      vec2 piv = vec2(0.42, 0.85);
-      gUv = piv + rot2(0.024 * sin(ph * 0.45) * fanW) * (gUv - piv);
-      gUv.x += 0.0025 * sin(ph * 0.30 + hv * 2.5);
-      gUv = clamp(gUv, 0.002, 0.998);
-      vec3 port = texture(uGeisha, gUv).rgb;
+      vec3 port = sampleLivingGeisha(vec2(hu, hv), ph, uWeather.w, spDistT, 1.0, fanW, gUv);
       float luma = dot(port, vec3(0.299, 0.587, 0.114));
       float hAlpha = smoothstep(0.035, 0.22, luma);
       float sFade = smoothstep(0.0, 0.08, hu) * smoothstep(1.0, 0.90, hu) * smoothstep(0.0, 0.07, hv) * smoothstep(1.0, 0.80, hv);
       float scan = 0.70 + 0.30 * sin(hv * 220.0 - ph * 1.4);
       vec3 holoCol = port * vec3(1.08, 1.00, 0.92) + vec3(0.22, 0.72, 0.96) * (0.12 + 0.15 * mistAmt);
       holoCol *= (1.0 + fanW * (0.20 + 0.18 * en));
-      float vis = hAlpha * sFade * (0.84 - mistAmt * 0.48) * wCity * (1.0 - 0.35 * day);
-      col = mix(col, col * 0.35 + holoCol * scan * 1.18, clamp(vis, 0.0, 0.92));
+      float partH = 1.0;
+      if (spDistT < 0.14) {
+        float ring = exp(-pow((spDistT - 0.036) / 0.015, 2.0));
+        partH = 1.0 - 0.42 * exp(-spDistT * spDistT / 0.0011);
+        holoCol += mix(vec3(0.32, 0.92, 1.0), vec3(1.0, 0.80, 0.46), 0.45) * ring * 1.25;
+      }
+      float vis = hAlpha * sFade * partH * (0.82 - mistAmt * 0.48) * wCity * (1.0 - 0.35 * day);
+      float bgKeep = mix(0.40, 0.76, exp(-spDistT * 8.0));
+      col = mix(col, col * bgKeep + holoCol * scan * 1.18, clamp(vis, 0.0, 0.90));
     }
-
-    // Distant futuristic spinner craft gliding between the Pyramid & Geisha!
-    float spU = fract(ph * 0.042 + 0.15);
-    float spX = mix(0.75, -0.75, spU);
-    float spY = 0.42 + 0.025 * sin(spU * 6.283);
-    vec2 dSp = vec2(cx - spX, uv.y - spY);
-    float spHead = exp(-dot(dSp, dSp) / 0.000045) * 1.5;
-    float spTail = exp(-pow(dSp.y / 0.0032, 2.0)) * smoothstep(0.09, 0.0, dSp.x) * step(0.0, dSp.x) * 0.45;
-    col += (vec3(0.68, 0.92, 1.0) * spHead + vec3(1.0, 0.42, 0.32) * spTail) * wCity * nightMul;
   }
 
   // =========================================================================
@@ -3855,7 +3911,8 @@ vec3 nightTrain(vec2 uv, float aspect, float ph, float en, float br, float day) 
           float hu = (hp.x + 0.058) / 0.116;
           float hv = (hp.y + 0.072) / 0.144;
           if (hu >= 0.0 && hu <= 1.0 && hv >= 0.0 && hv <= 1.0 && uGeishaReady > 0.5) {
-            vec3 port = texture(uGeisha, clamp(vec2(hu, hv), 0.002, 0.998)).rgb;
+            float fwC = 0.0; vec2 guC = vec2(hu, hv);
+            vec3 port = sampleLivingGeisha(vec2(hu, hv), ph, uWeather.w, 1.0, 0.0, fwC, guC);
             float luma = dot(port, vec3(0.299, 0.587, 0.114));
             float hA = smoothstep(0.04, 0.22, luma) * smoothstep(0.0, 0.10, hu) * smoothstep(1.0, 0.90, hu) * smoothstep(0.0, 0.10, hv) * smoothstep(1.0, 0.82, hv);
             float scan = 0.72 + 0.28 * sin(hv * 110.0 - ph * 1.4);
@@ -5608,6 +5665,34 @@ export class SandPlate {
       im.onerror = () => { this._geishaLoading = false; };
       im.src = 'img/geisha-svara.jpg';
     }
+    if (!this._geishaTex2) {
+      const t2 = gl.createTexture();
+      gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, t2);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, 255]));
+      this._geishaTex2 = t2;
+      this._geishaReady2 = 0;
+    }
+    if (!this._geishaLoading2 && !this._geishaReady2) {
+      this._geishaLoading2 = true;
+      const im2 = new Image();
+      im2.crossOrigin = 'anonymous';
+      im2.onload = () => {
+        if (!this.gl || !this._geishaTex2 || this.contextLost) return;
+        const g = this.gl;
+        g.activeTexture(gl.TEXTURE7); g.bindTexture(gl.TEXTURE_2D, this._geishaTex2);
+        g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, false);
+        g.texImage2D(gl.TEXTURE_2D, 0, g.RGBA8, g.RGBA, g.UNSIGNED_BYTE, im2);
+        g.generateMipmap(gl.TEXTURE_2D);
+        g.texParameteri(gl.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.LINEAR_MIPMAP_LINEAR);
+        this._geishaReady2 = 1.0;
+      };
+      im2.onerror = () => { this._geishaLoading2 = false; };
+      im2.src = 'img/geisha-svara-smile.jpg';
+    }
   }
 
   /* -------------------------------------------------------------- controls */
@@ -5873,6 +5958,11 @@ export class SandPlate {
           gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, this._geishaTex);
           gl.uniform1i(HU.uGeisha, 6);
           if (HU.uGeishaReady) gl.uniform1f(HU.uGeishaReady, this._geishaReady);
+          if (HU.uGeisha2 && this._geishaTex2) {
+            gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, this._geishaTex2);
+            gl.uniform1i(HU.uGeisha2, 7);
+            if (HU.uGeishaReady2) gl.uniform1f(HU.uGeishaReady2, this._geishaReady2 || 0);
+          }
         }
         gl.drawArrays(gl.TRIANGLES, 0, 3);
       };

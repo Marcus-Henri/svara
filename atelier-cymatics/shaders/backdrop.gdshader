@@ -35,6 +35,10 @@ uniform float star_hover = 0.0;
 uniform vec4 sky_event = vec4(0.0, 0.0, 0.0, 0.0);
 uniform vec4 wish_tap = vec4(0.5, 0.3, 99.0, 0.0);
 uniform vec4 hourglass = vec4(0.0, 0.0, 0.0, 0.0); // x=opacity, y=progress, z=style, w=flipAngle
+uniform sampler2D geisha_tex : filter_linear, repeat_disable;
+uniform float geisha_ready = 0.0;
+uniform sampler2D geisha_tex2 : filter_linear, repeat_disable;
+uniform float geisha_ready2 = 0.0;
 
 float h21(vec2 p) {
 	p = fract(p * vec2(123.34, 456.21));
@@ -816,6 +820,42 @@ vec3 realMoon(vec2 d, float rad, float phase, float dayAmt) {
 
 // Holiday Pack (Christmas Santa & Rudolph, New Year's slow golden Hanabi fireworks)
 // + SpaceX Sky (Starlink "String of Pearls" satellite train & Starship twilight gravity-turn launch)
+// Living SVARA Geisha Hologram sampler: slow head-turn to look at you & smile + graceful fan waft + Spinner wake ripple!
+vec3 sampleLivingGeisha(vec2 huv, float ph, float pulse, float spDist, float wakeOn, out float fanMask, out vec2 outUv) {
+	float hu = huv.x; float hv = huv.y;
+	fanMask = smoothstep(0.51, 0.62, hv) * smoothstep(0.98, 0.85, hv) * smoothstep(0.02, 0.15, hu) * smoothstep(0.97, 0.80, hu);
+	vec2 gUv = huv;
+	float fanAng = 0.115 * (sin(ph * 0.56) + 0.22 * sin(ph * 1.12));
+	vec2 pivot = vec2(0.42, 0.85);
+	gUv = pivot + rot2(fanAng * fanMask) * (gUv - pivot);
+	gUv.y += 0.0075 * cos(ph * 0.56) * fanMask;
+	gUv.x += 0.0028 * sin(ph * 0.28 + hv * 2.4);
+	gUv.y += 0.0040 * cos(ph * 0.22);
+	if (wakeOn > 0.01 && spDist < 0.16) {
+		gUv.x += sin(spDist * 135.0 - ph * 11.0) * exp(-spDist * 18.0) * 0.020 * wakeOn;
+		gUv.y += cos(spDist * 110.0 - ph * 9.0) * exp(-spDist * 20.0) * 0.008 * wakeOn;
+	}
+	outUv = clamp(gUv, 0.002, 0.998);
+	float turnCyc = fract(ph / 22.0 + 0.16);
+	float gazeW = clamp(smoothstep(0.24, 0.44, turnCyc) * smoothstep(0.92, 0.72, turnCyc) + pulse * 0.85, 0.0, 1.0);
+	float headM = smoothstep(0.56, 0.32, hv);
+	vec2 uvA = clamp(outUv + vec2(-0.012 * gazeW * headM, 0.0), 0.002, 0.998);
+	vec2 uvB = clamp(outUv + vec2( 0.012 * (1.0 - gazeW) * headM, 0.0), 0.002, 0.998);
+	vec3 pA = texture(geisha_tex, uvA).rgb;
+	vec3 pB = geisha_ready2 > 0.5 ? texture(geisha_tex2, uvB).rgb : pA;
+	vec3 portrait = mix(pA, pB, gazeW * geisha_ready2);
+	float bCyc = fract(ph / 18.0);
+	float blinkAmt = smoothstep(0.955, 0.975, bCyc) * smoothstep(0.998, 0.978, bCyc);
+	if (blinkAmt > 0.001 && geisha_ready > 0.5) {
+		vec2 eL = mix(vec2(0.365, 0.342), vec2(0.400, 0.336), gazeW);
+		vec2 eR = mix(vec2(0.465, 0.338), vec2(0.548, 0.328), gazeW);
+		float eyeL = exp(-dot((huv - eL) * vec2(1.0, 2.8), (huv - eL) * vec2(1.0, 2.8)) / 0.0012);
+		float eyeR = exp(-dot((huv - eR) * vec2(1.0, 2.8), (huv - eR) * vec2(1.0, 2.8)) / 0.0015);
+		portrait = mix(portrait, vec3(0.76, 0.70, 0.64), clamp(eyeL + eyeR, 0.0, 1.0) * blinkAmt * 0.60);
+	}
+	return portrait;
+}
+
 vec3 specialSkyEvents(vec2 uv, float aspect, float ph, float dayAmt, vec4 ev) {
 	vec3 outCol = vec3(0.0);
 	float nightVis = 1.0 - smoothstep(0.30, 0.72, dayAmt);
@@ -1777,67 +1817,68 @@ vec3 neoRainCity(vec2 uv, float aspect, float ph, float en, float br, float d_da
     vec2 hSpill = vec2((cx - 0.385) * 1.4, (uv.y - 0.415) * 1.1);
     col += mix(vec3(0.30, 0.72, 0.92), vec3(1.0, 0.82, 0.48), 0.55) * exp(-dot(hSpill, hSpill) / 0.042) * (0.14 + 0.10 * en + 0.16 * weather.w) * (1.0 - 0.55 * d_day);
 
-    if (hu >= 0.0 && hu <= 1.0 && hv >= 0.0 && hv <= 1.0) {
-      vec2 gUv = vec2(hu, hv);
-      // Gentle fan-waft (+/-1.4 deg every 14 s) around the SVARA folding fan hinge
-      float fanW = smoothstep(0.53, 0.64, hv) * smoothstep(0.96, 0.84, hv) * smoothstep(0.03, 0.16, hu) * smoothstep(0.95, 0.78, hu);
-      vec2 pivot = vec2(0.42, 0.85);
-      gUv = pivot + rot2(0.024 * sin(ph * 0.45) * fanW) * (gUv - pivot);
-      // Slow weightless holographic float in the rainy sky
-      gUv.x += 0.0028 * sin(ph * 0.28 + hv * 2.4);
-      gUv.y += 0.0040 * cos(ph * 0.22);
-      gUv = clamp(gUv, 0.002, 0.998);
-
-      vec3 portrait = texture(geisha_tex, gUv).rgb;
-      // Subtle slow-motion eye-blink (~once every 18 s)
-      float bCyc = fract(ph / 18.0);
-      float blinkAmt = smoothstep(0.955, 0.975, bCyc) * smoothstep(0.998, 0.978, bCyc);
-      if (blinkAmt > 0.001 && geisha_ready > 0.5) {
-        float eyeL = exp(-dot((vec2(hu, hv) - vec2(0.365, 0.342)) * vec2(1.0, 2.8), (vec2(hu, hv) - vec2(0.365, 0.342)) * vec2(1.0, 2.8)) / 0.0012);
-        float eyeR = exp(-dot((vec2(hu, hv) - vec2(0.465, 0.338)) * vec2(1.0, 2.8), (vec2(hu, hv) - vec2(0.465, 0.338)) * vec2(1.0, 2.8)) / 0.0015);
-        portrait = mix(portrait, vec3(0.76, 0.70, 0.64), clamp(eyeL + eyeR, 0.0, 1.0) * blinkAmt * 0.62);
-      }
-
-      // TRUE Luma-Keyed Translucent Hologram! Pure black background dissolves 100% into the rainy sky!
-      float luma = dot(portrait, vec3(0.299, 0.587, 0.114));
-      float holoAlpha = smoothstep(0.032, 0.22, luma) * geisha_ready;
-      // Soft radial & bottom mist dissolve so there is NEVER a rectangular border
-      float softFade = smoothstep(0.0, 0.08, hu) * smoothstep(1.0, 0.90, hu) * smoothstep(0.0, 0.07, hv) * smoothstep(1.0, 0.80, hv);
-      // Delicate holographic scanlines + subtle iridescent cyan-champagne shimmer
-      float scan = 0.68 + 0.32 * sin(hv * 260.0 - ph * 1.3);
-      float wave = 0.90 + 0.10 * sin(hv * 16.0 - ph * 0.55);
-      // Slight chromatic hologram fringe (warm gold core + whisper of pale cyan rim)
-      vec3 pShift = texture(geisha_tex, clamp(gUv + vec2(0.004, 0.0), 0.002, 0.998)).rgb;
-      vec3 holoCol = portrait * vec3(1.08, 1.00, 0.92) + vec3(0.18, 0.68, 0.92) * max(pShift - portrait, vec3(0.0)) * 0.65;
-      // Crisp luminous golden aura on the SVARA / स्वर fan
-      holoCol *= (1.0 + fanW * (0.18 + 0.16 * en + 0.40 * weather.w));
-      holoCol += vec3(1.0, 0.84, 0.46) * fanW * (0.06 * en + 0.22 * weather.w);
-
-      // Additive + translucent holographic composite so distant sky, stars & towers remain softly visible behind her!
-      float vis = holoAlpha * softFade * (0.76 + 0.16 * en + 0.06 * br) * (1.0 - 0.35 * d_day);
-      col = mix(col, col * 0.38 + holoCol * scan * wave * 1.18, clamp(vis, 0.0, 0.92));
-    }
-  }
-
-  // =========================================================================
-  // HERO GLIDING SPINNER CRAFT (Gliding between the Tyrell Pyramid & SVARA Hologram!)
-  // =========================================================================
-  {
-    float u1 = fract(ph * 0.0345 + 0.18);
-    float spFade1 = smoothstep(0.0, 0.09, u1) * smoothstep(1.0, 0.90, u1);
-    float sx1 = mix(-0.46, 0.34, u1);
-    float sy1 = mix(0.37, 0.44, u1) + 0.008 * sin(ph * 0.65);
+  float u1 = fract(ph * 0.0345 + 0.18);
+  float spFade1 = smoothstep(0.0, 0.09, u1) * smoothstep(1.0, 0.90, u1);
+  float passThru = mod(floor(ph * 0.0345 + 0.18), 2.0) < 0.5 ? 1.0 : 0.0;
+  float sx1 = mix(-0.54, 0.74, u1);
+  float sy1 = mix(0.38, 0.43, u1) + 0.008 * sin(ph * 0.65);
+  float spDist1 = length(vec2(cx - sx1, uv.y - sy1));
+  if (passThru > 0.5) {
     vec2 dp = vec2(cx - sx1, uv.y - sy1);
-    vec2 rp = rot2(0.16) * dp;
+    vec2 rp = rot2(0.14) * dp;
     float hull = smoothstep(0.032, 0.024, abs(rp.x)) * smoothstep(0.011, 0.006, abs(rp.y));
     float podL = exp(-dot(rp - vec2(-0.022, 0.005), rp - vec2(-0.022, 0.005)) / 0.00012);
     float podR = exp(-dot(rp - vec2( 0.024, 0.004), rp - vec2( 0.024, 0.004)) / 0.00012);
     col = mix(col, vec3(0.016, 0.022, 0.034), clamp(hull * 0.95, 0.0, 1.0) * spFade1 * step(uv.y, st));
-    float belly = exp(-pow(rp.x / 0.018, 2.0)) * exp(-pow((rp.y - 0.006) / 0.005, 2.0)) * 1.40;
+    float belly = exp(-pow(rp.x / 0.018, 2.0)) * exp(-pow((rp.y - 0.006) / 0.005, 2.0)) * 1.45;
     float beacon = exp(-dot(rp - vec2(0.004, -0.010), rp - vec2(0.004, -0.010)) / 0.000042) * (0.65 + 0.35 * sin(ph * 1.4));
     float fwd = max(rp.x - 0.018, 0.0);
     float cone = exp(-pow((rp.y - 0.003) / (0.005 + fwd * 0.18), 2.0)) * smoothstep(0.0, 0.016, fwd) * exp(-fwd * 6.0);
-    col += (vec3(0.95, 0.97, 1.0) * (belly + (podL + podR) * 0.85) + vec3(0.32, 0.82, 1.0) * cone * 0.40 + vec3(1.0, 0.30, 0.24) * beacon * 1.65) * spFade1 * step(uv.y, st);
+    col += (vec3(0.95, 0.97, 1.0) * (belly + (podL + podR) * 0.88) + vec3(0.32, 0.82, 1.0) * cone * 0.45 + vec3(1.0, 0.30, 0.24) * beacon * 1.65) * spFade1 * step(uv.y, st);
+  }
+
+    if (hu >= 0.0 && hu <= 1.0 && hv >= 0.0 && hv <= 1.0) {
+      float fanW = 0.0;
+      vec2 gUv = vec2(hu, hv);
+      float wakeOn = passThru * spFade1;
+      vec3 portrait = sampleLivingGeisha(vec2(hu, hv), ph, weather.w, spDist1, wakeOn, fanW, gUv);
+
+      float luma = dot(portrait, vec3(0.299, 0.587, 0.114));
+      float holoAlpha = smoothstep(0.032, 0.22, luma) * geisha_ready;
+      float softFade = smoothstep(0.0, 0.08, hu) * smoothstep(1.0, 0.90, hu) * smoothstep(0.0, 0.07, hv) * smoothstep(1.0, 0.80, hv);
+      float scan = 0.68 + 0.32 * sin(hv * 260.0 - ph * 1.3);
+      float wave = 0.90 + 0.10 * sin(hv * 16.0 - ph * 0.55);
+      vec3 pShift = texture(geisha_tex, clamp(gUv + vec2(0.004, 0.0), 0.002, 0.998)).rgb;
+      vec3 holoCol = portrait * vec3(1.08, 1.00, 0.92) + vec3(0.18, 0.68, 0.92) * max(pShift - portrait, vec3(0.0)) * 0.65;
+      holoCol *= (1.0 + fanW * (0.18 + 0.16 * en + 0.40 * weather.w));
+      holoCol += vec3(1.0, 0.84, 0.46) * fanW * (0.06 * en + 0.22 * weather.w);
+
+      float pierceRing = 0.0;
+      float partHole = 1.0;
+      if (wakeOn > 0.01 && spDist1 < 0.15) {
+        pierceRing = exp(-pow((spDist1 - 0.040) / 0.016, 2.0)) * wakeOn;
+        partHole = 1.0 - 0.42 * exp(-spDist1 * spDist1 / 0.0012) * wakeOn;
+        holoCol += mix(vec3(0.32, 0.92, 1.0), vec3(1.0, 0.78, 0.46), 0.45) * pierceRing * 1.35;
+      }
+
+      float vis = holoAlpha * softFade * partHole * (0.74 + 0.16 * en + 0.06 * br) * (1.0 - 0.35 * d_day);
+      float bgKeep = mix(0.42, 0.78, wakeOn * exp(-spDist1 * 8.0));
+      col = mix(col, col * bgKeep + holoCol * scan * wave * 1.18, clamp(vis, 0.0, 0.90));
+    }
+
+    if (passThru < 0.5) {
+      vec2 dp = vec2(cx - sx1, uv.y - sy1);
+      vec2 rp = rot2(0.14) * dp;
+      float hull = smoothstep(0.032, 0.024, abs(rp.x)) * smoothstep(0.011, 0.006, abs(rp.y));
+      float podL = exp(-dot(rp - vec2(-0.022, 0.005), rp - vec2(-0.022, 0.005)) / 0.00012);
+      float podR = exp(-dot(rp - vec2( 0.024, 0.004), rp - vec2( 0.024, 0.004)) / 0.00012);
+      col = mix(col, vec3(0.016, 0.022, 0.034), clamp(hull * 0.95, 0.0, 1.0) * spFade1 * step(uv.y, st));
+      float belly = exp(-pow(rp.x / 0.018, 2.0)) * exp(-pow((rp.y - 0.006) / 0.005, 2.0)) * 1.40;
+      float beacon = exp(-dot(rp - vec2(0.004, -0.010), rp - vec2(0.004, -0.010)) / 0.000042) * (0.65 + 0.35 * sin(ph * 1.4));
+      float fwd = max(rp.x - 0.018, 0.0);
+      float cone = exp(-pow((rp.y - 0.003) / (0.005 + fwd * 0.18), 2.0)) * smoothstep(0.0, 0.016, fwd) * exp(-fwd * 6.0);
+      col += (vec3(0.95, 0.97, 1.0) * (belly + (podL + podR) * 0.85) + vec3(0.32, 0.82, 1.0) * cone * 0.40 + vec3(1.0, 0.30, 0.24) * beacon * 1.65) * spFade1 * step(uv.y, st);
+    }
 
     float u2 = fract(ph * 0.024 + 0.62);
     float spFade2 = smoothstep(0.0, 0.12, u2) * smoothstep(1.0, 0.88, u2);
@@ -2771,32 +2812,39 @@ vec3 nightTrain(vec2 uv, float aspect, float ph, float en, float br, float d_day
 			float cone = exp(-pow((cx - gX) / max(coneW, 0.002), 2.0)) * smoothstep(0.0, 0.15, up) * exp(-up * 2.2);
 			col += mix(vec3(0.32, 0.78, 1.0), vec3(1.0, 0.84, 0.48), 0.38) * cone * 0.26 * (1.0 - mistAmt * 0.6) * wCity * nightMul;
 		}
+		float spU = fract(ph * 0.042 + 0.15);
+		float spX = mix(0.76, -0.76, spU);
+		float spY = gTop + gH * 0.52 + 0.018 * sin(spU * 6.283);
+		vec2 dSp = vec2(cx - spX, uv.y - spY);
+		float spDistT = length(dSp);
+		float spHull = smoothstep(0.022, 0.016, abs(dSp.x)) * smoothstep(0.008, 0.004, abs(dSp.y));
+		col = mix(col, vec3(0.016, 0.022, 0.034), spHull * 0.92 * wCity);
+		float spHead = exp(-dot(dSp, dSp) / 0.000045) * 1.65;
+		float spTail = exp(-pow(dSp.y / 0.0032, 2.0)) * smoothstep(0.09, 0.0, dSp.x) * step(0.0, dSp.x) * 0.55;
+		col += (vec3(0.68, 0.92, 1.0) * spHead + vec3(1.0, 0.42, 0.32) * spTail) * wCity * nightMul;
+
 		float hu = (cx - (gX - gW * 0.5)) / max(gW, 0.001);
 		float hv = (uv.y - gTop) / max(gH, 0.001);
 		if (hu >= 0.0 && hu <= 1.0 && hv >= 0.0 && hv <= 1.0 && geisha_ready > 0.5) {
+			float fanW = 0.0;
 			vec2 gUv = vec2(hu, hv);
-			float fanW = smoothstep(0.53, 0.64, hv) * smoothstep(0.96, 0.84, hv) * smoothstep(0.03, 0.16, hu) * smoothstep(0.95, 0.78, hu);
-			vec2 piv = vec2(0.42, 0.85);
-			gUv = piv + rot2(0.024 * sin(ph * 0.45) * fanW) * (gUv - piv);
-			gUv.x += 0.0025 * sin(ph * 0.30 + hv * 2.5);
-			gUv = clamp(gUv, 0.002, 0.998);
-			vec3 port = texture(geisha_tex, gUv).rgb;
+			vec3 port = sampleLivingGeisha(vec2(hu, hv), ph, weather.w, spDistT, 1.0, fanW, gUv);
 			float luma = dot(port, vec3(0.299, 0.587, 0.114));
 			float hAlpha = smoothstep(0.035, 0.22, luma);
 			float sFade = smoothstep(0.0, 0.08, hu) * smoothstep(1.0, 0.90, hu) * smoothstep(0.0, 0.07, hv) * smoothstep(1.0, 0.80, hv);
 			float scan = 0.70 + 0.30 * sin(hv * 220.0 - ph * 1.4);
 			vec3 holoCol = port * vec3(1.08, 1.00, 0.92) + vec3(0.22, 0.72, 0.96) * (0.12 + 0.15 * mistAmt);
 			holoCol *= (1.0 + fanW * (0.20 + 0.18 * en));
-			float vis = hAlpha * sFade * (0.84 - mistAmt * 0.48) * wCity * (1.0 - 0.35 * d_day);
-			col = mix(col, col * 0.35 + holoCol * scan * 1.18, clamp(vis, 0.0, 0.92));
+			float partH = 1.0;
+			if (spDistT < 0.14) {
+				float ring = exp(-pow((spDistT - 0.036) / 0.015, 2.0));
+				partH = 1.0 - 0.42 * exp(-spDistT * spDistT / 0.0011);
+				holoCol += mix(vec3(0.32, 0.92, 1.0), vec3(1.0, 0.80, 0.46), 0.45) * ring * 1.25;
+			}
+			float vis = hAlpha * sFade * partH * (0.82 - mistAmt * 0.48) * wCity * (1.0 - 0.35 * d_day);
+			float bgKeep = mix(0.40, 0.76, exp(-spDistT * 8.0));
+			col = mix(col, col * bgKeep + holoCol * scan * 1.18, clamp(vis, 0.0, 0.90));
 		}
-		float spU = fract(ph * 0.042 + 0.15);
-		float spX = mix(0.75, -0.75, spU);
-		float spY = 0.42 + 0.025 * sin(spU * 6.283);
-		vec2 dSp = vec2(cx - spX, uv.y - spY);
-		float spHead = exp(-dot(dSp, dSp) / 0.000045) * 1.5;
-		float spTail = exp(-pow(dSp.y / 0.0032, 2.0)) * smoothstep(0.09, 0.0, dSp.x) * step(0.0, dSp.x) * 0.45;
-		col += (vec3(0.68, 0.92, 1.0) * spHead + vec3(1.0, 0.42, 0.32) * spTail) * wCity * nightMul;
 	}
 
 	if (wAlpine > 0.01) {
@@ -2997,7 +3045,8 @@ vec3 cloudSea(vec2 uv, float aspect, float ph, float en, float br, float d_day) 
 					float hu = (hp.x + 0.058) / 0.116;
 					float hv = (hp.y + 0.072) / 0.144;
 					if (hu >= 0.0 && hu <= 1.0 && hv >= 0.0 && hv <= 1.0 && geisha_ready > 0.5) {
-						vec3 port = texture(geisha_tex, clamp(vec2(hu, hv), 0.002, 0.998)).rgb;
+						float fwC = 0.0; vec2 guC = vec2(hu, hv);
+						vec3 port = sampleLivingGeisha(vec2(hu, hv), ph, weather.w, 1.0, 0.0, fwC, guC);
 						float luma = dot(port, vec3(0.299, 0.587, 0.114));
 						float hA = smoothstep(0.04, 0.22, luma) * smoothstep(0.0, 0.10, hu) * smoothstep(1.0, 0.90, hu) * smoothstep(0.0, 0.10, hv) * smoothstep(1.0, 0.82, hv);
 						float scan = 0.72 + 0.28 * sin(hv * 110.0 - ph * 1.4);
