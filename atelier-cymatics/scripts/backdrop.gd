@@ -149,6 +149,9 @@ func _init() -> void:
 	_ll_vp.add_child(llr)
 	add_child(_ll_vp)
 	mat.set_shader_parameter("lines_tex", _ll_vp.get_texture())
+	if ResourceLoader.exists("res://assets/geisha-svara.jpg"):
+		mat.set_shader_parameter("geisha_tex", load("res://assets/geisha-svara.jpg"))
+		mat.set_shader_parameter("geisha_ready", 1.0)
 	_apply(0.0)
 
 # Colour language: the seven chakra colours, red to violet, matched to the seven notes
