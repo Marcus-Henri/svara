@@ -490,7 +490,7 @@ func _compute_sky_event() -> Vector4:
 	var dt := Time.get_datetime_dict_from_system()
 	var mo: int = int(dt.get("month", 12))
 	var dy: int = int(dt.get("day", 11))
-	var xmas: float = 1.0 if (mo == 12 and dy >= 12 and dy <= 26) else 0.0
+	var xmas: float = 1.0 if (mo == 12 and dy >= 1 and dy <= 26) else 0.0
 	var ny: float = 1.0 if ((mo == 12 and dy == 31) or (mo == 1 and dy <= 2)) else 0.0
 	return Vector4(xmas, ny, 0.85, 0.85)
 

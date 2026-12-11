@@ -1045,9 +1045,9 @@ export class AudioEngine {
     if (f === 28) { // Midnight Lighthouse: barely-there distant harmonic low-brass foghorn (~48-72s)
       if (!this._hzAt.fog) { this._hzAt.fog = now + rnd(12, 22); return; }
       if (now >= this._hzAt.fog) { this._playFoghorn(); this._hzAt.fog = now + rnd(48, 72); }
-    } else if (f === 31) { // Night Train: soft velvety wooden-sleeper rail cadence (da-dum... da-dum)
-      if (!this._hzAt.rail) { this._hzAt.rail = now + 0.8; return; }
-      if (now >= this._hzAt.rail) { this._playRailClick(); this._hzAt.rail = now + rnd(1.55, 1.72); }
+    } else if (f === 31) { // Night Train: slow, hypnotic velvety wooden-sleeper rail cadence (da-dum... da-dum)
+      if (!this._hzAt.rail) { this._hzAt.rail = now + 1.0; return; }
+      if (now >= this._hzAt.rail) { this._playRailClick(); this._hzAt.rail = now + rnd(2.15, 2.48); }
     } else if (f === 25) { // Airports Lounge: ultra-subtle distant high-altitude jet-wash air swell
       if (!this._hzAt.jet) { this._hzAt.jet = now + rnd(8, 16); return; }
       if (now >= this._hzAt.jet) { this._playJetWash(); this._hzAt.jet = now + rnd(34, 54); }
@@ -1125,7 +1125,7 @@ export class AudioEngine {
   }
   _playRailClick() {
     const ctx = this.ctx, t0 = ctx.currentTime + 0.02;
-    [0, 0.24].forEach((off, k) => {
+    [0, 0.30].forEach((off, k) => {
       const t = t0 + off;
       const src = ctx.createBufferSource(); src.buffer = this.noiseBuf;
       const lp = ctx.createBiquadFilter(); lp.type = 'bandpass'; lp.frequency.value = k ? 135 : 165; lp.Q.value = 1.6;

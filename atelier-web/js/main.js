@@ -2779,9 +2779,9 @@ function computeSkyEventVec() {
   if (m === 3) return [0, 0, 1, 1];
   if (m === 4) return [1, 1, 1, 1];
   if (m === 5) return [0, 0, 0, 0];
-  // Auto: real calendar seasonal magic (Dec 12-26 Christmas, Dec 31-Jan 2 New Year) + gentle orbital SpaceX sky
+  // Auto: real calendar seasonal magic (Dec 1-26 Christmas, Dec 31-Jan 2 New Year) + gentle orbital SpaceX sky
   const d = new Date(), mo = d.getMonth() + 1, dy = d.getDate();
-  const xmas = (mo === 12 && dy >= 12 && dy <= 26) ? 1.0 : 0.0;
+  const xmas = (mo === 12 && dy >= 1 && dy <= 26) ? 1.0 : 0.0;
   const ny = ((mo === 12 && dy === 31) || (mo === 1 && dy <= 2)) ? 1.0 : 0.0;
   return [xmas, ny, 0.85, 0.85];
 }
@@ -3039,7 +3039,7 @@ const FIG_INFO = {
   28: { n: 'Midnight Lighthouse', lore: 'Rolling coastal swells, breaking surf, ships gliding past with red and green navigation lights, a piercing Fresnel beam, and Earth’s real live lunar phase above.', c: 4, m: 7 },
   29: { n: 'Alpine Cabin', lore: 'A warm glowing A-frame chalet beneath snow-dusted peaks, a distant illuminated night-skiing slope with carving skiers and moving ski-lift chairs, curling woodsmoke, and gentle snowfall.', c: 3, m: 19 },
   30: { n: 'Rain on Glass', lore: 'Slow parallax gaze through a rain-streaked penthouse pane across bokeh skyscrapers, harbour lights, gliding traffic, and Earth’s real live Moon.', c: 5, m: 16 },
-  31: { n: 'Night Train', lore: 'A quiet sleeper window gliding past moonlit hills, occasional warm village clusters, a distant passing airliner, and softly sagging telegraph wires.', c: 1, m: 20 },
+  31: { n: 'Night Train', lore: 'An endless, unhurried 4.5-minute sleeper-window voyage gliding through moonlit countryside villages, coastal seas past the Midnight Lighthouse and red/green ships, a futuristic 2049 skyline where the Tyrell Pyramid and translucent SVARA स्वर Geisha hologram approach, pass close, and recede into mist, snow-covered Alpine peaks with night skiers, and cedar forests beneath airplanes, Starlink, Starship and Santa.', c: 1, m: 20 },
   32: { n: 'Cloud Sea', lore: 'Midnight window seat at 35,000 feet: a swept wingtip with a calm nav light above an endless moonlit sea of clouds, seasonal constellations, and a distant dawn rim.', c: 6, m: 22 },
   33: { n: 'Kyoto Courtyard', lore: 'Dark wooden engawa veranda framing a warm stone tōrō lantern, swaying twilight bamboo, and two golden koi gliding beneath rain ripples.', c: 3, m: 27 },
   34: { n: 'Orbital Cupola', lore: 'The seven-window hexagonal observation cupola looking down at Earth’s glowing sapphire atmosphere, golden night city webs, and emerald aurora bands.', c: 5, m: 22 },
