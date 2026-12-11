@@ -2661,21 +2661,25 @@ vec3 midnightSkyline(vec2 uv, float aspect, float ph, float en, float br, float 
   // completely clear of the central Tyrell pyramid & top quotes!
   // =========================================================================
   {
+    // Her home is to the right of the pyramid (x = 0.385). A portrait screen is too narrow for that, so she slides in
+    // until all of her is on screen. hcx is the x coordinate in her own frame; landscape is unchanged.
+    float holoX = min(0.385, max(aspect * 0.5 - 0.150, 0.0));
+    float hcx = cx - holoX + 0.385;
     float hx0 = 0.245;
     float hx1 = 0.525;
     float hy0 = 0.215;
     float hy1 = 0.615;
-    float hu = (cx - hx0) / (hx1 - hx0);
+    float hu = (hcx - hx0) / (hx1 - hx0);
     float hv = (uv.y - hy0) / (hy1 - hy0);
     // Interactive "Gaze Follows Your Tap": tapping near her triggers an ~9 s serene turn-and-smile + cyan-gold fan dust cascade
     float gazeTap = (uWishTap.w > 19.5 && uWishTap.z < 10.5)
       ? smoothstep(0.0, 0.75, uWishTap.z) * smoothstep(10.5, 6.2, uWishTap.z) : 0.0;
     float tapCx = (uWishTap.x - 0.5) * aspect;
-    float gazeBias = clamp((tapCx - 0.385) * 0.018, -0.008, 0.008) * gazeTap;
+    float gazeBias = clamp((tapCx - holoX) * 0.018, -0.008, 0.008) * gazeTap;
 
     // Subtle upward conical holographic projector beam rising from the rooftop below (y = 0.63 -> 0.56)
     vec2 emit = vec2(0.385, 0.625);
-    vec2 relE = vec2(cx - emit.x, emit.y - uv.y);
+    vec2 relE = vec2(hcx - emit.x, emit.y - uv.y);
     float holoBeamField = 0.0;
     if (relE.y > 0.0 && relE.y < 0.42) {
       float coneW = 0.018 + relE.y * 0.48;
@@ -2688,10 +2692,10 @@ vec3 midnightSkyline(vec2 uv, float aspect, float ph, float en, float br, float 
       col += mix(vec3(0.32, 0.84, 0.98), vec3(1.0, 0.82, 0.48), 0.42) * beam * bScan * (0.20 + 0.08 * en + 0.14 * max(uWeather.w, gazeTap)) * (1.0 - 0.55 * day);
     }
     // Glowing projector emitter lens on the wedge rooftop
-    col += vec3(0.55, 0.92, 1.0) * exp(-dot(vec2(cx - emit.x, uv.y - emit.y), vec2(cx - emit.x, uv.y - emit.y)) / 0.00018) * 0.85 * (1.0 - 0.5 * day);
+    col += vec3(0.55, 0.92, 1.0) * exp(-dot(vec2(hcx - emit.x, uv.y - emit.y), vec2(hcx - emit.x, uv.y - emit.y)) / 0.00018) * 0.85 * (1.0 - 0.5 * day);
 
     // Ambient holographic sky halo around her silhouette
-    vec2 hSpill = vec2((cx - 0.385) * 1.4, (uv.y - 0.415) * 1.1);
+    vec2 hSpill = vec2((hcx - 0.385) * 1.4, (uv.y - 0.415) * 1.1);
     col += mix(vec3(0.30, 0.72, 0.92), vec3(1.0, 0.82, 0.48), 0.55) * exp(-dot(hSpill, hSpill) / 0.042) * (0.14 + 0.10 * en + 0.16 * uWeather.w) * (1.0 - 0.55 * day);
 
   // Compute Hero Spinner #1 path first so on alternating passes it flies STRAIGHT THROUGH the translucent Geisha hologram!
