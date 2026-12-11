@@ -47,13 +47,14 @@ const INFO = {
 	34: {"n": "Orbital Cupola", "kind": "cupola", "c": 5, "m": 22, "lore": "The seven-window hexagonal observation cupola looking down at Earth’s glowing sapphire atmosphere, golden night city webs, and emerald aurora bands."},
 	35: {"n": "Mist Forest", "kind": "mistforest", "c": 3, "m": 28, "lore": "Four layered depths of Black Forest pines rising through drifting silver mist, moonbeam shafts, and quiet golden fireflies beneath Earth’s live Moon."},
 	36: {"n": "Desert Highway", "kind": "highway", "c": 1, "m": 29, "lore": "An endless 2 AM Southwestern desert highway stretching toward moonlit mesas under the Milky Way, warm horizon glow, and distant receding taillights."},
+	37: {"n": "Library in the Rain", "kind": "library", "c": 4, "m": 27, "lore": "A quiet Oxford & Kyoto deep-work study framing mahogany bookshelves, a walnut desk, and a glowing emerald-brass banker’s lamp looking out tall leaded glass onto live falling raindrops and soft city bokeh."},
 	3: {"n": "Infinity streams", "kind": "inf", "c": 3, "lore": "One unbroken loop, with no start and no end."},
 	4: {"n": "Golden tunnel", "kind": "tunnel", "c": 5, "lore": "A corridor of light that draws the eye to a still point."},
 	5: {"n": "Gold filigree", "kind": "fili", "c": 2, "lore": "Lace of gold, folded twelve ways, like the screen of a quiet courtyard."},
 }
 const GROUPS = [
 	["Essentials", [0, 6]],
-	["Horizons · twelve living worlds", [25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36]],
+	["Horizons · thirteen living worlds", [25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37]],
 	["Sacred geometry", [1, 2, 7, 8]],
 	["Hindu · Tantric", [9]],
 	["Taoist", [10]],

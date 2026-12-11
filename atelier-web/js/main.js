@@ -433,7 +433,7 @@ const KEY_OF_CHAKRA = [0, 2, 4, 5, 7, 9, 11];            // C D E F G A B
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const rr = (a, b) => a + Math.random() * (b - a);
 const pickAvoid = (arr, recent) => { const c = arr.filter((v) => !recent.includes(v)); return pick(c.length ? c : arr); };
-const DRIFT_POOL = [1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36];      // the figures Drift may wander through
+const DRIFT_POOL = [1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37];      // the figures Drift may wander through
 const REDUCE_EXCLUDE = new Set([4, 22, 24]);                                                                      // high-contrast radial / horizon figures omitted under Reduce motion
 const driftPoolNow = () => (S.reduce ? DRIFT_POOL.filter((id) => !REDUCE_EXCLUDE.has(id)) : DRIFT_POOL);
 const MOODS = {
@@ -671,7 +671,7 @@ function pourAll() {
   // the figure and the plate shape are picked from the icon rail; this tab shapes how they look
   note(p, 'Pick a sacred figure or the plate shape from the icon rail. Here you shape how they look.');
   button(p, 'Browse all sacred figures', 'gold', () => { if (sheetMQ.matches && sheetState > 0) applySheet(0); toggleGallery(); });
-  select(stash, 'fig', 'Sacred figure', ['Lotus only', 'Flower of Life', 'Metatron\u2019s Cube', 'Infinity streams', 'Golden tunnel', 'Gold filigree', 'Drift: change every few minutes', 'Seed of Life', 'Vesica Piscis', 'Sri Yantra', 'Bagua and Yin Yang', 'Triple Moon', 'Girih star', 'Latin Cross', 'Ichthys (fish)', 'Dove', 'Chi-Rho', 'Triquetra', 'Gothic rose window', 'Event Horizon', 'Spiral Galaxy', 'Rain City', 'Neon Horizon', 'Orbital Station', 'Hyperspace', 'Night Runway', 'Midnight Skyline', '2049 Rain', 'Midnight Lighthouse', 'Alpine Cabin', 'Rain on Glass', 'Night Train', 'Cloud Sea', 'Kyoto Courtyard', 'Orbital Cupola', 'Mist Forest', 'Desert Highway'], 6, (v) => {
+  select(stash, 'fig', 'Sacred figure', ['Lotus only', 'Flower of Life', 'Metatron\u2019s Cube', 'Infinity streams', 'Golden tunnel', 'Gold filigree', 'Drift: change every few minutes', 'Seed of Life', 'Vesica Piscis', 'Sri Yantra', 'Bagua and Yin Yang', 'Triple Moon', 'Girih star', 'Latin Cross', 'Ichthys (fish)', 'Dove', 'Chi-Rho', 'Triquetra', 'Gothic rose window', 'Event Horizon', 'Spiral Galaxy', 'Rain City', 'Neon Horizon', 'Orbital Station', 'Hyperspace', 'Night Runway', 'Midnight Skyline', '2049 Rain', 'Midnight Lighthouse', 'Alpine Cabin', 'Rain on Glass', 'Night Train', 'Cloud Sea', 'Kyoto Courtyard', 'Orbital Cupola', 'Mist Forest', 'Desert Highway', 'Library in the Rain'], 6, (v) => {
     S.figT = 0;
     const nextF = v === 6 ? pickAvoid(driftPoolNow(), [plate._figB]) : v;
     plate.setFigure(nextF);
@@ -1099,8 +1099,8 @@ function renderDaily() {
   let dots = ''; const dd = new Date(); dd.setDate(dd.getDate() - 6);
   for (let k = 0; k < 7; k++) { dots += `<i class="${daily.days.includes(dayStr(dd)) ? 'on' : ''}"></i>`; dd.setDate(dd.getDate() + 1); }
   box.style.setProperty('--c', col);
-  // one quiet line: today's chakra, the streak, and a small Tune button
-  box.innerHTML = `<span class="dl-k">Today</span><span class="dl-name" title="${chakraName(i)} chakra${c ? ' \u00B7 ' + c.note : ''}">${c ? c.sanskrit : chakraName(i)}</span>
+  // one quiet line: today's illuminated chakra medallion, name, streak, and a small Tune button
+  box.innerHTML = `<img class="dl-med" src="img/chakra-${i}.jpg" alt="" width="34" height="34" loading="lazy"><span class="dl-k">Today</span><span class="dl-name" title="${chakraName(i)} chakra${c ? ' \u00B7 ' + c.note : ''}">${c ? c.sanskrit : chakraName(i)}</span>
     <span class="dl-sub">${st > 0 ? st + (st === 1 ? ' day' : ' days') : 'day 1'}${done ? ' \u00B7 done' : ''}</span><span class="dl-dots" aria-hidden="true">${dots}</span>`;
   const b = el('button', 'dl-go', 'Tune'); b.type = 'button'; b.setAttribute('aria-label', `Tune to today's chakra, ${chakraName(i)}`);
   b.addEventListener('click', () => { if (S.free) S.free = false; selectChakra(i, false); toast(`Today: ${chakraName(i)}`); });
@@ -1442,7 +1442,16 @@ async function captureVideo() {
   setTimeout(() => { if (rec.state !== 'inactive') rec.stop(); }, 6000);
 }
 
-/* ---------- 15-second Vertical Reel (9:16) social exporter with minimal gold watermark */
+/* ---------- 15-second Vertical Reel (9:16) social exporter with Heirloom Collector Frame & minimal gold watermark */
+const _uiImgCache = {};
+function loadUiImg(src) {
+  if (_uiImgCache[src]) return _uiImgCache[src];
+  return (_uiImgCache[src] = new Promise((res) => {
+    const im = new Image(); im.crossOrigin = 'anonymous';
+    im.onload = () => res(im); im.onerror = () => res(null);
+    im.src = src;
+  }));
+}
 async function captureReel() {
   if (!gate('export') || !plate) return;
   if (!audio.ready) { toast('Tap Enter first so Svara can record sound and light'); return; }
@@ -1452,6 +1461,7 @@ async function captureReel() {
   const off = el('canvas'); off.width = W; off.height = H;
   const g = off.getContext('2d');
   const SERIF = '"Cormorant Garamond","Palatino Linotype",Palatino,Georgia,serif';
+  const frameImg = await loadUiImg('img/collector-frame-gold.jpg');
   let alive = true;
   const drawFrame = () => {
     if (!alive) return;
@@ -1461,14 +1471,22 @@ async function captureReel() {
     if (srcAspect > targetAspect) { cw = sh * targetAspect; sx = (sw - cw) * 0.5; }
     else { ch = sw / targetAspect; sy = (sh - ch) * 0.5; }
     g.drawImage(canvas, sx, sy, cw, ch, 0, 0, W, H);
+    // Heirloom 24K brushed-gold filigree collector border + astrolabe ticks baked subtly onto every 9:16 reel frame
+    if (frameImg) {
+      g.save();
+      g.globalCompositeOperation = 'screen';
+      g.globalAlpha = 0.72;
+      g.drawImage(frameImg, 0, 0, W, H);
+      g.restore();
+    }
     // Subtle dark gradient veil at bottom for crisp minimal Quiet Luxury watermark
     const grd = g.createLinearGradient(0, H - 150, 0, H);
     grd.addColorStop(0, 'rgba(7,8,11,0)'); grd.addColorStop(1, 'rgba(7,8,11,0.58)');
     g.fillStyle = grd; g.fillRect(0, H - 150, W, 150);
     g.textAlign = 'center'; g.textBaseline = 'alphabetic';
-    g.fillStyle = 'rgba(214,178,94,0.88)'; g.font = `400 22px ${SERIF}`;
+    g.fillStyle = 'rgba(214,178,94,0.92)'; g.font = `400 22px ${SERIF}`;
     try { g.letterSpacing = '6px'; } catch (e) { /* ignore */ }
-    g.fillText('SVARA  ·  SOUND YOU CAN SEE', W / 2, H - 42);
+    g.fillText('SVARA  ·  SOUND YOU CAN SEE', W / 2, H - 46);
     requestAnimationFrame(drawFrame);
   };
   drawFrame();
@@ -1928,21 +1946,61 @@ async function makeShareCard() {
     g.fillStyle = inkSoft; g.font = `italic 34px ${SERIF}`;
     wrapText(g, '\u201C' + c.contemplation[0] + '\u201D', W / 2, y + 190, 820, 46, 3);
   }
-  // hairline frame
-  g.strokeStyle = day ? 'rgba(120,90,24,.35)' : 'rgba(214,178,94,.35)'; g.lineWidth = 2; g.strokeRect(24, 24, W - 48, H - 48);
+  // Heirloom Collector Frame overlay (24K gold botanical filigree + astrolabe ticks + subtle Kyoto washi grain in Day mode)
+  const [frameIm, discIm, medIm] = await Promise.all([
+    loadUiImg('img/collector-frame-gold.jpg'),
+    loadUiImg('img/sandglass-filigree.jpg'),
+    idx >= 0 ? loadUiImg(`img/chakra-${idx}.jpg`) : Promise.resolve(null),
+  ]);
+  if (day) {
+    // Delicate warm Kyoto washi paper fibers & antique double-hairline gold collector frame
+    g.save();
+    g.strokeStyle = 'rgba(134,97,24,.18)'; g.lineWidth = 1;
+    for (let k = 0; k < 180; k++) {
+      const fx = ((k * 173) % W), fy = ((k * 317) % H), len = 18 + (k % 34), ang = (k % 12) * 0.26;
+      g.beginPath(); g.moveTo(fx, fy); g.lineTo(fx + Math.cos(ang) * len, fy + Math.sin(ang) * len); g.stroke();
+    }
+    g.strokeStyle = 'rgba(120,90,24,.45)'; g.lineWidth = 2.5; g.strokeRect(22, 22, W - 44, H - 44);
+    g.strokeStyle = 'rgba(120,90,24,.28)'; g.lineWidth = 1.2; g.strokeRect(32, 32, W - 64, H - 64);
+    g.restore();
+  } else {
+    if (discIm) {
+      g.save();
+      g.globalCompositeOperation = 'screen'; g.globalAlpha = 0.08;
+      g.drawImage(discIm, W / 2 - 220, SQ - 10, 440, 440);
+      g.restore();
+    }
+    if (frameIm) {
+      g.save();
+      g.globalCompositeOperation = 'screen'; g.globalAlpha = 0.88;
+      g.drawImage(frameIm, 0, 0, W, H);
+      g.restore();
+    } else {
+      g.strokeStyle = 'rgba(214,178,94,.35)'; g.lineWidth = 2; g.strokeRect(24, 24, W - 48, H - 48);
+    }
+  }
   // mark
   const clean = can('shareCardClean');
   g.fillStyle = goldHex; g.font = `500 ${clean ? 26 : 34}px ${SERIF}`;
   try { g.letterSpacing = clean ? '10px' : '14px'; } catch (e) { /* older browsers */ }
-  g.fillText('S V A R A', W / 2 + 6, H - (clean ? 62 : 92));
+  g.fillText('S V A R A', W / 2 + 6, H - (clean ? 66 : 96));
   g.fillStyle = day ? 'rgba(36,31,22,.62)' : 'rgba(233,225,207,.6)'; g.font = `400 ${clean ? 18 : 22}px ${SERIF}`;
   try { g.letterSpacing = '6px'; } catch (e) { /* ignore */ }
-  g.fillText('SOUND YOU CAN SEE', W / 2 + 3, H - (clean ? 34 : 56));
-  if (!clean) { g.font = `400 20px ${SERIF}`; try { g.letterSpacing = '2px'; } catch (e) { /* ignore */ } g.fillText('make your own  \u00B7  ' + location.host, W / 2, H - 28); }
-  // small symbol top-left corner
+  g.fillText('SOUND YOU CAN SEE', W / 2 + 3, H - (clean ? 38 : 60));
+  if (!clean) { g.font = `400 20px ${SERIF}`; try { g.letterSpacing = '2px'; } catch (e) { /* ignore */ } g.fillText('make your own  \u00B7  ' + location.host, W / 2, H - 30); }
+  // Illuminated-manuscript Chakra medallion top-left corner (falls back cleanly to vector symbol)
   if (c) {
-    const im = await svgToImage(chakraSVG(c, 160, { text: false }).replace(/currentColor/g, col).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" '));
-    if (im) { g.globalAlpha = 0.9; g.drawImage(im, 52, 52, 120, 120); g.globalAlpha = 1; }
+    if (medIm) {
+      g.save();
+      g.beginPath(); g.arc(118, 118, 62, 0, Math.PI * 2); g.closePath(); g.clip();
+      g.drawImage(medIm, 52, 52, 132, 132);
+      g.restore();
+      g.strokeStyle = day ? 'rgba(120,90,24,.65)' : 'rgba(214,178,94,.65)'; g.lineWidth = 2;
+      g.beginPath(); g.arc(118, 118, 62, 0, Math.PI * 2); g.stroke();
+    } else {
+      const im = await svgToImage(chakraSVG(c, 160, { text: false }).replace(/currentColor/g, col).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" '));
+      if (im) { g.globalAlpha = 0.9; g.drawImage(im, 52, 52, 120, 120); g.globalAlpha = 1; }
+    }
   }
   return new Promise((res) => cv.toBlob(res, 'image/png'));
 }
@@ -2253,7 +2311,7 @@ function buildLore() {
   const addBtn = (label, color, fn) => { const b = el('button', null, label); b.type = 'button'; if (color) b.style.color = color; b.addEventListener('click', () => { mark(btns.indexOf(b)); fn(); txt.scrollTop = 0; }); nav.appendChild(b); btns.push(b); return b; };
   const showChakra = (i) => {
     const c = L.chakras[i], col = CHAKRA_TEXT[i] || CHAKRA_CSS[i];
-    txt.innerHTML = `<div class="lore-head"><div class="lore-sym" style="color:${col}">${chakraSVG(c, 108)}</div><div><h3 class="ch-${i}" style="color:${col}">${c.sanskrit}</h3><p class="mean">${c.meaning} · ${c.name} chakra</p></div></div>
+    txt.innerHTML = `<div class="lore-head"><div class="lore-medallion" style="--mc:${col}"><img src="img/chakra-${i}.jpg" alt="${c.sanskrit} illuminated manuscript medallion" width="132" height="132"></div><div><h3 class="ch-${i}" style="color:${col}">${c.sanskrit}</h3><p class="mean">${c.meaning} · ${c.name} chakra</p></div></div>
       <div class="facts"><div><b>COLOUR</b>${c.colour}</div><div><b>NOTE</b>${c.note} (${c.ratio})</div><div><b>ELEMENT</b>${c.element_modern}</div>
       <div><b>PLACE</b>${c.location}</div><div><b>LOTUS</b>${c.petals}</div><div><b>SEED SOUND</b>${c.bija}  ${c.bija_deva}</div>
       <div><b>TRADITIONAL ELEMENT</b>${c.element}</div></div>
@@ -2334,7 +2392,7 @@ function showLoreCard(i, anchor) {
   clearTimeout(lcTimer);
   const first = (c.tradition || '').split('. ')[0].replace(/\.$/, '') + '.';
   lcard.style.setProperty('--lc2', col); lcard.style.setProperty('--lc', col + '40');
-  lcard.innerHTML = `<div class="lc-head"><div class="lc-sym">${chakraSVG(c, 84)}</div><div><h4 class="deva">${c.sanskrit_deva || c.sanskrit}</h4><div class="lc-sub">${c.sanskrit} · ${c.meaning}</div><div class="lc-sub">${c.name} chakra</div></div></div>
+  lcard.innerHTML = `<div class="lc-head"><div class="lc-sym"><img class="lc-med" src="img/chakra-${i}.jpg" alt="" width="84" height="84"></div><div><h4 class="deva">${c.sanskrit_deva || c.sanskrit}</h4><div class="lc-sub">${c.sanskrit} · ${c.meaning}</div><div class="lc-sub">${c.name} chakra</div></div></div>
     <div class="lc-facts"><span>${c.colour}</span><span>${c.note}  ${c.ratio}</span><span>${c.element_modern}</span><span>${c.petals}</span></div>
     <div class="lc-seed"><span class="k">SEED SOUND</span><span class="deva" lang="sa">${c.bija_deva || ''}</span><span class="rom">${c.bija || ''}</span></div>
     <p>${first}</p><p class="lc-quote">“${c.contemplation[0]}”</p><div class="lc-hint">TAP THE JEWEL TO TUNE  ·  L FOR THE FULL LORE</div>`;
@@ -2629,6 +2687,15 @@ function fireStageTap(clientX, clientY, button) {
         // 2049 Rain: tapping the SVARA स्वर Geisha fan sends a warm champagne shimmer + bowed cello overtone
         plate.scenePulse = 1.0;
         audio.playNote(audio.scaleHz(2, 0), 0.55, 17, 0.35, false);
+      } else if (fig === 37 && fx < 0.36 && fy > 0.56) {
+        // Library in the Rain: tapping the emerald-brass banker's lamp warms its glow & strikes a soft felt-piano chord!
+        plate.scenePulse = 1.0;
+        [0, 2, 4].forEach((d0, k) => audio.playNote(audio.scaleHz(d0, 0), 0.36 - k * 0.06, 7, -0.35 + k * 0.14, k > 0, audio.ctx.currentTime + k * 0.08));
+      } else if (fig === 37 && fx >= 0.36 && fx <= 0.65 && fy > 0.12 && fy < 0.78) {
+        // Library in the Rain: tapping the leaded glass pane chimes a raindrop tap
+        plate.scenePulse = 0.6;
+        audio._playGlassTap?.();
+        audio.playSkyChime(nhz, pan);
       } else if (fig === 30) {
         // Rain on Glass: tapping the glass pane shimmers droplets & plays a delicate glass raindrop chime
         plate.scenePulse = 1.0;
@@ -3094,6 +3161,7 @@ const LOOKS = [
   { fig: 34, label: 'Orbital Cupola', svg: '' },
   { fig: 35, label: 'Mist Forest', svg: '' },
   { fig: 36, label: 'Desert Highway', svg: '' },
+  { fig: 37, label: 'Library in the Rain', svg: '' },
   { gallery: true, label: 'All sacred figures', svg: ICON('<rect x="4" y="4" width="6.4" height="6.4" rx="1.3"/><rect x="13.6" y="4" width="6.4" height="6.4" rx="1.3"/><rect x="4" y="13.6" width="6.4" height="6.4" rx="1.3"/><rect x="13.6" y="13.6" width="6.4" height="6.4" rx="1.3"/>') },
   { sep: true },
   { mrail: true, label: 'Music styles', svg: ICON('<path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/>') },
@@ -3237,12 +3305,13 @@ const FIG_INFO = {
   34: { n: 'Orbital Cupola', lore: 'The seven-window hexagonal observation cupola orbiting seamlessly across three worlds — Mars with 3D craters, Valles Marineris and a nascent SpaceX colony (glowing geodesic biodomes, solar farms & twin stainless-steel Starships), the cratered Moon with Earthrise, and Earth’s glowing sapphire atmosphere & aurora — with a classic brushed-silver saucer UFO gliding quietly past the glass.', c: 5, m: 22 },
   35: { n: 'Mist Forest', lore: 'Four layered depths of Black Forest pines rising through drifting silver mist, moonbeam shafts, and quiet golden fireflies beneath Earth’s live Moon.', c: 3, m: 28 },
   36: { n: 'Desert Highway', lore: 'An unhurried 4.5-minute 2 AM road journey down a gently winding American Southwest highway beneath the Milky Way — gliding past Arches National Park’s Delicate Arch & Balanced Rock, Monument Valley’s East & West Mittens, Sedona’s Cathedral Rock spires, Grand Canyon’s layered Vishnu Temple rims, and moonlit Sonoran Saguaro cacti.', c: 1, m: 29 },
+  37: { n: 'Library in the Rain', lore: 'A quiet Oxford & Kyoto deep-work study framing mahogany floor-to-ceiling bookshelves, a polished walnut desk, and a glowing emerald-brass banker’s lamp looking out tall leaded glass onto live falling raindrops, refracted city bokeh, and Earth’s real live Moon — pairs naturally with the Sandglass Timer and Quiet Work Cycle.', c: 4, m: 27 },
   12: { n: 'Girih star', lore: 'Ten-pointed stars nested and counter-turning, as in the tilework of Islamic architecture, made for contemplation without images.', c: 4 },
   3: { n: 'Infinity streams', lore: 'One unbroken loop, with no start and no end.', c: 3 },
   4: { n: 'Golden tunnel', lore: 'A corridor of light that draws the eye to a still point.', c: 5 },
   5: { n: 'Gold filigree', lore: 'Lace of gold, folded twelve ways, like the screen of a quiet courtyard.', c: 2 },
 };
-const FIG_GROUPS = [['Essentials', [0, 6]], ['Horizons · twelve living worlds', [25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36]], ['Sacred geometry', [1, 2, 7, 8]], ['Hindu · Tantric', [9]], ['Taoist', [10]], ['Lunar · Pagan', [11]], ['Islamic geometric', [12]], ['Christian · contemplative', [13, 14, 15, 16, 17, 18]], ['Sci-fi · the far future', [19, 20, 21, 22, 23, 24]], ['Light and motion', [3, 4, 5]]];
+const FIG_GROUPS = [['Essentials', [0, 6]], ['Horizons · thirteen living worlds', [25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37]], ['Sacred geometry', [1, 2, 7, 8]], ['Hindu · Tantric', [9]], ['Taoist', [10]], ['Lunar · Pagan', [11]], ['Islamic geometric', [12]], ['Christian · contemplative', [13, 14, 15, 16, 17, 18]], ['Sci-fi · the far future', [19, 20, 21, 22, 23, 24]], ['Light and motion', [3, 4, 5]]];
 const gal = el('div', 'figgal'); gal.id = 'figgal'; gal.hidden = true; gal.setAttribute('role', 'dialog'); gal.setAttribute('aria-label', 'Sacred figures');
 document.body.appendChild(gal);
 function renderGallery() {

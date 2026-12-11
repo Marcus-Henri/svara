@@ -160,6 +160,16 @@ func _init() -> void:
 	if ResourceLoader.exists("res://assets/geisha-svara-smile.jpg"):
 		mat.set_shader_parameter("geisha_tex2", load("res://assets/geisha-svara-smile.jpg"))
 		mat.set_shader_parameter("geisha_ready2", 1.0)
+	for pair in [
+		["res://assets/g800-frame.webp", "g800_frame_tex", "g800_frame_ready"],
+		["res://assets/cloud-vistas-day.jpg", "cloud_vistas_tex", "cloud_vistas_ready"],
+		["res://assets/kyoto-atelier.jpg", "kyoto_atelier_tex", "kyoto_atelier_ready"],
+		["res://assets/library-rain-frame.webp", "library_frame_tex", "library_frame_ready"],
+		["res://assets/sandglass-filigree.jpg", "hg_filigree_tex", "hg_filigree_ready"],
+	]:
+		if ResourceLoader.exists(pair[0]):
+			mat.set_shader_parameter(pair[1], load(pair[0]))
+			mat.set_shader_parameter(pair[2], 1.0)
 	_apply(0.0)
 
 # Colour language: the seven chakra colours, red to violet, matched to the seven notes

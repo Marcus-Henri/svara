@@ -50,6 +50,7 @@ const LOOKS = [
 	{"fig": 34, "kind": "cupola", "tip": "Orbital Cupola"},
 	{"fig": 35, "kind": "mistforest", "tip": "Mist Forest"},
 	{"fig": 36, "kind": "highway", "tip": "Desert Highway"},
+	{"fig": 37, "kind": "library", "tip": "Library in the Rain"},
 ]
 const PINS_PATH = "user://look_pins.cfg"
 const DEFAULT_PINS = [1, 2, 3, 4, 5, 0, 6]

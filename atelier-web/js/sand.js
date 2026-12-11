@@ -341,6 +341,8 @@ uniform sampler2D uHorizon; // active full-bleed Horizon World (compiled lazily 
 uniform float uHorizonW;    // blend weight of Horizon World (0..1)
 uniform float uG800;        // weight of Cloud Sea G800 oval window mask (0..1)
 uniform vec4 uHourglass;    // x = opacity (0..1), y = progress (0..1), z = style (0..3), w = flip angle (rad)
+uniform sampler2D uHgFil;   // Swiss horological 24K gold engraving disc for Sandglass endcaps & caustics
+uniform float uHgFilReady;
 float resField(vec2 q, vec2 md) {
   vec2 u = q * 0.5 + 0.5;
   const float RPI = 3.14159265;
@@ -525,6 +527,14 @@ vec3 drawHourglass(vec3 bg, vec2 uv, vec2 c_pos, float aspect, float ph, float e
     float specL = exp(-pow((p.x + rB * 0.64) / (0.008 + rB * 0.08), 2.0)) * smoothstep(0.05, 0.25, ay) * smoothstep(0.98, 0.80, ay);
     float specR = exp(-pow((p.x - rB * 0.74) / 0.006, 2.0)) * smoothstep(0.08, 0.30, ay) * smoothstep(0.95, 0.78, ay);
     col += glassTint * (rim * 0.42 + specL * 0.36 + specR * 0.16) * op;
+    if (uHgFilReady > 0.5) {
+      float cAng = ph * 0.04;
+      vec2 cp = vec2(p.x, abs(p.y) - 0.128) * 3.1;
+      vec2 rcp = vec2(cos(cAng) * cp.x - sin(cAng) * cp.y, sin(cAng) * cp.x + cos(cAng) * cp.y);
+      vec3 caust = texture(uHgFil, clamp(rcp * 0.5 + 0.5, 0.0, 1.0)).rgb;
+      float cMask = smoothstep(0.45, 0.10, length(cp)) * smoothstep(0.10, 0.25, ay);
+      col += caust * mix(frameHi, glassTint, 0.45) * cMask * 0.12 * op;
+    }
   }
 
   float capW = st > 0.5 && st < 1.5 ? 0.132 : 0.164;
@@ -542,6 +552,11 @@ vec3 drawHourglass(vec3 bg, vec2 uv, vec2 c_pos, float aspect, float ph, float e
   if (frameM > 0.01) {
     float metShade = clamp(0.45 + 0.55 * cos((p.x / max(capW, 0.01)) * 2.1 + 0.45), 0.08, 1.0);
     vec3 fCol = mix(frameDark, frameHi, pow(metShade, 1.35));
+    if (uHgFilReady > 0.5 && inCap > 0.05) {
+      vec2 filUv = vec2(0.5 + (p.x / max(capW, 0.01)) * 0.36, clamp(0.16 + ((abs(p.y) - 0.255) / 0.041) * 0.24, 0.05, 0.95));
+      float filLum = dot(texture(uHgFil, filUv).rgb, vec3(0.3, 0.55, 0.15));
+      fCol += frameHi * filLum * (0.48 + 0.32 * metShade);
+    }
     fCol += frameHi * exp(-pow((abs(p.y) - 0.257) / 0.0028, 2.0)) * smoothstep(capW, capW * 0.85, abs(p.x)) * 0.45;
     col = mix(col, fCol, frameM * op * 0.98);
   }
@@ -667,7 +682,7 @@ void main() {
   col += lineCol * geo * (0.42 + 0.55 * en);
   // Blend full-bleed Horizon Worlds cleanly edge-to-edge while keeping stars & upper twilight clouds alive
   if (horizonW > 0.001) {
-    float g800Mask = 1.0 - clamp(uG800, 0.0, 1.0) * smoothstep(0.946, 0.966, length(vec2((uv.x - 0.5) / 0.492, (uv.y - 0.5) / 0.468)));
+    float g800Mask = 1.0 - clamp(uG800, 0.0, 1.0) * smoothstep(0.78, 0.86, length(vec2((uv.x - 0.5) / 0.44, (uv.y - 0.5) / 0.43)));
     vec3 skyStars = vec3(0.85, 0.9, 1.0) * stars * (0.75 + 0.35 * en) * smoothstep(0.52, 0.14, uv.y) * (1.0 - 0.75 * uDay) * g800Mask;
     vec3 skyGas = gas * smoothstep(0.70, 0.12, uv.y) * 0.38 * (1.0 - 0.45 * uDay) * g800Mask;
     vec3 hw = horizonCol + skyStars + skyGas;
@@ -1418,6 +1433,10 @@ uniform sampler2D uGeisha;
 uniform float uGeishaReady;
 uniform sampler2D uGeisha2;
 uniform float uGeishaReady2;
+uniform sampler2D uAtelierA;
+uniform float uAtelierAReady;
+uniform sampler2D uAtelierB;
+uniform float uAtelierBReady;
 uniform vec4 uWeather; // x=rain[0..1], y=wind[0..1], z=ocean[0..1], w=scenePulse[0..1]
 uniform float uStarHover;
 uniform vec4 uEvent; // x=xmas, y=newYear (2.0 = Midnight Finale), z=starlink, w=starship
@@ -3966,98 +3985,41 @@ vec3 cloudSea(vec2 uv, float aspect, float ph, float en, float br, float day) {
           // 8 DAYTIME & GOLDEN-HOUR G800 PARTING-CLOUD AERIAL WONDERS
           // =====================================================================
           if (winSlot < 0.5) {
-            // D0) TESLA GIGAFACTORY TEXAS (AUSTIN) — Mile-long bright white megastructure, TESLA solar roof & teal Colorado River!
-            float hills = fbm2(gp * 16.0 + vec2(1.4, 2.7));
-            gCol = mix(vec3(0.34, 0.41, 0.28), vec3(0.68, 0.59, 0.44), smoothstep(0.32, 0.74, hills));
-            // Winding teal Colorado River curving past the southern limestone hills
-            float rivY = 0.056 + 0.022 * sin(gp.x * 16.5 + 0.7) + 0.008 * cos(gp.x * 34.0);
-            float inRiv = smoothstep(0.016, 0.009, abs(gp.y - rivY));
-            vec3 rivC = mix(vec3(0.11, 0.44, 0.46), vec3(0.24, 0.62, 0.60), 0.5 + 0.5 * sin(gp.x * 55.0 - ph * 0.8));
-            gCol = mix(gCol, rivC, inRiv);
-            // Highway SH-130 ribbon running west of the campus
-            vec2 rp = rot2(-0.16) * (gp - vec2(0.010, -0.014));
-            float hwy = smoothstep(0.0045, 0.0022, abs(rp.x + 0.132));
-            gCol = mix(gCol, vec3(0.46, 0.45, 0.43), hwy * 0.85);
-            // Neat delivery-lot apron with gleaming metallic car rows south of the main building
-            float inLot = step(abs(rp.x), 0.105) * step(0.036, rp.y) * step(rp.y, 0.066);
-            if (inLot > 0.5) {
-              gCol = mix(gCol, vec3(0.38, 0.39, 0.41), 0.88);
-              vec2 cg = rp * vec2(190.0, 240.0);
-              vec2 ci = floor(cg), cf = fract(cg) - 0.5;
-              float ch = h21(ci + 13.7);
-              float carM = smoothstep(0.36, 0.18, abs(cf.x)) * smoothstep(0.30, 0.14, abs(cf.y)) * step(0.26, ch);
-              vec3 carCol = ch > 0.82 ? vec3(0.86, 0.22, 0.20) : (ch > 0.62 ? vec3(0.24, 0.46, 0.78) : vec3(0.92, 0.93, 0.95));
-              gCol = mix(gCol, carCol, carM * 0.82);
-            }
-            // Cast golden-hour shadow offset southeast of Giga Texas
-            vec2 shP = rp - vec2(0.010, 0.011);
-            float inSh = smoothstep(0.004, 0.0, max(abs(shP.x) - 0.112, abs(shP.y) - 0.031));
-            gCol *= (1.0 - inSh * 0.38);
-            // Mile-long faceted bright-white Gigafactory Texas roof + dark photovoltaic array spelling crisp TESLA!
-            float bBox = max(abs(rp.x) - 0.112, abs(rp.y) - 0.031);
-            float chamfer = (rp.x + rp.y) - 0.126;
-            float inGiga = smoothstep(0.003, -0.002, max(bBox, chamfer));
-            if (inGiga > 0.01) {
-              vec3 roofCol = mix(vec3(0.88, 0.87, 0.84), vec3(0.98, 0.96, 0.92), smoothstep(-0.03, 0.03, -rp.y));
-              // Dark slate rooftop solar array field framing the luminous architectural TESLA monogram
-              float inSolar = smoothstep(0.003, -0.002, max(abs(rp.x) - 0.098, abs(rp.y) - 0.023));
-              vec3 solCol = vec3(0.13, 0.16, 0.22) + vec3(0.04, 0.06, 0.09) * step(0.5, fract(rp.x * 160.0));
-              roofCol = mix(roofCol, solCol, inSolar * 0.92);
-              vec2 tq = vec2(rp.x / 0.092, -rp.y / 0.024);
-              float tLet = gigaTesla(tq);
-              roofCol = mix(roofCol, vec3(0.98, 0.96, 0.90), tLet * inSolar);
-              gCol = mix(gCol, roofCol, inGiga);
+            // D0) TESLA GIGAFACTORY TEXAS (AUSTIN) — Photorealistic Nano Banana aerial plate (or procedural fallback while loading!)
+            if (uAtelierAReady > 0.5) {
+              vec2 auv = vec2(clamp(0.25 + gp.x * 1.48, 0.008, 0.492), clamp(0.50 + gp.y * 2.55, 0.015, 0.985));
+              gCol = texture(uAtelierA, auv).rgb * vec3(1.03, 1.01, 0.96);
+            } else {
+              float hills = fbm2(gp * 16.0 + vec2(1.4, 2.7));
+              gCol = mix(vec3(0.34, 0.41, 0.28), vec3(0.68, 0.59, 0.44), smoothstep(0.32, 0.74, hills));
+              float rivY = 0.056 + 0.022 * sin(gp.x * 16.5 + 0.7) + 0.008 * cos(gp.x * 34.0);
+              float inRiv = smoothstep(0.016, 0.009, abs(gp.y - rivY));
+              vec3 rivC = mix(vec3(0.11, 0.44, 0.46), vec3(0.24, 0.62, 0.60), 0.5 + 0.5 * sin(gp.x * 55.0 - ph * 0.8));
+              gCol = mix(gCol, rivC, inRiv);
+              vec2 rp = rot2(-0.16) * (gp - vec2(0.010, -0.014));
+              float inGiga = smoothstep(0.003, -0.002, max(max(abs(rp.x) - 0.112, abs(rp.y) - 0.031), (rp.x + rp.y) - 0.126));
+              if (inGiga > 0.01) {
+                vec3 roofCol = vec3(0.93, 0.92, 0.89);
+                float inSolar = smoothstep(0.003, -0.002, max(abs(rp.x) - 0.098, abs(rp.y) - 0.023));
+                roofCol = mix(roofCol, vec3(0.13, 0.16, 0.22), inSolar * 0.92);
+                roofCol = mix(roofCol, vec3(0.98, 0.96, 0.90), gigaTesla(vec2(rp.x / 0.092, -rp.y / 0.024)) * inSolar);
+                gCol = mix(gCol, roofCol, inGiga);
+              }
             }
           } else if (winSlot < 1.5) {
-            // D1) SPACEX STARBASE (BOCA CHICA, TEXAS) — Turquoise Gulf surf, twin Mechazilla towers, Starship stack & Megabay!
-            float coastX = 0.042 + 0.022 * sin(gp.y * 17.0 + 0.5);
-            float dSea = gp.x - coastX;
-            if (dSea > 0.0) {
-              // Sunlit turquoise Gulf of Mexico shallow shelf -> deeper cobalt offshore
-              float sh = exp(-dSea * 14.0);
-              float wv = sin(gp.y * 65.0 - ph * 0.9 + dSea * 30.0) * 0.5 + 0.5;
-              gCol = mix(vec3(0.05, 0.34, 0.48), vec3(0.24, 0.74, 0.74), sh) + vec3(0.05, 0.08, 0.08) * wv * sh;
+            // D1) SPACEX STARBASE (BOCA CHICA, TEXAS) — Photorealistic Nano Banana Gulf-coast aerial plate (or procedural fallback!)
+            if (uAtelierAReady > 0.5) {
+              vec2 auv = vec2(clamp(0.75 + gp.x * 1.48, 0.508, 0.992), clamp(0.50 + gp.y * 2.55, 0.015, 0.985));
+              gCol = texture(uAtelierA, auv).rgb * vec3(1.03, 1.01, 0.97);
+              // Subtle animated sunlit Gulf surf shimmer along right coastline
+              float wvS = sin(gp.y * 72.0 - ph * 1.2) * 0.5 + 0.5;
+              gCol += vec3(0.06, 0.10, 0.11) * wvS * smoothstep(0.03, 0.10, gp.x);
             } else {
-              // Barrier beach sand + Boca Chica tidal flats & brackish lagoons
-              float beach = exp(dSea * 32.0);
-              float flatN = fbm2(gp * 22.0 + vec2(3.1, 1.2));
-              gCol = mix(vec3(0.66, 0.58, 0.44), vec3(0.84, 0.76, 0.60), beach);
-              float lagoon = smoothstep(0.64, 0.74, flatN) * (1.0 - beach);
-              gCol = mix(gCol, vec3(0.24, 0.44, 0.46), lagoon * 0.75);
+              float coastX = 0.042 + 0.022 * sin(gp.y * 17.0 + 0.5);
+              float dSea = gp.x - coastX;
+              gCol = dSea > 0.0 ? mix(vec3(0.05, 0.34, 0.48), vec3(0.24, 0.74, 0.74), exp(-dSea * 14.0)) : vec3(0.72, 0.64, 0.50);
+              gCol = mix(gCol, vec3(0.96, 0.97, 0.98), clamp(exp(-pow(dSea / 0.0055, 2.0)) * 0.85, 0.0, 0.9));
             }
-            // Crisp white Gulf surf foam curling along the South Padre barrier beach
-            float surf = exp(-pow(dSea / 0.0055, 2.0)) + 0.55 * exp(-pow((dSea - 0.011) / 0.004, 2.0));
-            gCol = mix(gCol, vec3(0.96, 0.97, 0.98), clamp(surf * 0.85, 0.0, 0.9));
-            // Highway 4 connecting Starfactory / Megabay inland to the Orbital Launch Site
-            float hwy4 = smoothstep(0.004, 0.0018, abs(gp.y - (-0.006 + gp.x * 0.14))) * step(gp.x, coastX - 0.025);
-            gCol = mix(gCol, vec3(0.45, 0.42, 0.38), hwy4 * 0.8);
-            // Megabay & Starfactory silhouettes inland with golden-hour shadows
-            vec2 mb = gp - vec2(-0.088, -0.018);
-            float inMb = smoothstep(0.002, -0.001, max(abs(mb.x) - 0.024, abs(mb.y) - 0.012));
-            float mbSh = smoothstep(0.003, -0.001, max(abs(mb.x - 0.010) - 0.024, abs(mb.y - 0.009) - 0.012));
-            gCol *= (1.0 - mbSh * 0.34);
-            gCol = mix(gCol, vec3(0.22, 0.24, 0.28), inMb);
-            // Twin Orbital Launch Towers (Mechazilla Pad A & Pad B) casting long diagonal golden shadows + gleaming Starship stack!
-            for (int ti = 0; ti < 2; ti++) {
-              vec2 tPos = ti == 0 ? vec2(0.004, -0.022) : vec2(0.008, 0.024);
-              vec2 td = gp - tPos;
-              // Long diagonal tower shadow stretching northwest across the sandy flats
-              float shAl = dot(td, normalize(vec2(-0.85, -0.52)));
-              float shPr = abs(td.x * 0.52 - td.y * 0.85);
-              float tSh = smoothstep(0.0055, 0.002, shPr) * step(0.0, shAl) * smoothstep(0.048, 0.036, shAl);
-              gCol *= (1.0 - tSh * 0.46);
-              // Concrete orbital pad apron
-              float pad = smoothstep(0.015, 0.010, length(td));
-              gCol = mix(gCol, vec3(0.60, 0.58, 0.54), pad * 0.85);
-              // Steel Mechazilla tower silhouette
-              float tw = smoothstep(0.0052, 0.0025, max(abs(td.x), abs(td.y)));
-              gCol = mix(gCol, vec3(0.18, 0.20, 0.24), tw);
-            }
-            // Gleaming stainless-steel Starship / Super Heavy stack on Pad A + soft white LOX cryo vent!
-            vec2 ssD = gp - vec2(0.010, -0.023);
-            gCol += vec3(0.98, 0.99, 1.0) * exp(-dot(ssD, ssD) / 0.000014) * 1.45;
-            float lox = exp(-pow((ssD.y + 0.002) / 0.0045, 2.0)) * smoothstep(0.026, 0.0, ssD.x) * step(0.0, ssD.x);
-            gCol = mix(gCol, vec3(0.96, 0.97, 0.99), lox * 0.55);
           } else if (winSlot < 2.5) {
             // D2) MOUNT FUJI FOOTHILLS & SILVER LAKE KAWAGUCHI (paired with Mount Fuji's snow cone rising above the cloud sea!)
             float hill = fbm2(gp * 16.0 + vec2(4.2, 1.9));
@@ -4390,13 +4352,13 @@ vec3 cloudSea(vec2 uv, float aspect, float ph, float en, float br, float day) {
       }
     }
   }
-  // Signature Gulfstream G800 Panoramic Horizontal Oval Cabin Window Frame (tactile luxury cabin reveal!)
+  // Signature Gulfstream G800 Panoramic Horizontal Oval Cabin Window Frame (Nano Banana hand-stitched obsidian leather & brushed champagne-gold bezel!)
   {
-    vec2 ov = vec2((uv.x - 0.5) / 0.492, (uv.y - 0.5) / 0.468);
+    vec2 ov = vec2((uv.x - 0.5) / 0.435, (uv.y - 0.5) / 0.415);
     float rOv = length(ov);
-    // Subtle high-altitude cabin-window ice crystal filigree along outer 4% edge on winter nights (melts away in Day mode!)
-    if (rOv > 0.87 && rOv < 0.965 && day < 0.85) {
-      float frostZone = smoothstep(0.885, 0.955, rOv) * smoothstep(0.972, 0.952, rOv);
+    // Subtle high-altitude cabin-window ice crystal filigree along outer glass edge on winter nights (melts away in Day mode!)
+    if (rOv > 0.80 && rOv < 0.98 && day < 0.85) {
+      float frostZone = smoothstep(0.82, 0.94, rOv) * smoothstep(1.01, 0.95, rOv);
       float angF = atan(ov.y, ov.x);
       float fern = fbm2(vec2(angF * 14.0, rOv * 42.0)) * 0.65 + fbm2(vec2(angF * 34.0 + 3.1, rOv * 88.0)) * 0.35;
       float cryst = smoothstep(0.46, 0.78, fern);
@@ -4404,22 +4366,26 @@ vec3 cloudSea(vec2 uv, float aspect, float ph, float en, float br, float day) {
       vec3 frostCol = mix(vec3(0.68, 0.86, 1.0), vec3(1.0, 0.88, 0.64), 0.35 + 0.35 * sin(angF * 3.0));
       col += frostCol * frostZone * (cryst * 0.28 + spark * 0.45) * (1.0 - day * 1.15);
     }
-    // Subtle curved acrylic glass specular reflection near the upper-left oval inner contour
-    float glassSpec = exp(-pow((rOv - 0.935) / 0.022, 2.0)) * smoothstep(0.2, -0.8, ov.x + ov.y) * 0.09;
-    col += vec3(0.86, 0.90, 0.98) * glassSpec;
-    // Recessed brushed champagne-ivory inner window bevel (rOv = 0.955 .. 1.02) -> dark luxury cabin wall outside
-    float inBevel = smoothstep(0.952, 0.972, rOv);
-    float outWall = smoothstep(1.005, 1.032, rOv);
-    if (inBevel > 0.001) {
-      float bevelLight = clamp(0.42 - ov.y * 0.36 - ov.x * 0.12, 0.08, 0.95);
-      vec3 revealCol = mix(vec3(0.042, 0.038, 0.036), vec3(0.18, 0.16, 0.145), bevelLight);
-      revealCol = mix(revealCol, mix(vec3(0.24, 0.22, 0.20), vec3(0.54, 0.50, 0.46), bevelLight), day * 0.72);
-      // Warm micro-rim glint along the machined oval lip
-      float lip = exp(-pow((rOv - 0.974) / 0.008, 2.0));
-      revealCol += vec3(0.84, 0.74, 0.56) * lip * (0.16 + 0.14 * bevelLight);
-      vec3 cabinWall = mix(vec3(0.016, 0.015, 0.017), vec3(0.11, 0.10, 0.095), day * 0.65);
-      vec3 frameCol = mix(revealCol, cabinWall, outWall);
-      col = mix(col, frameCol, inBevel);
+    if (uAtelierBReady > 0.5) {
+      vec4 g800 = texture(uAtelierB, uv);
+      // Warm dim luxury cabin ambient at night -> crisp golden-hour cabin light in Day mode
+      vec3 cabLit = mix(vec3(0.56, 0.54, 0.52), vec3(1.06, 1.03, 0.98), day);
+      // Subtle curved glass specular reflection right inside the brushed-gold lip
+      float glassSpec = exp(-pow((rOv - 0.91) / 0.026, 2.0)) * smoothstep(0.2, -0.8, ov.x + ov.y) * 0.08 * (1.0 - g800.a);
+      col += vec3(0.88, 0.92, 0.98) * glassSpec;
+      col = mix(col, g800.rgb * cabLit, clamp(g800.a, 0.0, 1.0));
+    } else {
+      vec2 ov2 = vec2((uv.x - 0.5) / 0.492, (uv.y - 0.5) / 0.468);
+      float rOv2 = length(ov2);
+      float inBevel = smoothstep(0.952, 0.972, rOv2);
+      float outWall = smoothstep(1.005, 1.032, rOv2);
+      if (inBevel > 0.001) {
+        float bevelLight = clamp(0.42 - ov2.y * 0.36 - ov2.x * 0.12, 0.08, 0.95);
+        vec3 revealCol = mix(vec3(0.042, 0.038, 0.036), vec3(0.18, 0.16, 0.145), bevelLight);
+        revealCol = mix(revealCol, mix(vec3(0.24, 0.22, 0.20), vec3(0.54, 0.50, 0.46), bevelLight), day * 0.72);
+        vec3 cabinWall = mix(vec3(0.016, 0.015, 0.017), vec3(0.11, 0.10, 0.095), day * 0.65);
+        col = mix(col, mix(revealCol, cabinWall, outWall), inBevel);
+      }
     }
   }
   return col;
@@ -4446,6 +4412,23 @@ vec3 kyotoCourtyard(vec2 uv, float aspect, float ph, float en, float br, float d
   col += mix(vec3(0.24, 0.16, 0.07), vec3(0.32, 0.28, 0.20), day) * exp(-pow((uv.y - pd + 0.04) / 0.20, 2.0)) * (0.58 + 0.20 * en);
 
   if (uv.y < pd) {
+    if (uAtelierAReady > 0.5) {
+      // Museum-grade Ink-and-Gold-Leaf Kyoto Sanctuary Atelier Plate (Kinkaku-ji, 5-tier Pagoda, mossy Toro lantern & bamboo)
+      vec3 plateCol = texture(uAtelierA, clamp(uv, 0.001, 0.999)).rgb;
+      vec3 litMod = mix(vec3(0.84, 0.85, 0.92), vec3(1.22, 1.18, 1.08), day);
+      col = plateCol * litMod;
+      // Live celestial sky (Earth's real Moon / Sun / constellations / meteor showers / Santa / Hanabi / Starlink) gleaming through upper Kyoto mist!
+      float skyMask = smoothstep(0.42, 0.08, uv.y);
+      col += celestialSky(uv, aspect, day, vec2(clamp(0.40 + uAstro.w * 0.16, 0.28, 0.52), 0.18), vec2(clamp(0.68 + uAstro.z * 0.16, 0.54, 0.80), 0.19), 0.028, 0.88) * skyMask;
+      col += seasonalConstellation(uv, aspect, day, ph, uAstro2.x) * skyMask;
+      col += shootingStar(uv, aspect, ph, day, uAstro2.y) * skyMask;
+      // Warm breathing gold-leaf shimmer over Kinkaku-ji (x=0.64, y=0.45) & interactive stone toro lantern pulse (x=0.905, y=0.55)!
+      vec2 kpA = (uv - vec2(0.64, 0.45)) * vec2(aspect, 1.0);
+      col += vec3(1.0, 0.82, 0.36) * exp(-dot(kpA, kpA) / 0.022) * (0.14 + 0.16 * en + 0.06 * sin(ph * 0.9)) * nightMul;
+      vec2 ltA = (uv - vec2(0.905, 0.55)) * vec2(aspect, 1.0);
+      float flameA = 0.82 + 0.18 * sin(ph * 2.1 + sin(ph * 4.3)) + 0.22 * en + 0.85 * uWeather.w;
+      col += vec3(1.0, 0.74, 0.28) * (exp(-dot(ltA, ltA) / 0.00025) * 0.75 + exp(-dot(ltA, ltA) / 0.0045) * 0.38) * flameA * nightMul;
+    } else {
     col += celestialSky(uv, aspect, day, vec2(clamp(0.38 + uAstro.w * 0.18, 0.26, 0.52), 0.19), vec2(clamp(0.68 + uAstro.z * 0.18, 0.54, 0.80), 0.20), 0.030, 0.92);
     col += seasonalConstellation(uv, aspect, day, ph, uAstro2.x);
     col += shootingStar(uv, aspect, ph, day, uAstro2.y);
@@ -4636,27 +4619,36 @@ vec3 kyotoCourtyard(vec2 uv, float aspect, float ph, float en, float br, float d
       float lat = smoothstep(0.0014, 0.0024, abs(lp.x)) * smoothstep(0.0014, 0.0024, abs(lp.y + 0.010));
       col += vec3(1.0, 0.74, 0.30) * (fWin * (0.55 + 0.95 * lat) + exp(-dot(lp + vec2(0.0, 0.010), lp + vec2(0.0, 0.010)) / 0.0055) * 0.48) * flame * (1.0 - 0.42 * day);
     }
+    }
   } else {
     // Black mirror koi pond reflecting Kinkaku-ji Golden Pavilion, 5-tier Pagoda, Stone Lantern & expanding raindrop ripples!
     float dy = uv.y - pd;
     vec3 pondN = mix(vec3(0.008, 0.016, 0.018), vec3(0.018, 0.032, 0.034), exp(-dy * 3.0));
     vec3 pondD = mix(vec3(0.24, 0.32, 0.30), vec3(0.42, 0.48, 0.44), exp(-dy * 2.5));
     col = mix(pondN, pondD, day);
-    float ripWave = sin(dy * 95.0 - ph * 1.3 + cx * 14.0) * 0.0085;
+    float ripWave = sin(dy * 95.0 - ph * 1.3 + cx * 14.0) * 0.0085 + cos(dy * 165.0 + ph * 0.9 - cx * 22.0) * 0.0032;
     float flame = 0.84 + 0.16 * sin(ph * 2.1) + 0.20 * en + 0.55 * uWeather.w;
-    // Shimmering Golden Pavilion upside-down reflection across the mirror pond!
-    float pRefX = (uv.x - 0.525) * aspect + ripWave * 1.2;
-    float pavWidth = mix(0.115, 0.042, clamp(dy / 0.24, 0.0, 1.0));
-    float pavRef = exp(-pow(pRefX / max(pavWidth, 0.01), 2.0)) * exp(-dy * 4.2) * (0.72 + 0.28 * sin(dy * 130.0 - ph * 1.6));
-    col += vec3(0.98, 0.76, 0.30) * pavRef * 0.58 * (0.85 + 0.20 * en) * (1.0 - 0.38 * day);
-    // Soft distant 5-tier Pagoda golden lantern reflection on the left
-    float pgRefX = (uv.x - 0.25) * aspect + ripWave;
-    float pgRef = exp(-pow(pgRefX / (0.045 + dy * 0.08), 2.0)) * exp(-dy * 5.0);
-    col += vec3(0.95, 0.72, 0.32) * pgRef * 0.26 * nightMul;
-    // Warm vertical stone-lantern flame reflection on the right
-    float lRefX = (uv.x - 0.775) * aspect;
-    float lRef = exp(-pow((lRefX + ripWave) / (0.030 + dy * 0.13), 2.0)) * exp(-dy * 3.4);
-    col += vec3(1.0, 0.72, 0.28) * lRef * 0.65 * flame * (1.0 - 0.42 * day);
+    if (uAtelierAReady > 0.5) {
+      // True live rippling black-lacquer mirror reflection of the actual Kinkaku-ji Atelier plate!
+      vec2 refUv = vec2(clamp(uv.x + ripWave * (1.1 + dy * 2.4), 0.002, 0.998), clamp(pd - dy * 1.15 + ripWave * 0.55, 0.04, pd - 0.006));
+      vec3 refTex = texture(uAtelierA, refUv).rgb * mix(vec3(0.72, 0.70, 0.64), vec3(0.95, 0.92, 0.86), day);
+      float refFade = exp(-dy * 2.8) * (0.68 + 0.16 * sin(dy * 120.0 - ph * 1.5));
+      col = mix(col, col * 0.35 + refTex * 0.85, clamp(refFade, 0.0, 0.88));
+      // Extra warm gold-leaf shimmer & lantern reflection column rippling across the mirror water
+      float lRefA = exp(-pow(((uv.x - 0.905) * aspect + ripWave) / (0.026 + dy * 0.12), 2.0)) * exp(-dy * 3.2);
+      col += vec3(1.0, 0.74, 0.28) * lRefA * 0.55 * flame * nightMul;
+    } else {
+      float pRefX = (uv.x - 0.525) * aspect + ripWave * 1.2;
+      float pavWidth = mix(0.115, 0.042, clamp(dy / 0.24, 0.0, 1.0));
+      float pavRef = exp(-pow(pRefX / max(pavWidth, 0.01), 2.0)) * exp(-dy * 4.2) * (0.72 + 0.28 * sin(dy * 130.0 - ph * 1.6));
+      col += vec3(0.98, 0.76, 0.30) * pavRef * 0.58 * (0.85 + 0.20 * en) * (1.0 - 0.38 * day);
+      float pgRefX = (uv.x - 0.25) * aspect + ripWave;
+      float pgRef = exp(-pow(pgRefX / (0.045 + dy * 0.08), 2.0)) * exp(-dy * 5.0);
+      col += vec3(0.95, 0.72, 0.32) * pgRef * 0.26 * nightMul;
+      float lRefX = (uv.x - 0.775) * aspect;
+      float lRef = exp(-pow((lRefX + ripWave) / (0.030 + dy * 0.13), 2.0)) * exp(-dy * 3.4);
+      col += vec3(1.0, 0.72, 0.28) * lRef * 0.65 * flame * (1.0 - 0.42 * day);
+    }
 
     // Two luminous golden-orange Koi fish gliding serenely beneath the dark pond surface
     for (int k = 0; k < 2; k++) {
@@ -5691,6 +5683,96 @@ vec3 desertHighway(vec2 uv, float aspect, float ph, float en, float br, float da
   }
   return col;
 }`, 'desertHighway'],
+  37: [`vec3 libraryRain(vec2 uv, float aspect, float ph, float en, float br, float day) {
+  // Library in the Rain (Oxford / Kyoto Deep-Work Sanctuary):
+  // Live rainy twilight sky, drifting city bokeh orbs & refracted sliding raindrops behind tall leaded glass,
+  // framed by warm mahogany bookshelves, walnut desk & glowing emerald-brass banker's lamp!
+  float nightMul = 1.0 - 0.52 * day;
+  // 1) Live Rainy Evening / Overcast Daylight Sky & Soft City Bokeh seen through the tall arched window
+  vec3 skyN = mix(vec3(0.014, 0.022, 0.048), vec3(0.068, 0.058, 0.095), pow(clamp(uv.y, 0.0, 1.0), 1.3));
+  vec3 skyD = mix(vec3(0.46, 0.56, 0.68), vec3(0.78, 0.80, 0.82), pow(clamp(uv.y, 0.0, 1.0), 1.1));
+  vec3 col = mix(skyN, skyD, day);
+  // Real live Moon / Sun / seasonal constellations & special sky events gleaming through the arched fanlight!
+  col += celestialSky(uv, aspect, day, vec2(clamp(0.48 + uAstro.w * 0.10, 0.42, 0.56), 0.23), vec2(clamp(0.52 + uAstro.z * 0.10, 0.44, 0.58), 0.24), 0.028, 0.90);
+  col += seasonalConstellation(uv, aspect, day, ph, uAstro2.x);
+  col += shootingStar(uv, aspect, ph, day, uAstro2.y);
+
+  // Soft out-of-focus courtyard & city bokeh orbs shimmering outside the wet leaded glass
+  vec2 dropOff = vec2(0.0);
+  float dropHi = 0.0;
+  float rainDens = 0.68 + 0.55 * uWeather.x;
+  for (int layer = 0; layer < 2; layer++) {
+    float fl = float(layer);
+    vec2 gScale = fl < 0.5 ? vec2(15.0 * aspect, 9.0) : vec2(26.0 * aspect, 15.0);
+    vec2 g = uv * gScale;
+    g.y -= ph * (fl < 0.5 ? 0.26 : 0.14) * rainDens;
+    vec2 id = floor(g), f = fract(g) - 0.5;
+    float h = h21(id + fl * 41.3);
+    if (h > (0.44 - 0.18 * uWeather.x)) {
+      float wiggle = 0.16 * sin(g.y * 2.2 + h * 19.0);
+      vec2 dp = f - vec2((h - 0.5) * 0.35 + wiggle, sin(ph * 0.7 + h * 11.0) * 0.16);
+      dp.y *= 0.68;
+      float r = length(dp);
+      float rad = mix(0.11, 0.24, fract(h * 13.7));
+      if (r < rad) {
+        float m = smoothstep(rad, rad * 0.35, r);
+        dropOff += (dp / max(rad, 0.01)) * m * (fl < 0.5 ? 0.042 : 0.022);
+        dropHi += exp(-dot(dp - vec2(-rad * 0.28, -rad * 0.30), dp - vec2(-rad * 0.28, -rad * 0.30)) / (rad * rad * 0.18)) * m * 0.55;
+      }
+    }
+  }
+  vec2 bUv = uv + dropOff;
+  // Distant hazy rainy skyline silhouette outside the library window
+  float cityH = 0.56 + 0.04 * sin(bUv.x * 24.0) + 0.03 * step(0.5, fract(bUv.x * 16.0));
+  col = mix(col, mix(vec3(0.018, 0.022, 0.036), vec3(0.32, 0.36, 0.42), day), smoothstep(cityH - 0.018, cityH + 0.012, bUv.y) * 0.85);
+  // 16 velvety bokeh discs refracting warmly through the wet windowpanes
+  for (int b = 0; b < 16; b++) {
+    float fb = float(b);
+    float bh = h21(vec2(fb, 9.7));
+    vec2 bp = vec2(0.37 + 0.26 * h21(vec2(fb, 2.3)) + 0.012 * sin(ph * 0.18 + fb), 0.38 + 0.36 * h21(vec2(fb, 5.1)));
+    vec2 db = (bUv - bp) * vec2(aspect, 1.0);
+    float rad = mix(0.018, 0.055, bh);
+    float d = length(db);
+    float disc = smoothstep(rad, rad * 0.72, d) * (0.72 + 0.28 * smoothstep(rad * 0.4, rad * 0.92, d));
+    vec3 bCol = bh < 0.45 ? vec3(1.0, 0.76, 0.36) : (bh < 0.78 ? vec3(0.36, 0.72, 1.0) : vec3(1.0, 0.54, 0.34));
+    float tw = 0.78 + 0.22 * sin(ph * (0.55 + 0.35 * bh) + fb * 2.1);
+    col += bCol * disc * (0.28 + 0.16 * en) * tw * (0.45 + 0.55 * nightMul);
+  }
+  // Fine angled rain threads falling outside the glass + crisp droplet highlights
+  vec2 rp = rot2(-0.10) * vec2((uv.x - 0.5) * aspect, uv.y);
+  float rcol = floor(rp.x * 92.0);
+  float rh = h21(vec2(rcol, 4.9));
+  float rfy = fract(rp.y * 2.8 - ph * 0.62 * rainDens * (0.75 + 0.45 * rh) + rh * 17.0);
+  float rxd = (fract(rp.x * 92.0) - 0.5) / 92.0;
+  float rStreak = glw(rxd, 0.00095) * smoothstep(0.82, 1.0, rfy) * step(0.56 - 0.22 * uWeather.x, rh);
+  col += vec3(0.80, 0.86, 0.94) * (rStreak * (0.24 + 0.22 * uWeather.x) + dropHi * 0.42);
+
+  // 2) Composite photorealistic Oxford/Kyoto Mahogany Library Interior + Emerald-Brass Banker's Lamp!
+  if (uAtelierAReady > 0.5) {
+    vec4 lib = texture(uAtelierA, uv);
+    // Warm cozy candlelit lamp flicker & ambient study warmth (responds softly to music energy & lamp tap!)
+    float lampPulse = 0.90 + 0.10 * sin(ph * 1.9 + sin(ph * 3.7)) + 0.14 * en + 0.45 * uWeather.w;
+    vec3 studyLit = mix(vec3(0.84, 0.78, 0.72), vec3(1.12, 1.08, 1.02), day);
+    vec3 intCol = lib.rgb * studyLit;
+    // Soft warm amber-gold glow spilling from the emerald-brass banker's lamp (x=0.28, y=0.71) onto desk & books
+    vec2 lp = (uv - vec2(0.28, 0.71)) * vec2(aspect, 1.0);
+    intCol += vec3(1.0, 0.76, 0.34) * exp(-dot(lp, lp) / 0.032) * 0.28 * lampPulse * nightMul;
+    intCol += vec3(0.18, 0.82, 0.46) * exp(-dot(lp + vec2(0.0, 0.025), lp + vec2(0.0, 0.025)) / 0.0045) * 0.24 * lampPulse * nightMul;
+    // Subtle floating golden dust motes drifting calmly in the banker's lamp cone
+    vec2 dg = uv * vec2(32.0 * aspect, 20.0) - vec2(ph * 0.06, -ph * 0.09);
+    vec2 di = floor(dg), df = fract(dg) - 0.5;
+    float dh = h21(di + 5.7);
+    float mote = exp(-dot(df, df) * 58.0) * step(0.88, dh) * exp(-dot(lp, lp) / 0.065);
+    intCol += vec3(1.0, 0.88, 0.56) * mote * 0.65 * nightMul;
+    col = mix(col, intCol, clamp(lib.a, 0.0, 1.0));
+  } else {
+    // Clean procedural warm mahogany arched window frame fallback while frame loads
+    float inArch = step(abs(uv.x - 0.5), 0.16) * step(0.14, uv.y) * step(uv.y, 0.76);
+    vec3 wood = mix(vec3(0.07, 0.04, 0.025), vec3(0.24, 0.15, 0.09), day);
+    col = mix(wood, col, inArch);
+  }
+  return col;
+}`, 'libraryRain'],
 };
 
 const VS_FLAT = `#version 300 es
@@ -5800,7 +5882,7 @@ export class SandPlate {
     this.preserveGas = false;
     canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.contextLost = true; }, false);
     canvas.addEventListener('webglcontextrestored', () => {
-      this.contextLost = false; this._ll = null; this._hz = null; this._hzProgs = {}; this._fig = null; this._figProgs = {}; this._geishaTex = null; this._geishaReady = 0; this._geishaLoading = false;
+      this.contextLost = false; this._ll = null; this._hz = null; this._hzProgs = {}; this._fig = null; this._figProgs = {}; this._geishaTex = null; this._geishaReady = 0; this._geishaLoading = false; this._geishaTex2 = null; this._geishaReady2 = 0; this._geishaLoading2 = false; this._atTex = {};
       try { this._build(); this.resize(); this.scatter(); } catch (err) { console.warn('WebGL restore failed', err); }
     }, false);
 
@@ -6021,6 +6103,39 @@ export class SandPlate {
       im2.onerror = () => { this._geishaLoading2 = false; };
       im2.src = 'img/geisha-svara-smile.jpg';
     }
+  }
+
+  _ensureAtelierTex(url, unit) {
+    const gl = this.gl;
+    if (!this._atTex) this._atTex = {};
+    let rec = this._atTex[url];
+    if (!rec) {
+      const t = gl.createTexture();
+      gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, 0]));
+      rec = this._atTex[url] = { tex: t, ready: 0, loading: true };
+      const im = new Image();
+      im.crossOrigin = 'anonymous';
+      im.onload = () => {
+        if (!this.gl || this.contextLost || !this._atTex || this._atTex[url] !== rec) return;
+        const g = this.gl;
+        g.activeTexture(g.TEXTURE0 + unit); g.bindTexture(g.TEXTURE_2D, rec.tex);
+        g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, false);
+        g.texImage2D(g.TEXTURE_2D, 0, g.RGBA8, g.RGBA, g.UNSIGNED_BYTE, im);
+        g.generateMipmap(g.TEXTURE_2D);
+        g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.LINEAR_MIPMAP_LINEAR);
+        rec.ready = 1.0;
+        rec.loading = false;
+      };
+      im.onerror = () => { rec.loading = false; };
+      im.src = url;
+    }
+    gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, rec.tex);
+    return rec.ready;
   }
 
   /* -------------------------------------------------------------- controls */
@@ -6292,6 +6407,18 @@ export class SandPlate {
             if (HU.uGeishaReady2) gl.uniform1f(HU.uGeishaReady2, this._geishaReady2 || 0);
           }
         }
+        if (HU.uAtelierA) {
+          const urlA = id === 32 ? 'img/cloud-vistas-day.jpg' : id === 33 ? 'img/kyoto-atelier.jpg' : id === 37 ? 'img/library-rain-frame.webp' : null;
+          const rdyA = urlA ? this._ensureAtelierTex(urlA, 8) : 0;
+          gl.uniform1i(HU.uAtelierA, 8);
+          if (HU.uAtelierAReady) gl.uniform1f(HU.uAtelierAReady, rdyA);
+        }
+        if (HU.uAtelierB) {
+          const urlB = id === 32 ? 'img/g800-frame.webp' : null;
+          const rdyB = urlB ? this._ensureAtelierTex(urlB, 9) : 0;
+          gl.uniform1i(HU.uAtelierB, 9);
+          if (HU.uAtelierBReady) gl.uniform1f(HU.uAtelierBReady, rdyB);
+        }
         gl.drawArrays(gl.TRIANGLES, 0, 3);
       };
       if (hzA && hzB) {
@@ -6321,7 +6448,14 @@ export class SandPlate {
     if (figW > 0.001 && this._fig) { gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, this._fig.t); gl.uniform1i(B.uFigTex, 5); }
     gl.uniform1f(B.uHorizonW, hzW);
     if (B.uG800) gl.uniform1f(B.uG800, (this._figA === 32 ? wa : 0) + (this._figB === 32 ? wb : 0));
-    if (B.uHourglass) gl.uniform4f(B.uHourglass, this.hourglass[0], this.hourglass[1], this.hourglass[2], this.hourglass[3]);
+    if (B.uHourglass) {
+      gl.uniform4f(B.uHourglass, this.hourglass[0], this.hourglass[1], this.hourglass[2], this.hourglass[3]);
+      if (B.uHgFil) {
+        const hgRdy = this.hourglass[0] > 0.002 ? this._ensureAtelierTex('img/sandglass-filigree.jpg', 9) : 0;
+        gl.uniform1i(B.uHgFil, 9);
+        if (B.uHgFilReady) gl.uniform1f(B.uHgFilReady, hgRdy);
+      }
+    }
     if (hzW > 0.001 && this._hz) { gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, this._hz.t); gl.uniform1i(B.uHorizon, 4); }
     gl.uniform1f(B.uGeoAmt, this.figAmt); gl.uniform1f(B.uFigSize, this.figSize); gl.uniform4f(B.uModes, this.modeA[0], this.modeA[1], this.modeB[0], this.modeB[1]); gl.uniform1f(B.uModeMix, this.blend); gl.uniform1f(B.uReson, this.resonance * (1 - pvs)); gl.uniform1f(B.uHero, 1 - pvs); gl.uniform1f(B.uStars, this.stars * (1 - this._day));
     gl.uniform2f(B.uCentre, cx, cy);

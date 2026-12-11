@@ -1054,7 +1054,7 @@ export class AudioEngine {
     } else if (f === 27) { // 2049 Rain: ultra-quiet low-passed distant hover-spinner pass (~29s)
       if (!this._hzAt.spin) { this._hzAt.spin = now + rnd(6, 12); return; }
       if (now >= this._hzAt.spin) { this._playSpinnerPass(); this._hzAt.spin = now + rnd(27, 34); }
-    } else if (f === 30) { // Penthouse Rain: delicate panned glass-tap raindrop micro-transients
+    } else if (f === 30 || f === 37) { // Penthouse Rain & Library in the Rain: delicate panned glass-tap raindrop micro-transients
       if (!this._hzAt.tap) { this._hzAt.tap = now + rnd(0.6, 1.4); return; }
       if (now >= this._hzAt.tap) { this._playGlassTap(); this._hzAt.tap = now + rnd(0.9, 2.6); }
     }

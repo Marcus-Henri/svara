@@ -409,6 +409,10 @@ body.paused #stage { filter: saturate(.8) brightness(.92); transition: filter .4
 .lorecard .lc-head { display: flex; gap: 14px; align-items: center; }
 .lorecard .lc-sym { color: var(--lc2, var(--gold)); flex: none; filter: drop-shadow(0 0 12px currentColor); }
 .lorecard .lc-sym svg { display: block; width: 84px; height: 84px; }
+.lorecard .lc-med { display: block; width: 84px; height: 84px; border-radius: 50%; object-fit: cover; border: 1.5px solid rgba(214,178,94,.52); box-shadow: 0 0 22px var(--lc, rgba(214,178,94,.22)); }
+.lore-medallion { flex: none; width: 132px; height: 132px; border-radius: 50%; padding: 3px; background: radial-gradient(circle, rgba(214,178,94,.38), rgba(214,178,94,.08)); border: 1.5px solid rgba(214,178,94,.55); box-shadow: 0 12px 36px rgba(0,0,0,.55), 0 0 28px color-mix(in srgb, var(--mc, #d6b25e) 26%, transparent); }
+.lore-medallion img { display: block; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+.daily .dl-med { flex: none; width: 32px; height: 32px; border-radius: 50%; object-fit: cover; border: 1px solid color-mix(in srgb, var(--c) 60%, rgba(214,178,94,.5)); box-shadow: 0 0 12px color-mix(in srgb, var(--c) 24%, transparent); }
 .lorecard h4 { margin: 0; font-family: var(--serif); font-weight: 500; font-size: 27px; color: var(--lc2, var(--gold-bright)); line-height: 1.1; }
 .lorecard .lc-sub { font-size: 14px; color: var(--muted); margin-top: 4px; }
 .lorecard .lc-facts { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 12px 0 8px; font-size: 13.5px; color: var(--gold-bright); letter-spacing: .04em; }

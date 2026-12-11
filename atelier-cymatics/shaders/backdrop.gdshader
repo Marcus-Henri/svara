@@ -39,6 +39,16 @@ uniform sampler2D geisha_tex : filter_linear, repeat_disable;
 uniform float geisha_ready = 0.0;
 uniform sampler2D geisha_tex2 : filter_linear, repeat_disable;
 uniform float geisha_ready2 = 0.0;
+uniform sampler2D g800_frame_tex : filter_linear, repeat_disable;
+uniform float g800_frame_ready = 0.0;
+uniform sampler2D cloud_vistas_tex : filter_linear, repeat_disable;
+uniform float cloud_vistas_ready = 0.0;
+uniform sampler2D kyoto_atelier_tex : filter_linear, repeat_disable;
+uniform float kyoto_atelier_ready = 0.0;
+uniform sampler2D library_frame_tex : filter_linear, repeat_disable;
+uniform float library_frame_ready = 0.0;
+uniform sampler2D hg_filigree_tex : filter_linear, repeat_disable;
+uniform float hg_filigree_ready = 0.0;
 
 float h21(vec2 p) {
 	p = fract(p * vec2(123.34, 456.21));
@@ -3092,81 +3102,34 @@ vec3 cloudSea(vec2 uv, float aspect, float ph, float en, float br, float d_day) 
 
 				if (isDayVista > 0.5) {
 					if (winSlot < 0.5) {
-						float hills = fbm2(gp * 16.0 + vec2(1.4, 2.7));
-						gCol = mix(vec3(0.34, 0.41, 0.28), vec3(0.68, 0.59, 0.44), smoothstep(0.32, 0.74, hills));
-						float rivY = 0.056 + 0.022 * sin(gp.x * 16.5 + 0.7) + 0.008 * cos(gp.x * 34.0);
-						float inRiv = smoothstep(0.016, 0.009, abs(gp.y - rivY));
-						vec3 rivC = mix(vec3(0.11, 0.44, 0.46), vec3(0.24, 0.62, 0.60), 0.5 + 0.5 * sin(gp.x * 55.0 - ph * 0.8));
-						gCol = mix(gCol, rivC, inRiv);
-						vec2 rp = rot2(-0.16) * (gp - vec2(0.010, -0.014));
-						float hwy = smoothstep(0.0045, 0.0022, abs(rp.x + 0.132));
-						gCol = mix(gCol, vec3(0.46, 0.45, 0.43), hwy * 0.85);
-						float inLot = step(abs(rp.x), 0.105) * step(0.036, rp.y) * step(rp.y, 0.066);
-						if (inLot > 0.5) {
-							gCol = mix(gCol, vec3(0.38, 0.39, 0.41), 0.88);
-							vec2 cg = rp * vec2(190.0, 240.0);
-							vec2 ci = floor(cg);
-							vec2 cf = fract(cg) - 0.5;
-							float ch = h21(ci + 13.7);
-							float carM = smoothstep(0.36, 0.18, abs(cf.x)) * smoothstep(0.30, 0.14, abs(cf.y)) * step(0.26, ch);
-							vec3 carCol = ch > 0.82 ? vec3(0.86, 0.22, 0.20) : (ch > 0.62 ? vec3(0.24, 0.46, 0.78) : vec3(0.92, 0.93, 0.95));
-							gCol = mix(gCol, carCol, carM * 0.82);
-						}
-						vec2 shP = rp - vec2(0.010, 0.011);
-						float inSh = smoothstep(0.004, 0.0, max(abs(shP.x) - 0.112, abs(shP.y) - 0.031));
-						gCol *= (1.0 - inSh * 0.38);
-						float bBox = max(abs(rp.x) - 0.112, abs(rp.y) - 0.031);
-						float chamfer = (rp.x + rp.y) - 0.126;
-						float inGiga = smoothstep(0.003, -0.002, max(bBox, chamfer));
-						if (inGiga > 0.01) {
-							vec3 roofCol = mix(vec3(0.88, 0.87, 0.84), vec3(0.98, 0.96, 0.92), smoothstep(-0.03, 0.03, -rp.y));
-							float inSolar = smoothstep(0.003, -0.002, max(abs(rp.x) - 0.098, abs(rp.y) - 0.023));
-							vec3 solCol = vec3(0.13, 0.16, 0.22) + vec3(0.04, 0.06, 0.09) * step(0.5, fract(rp.x * 160.0));
-							roofCol = mix(roofCol, solCol, inSolar * 0.92);
-							vec2 tq = vec2(rp.x / 0.092, -rp.y / 0.024);
-							float tLet = gigaTesla(tq);
-							roofCol = mix(roofCol, vec3(0.98, 0.96, 0.90), tLet * inSolar);
-							gCol = mix(gCol, roofCol, inGiga);
+						if (cloud_vistas_ready > 0.5) {
+							vec2 auv = vec2(clamp(0.25 + gp.x * 1.48, 0.008, 0.492), clamp(0.50 + gp.y * 2.55, 0.015, 0.985));
+							gCol = texture(cloud_vistas_tex, auv).rgb * vec3(1.03, 1.01, 0.96);
+						} else {
+							float hills = fbm2(gp * 16.0 + vec2(1.4, 2.7));
+							gCol = mix(vec3(0.34, 0.41, 0.28), vec3(0.68, 0.59, 0.44), smoothstep(0.32, 0.74, hills));
+							vec2 rp = rot2(-0.16) * (gp - vec2(0.010, -0.014));
+							float inGiga = smoothstep(0.003, -0.002, max(max(abs(rp.x) - 0.112, abs(rp.y) - 0.031), (rp.x + rp.y) - 0.126));
+							if (inGiga > 0.01) {
+								vec3 roofCol = vec3(0.93, 0.92, 0.89);
+								float inSolar = smoothstep(0.003, -0.002, max(abs(rp.x) - 0.098, abs(rp.y) - 0.023));
+								roofCol = mix(roofCol, vec3(0.13, 0.16, 0.22), inSolar * 0.92);
+								roofCol = mix(roofCol, vec3(0.98, 0.96, 0.90), gigaTesla(vec2(rp.x / 0.092, -rp.y / 0.024)) * inSolar);
+								gCol = mix(gCol, roofCol, inGiga);
+							}
 						}
 					} else if (winSlot < 1.5) {
-						float coastX = 0.042 + 0.022 * sin(gp.y * 17.0 + 0.5);
-						float dSea = gp.x - coastX;
-						if (dSea > 0.0) {
-							float sh = exp(-dSea * 14.0);
-							float wv = sin(gp.y * 65.0 - ph * 0.9 + dSea * 30.0) * 0.5 + 0.5;
-							gCol = mix(vec3(0.05, 0.34, 0.48), vec3(0.24, 0.74, 0.74), sh) + vec3(0.05, 0.08, 0.08) * wv * sh;
+						if (cloud_vistas_ready > 0.5) {
+							vec2 auv = vec2(clamp(0.75 + gp.x * 1.48, 0.508, 0.992), clamp(0.50 + gp.y * 2.55, 0.015, 0.985));
+							gCol = texture(cloud_vistas_tex, auv).rgb * vec3(1.03, 1.01, 0.97);
+							float wvS = sin(gp.y * 72.0 - ph * 1.2) * 0.5 + 0.5;
+							gCol += vec3(0.06, 0.10, 0.11) * wvS * smoothstep(0.03, 0.10, gp.x);
 						} else {
-							float beach = exp(dSea * 32.0);
-							float flatN = fbm2(gp * 22.0 + vec2(3.1, 1.2));
-							gCol = mix(vec3(0.66, 0.58, 0.44), vec3(0.84, 0.76, 0.60), beach);
-							float lagoon = smoothstep(0.64, 0.74, flatN) * (1.0 - beach);
-							gCol = mix(gCol, vec3(0.24, 0.44, 0.46), lagoon * 0.75);
+							float coastX = 0.042 + 0.022 * sin(gp.y * 17.0 + 0.5);
+							float dSea = gp.x - coastX;
+							gCol = dSea > 0.0 ? mix(vec3(0.05, 0.34, 0.48), vec3(0.24, 0.74, 0.74), exp(-dSea * 14.0)) : vec3(0.72, 0.64, 0.50);
+							gCol = mix(gCol, vec3(0.96, 0.97, 0.98), clamp(exp(-pow(dSea / 0.0055, 2.0)) * 0.85, 0.0, 0.9));
 						}
-						float surf = exp(-pow(dSea / 0.0055, 2.0)) + 0.55 * exp(-pow((dSea - 0.011) / 0.004, 2.0));
-						gCol = mix(gCol, vec3(0.96, 0.97, 0.98), clamp(surf * 0.85, 0.0, 0.9));
-						float hwy4 = smoothstep(0.004, 0.0018, abs(gp.y - (-0.006 + gp.x * 0.14))) * step(gp.x, coastX - 0.025);
-						gCol = mix(gCol, vec3(0.45, 0.42, 0.38), hwy4 * 0.8);
-						vec2 mb = gp - vec2(-0.088, -0.018);
-						float inMb = smoothstep(0.002, -0.001, max(abs(mb.x) - 0.024, abs(mb.y) - 0.012));
-						float mbSh = smoothstep(0.003, -0.001, max(abs(mb.x - 0.010) - 0.024, abs(mb.y - 0.009) - 0.012));
-						gCol *= (1.0 - mbSh * 0.34);
-						gCol = mix(gCol, vec3(0.22, 0.24, 0.28), inMb);
-						for (int ti = 0; ti < 2; ti++) {
-							vec2 tPos = ti == 0 ? vec2(0.004, -0.022) : vec2(0.008, 0.024);
-							vec2 td = gp - tPos;
-							float shAl = dot(td, normalize(vec2(-0.85, -0.52)));
-							float shPr = abs(td.x * 0.52 - td.y * 0.85);
-							float tSh = smoothstep(0.0055, 0.002, shPr) * step(0.0, shAl) * smoothstep(0.048, 0.036, shAl);
-							gCol *= (1.0 - tSh * 0.46);
-							float pad = smoothstep(0.015, 0.010, length(td));
-							gCol = mix(gCol, vec3(0.60, 0.58, 0.54), pad * 0.85);
-							float tw = smoothstep(0.0052, 0.0025, max(abs(td.x), abs(td.y)));
-							gCol = mix(gCol, vec3(0.18, 0.20, 0.24), tw);
-						}
-						vec2 ssD = gp - vec2(0.010, -0.023);
-						gCol += vec3(0.98, 0.99, 1.0) * exp(-dot(ssD, ssD) / 0.000014) * 1.45;
-						float lox = exp(-pow((ssD.y + 0.002) / 0.0045, 2.0)) * smoothstep(0.026, 0.0, ssD.x) * step(0.0, ssD.x);
-						gCol = mix(gCol, vec3(0.96, 0.97, 0.99), lox * 0.55);
 					} else if (winSlot < 2.5) {
 						float hill = fbm2(gp * 16.0 + vec2(4.2, 1.9));
 						gCol = mix(vec3(0.20, 0.27, 0.34), vec3(0.38, 0.46, 0.44), smoothstep(0.28, 0.78, hill));
@@ -3444,10 +3407,10 @@ vec3 cloudSea(vec2 uv, float aspect, float ph, float en, float br, float d_day) 
 		}
 	}
 	{
-		vec2 ov = vec2((uv.x - 0.5) / 0.492, (uv.y - 0.5) / 0.468);
+		vec2 ov = vec2((uv.x - 0.5) / 0.435, (uv.y - 0.5) / 0.415);
 		float rOv = length(ov);
-		if (rOv > 0.87 && rOv < 0.965 && d_day < 0.85) {
-			float frostZone = smoothstep(0.885, 0.955, rOv) * smoothstep(0.972, 0.952, rOv);
+		if (rOv > 0.80 && rOv < 0.98 && d_day < 0.85) {
+			float frostZone = smoothstep(0.82, 0.94, rOv) * smoothstep(1.01, 0.95, rOv);
 			float angF = atan(ov.y, ov.x);
 			float fern = fbm2(vec2(angF * 14.0, rOv * 42.0)) * 0.65 + fbm2(vec2(angF * 34.0 + 3.1, rOv * 88.0)) * 0.35;
 			float cryst = smoothstep(0.46, 0.78, fern);
@@ -3455,18 +3418,24 @@ vec3 cloudSea(vec2 uv, float aspect, float ph, float en, float br, float d_day) 
 			vec3 frostCol = mix(vec3(0.68, 0.86, 1.0), vec3(1.0, 0.88, 0.64), 0.35 + 0.35 * sin(angF * 3.0));
 			col += frostCol * frostZone * (cryst * 0.28 + spark * 0.45) * (1.0 - d_day * 1.15);
 		}
-		float glassSpec = exp(-pow((rOv - 0.935) / 0.022, 2.0)) * smoothstep(0.2, -0.8, ov.x + ov.y) * 0.09;
-		col += vec3(0.86, 0.90, 0.98) * glassSpec;
-		float inBevel = smoothstep(0.952, 0.972, rOv);
-		float outWall = smoothstep(1.005, 1.032, rOv);
-		if (inBevel > 0.001) {
-			float bevelLight = clamp(0.42 - ov.y * 0.36 - ov.x * 0.12, 0.08, 0.95);
-			vec3 revealCol = mix(vec3(0.042, 0.038, 0.036), vec3(0.18, 0.16, 0.145), bevelLight);
-			revealCol = mix(revealCol, mix(vec3(0.24, 0.22, 0.20), vec3(0.54, 0.50, 0.46), bevelLight), d_day * 0.72);
-			float lip = exp(-pow((rOv - 0.974) / 0.008, 2.0));
-			revealCol += vec3(0.84, 0.74, 0.56) * lip * (0.16 + 0.14 * bevelLight);
-			vec3 cabinWall = mix(vec3(0.016, 0.015, 0.017), vec3(0.11, 0.10, 0.095), d_day * 0.65);
-			col = mix(col, mix(revealCol, cabinWall, outWall), inBevel);
+		if (g800_frame_ready > 0.5) {
+			vec4 g800 = texture(g800_frame_tex, uv);
+			vec3 cabLit = mix(vec3(0.56, 0.54, 0.52), vec3(1.06, 1.03, 0.98), d_day);
+			float glassSpec = exp(-pow((rOv - 0.91) / 0.026, 2.0)) * smoothstep(0.2, -0.8, ov.x + ov.y) * 0.08 * (1.0 - g800.a);
+			col += vec3(0.88, 0.92, 0.98) * glassSpec;
+			col = mix(col, g800.rgb * cabLit, clamp(g800.a, 0.0, 1.0));
+		} else {
+			vec2 ov2 = vec2((uv.x - 0.5) / 0.492, (uv.y - 0.5) / 0.468);
+			float rOv2 = length(ov2);
+			float inBevel = smoothstep(0.952, 0.972, rOv2);
+			float outWall = smoothstep(1.005, 1.032, rOv2);
+			if (inBevel > 0.001) {
+				float bevelLight = clamp(0.42 - ov2.y * 0.36 - ov2.x * 0.12, 0.08, 0.95);
+				vec3 revealCol = mix(vec3(0.042, 0.038, 0.036), vec3(0.18, 0.16, 0.145), bevelLight);
+				revealCol = mix(revealCol, mix(vec3(0.24, 0.22, 0.20), vec3(0.54, 0.50, 0.46), bevelLight), d_day * 0.72);
+				vec3 cabinWall = mix(vec3(0.016, 0.015, 0.017), vec3(0.11, 0.10, 0.095), d_day * 0.65);
+				col = mix(col, mix(revealCol, cabinWall, outWall), inBevel);
+			}
 		}
 	}
 	return col;
@@ -3491,6 +3460,20 @@ vec3 kyotoCourtyard(vec2 uv, float aspect, float ph, float en, float br, float d
 	col += mix(vec3(0.24, 0.16, 0.07), vec3(0.32, 0.28, 0.20), d_day) * exp(-pow((uv.y - pd + 0.04) / 0.20, 2.0)) * (0.58 + 0.20 * en);
 
 	if (uv.y < pd) {
+		if (kyoto_atelier_ready > 0.5) {
+			vec3 plateCol = texture(kyoto_atelier_tex, clamp(uv, 0.001, 0.999)).rgb;
+			vec3 litMod = mix(vec3(0.84, 0.85, 0.92), vec3(1.22, 1.18, 1.08), d_day);
+			col = plateCol * litMod;
+			float skyMask = smoothstep(0.42, 0.08, uv.y);
+			col += celestialSky(uv, aspect, d_day, vec2(clamp(0.40 + astro.w * 0.16, 0.28, 0.52), 0.18), vec2(clamp(0.68 + astro.z * 0.16, 0.54, 0.80), 0.19), 0.028, 0.88) * skyMask;
+			col += seasonalConstellation(uv, aspect, d_day, ph, astro2.x) * skyMask;
+			col += shootingStar(uv, aspect, ph, d_day, astro2.y) * skyMask;
+			vec2 kpA = (uv - vec2(0.64, 0.45)) * vec2(aspect, 1.0);
+			col += vec3(1.0, 0.82, 0.36) * exp(-dot(kpA, kpA) / 0.022) * (0.14 + 0.16 * en + 0.06 * sin(ph * 0.9)) * nightMul;
+			vec2 ltA = (uv - vec2(0.905, 0.55)) * vec2(aspect, 1.0);
+			float flameA = 0.82 + 0.18 * sin(ph * 2.1 + sin(ph * 4.3)) + 0.22 * en + 0.85 * weather.w;
+			col += vec3(1.0, 0.74, 0.28) * (exp(-dot(ltA, ltA) / 0.00025) * 0.75 + exp(-dot(ltA, ltA) / 0.0045) * 0.38) * flameA * nightMul;
+		} else {
 		col += celestialSky(uv, aspect, d_day, vec2(clamp(0.38 + astro.w * 0.18, 0.26, 0.52), 0.19), vec2(clamp(0.68 + astro.z * 0.18, 0.54, 0.80), 0.20), 0.030, 0.92);
 		col += seasonalConstellation(uv, aspect, d_day, ph, astro2.x);
 		col += shootingStar(uv, aspect, ph, d_day, astro2.y);
@@ -3647,23 +3630,33 @@ vec3 kyotoCourtyard(vec2 uv, float aspect, float ph, float en, float br, float d
 			float lat = smoothstep(0.0014, 0.0024, abs(lp.x)) * smoothstep(0.0014, 0.0024, abs(lp.y + 0.010));
 			col += vec3(1.0, 0.74, 0.30) * (fWin * (0.55 + 0.95 * lat) + exp(-dot(lp + vec2(0.0, 0.010), lp + vec2(0.0, 0.010)) / 0.0055) * 0.48) * flame * (1.0 - 0.42 * d_day);
 		}
+		}
 	} else {
 		float dy = uv.y - pd;
 		vec3 pondN = mix(vec3(0.008, 0.016, 0.018), vec3(0.018, 0.032, 0.034), exp(-dy * 3.0));
 		vec3 pondD = mix(vec3(0.24, 0.32, 0.30), vec3(0.42, 0.48, 0.44), exp(-dy * 2.5));
 		col = mix(pondN, pondD, d_day);
-		float ripWave = sin(dy * 95.0 - ph * 1.3 + cx * 14.0) * 0.0085;
+		float ripWave = sin(dy * 95.0 - ph * 1.3 + cx * 14.0) * 0.0085 + cos(dy * 165.0 + ph * 0.9 - cx * 22.0) * 0.0032;
 		float flame = 0.84 + 0.16 * sin(ph * 2.1) + 0.20 * en + 0.55 * weather.w;
-		float pRefX = (uv.x - 0.525) * aspect + ripWave * 1.2;
-		float pavWidth = mix(0.115, 0.042, clamp(dy / 0.24, 0.0, 1.0));
-		float pavRef = exp(-pow(pRefX / max(pavWidth, 0.01), 2.0)) * exp(-dy * 4.2) * (0.72 + 0.28 * sin(dy * 130.0 - ph * 1.6));
-		col += vec3(0.98, 0.76, 0.30) * pavRef * 0.58 * (0.85 + 0.20 * en) * (1.0 - 0.38 * d_day);
-		float pgRefX = (uv.x - 0.25) * aspect + ripWave;
-		float pgRef = exp(-pow(pgRefX / (0.045 + dy * 0.08), 2.0)) * exp(-dy * 5.0);
-		col += vec3(0.95, 0.72, 0.32) * pgRef * 0.26 * nightMul;
-		float lRefX = (uv.x - 0.775) * aspect;
-		float lRef = exp(-pow((lRefX + ripWave) / (0.030 + dy * 0.13), 2.0)) * exp(-dy * 3.4);
-		col += vec3(1.0, 0.72, 0.28) * lRef * 0.65 * flame * (1.0 - 0.42 * d_day);
+		if (kyoto_atelier_ready > 0.5) {
+			vec2 refUv = vec2(clamp(uv.x + ripWave * (1.1 + dy * 2.4), 0.002, 0.998), clamp(pd - dy * 1.15 + ripWave * 0.55, 0.04, pd - 0.006));
+			vec3 refTex = texture(kyoto_atelier_tex, refUv).rgb * mix(vec3(0.72, 0.70, 0.64), vec3(0.95, 0.92, 0.86), d_day);
+			float refFade = exp(-dy * 2.8) * (0.68 + 0.16 * sin(dy * 120.0 - ph * 1.5));
+			col = mix(col, col * 0.35 + refTex * 0.85, clamp(refFade, 0.0, 0.88));
+			float lRefA = exp(-pow(((uv.x - 0.905) * aspect + ripWave) / (0.026 + dy * 0.12), 2.0)) * exp(-dy * 3.2);
+			col += vec3(1.0, 0.74, 0.28) * lRefA * 0.55 * flame * nightMul;
+		} else {
+			float pRefX = (uv.x - 0.525) * aspect + ripWave * 1.2;
+			float pavWidth = mix(0.115, 0.042, clamp(dy / 0.24, 0.0, 1.0));
+			float pavRef = exp(-pow(pRefX / max(pavWidth, 0.01), 2.0)) * exp(-dy * 4.2) * (0.72 + 0.28 * sin(dy * 130.0 - ph * 1.6));
+			col += vec3(0.98, 0.76, 0.30) * pavRef * 0.58 * (0.85 + 0.20 * en) * (1.0 - 0.38 * d_day);
+			float pgRefX = (uv.x - 0.25) * aspect + ripWave;
+			float pgRef = exp(-pow(pgRefX / (0.045 + dy * 0.08), 2.0)) * exp(-dy * 5.0);
+			col += vec3(0.95, 0.72, 0.32) * pgRef * 0.26 * nightMul;
+			float lRefX = (uv.x - 0.775) * aspect;
+			float lRef = exp(-pow((lRefX + ripWave) / (0.030 + dy * 0.13), 2.0)) * exp(-dy * 3.4);
+			col += vec3(1.0, 0.72, 0.28) * lRef * 0.65 * flame * (1.0 - 0.42 * d_day);
+		}
 
 		for (int k = 0; k < 2; k++) {
 			float fk = float(k);
@@ -4545,6 +4538,85 @@ vec3 desertHighway(vec2 uv, float aspect, float ph, float en, float br, float d_
 	return col;
 }
 
+vec3 libraryRain(vec2 uv, float aspect, float ph, float en, float br, float d_day) {
+	float nightMul = 1.0 - 0.52 * d_day;
+	vec3 skyN = mix(vec3(0.014, 0.022, 0.048), vec3(0.068, 0.058, 0.095), pow(clamp(uv.y, 0.0, 1.0), 1.3));
+	vec3 skyD = mix(vec3(0.46, 0.56, 0.68), vec3(0.78, 0.80, 0.82), pow(clamp(uv.y, 0.0, 1.0), 1.1));
+	vec3 col = mix(skyN, skyD, d_day);
+	col += celestialSky(uv, aspect, d_day, vec2(clamp(0.48 + astro.w * 0.10, 0.42, 0.56), 0.23), vec2(clamp(0.52 + astro.z * 0.10, 0.44, 0.58), 0.24), 0.028, 0.90);
+	col += seasonalConstellation(uv, aspect, d_day, ph, astro2.x);
+	col += shootingStar(uv, aspect, ph, d_day, astro2.y);
+
+	vec2 dropOff = vec2(0.0);
+	float dropHi = 0.0;
+	float rainDens = 0.68 + 0.55 * weather.x;
+	for (int layer = 0; layer < 2; layer++) {
+		float fl = float(layer);
+		vec2 gScale = fl < 0.5 ? vec2(15.0 * aspect, 9.0) : vec2(26.0 * aspect, 15.0);
+		vec2 g = uv * gScale;
+		g.y -= ph * (fl < 0.5 ? 0.26 : 0.14) * rainDens;
+		vec2 id = floor(g);
+		vec2 f = fract(g) - 0.5;
+		float h = h21(id + fl * 41.3);
+		if (h > (0.44 - 0.18 * weather.x)) {
+			float wiggle = 0.16 * sin(g.y * 2.2 + h * 19.0);
+			vec2 dp = f - vec2((h - 0.5) * 0.35 + wiggle, sin(ph * 0.7 + h * 11.0) * 0.16);
+			dp.y *= 0.68;
+			float r = length(dp);
+			float rad = mix(0.11, 0.24, fract(h * 13.7));
+			if (r < rad) {
+				float m = smoothstep(rad, rad * 0.35, r);
+				dropOff += (dp / max(rad, 0.01)) * m * (fl < 0.5 ? 0.042 : 0.022);
+				dropHi += exp(-dot(dp - vec2(-rad * 0.28, -rad * 0.30), dp - vec2(-rad * 0.28, -rad * 0.30)) / (rad * rad * 0.18)) * m * 0.55;
+			}
+		}
+	}
+	vec2 bUv = uv + dropOff;
+	float cityH = 0.56 + 0.04 * sin(bUv.x * 24.0) + 0.03 * step(0.5, fract(bUv.x * 16.0));
+	col = mix(col, mix(vec3(0.018, 0.022, 0.036), vec3(0.32, 0.36, 0.42), d_day), smoothstep(cityH - 0.018, cityH + 0.012, bUv.y) * 0.85);
+	for (int b = 0; b < 16; b++) {
+		float fb = float(b);
+		float bh = h21(vec2(fb, 9.7));
+		vec2 bp = vec2(0.37 + 0.26 * h21(vec2(fb, 2.3)) + 0.012 * sin(ph * 0.18 + fb), 0.38 + 0.36 * h21(vec2(fb, 5.1)));
+		vec2 db = (bUv - bp) * vec2(aspect, 1.0);
+		float rad = mix(0.018, 0.055, bh);
+		float d = length(db);
+		float disc = smoothstep(rad, rad * 0.72, d) * (0.72 + 0.28 * smoothstep(rad * 0.4, rad * 0.92, d));
+		vec3 bCol = bh < 0.45 ? vec3(1.0, 0.76, 0.36) : (bh < 0.78 ? vec3(0.36, 0.72, 1.0) : vec3(1.0, 0.54, 0.34));
+		float tw = 0.78 + 0.22 * sin(ph * (0.55 + 0.35 * bh) + fb * 2.1);
+		col += bCol * disc * (0.28 + 0.16 * en) * tw * (0.45 + 0.55 * nightMul);
+	}
+	vec2 rp = rot2(-0.10) * vec2((uv.x - 0.5) * aspect, uv.y);
+	float rcol = floor(rp.x * 92.0);
+	float rh = h21(vec2(rcol, 4.9));
+	float rfy = fract(rp.y * 2.8 - ph * 0.62 * rainDens * (0.75 + 0.45 * rh) + rh * 17.0);
+	float rxd = (fract(rp.x * 92.0) - 0.5) / 92.0;
+	float rStreak = glw(rxd, 0.00095) * smoothstep(0.82, 1.0, rfy) * step(0.56 - 0.22 * weather.x, rh);
+	col += vec3(0.80, 0.86, 0.94) * (rStreak * (0.24 + 0.22 * weather.x) + dropHi * 0.42);
+
+	if (library_frame_ready > 0.5) {
+		vec4 lib = texture(library_frame_tex, uv);
+		float lampPulse = 0.90 + 0.10 * sin(ph * 1.9 + sin(ph * 3.7)) + 0.14 * en + 0.45 * weather.w;
+		vec3 studyLit = mix(vec3(0.84, 0.78, 0.72), vec3(1.12, 1.08, 1.02), d_day);
+		vec3 intCol = lib.rgb * studyLit;
+		vec2 lp = (uv - vec2(0.28, 0.71)) * vec2(aspect, 1.0);
+		intCol += vec3(1.0, 0.76, 0.34) * exp(-dot(lp, lp) / 0.032) * 0.28 * lampPulse * nightMul;
+		intCol += vec3(0.18, 0.82, 0.46) * exp(-dot(lp + vec2(0.0, 0.025), lp + vec2(0.0, 0.025)) / 0.0045) * 0.24 * lampPulse * nightMul;
+		vec2 dg = uv * vec2(32.0 * aspect, 20.0) - vec2(ph * 0.06, -ph * 0.09);
+		vec2 di = floor(dg);
+		vec2 df = fract(dg) - 0.5;
+		float dh = h21(di + 5.7);
+		float mote = exp(-dot(df, df) * 58.0) * step(0.88, dh) * exp(-dot(lp, lp) / 0.065);
+		intCol += vec3(1.0, 0.88, 0.56) * mote * 0.65 * nightMul;
+		col = mix(col, intCol, clamp(lib.a, 0.0, 1.0));
+	} else {
+		float inArch = step(abs(uv.x - 0.5), 0.16) * step(0.14, uv.y) * step(uv.y, 0.76);
+		vec3 wood = mix(vec3(0.07, 0.04, 0.025), vec3(0.24, 0.15, 0.09), d_day);
+		col = mix(wood, col, inArch);
+	}
+	return col;
+}
+
 vec3 horizonWorld(float i, vec2 uv, float aspect, float ph, float en, float br, float d_day) {
 	if (i < 25.5) return nightRunway(uv, aspect, ph, en, br, d_day);
 	if (i < 26.5) return midnightSkyline(uv, aspect, ph, en, br, d_day);
@@ -4557,7 +4629,8 @@ vec3 horizonWorld(float i, vec2 uv, float aspect, float ph, float en, float br, 
 	if (i < 33.5) return kyotoCourtyard(uv, aspect, ph, en, br, d_day);
 	if (i < 34.5) return orbitalCupola(uv, aspect, ph, en, br, d_day);
 	if (i < 35.5) return mistForest(uv, aspect, ph, en, br, d_day);
-	return desertHighway(uv, aspect, ph, en, br, d_day);
+	if (i < 36.5) return desertHighway(uv, aspect, ph, en, br, d_day);
+	return libraryRain(uv, aspect, ph, en, br, d_day);
 }
 
 float figure(float i, vec2 d, float ph, float en, float br) {
@@ -4720,6 +4793,14 @@ vec3 drawHourglass(vec3 bg, vec2 uv, vec2 c_pos, float aspect, float ph, float e
 		float specL = exp(-pow((p.x + rB * 0.64) / (0.008 + rB * 0.08), 2.0)) * smoothstep(0.05, 0.25, ay) * smoothstep(0.98, 0.80, ay);
 		float specR = exp(-pow((p.x - rB * 0.74) / 0.006, 2.0)) * smoothstep(0.08, 0.30, ay) * smoothstep(0.95, 0.78, ay);
 		col += glassTint * (rim * 0.42 + specL * 0.36 + specR * 0.16) * op;
+		if (hg_filigree_ready > 0.5) {
+			float cAng = ph * 0.04;
+			vec2 cp = vec2(p.x, abs(p.y) - 0.128) * 3.1;
+			vec2 rcp = vec2(cos(cAng) * cp.x - sin(cAng) * cp.y, sin(cAng) * cp.x + cos(cAng) * cp.y);
+			vec3 caust = texture(hg_filigree_tex, clamp(rcp * 0.5 + 0.5, 0.0, 1.0)).rgb;
+			float cMask = smoothstep(0.45, 0.10, length(cp)) * smoothstep(0.10, 0.25, ay);
+			col += caust * mix(frameHi, glassTint, 0.45) * cMask * 0.12 * op;
+		}
 	}
 
 	float capW = st > 0.5 && st < 1.5 ? 0.132 : 0.164;
@@ -4737,6 +4818,11 @@ vec3 drawHourglass(vec3 bg, vec2 uv, vec2 c_pos, float aspect, float ph, float e
 	if (frameM > 0.01) {
 		float metShade = clamp(0.45 + 0.55 * cos((p.x / max(capW, 0.01)) * 2.1 + 0.45), 0.08, 1.0);
 		vec3 fCol = mix(frameDark, frameHi, pow(metShade, 1.35));
+		if (hg_filigree_ready > 0.5 && inCap > 0.05) {
+			vec2 filUv = vec2(0.5 + (p.x / max(capW, 0.01)) * 0.36, clamp(0.16 + ((abs(p.y) - 0.255) / 0.041) * 0.24, 0.05, 0.95));
+			float filLum = dot(texture(hg_filigree_tex, filUv).rgb, vec3(0.3, 0.55, 0.15));
+			fCol += frameHi * filLum * (0.48 + 0.32 * metShade);
+		}
 		fCol += frameHi * exp(-pow((abs(p.y) - 0.257) / 0.0028, 2.0)) * smoothstep(capW, capW * 0.85, abs(p.x)) * 0.45;
 		col = mix(col, fCol, frameM * op * 0.98);
 	}
@@ -4852,7 +4938,7 @@ void fragment() {
 	col += line_col * fig * (0.42 + 0.55 * energy);
 	if (horizon_w > 0.001) {
 		float g800_w = (abs(geo.x - 32.0) < 0.5 ? (1.0 - geo.z) : 0.0) + (abs(geo.y - 32.0) < 0.5 ? geo.z : 0.0);
-		float g800_mask = 1.0 - clamp(g800_w, 0.0, 1.0) * smoothstep(0.946, 0.966, length(vec2((uv.x - 0.5) / 0.492, (uv.y - 0.5) / 0.468)));
+		float g800_mask = 1.0 - clamp(g800_w, 0.0, 1.0) * smoothstep(0.78, 0.86, length(vec2((uv.x - 0.5) / 0.44, (uv.y - 0.5) / 0.43)));
 		vec3 sky_stars = vec3(0.85, 0.9, 1.0) * stars * (0.75 + 0.35 * energy) * smoothstep(0.52, 0.14, uv.y) * (1.0 - 0.75 * day) * g800_mask;
 		vec3 sky_gas = gas * smoothstep(0.70, 0.12, uv.y) * 0.38 * (1.0 - 0.45 * day) * g800_mask;
 		col = mix(col, horizon_col + sky_stars + sky_gas, horizon_w);
