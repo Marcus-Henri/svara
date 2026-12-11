@@ -292,8 +292,9 @@ var fav_scenes: Array = []
 var fav_styles: Array = []
 var _favs_loaded: bool = false
 var _np_key: String = ""
-const SCENE_FIG = [1, 2, 5, 3, 0, 4, 2, 3, 1, 0, 5, 4, 1, 0, 2, 4, 3, 5, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 28, 30, 33, 35, 36]     # the sacred figure each scene brings with it
-const SCENE_PART = [[1, 2], [3], [0, 1], [0, 1], [0], [2], [2, 3], [3, 2], [1, 3], [0, 1], [2, 3], [3], [0, 1], [2, 3], [3], [2], [1, 2], [0], [0, 1, 2, 3], [2, 3], [2, 3], [2, 3], [2, 3], [0, 1, 2, 3], [2, 3], [0, 1, 2, 3], [0, 1, 2, 3], [2, 3], [2, 3], [2, 3], [0, 1, 2, 3], [0, 1, 2, 3], [2, 3]]   # dayparts: 0 morning, 1 day, 2 evening, 3 night
+const SCENE_FIG = [1, 2, 5, 3, 0, 4, 2, 3, 1, 0, 5, 4, 1, 0, 2, 4, 3, 5, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 28, 30, 33, 35, 36, 35]     # the sacred figure each scene brings with it
+const SCENE_PART = [[1, 2], [3], [0, 1], [0, 1], [0], [2], [2, 3], [3, 2], [1, 3], [0, 1], [2, 3], [3], [0, 1], [2, 3], [3], [2], [1, 2], [0], [0, 1, 2, 3], [2, 3], [2, 3], [2, 3], [2, 3], [0, 1, 2, 3], [2, 3], [0, 1, 2, 3], [0, 1, 2, 3], [2, 3], [2, 3], [2, 3], [0, 1, 2, 3], [0, 1, 2, 3], [2, 3], [0, 1, 2, 3]]   # dayparts: 0 morning, 1 day, 2 evening, 3 night
+var _danny_shown_idx: int = -1
 var _rail_key: String = ""
 var quotes_data: Dictionary = {}
 var quote_t: float = 0.0
@@ -1611,6 +1612,8 @@ const SCENES = [
 		"sand": 0.0, "rain": 0.0, "wind": 0.14, "soft": 0.60, "drone": 0.18, "mvol": 0.65, "room": 2, "scape": 3, "scapevol": 0.52},
 	{"name": "Midnight Highway", "style": 29, "inst": 4, "mscale": 0, "key": 7, "bpm": 46, "dens": 0.28, "swing": 0.0,
 		"sand": 0.0, "rain": 0.0, "wind": 0.16, "soft": 0.55, "drone": 0.18, "mvol": 0.65, "room": 2, "scape": 10, "scapevol": 0.30},
+	{"name": "Danny Boy · Emerald Glen", "style": 30, "inst": 7, "mscale": 0, "key": 5, "bpm": 52, "dens": 0.30, "swing": 0.0,
+		"sand": 0.0, "rain": 0.0, "wind": 0.10, "soft": 0.55, "drone": 0.16, "mvol": 0.68, "room": 2, "scape": 6, "scapevol": 0.38},
 ]
 
 var music: Node
@@ -2769,6 +2772,12 @@ func _ocean_sounding() -> bool:
 	return nm.contains("ocean") or nm.contains("sea") or nm.contains("wave")
 
 func _pick_quote() -> Dictionary:
+	if music != null and music.style == 30 and quotes_data.has("dannyboy"):
+		var db: Array = quotes_data.get("dannyboy", [])
+		if not db.is_empty():
+			var idx: int = posmod(int(music.danny_lyric_idx), db.size())
+			_danny_shown_idx = idx
+			return db[idx]
 	var list: Array = []
 	var cur_fig: int = backdrop._fig_b if backdrop != null else 0
 	var is_future: bool = (cur_fig >= 19 and cur_fig <= 32) or cur_fig == 34 or [14, 16, 17, 18, 20, 22, 23].has(music.style)
@@ -2816,6 +2825,16 @@ func _quote_tick(delta: float) -> void:
 		quote_cur = {}
 		return
 	ui.set_quote_alpha(move_toward(a, 0.92, delta / 2.5))
+	if music != null and music.style == 30 and quotes_data.has("dannyboy"):
+		var db: Array = quotes_data.get("dannyboy", [])
+		if not db.is_empty():
+			var idx: int = posmod(int(music.danny_lyric_idx), db.size())
+			if quote_cur.is_empty() or _danny_shown_idx != idx:
+				_danny_shown_idx = idx
+				_show_quote(db[idx])
+			return
+	if _danny_shown_idx >= 0:
+		_danny_shown_idx = -1
 	if quote_cur.is_empty():
 		_show_quote(_pick_quote())
 		return

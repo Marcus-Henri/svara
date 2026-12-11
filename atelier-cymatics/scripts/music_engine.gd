@@ -16,7 +16,7 @@ const STYLES = ["Off  (drone only)", "Arpeggio Garden", "Rain of Notes", "Chord 
 	"Wind Chimes", "Bowl Swells", "Tanpura Drone", "Lullaby Box", "Gamelan Dream", "Gregorian Chant", "Raga Dawn", "Nile Evening", "Neon Nocturne",
 	"Piano Nocturne", "Airports Drift", "Harbour Nocturne", "Tears in Rain", "Winter Hearth", "Night Train",
 	"Mirror Plateaux", "Orbital Drift", "Velvet Decay", "Arctic Stillness",
-	"Lucid Stillness", "Chamber of Dusk", "Nine Quiet Rooms", "Black Forest Mist", "Midnight Highway"]
+	"Lucid Stillness", "Chamber of Dusk", "Nine Quiet Rooms", "Black Forest Mist", "Midnight Highway", "Danny Boy"]
 
 const SCALE_DEFS = [
 	{"name": "Major Pentatonic", "st": [0, 2, 4, 7, 9]},
@@ -108,6 +108,8 @@ var _chm: Dictionary = {}
 var _nin: Dictionary = {}
 var _gas: Dictionary = {}
 var _hwy: Dictionary = {}
+var _dan: Dictionary = {}
+var danny_lyric_idx: int = 0
 
 var _accum: float = 0.0
 var _step: int = 0
@@ -1103,6 +1105,75 @@ func _tick_highway() -> void:
 		_defer(0.14, play_note.bind(_mode_hz(MIXO, int(_hwy.deg) + 2, 240.0, 460.0), _rng.randf_range(0.16, 0.22), Inst.SWELL, -pn * 0.7))
 		_hwy.next_steel = _clock + _rng.randf_range(8.5, 15.0)
 
+func _danny_hz(deg: int) -> float:
+	var tonic: float = root_hz()
+	while tonic > 345.0:
+		tonic *= 0.5
+	while tonic < 210.0:
+		tonic *= 2.0
+	var oct: int = floori(float(deg) / 7.0)
+	var idx: int = posmod(deg, 7)
+	var st: int = int(MAJOR_S[idx])
+	var ratio: float = float(JUST[st]) if intonation == 1 else (float(SHRUTI[st]) if intonation == 2 else pow(2.0, float(st) / 12.0))
+	return tonic * pow(2.0, float(oct)) * ratio
+
+func _tick_danny_boy() -> void:
+	const SCORE = [
+		[-1, 0.78, -1, 0], [0, 0.78, -1, -1], [1, 0.88, -1, -1],
+		[2, 2.25, 0, -1], [1, 0.72, -1, -1], [2, 0.74, -1, -1], [5, 0.98, 3, -1], [4, 0.86, -1, -1], [2, 0.76, -1, -1], [1, 0.72, -1, -1],
+		[0, 1.32, -1, -1], [-2, 1.85, 3, -1],
+		[0, 0.78, -1, -1], [2, 0.78, -1, -1], [3, 0.84, -1, -1],
+		[4, 2.15, 0, -1], [5, 0.88, 5, -1], [4, 0.82, -1, -1], [2, 0.76, -1, -1], [0, 0.76, -1, -1], [2, 0.88, -1, -1],
+		[1, 2.75, 4, -1],
+		[-1, 0.78, -1, 1], [0, 0.78, -1, -1], [1, 0.88, -1, -1],
+		[2, 2.25, 0, -1], [1, 0.72, -1, -1], [2, 0.74, -1, -1], [5, 0.98, 3, -1], [4, 0.86, -1, -1], [2, 0.76, -1, -1], [1, 0.72, -1, -1],
+		[0, 1.32, -1, -1], [-2, 1.85, 3, -1],
+		[-1, 0.78, -1, -1], [0, 0.78, -1, -1], [1, 0.86, -1, -1],
+		[2, 1.55, 0, -1], [3, 0.78, -1, -1], [2, 0.86, 3, -1], [1, 0.78, 4, -1], [0, 0.78, -1, -1], [-2, 0.88, 4, -1],
+		[0, 2.95, 0, -1],
+		[4, 0.78, -1, 2], [5, 0.78, -1, -1], [6, 0.88, -1, -1],
+		[7, 2.30, 3, -1], [6, 0.78, -1, -1], [5, 0.78, -1, -1], [4, 0.88, 0, -1], [2, 0.78, -1, -1], [0, 0.78, -1, -1],
+		[4, 2.25, 5, -1],
+		[4, 0.78, -1, -1], [5, 0.78, -1, -1], [6, 0.88, -1, -1],
+		[7, 2.15, 3, -1], [6, 0.78, -1, -1], [5, 0.78, -1, -1], [4, 0.88, 0, -1], [2, 0.88, -1, -1],
+		[1, 2.75, 4, -1],
+		[4, 0.80, -1, 3], [4, 0.80, -1, -1], [4, 0.90, -1, -1],
+		[9, 2.65, 0, -1], [8, 0.84, -1, -1], [8, 0.78, -1, -1], [7, 0.98, 3, -1], [5, 0.88, -1, -1], [4, 0.82, -1, -1], [2, 0.78, -1, -1], [0, 0.78, -1, -1],
+		[-2, 2.20, 3, -1],
+		[-1, 0.80, -1, -1], [0, 0.80, -1, -1], [1, 0.88, -1, -1],
+		[2, 1.85, 0, -1], [3, 0.80, -1, -1], [2, 0.80, -1, -1], [1, 0.84, 4, -1], [0, 0.88, -1, -1], [-2, 0.88, -1, -1],
+		[-3, 0.90, 4, -1], [-1, 1.02, -1, -1],
+		[0, 4.40, 0, -1],
+	]
+	if _dan.is_empty():
+		_dan = {"i": 0, "verse": 0, "next_at": _clock + 0.25}
+	if _clock < float(_dan.next_at):
+		return
+	var row: Array = SCORE[int(_dan.i)]
+	var deg: int = int(row[0])
+	var beats: float = float(row[1])
+	var ch: int = int(row[2])
+	var coup: int = int(row[3])
+	if coup >= 0:
+		danny_lyric_idx = (int(_dan.verse) % 2) * 4 + coup
+	var beat_sec: float = 60.0 / clampf(bpm if bpm > 1.0 else 52.0, 36.0, 72.0)
+	var dur: float = beats * beat_sec * _rng.randf_range(0.97, 1.04)
+	var lead_hz: float = _danny_hz(deg)
+	var vel: float = (0.44 if beats >= 2.0 else (0.36 if beats >= 1.2 else 0.29)) * (1.12 if deg >= 7 else 1.0)
+	play_note(lead_hz, vel, Inst.PIANO, _rng.randf_range(-0.14, 0.14))
+	if beats >= 1.45:
+		_defer(0.05, play_note.bind(lead_hz * 0.5, vel * 0.55, Inst.SWELL, _rng.randf_range(-0.22, 0.22)))
+	if ch >= 0:
+		var voicing: Array = [-7, -3, 0, 2] if ch == 0 else ([-4, 0, 3, 5] if ch == 3 else ([-3, 1, 4, 6] if ch == 4 else [-2, 2, 5, 7]))
+		for k in range(voicing.size()):
+			_defer(float(k) * 0.11, play_note.bind(_danny_hz(int(voicing[k])), 0.19 - float(k) * 0.022, Inst.HARP, -0.38 + float(k) * 0.25))
+		_defer(0.08, play_note.bind(_danny_hz(ch - 7), 0.17, Inst.PAD, _rng.randf_range(-0.25, 0.25)))
+	_dan.i = int(_dan.i) + 1
+	if int(_dan.i) >= SCORE.size():
+		_dan.i = 0
+		_dan.verse = (int(_dan.verse) + 1) % 2
+	_dan.next_at = _clock + dur
+
 # ------------------------------------------------------------------ frame
 func _process(delta: float) -> void:
 	if not ready_flag:
@@ -1145,6 +1216,8 @@ func _process(delta: float) -> void:
 				_tick_forest_mist()
 			elif style == 29:
 				_tick_highway()
+			elif style == 30:
+				_tick_danny_boy()
 	elif style > 0:
 		if not _transitioning:
 			_accum += delta

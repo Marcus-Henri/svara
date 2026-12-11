@@ -67,6 +67,7 @@ const SCENES = [
   { name: 'Nine Quiet Rooms', style: 27, inst: 2, scale: 0, key: 0, bpm: 44, den: 0.28, rain: 0.10, wind: 0, sand: 0, drops: 0.22, hush: true, scape: 9, scapevol: 0.40 },
   { name: 'Black Forest Mist', style: 28, inst: 4, scale: 1, key: 9, bpm: 58, den: 0.30, rain: 0, wind: 0.14, sand: 0, drops: 0, hush: true, scape: 3, scapevol: 0.52 },
   { name: 'Midnight Highway', style: 29, inst: 4, scale: 0, key: 7, bpm: 46, den: 0.28, rain: 0, wind: 0.16, sand: 0, drops: 0, hush: true, scape: 10, scapevol: 0.30 },
+  { name: 'Danny Boy · Emerald Glen', style: 30, inst: 7, scale: 0, key: 5, bpm: 52, den: 0.30, rain: 0, wind: 0.10, sand: 0, drops: 0, hush: true, scape: 6, scapevol: 0.38 },
 ];
 const TINTS = { Gold: [0.95, 0.74, 0.30], Silver: [0.86, 0.88, 0.92], Quartz: [0.97, 0.9, 0.88], Lapis: [0.36, 0.52, 0.98], Ember: [0.98, 0.45, 0.25],
   Jade: [0.50, 0.86, 0.66], Amethyst: [0.72, 0.58, 0.96], 'Rose Quartz': [1.0, 0.70, 0.76], Moonstone: [0.80, 0.88, 1.0] };
@@ -985,6 +986,11 @@ function figTick(dt) {
 }
 function pickQuote() {
   const Q = S.quotes; if (!Q) return null;
+  if (audio.style === 30 && Q.dannyboy && Q.dannyboy.length) {
+    const idx = ((audio.dannyLyricIdx || 0) % Q.dannyboy.length + Q.dannyboy.length) % Q.dannyboy.length;
+    S.dannyShownIdx = idx;
+    return Q.dannyboy[idx];
+  }
   const curFig = plate ? plate._figB : 0;
   const isFutureMood = (curFig >= 19 && curFig <= 32) || curFig === 34 || [14, 16, 17, 18, 20, 22, 23].includes(audio.style);
   let list;
@@ -1025,6 +1031,15 @@ function quoteTick(dt) {
   const hide = !mode || !S.quotes || S.sleep || S.sess || S.journey || performance.now() < S.affUntil || document.body.classList.contains('on-splash');
   if (hide) { if (el.classList.contains('on')) { el.classList.remove('on'); S.qCur = null; } return; }
   el.classList.add('on');
+  if (audio.style === 30 && S.quotes.dannyboy && S.quotes.dannyboy.length) {
+    const idx = ((audio.dannyLyricIdx || 0) % S.quotes.dannyboy.length + S.quotes.dannyboy.length) % S.quotes.dannyboy.length;
+    if (!S.qCur || S.dannyShownIdx !== idx) {
+      S.dannyShownIdx = idx;
+      showQuote(S.quotes.dannyboy[idx]);
+    }
+    return;
+  }
+  if (S.dannyShownIdx != null && S.dannyShownIdx >= 0) S.dannyShownIdx = -1;
   if (!S.qCur) { showQuote(pickQuote()); return; }
   if (S.paused) return;
   S.qT += dt;
@@ -3222,8 +3237,8 @@ document.addEventListener('pointerdown', (e) => {
 });
 
 /* ================================================================== scene and music rails: the sounds, always one tap away */
-const SCENE_FIG = [1, 2, 5, 3, 0, 4, 2, 3, 1, 0, 5, 4, 1, 0, 2, 4, 3, 5, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 28, 30, 33, 35, 36];     // the sacred figure each scene brings with it
-const SCENE_PART = [[1, 2], [3], [0, 1], [0, 1], [0], [2], [2, 3], [3, 2], [1, 3], [0, 1], [2, 3], [3], [0, 1], [2, 3], [3], [2], [1, 2], [0], [0, 1, 2, 3], [2, 3], [2, 3], [2, 3], [2, 3], [0, 1, 2, 3], [2, 3], [0, 1, 2, 3], [0, 1, 2, 3], [2, 3], [2, 3], [2, 3], [0, 1, 2, 3], [0, 1, 2, 3], [2, 3]];   // dayparts: 0 morning, 1 day, 2 evening, 3 night
+const SCENE_FIG = [1, 2, 5, 3, 0, 4, 2, 3, 1, 0, 5, 4, 1, 0, 2, 4, 3, 5, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 28, 30, 33, 35, 36, 35];     // the sacred figure each scene brings with it
+const SCENE_PART = [[1, 2], [3], [0, 1], [0, 1], [0], [2], [2, 3], [3, 2], [1, 3], [0, 1], [2, 3], [3], [0, 1], [2, 3], [3], [2], [1, 2], [0], [0, 1, 2, 3], [2, 3], [2, 3], [2, 3], [2, 3], [0, 1, 2, 3], [2, 3], [0, 1, 2, 3], [0, 1, 2, 3], [2, 3], [2, 3], [2, 3], [0, 1, 2, 3], [0, 1, 2, 3], [2, 3], [0, 1, 2, 3]];   // dayparts: 0 morning, 1 day, 2 evening, 3 night
 function dayPart() { const h = new Date().getHours(); return h >= 5 && h < 10 ? 0 : h >= 10 && h < 17 ? 1 : h >= 17 && h < 21 ? 2 : 3; }
 function partNow() { const a = ctl.arc ? ctl.arc.get() : 1; return a === 2 ? 3 : a === 0 ? null : dayPart(); }
 S.favs = (() => { try { const o = JSON.parse(localStorage.getItem('svara.favs') || '{}'); return { scene: (o.scene || []).filter((i) => SCENES[i] && !SCENES[i].off), style: (o.style || []).filter((i) => !GONE.style.includes(i)) }; } catch (e) { return { scene: [], style: [] }; } })();
@@ -3525,7 +3540,7 @@ async function boot() {
     window.__atelier = { plate, audio, S, ctl, V, tick: (dt) => tick(dt), clock: (dt) => clockTick(dt), voiceSim: (hz) => { V.sim = hz; if (hz && !V.on) voiceBegin(); }, loop: { rec: loopRecToggle, clear: loopClear } };
   }
   try { S.lore = await (await fetch('data/lore.json?v=6')).json(); buildLore(); renderDaily(); } catch (e) { console.warn('lore unavailable', e); }
-  try { S.quotes = await (await fetch('data/quotes.json?v=5')).json(); } catch (e) { console.warn('quotes unavailable', e); }
+  try { S.quotes = await (await fetch('data/quotes.json?v=6')).json(); } catch (e) { console.warn('quotes unavailable', e); }
   try { S.affirm = (await (await fetch('data/affirmations.json?v=1')).json()).affirmations; } catch (e) { console.warn('affirmations unavailable', e); }
   refreshPresets();
   applyPlateMode(ctl.platemode.get());                // the plate starts off: the smoke and the figure are the hero

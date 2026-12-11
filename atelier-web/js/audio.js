@@ -20,7 +20,7 @@ export const STYLES = ['Off (drone only)', 'Arpeggio Garden', 'Rain of Notes', '
   'Wind Chimes', 'Bowl Swells', 'Tanpura Drone', 'Lullaby Box', 'Gamelan Dream', 'Gregorian Chant', 'Raga Dawn', 'Nile Evening', 'Neon Nocturne',
   'Piano Nocturne', 'Airports Drift', 'Harbour Nocturne', 'Tears in Rain', 'Winter Hearth', 'Night Train',
   'Mirror Plateaux', 'Orbital Drift', 'Velvet Decay', 'Arctic Stillness',
-  'Lucid Stillness', 'Chamber of Dusk', 'Nine Quiet Rooms', 'Black Forest Mist', 'Midnight Highway'];
+  'Lucid Stillness', 'Chamber of Dusk', 'Nine Quiet Rooms', 'Black Forest Mist', 'Midnight Highway', 'Danny Boy'];
 const SOFT_TOP = 4200;     // Hz: the music bus rolls off here, so nothing is thin or piercing
 export const INSTRUMENTS = ['Crystal Bowl', 'Handpan', 'Kalimba', 'Tubular Chime', 'Glass Pad',
   'Music Box', 'Soft Harp', 'Felt Piano', 'Singing Swell', 'Tanpura', 'Gamelan',
@@ -1034,7 +1034,7 @@ export class AudioEngine {
     this.style = i; this._step = 0; this._next = 0; this._arp = 0; this._chord = 0; this._motif = []; this._pat = null;
     this._gustAt = 0; this._swAt = 0; this._lull = null; this._gam = null; this._chn = null; this._rag = null; this._nile = null; this._neon = null; this._noc = null; this._air = null; this._harb = null; this._tears = null; this._wint = null; this._trn = null;
     this._mir = null; this._orb = null; this._dec = null; this._arc = null;
-    this._luc = null; this._chm = null; this._nin = null; this._gas = null; this._hwy = null;
+    this._luc = null; this._chm = null; this._nin = null; this._gas = null; this._hwy = null; this._dan = null; this.dannyLyricIdx = 0;
     this._applyDroneLevel();
   }
 
@@ -1223,6 +1223,7 @@ export class AudioEngine {
     if (this.style === 27) { this._tickNineRooms(now); return; }
     if (this.style === 28) { this._tickForestMist(now); return; }
     if (this.style === 29) { this._tickHighway(now); return; }
+    if (this.style === 30) { this._tickDannyBoy(now); return; }
     if (this._next < now) this._next = now + 0.05;
     const stepLen = 60 / this.bpm / 2;      // eighth notes
     while (this._next < now + 0.18) {
@@ -1947,6 +1948,85 @@ export class AudioEngine {
       this.playNote(hz(r + pick([0, 4]), 0, 130, 260), rnd(0.15, 0.22), 12, rnd(-0.5, 0.5), true, now + 0.06);
       H.nextChoir = now + rnd(17.0, 28.0);
     }
+  }
+
+  // Danny Boy (Style 30): Traditional Londonderry Air (1855, public domain) paired with Frederic Weatherly's 1913 lyrics.
+  // Expressive rubato Irish air with Felt Piano / Bowed Cello lead, rolled Celtic Harp accompaniment, and synchronized lyric phrases.
+  _tickDannyBoy(now) {
+    const MAJ = [0, 2, 4, 5, 7, 9, 11];
+    // [scaleDegree, beats, chordRootOrNull, coupletTagOrNull]
+    const SCORE = [
+      // Couplet 0: "Oh, Danny boy, the pipes, the pipes are calling, from glen to glen, and down the mountain side."
+      [-1, 0.78, null, 0], [0, 0.78, null, null], [1, 0.88, null, null],
+      [2, 2.25, 0, null], [1, 0.72, null, null], [2, 0.74, null, null], [5, 0.98, 3, null], [4, 0.86, null, null], [2, 0.76, null, null], [1, 0.72, null, null],
+      [0, 1.32, null, null], [-2, 1.85, 3, null],
+      [0, 0.78, null, null], [2, 0.78, null, null], [3, 0.84, null, null],
+      [4, 2.15, 0, null], [5, 0.88, 5, null], [4, 0.82, null, null], [2, 0.76, null, null], [0, 0.76, null, null], [2, 0.88, null, null],
+      [1, 2.75, 4, null],
+      // Couplet 1: "The summer's gone, and all the roses falling, it's you, it's you must go and I must bide."
+      [-1, 0.78, null, 1], [0, 0.78, null, null], [1, 0.88, null, null],
+      [2, 2.25, 0, null], [1, 0.72, null, null], [2, 0.74, null, null], [5, 0.98, 3, null], [4, 0.86, null, null], [2, 0.76, null, null], [1, 0.72, null, null],
+      [0, 1.32, null, null], [-2, 1.85, 3, null],
+      [-1, 0.78, null, null], [0, 0.78, null, null], [1, 0.86, null, null],
+      [2, 1.55, 0, null], [3, 0.78, null, null], [2, 0.86, 3, null], [1, 0.78, 4, null], [0, 0.78, null, null], [-2, 0.88, 4, null],
+      [0, 2.95, 0, null],
+      // Couplet 2: "But come ye back when summer's in the meadow, or when the valley's hushed and white with snow."
+      [4, 0.78, null, 2], [5, 0.78, null, null], [6, 0.88, null, null],
+      [7, 2.30, 3, null], [6, 0.78, null, null], [5, 0.78, null, null], [4, 0.88, 0, null], [2, 0.78, null, null], [0, 0.78, null, null],
+      [4, 2.25, 5, null],
+      [4, 0.78, null, null], [5, 0.78, null, null], [6, 0.88, null, null],
+      [7, 2.15, 3, null], [6, 0.78, null, null], [5, 0.78, null, null], [4, 0.88, 0, null], [2, 0.88, null, null],
+      [1, 2.75, 4, null],
+      // Couplet 3: "It's I'll be here in sunshine or in shadow — oh, Danny boy, oh Danny boy, I love you so!"
+      [4, 0.80, null, 3], [4, 0.80, null, null], [4, 0.90, null, null],
+      [9, 2.65, 0, null], [8, 0.84, null, null], [8, 0.78, null, null], [7, 0.98, 3, null], [5, 0.88, null, null], [4, 0.82, null, null], [2, 0.78, null, null], [0, 0.78, null, null],
+      [-2, 2.20, 3, null],
+      [-1, 0.80, null, null], [0, 0.80, null, null], [1, 0.88, null, null],
+      [2, 1.85, 0, null], [3, 0.80, null, null], [2, 0.80, null, null], [1, 0.84, 4, null], [0, 0.88, null, null], [-2, 0.88, null, null],
+      [-3, 0.90, 4, null], [-1, 1.02, null, null],
+      [0, 4.40, 0, null],
+    ];
+    if (!this._dan) this._dan = { i: 0, verse: 0, nextAt: now + 0.25 };
+    const D = this._dan;
+    if (now < D.nextAt) return;
+    let tonic = this.rootHz();
+    while (tonic > 345) tonic *= 0.5;
+    while (tonic < 210) tonic *= 2.0;
+    const degHz = (deg) => {
+      const oct = Math.floor(deg / 7);
+      const idx = ((deg % 7) + 7) % 7;
+      const st = MAJ[idx];
+      const ratio = this.intonation === 1 ? JUST[st] : this.intonation === 2 ? SHRUTI[st] : Math.pow(2, st / 12);
+      return tonic * Math.pow(2, oct) * ratio;
+    };
+    const [deg, beats, ch, coup] = SCORE[D.i];
+    if (coup != null) this.dannyLyricIdx = (D.verse % 2) * 4 + coup;
+    const beatSec = 60 / clamp(this.bpm || 52, 36, 72);
+    const dur = beats * beatSec * rnd(0.97, 1.04); // gentle living rubato
+    const t0 = now + 0.04;
+    const leadHz = degHz(deg);
+    const vel = (beats >= 2.0 ? 0.44 : beats >= 1.2 ? 0.36 : 0.29) * (deg >= 7 ? 1.12 : 1.0);
+    // Warm Felt Piano lead + expressive Bowed Cello / Celtic Flute bloom on sustained melodic peaks
+    this.playNote(leadHz, vel, 7, rnd(-0.14, 0.14), false, t0);
+    if (beats >= 1.45) {
+      this._fx = { dur: Math.min(dur * 1.15, 5.2) };
+      this.playNote(leadHz * (D.verse % 2 === 1 && deg >= 7 ? 1.0 : 0.5), vel * 0.62, D.verse % 2 === 1 ? 17 : 13, rnd(-0.22, 0.22), true, t0 + 0.05);
+    }
+    // Lush rolled Celtic Harp broken chord + whisper-soft warm Pad breath on harmonic changes
+    if (ch != null) {
+      const voicing = ch === 0 ? [-7, -3, 0, 2] : ch === 3 ? [-4, 0, 3, 5] : ch === 4 ? [-3, 1, 4, 6] : [-2, 2, 5, 7];
+      voicing.forEach((vd, k) => {
+        this.playNote(degHz(vd), 0.19 - k * 0.022, 6, -0.38 + k * 0.25, true, t0 + k * 0.11);
+      });
+      this._fx = { dur: Math.max(4.5, dur * 2.2) };
+      this.playNote(degHz(ch - 7), 0.17, 4, rnd(-0.25, 0.25), true, t0 + 0.08);
+    }
+    D.i++;
+    if (D.i >= SCORE.length) {
+      D.i = 0;
+      D.verse = (D.verse + 1) % 2;
+    }
+    D.nextAt = now + dur;
   }
 
   /* -------------------------------------------------------------- metering */
