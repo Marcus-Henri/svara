@@ -3012,142 +3012,286 @@ vec3 cloudSea(vec2 uv, float aspect, float ph, float en, float br, float d_day) 
 	}
 
 	{
-		float wx = uv.x - 0.72;
-		if (wx > -0.02 && uv.y > 0.62) {
-			float leadY  = 0.89 - wx * 0.48;
-			float trailY = 0.98 - wx * 0.26;
-			float inWing = smoothstep(leadY - 0.004, leadY + 0.004, uv.y) * smoothstep(trailY + 0.006, trailY - 0.004, uv.y) * smoothstep(-0.01, 0.02, wx);
-			float tipY = 0.89 - max(0.028 - abs(wx - 0.008), 0.0) * 3.1;
-			float inTip = smoothstep(0.024, 0.018, abs(wx - 0.008)) * smoothstep(tipY - 0.004, tipY + 0.004, uv.y) * smoothstep(0.91, 0.88, uv.y);
-			float wingM = clamp(max(inWing, inTip), 0.0, 1.0);
+		float wx = uv.x - 0.62;
+		if (wx > -0.05 && uv.y > 0.64) {
+			float leadY  = 0.875 - wx * 0.36;
+			float trailY = 0.955 - wx * 0.14;
+			float inWing = smoothstep(leadY - 0.0035, leadY + 0.0035, uv.y) * smoothstep(trailY + 0.005, trailY - 0.0035, uv.y) * smoothstep(-0.006, 0.014, wx);
+			float wlU = clamp((0.892 - uv.y) / 0.185, 0.0, 1.0);
+			float wlCenterX = 0.618 + pow(wlU, 1.35) * 0.068;
+			float wlHalfW = mix(0.022, 0.0045, pow(wlU, 0.85));
+			float inWl = smoothstep(wlHalfW + 0.003, wlHalfW - 0.002, abs(uv.x - wlCenterX)) * smoothstep(0.0, 0.04, wlU) * smoothstep(1.0, 0.94, wlU);
+			float wingM = clamp(max(inWing, inWl), 0.0, 1.0);
 			if (wingM > 0.01) {
-				vec3 wCol = mix(vec3(0.024, 0.032, 0.052), vec3(0.76, 0.78, 0.82), d_day);
-				float leadHighlight = exp(-pow((uv.y - leadY) / 0.008, 2.0)) * 0.32;
-				wCol += mix(vec3(0.55, 0.70, 0.92), vec3(1.0, 0.95, 0.85), d_day) * leadHighlight;
-				col = mix(col, wCol, wingM * 0.96);
+				float shade = clamp((uv.y - leadY) / max(trailY - leadY, 0.02), 0.0, 1.0);
+				vec3 wCol = mix(mix(vec3(0.055, 0.065, 0.088), vec3(0.018, 0.022, 0.036), shade), mix(vec3(0.88, 0.89, 0.92), vec3(0.62, 0.65, 0.70), shade), d_day);
+				float leadGlint = exp(-pow((uv.y - leadY) / 0.0065, 2.0)) * inWing + exp(-pow((uv.x - (wlCenterX - wlHalfW * 0.65)) / 0.0055, 2.0)) * inWl;
+				wCol += mix(vec3(0.76, 0.82, 0.96), vec3(1.0, 0.95, 0.86), 0.55) * leadGlint * 0.42;
+				float accent = exp(-pow((uv.x - (wlCenterX + wlHalfW * 0.45)) / 0.0035, 2.0)) * inWl;
+				wCol = mix(wCol, vec3(0.014, 0.016, 0.022), accent * 0.55);
+				col = mix(col, wCol, wingM * 0.98);
 			}
-			vec2 navP = (uv - vec2(0.722, 0.805)) * vec2(aspect, 1.0);
+			vec2 tipPos = vec2(0.684, 0.708);
+			vec2 navP = (uv - tipPos) * vec2(aspect, 1.0);
 			float navBreath = 0.58 + 0.42 * sin(ph * 1.45);
-			float navG = exp(-dot(navP, navP) / 0.000038) * 1.4 + exp(-dot(navP, navP) / 0.00075) * 0.36;
+			float navG = exp(-dot(navP, navP) / 0.000032) * 1.45 + exp(-dot(navP, navP) / 0.00065) * 0.36;
 			col += vec3(0.22, 0.98, 0.56) * navG * navBreath * (1.0 - 0.55 * d_day);
+			float trailA = (uv.x - tipPos.x) * aspect;
+			if (trailA > 0.0 && trailA < 0.25) {
+				float wispY = (uv.y - (tipPos.y - trailA * 0.08));
+				float tipWisp = exp(-pow(wispY / (0.002 + trailA * 0.025), 2.0)) * exp(-trailA * 10.0) * 0.14;
+				col += vec3(0.80, 0.86, 0.96) * tipWisp;
+			}
 		}
 	}
-	vec2 cEdge = abs(uv - 0.5) * 2.0;
-	float winFrame = smoothstep(0.90, 1.06, length(pow(cEdge, vec2(4.0))));
-	col *= (1.0 - winFrame * 0.44);
+	{
+		vec2 ov = vec2((uv.x - 0.5) / 0.492, (uv.y - 0.5) / 0.468);
+		float rOv = length(ov);
+		float glassSpec = exp(-pow((rOv - 0.935) / 0.022, 2.0)) * smoothstep(0.2, -0.8, ov.x + ov.y) * 0.09;
+		col += vec3(0.86, 0.90, 0.98) * glassSpec;
+		float inBevel = smoothstep(0.952, 0.972, rOv);
+		float outWall = smoothstep(1.005, 1.032, rOv);
+		if (inBevel > 0.001) {
+			float bevelLight = clamp(0.42 - ov.y * 0.36 - ov.x * 0.12, 0.08, 0.95);
+			vec3 revealCol = mix(vec3(0.042, 0.038, 0.036), vec3(0.18, 0.16, 0.145), bevelLight);
+			revealCol = mix(revealCol, mix(vec3(0.24, 0.22, 0.20), vec3(0.54, 0.50, 0.46), bevelLight), d_day * 0.72);
+			float lip = exp(-pow((rOv - 0.974) / 0.008, 2.0));
+			revealCol += vec3(0.84, 0.74, 0.56) * lip * (0.16 + 0.14 * bevelLight);
+			vec3 cabinWall = mix(vec3(0.016, 0.015, 0.017), vec3(0.11, 0.10, 0.095), d_day * 0.65);
+			col = mix(col, mix(revealCol, cabinWall, outWall), inBevel);
+		}
+	}
 	return col;
 }
 
+float jpRoof(vec2 p, float halfW, float roofH, float flare) {
+	float ax = abs(p.x);
+	if (ax > halfW || p.y < -roofH || p.y > 0.008) return 0.0;
+	float u = clamp(ax / max(halfW, 0.001), 0.0, 1.0);
+	float topY = -roofH * pow(1.0 - u, 1.55) - flare * pow(u, 2.6);
+	float botY = -flare * 0.85 * pow(u, 2.8) + 0.002;
+	return smoothstep(topY - 0.002, topY + 0.002, p.y) * smoothstep(botY + 0.002, botY - 0.002, p.y);
+}
+
 vec3 kyotoCourtyard(vec2 uv, float aspect, float ph, float en, float br, float d_day) {
-  float pd = 0.63;
-  float cx = (uv.x - 0.5) * aspect;
-  // Deep mossy Kyoto twilight mist warming softly toward paper-lantern amber
-  vec3 skyN = mix(vec3(0.012, 0.022, 0.030), vec3(0.048, 0.072, 0.078), pow(clamp(uv.y / pd, 0.0, 1.0), 1.5));
-  vec3 skyD = mix(vec3(0.52, 0.60, 0.58), vec3(0.86, 0.84, 0.76), pow(clamp(uv.y / pd, 0.0, 1.0), 1.3));
-  vec3 col = mix(skyN, skyD, d_day);
-  // Warm amber courtyard mist hugging the bamboo grove
-  col += mix(vec3(0.24, 0.16, 0.07), vec3(0.32, 0.28, 0.20), d_day) * exp(-pow((uv.y - pd + 0.04) / 0.20, 2.0)) * (0.58 + 0.20 * en);
+	float pd = 0.63;
+	float cx = (uv.x - 0.5) * aspect;
+	float nightMul = 1.0 - 0.48 * d_day;
+	vec3 skyN = mix(vec3(0.011, 0.020, 0.032), vec3(0.048, 0.072, 0.082), pow(clamp(uv.y / pd, 0.0, 1.0), 1.5));
+	vec3 skyD = mix(vec3(0.50, 0.60, 0.60), vec3(0.86, 0.84, 0.76), pow(clamp(uv.y / pd, 0.0, 1.0), 1.3));
+	vec3 col = mix(skyN, skyD, d_day);
+	col += mix(vec3(0.24, 0.16, 0.07), vec3(0.32, 0.28, 0.20), d_day) * exp(-pow((uv.y - pd + 0.04) / 0.20, 2.0)) * (0.58 + 0.20 * en);
 
-  if (uv.y < pd) {
-    col += celestialSky(uv, aspect, d_day, vec2(clamp(0.34 + astro.w * 0.20, 0.22, 0.48), 0.20), vec2(clamp(0.68 + astro.z * 0.20, 0.54, 0.80), 0.20), 0.030, 0.85);
-    // Distant misty Kyoto garden wall / cedar temple eaves
-    float gardenH = pd - (0.08 + 0.035 * sin(uv.x * 4.2 + 0.9) + 0.015 * vnoise(vec2(uv.x * 16.0, 1.4)));
-    float inGarden = smoothstep(gardenH - 0.008, gardenH + 0.006, uv.y);
-    col = mix(col, mix(vec3(0.016, 0.028, 0.026), vec3(0.26, 0.32, 0.28), d_day), inGarden * 0.90);
+	if (uv.y < pd) {
+		col += celestialSky(uv, aspect, d_day, vec2(clamp(0.38 + astro.w * 0.18, 0.26, 0.52), 0.19), vec2(clamp(0.68 + astro.z * 0.18, 0.54, 0.80), 0.20), 0.030, 0.92);
+		col += seasonalConstellation(uv, aspect, d_day, ph, astro2.x);
+		col += shootingStar(uv, aspect, ph, d_day, astro2.y);
 
-    // Swaying Bamboo Grove silhouettes in 2 parallax depths (left & right framing the stone lantern)
-    for (int l = 0; l < 2; l++) {
-      float fl = float(l);
-      float cols = 9.0 + fl * 7.0;
-      float bx = uv.x * aspect * cols;
-      float bid = floor(bx);
-      float bh = h21(vec2(bid, 3.1 + fl * 5.7));
-      // Keep an open quiet window right around center-right for the stone lantern & moon
-      float openView = smoothstep(0.08, 0.22, abs(uv.x - 0.54));
-      if (bh > 0.34 && openView > 0.1) {
-        float sway = (0.04 + 0.05 * fl) * sin(ph * (0.42 + 0.22 * bh) + bid * 1.9) * pow(clamp(pd - uv.y, 0.0, 1.0), 1.4);
-        float stalkPos = 0.5 + (bh - 0.5) * 0.48 + sway;
-        float distS = abs(fract(bx) - stalkPos) / cols;
-        float thick = (0.0075 - 0.0025 * fl) * (0.75 + 0.5 * bh);
-        float inStalk = smoothstep(thick, thick * 0.45, distS);
-        // Subtle bamboo segment rings (nodes)
-        float node = smoothstep(0.08, 0.02, abs(fract(uv.y * (11.0 + fl * 4.0) + bh * 5.0) - 0.5)) * inStalk;
-        vec3 bCol = mix(vec3(0.012, 0.024, 0.020), vec3(0.18, 0.28, 0.20), d_day) * (0.75 + 0.25 * fl);
-        bCol += vec3(0.28, 0.38, 0.24) * node * 0.35;
-        col = mix(col, bCol, inStalk * openView * (0.90 - 0.28 * fl));
-      }
-    }
+		float hillFar = pd - (0.145 + 0.055 * sin(uv.x * 3.4 + 0.5) + 0.022 * cos(uv.x * 8.2));
+		col = mix(col, mix(vec3(0.016, 0.028, 0.032), vec3(0.34, 0.40, 0.38), d_day), smoothstep(hillFar - 0.008, hillFar + 0.006, uv.y) * 0.85);
+		float gardenH = pd - (0.068 + 0.030 * sin(uv.x * 4.6 + 1.1) + 0.012 * vnoise(vec2(uv.x * 18.0, 1.4)));
+		col = mix(col, mix(vec3(0.013, 0.024, 0.024), vec3(0.24, 0.30, 0.26), d_day), smoothstep(gardenH - 0.006, gardenH + 0.005, uv.y) * 0.94);
 
-    // Traditional carved stone Toro garden lantern on a mossy stone island (x = 0.67, near pond shore)
-    {
-      vec2 lp = (uv - vec2(0.67, pd - 0.082)) * vec2(aspect, 1.0);
-      float ped  = smoothstep(0.014, 0.011, abs(lp.x)) * step(0.012, lp.y) * step(lp.y, 0.085);
-      float base = smoothstep(0.028, 0.024, abs(lp.x)) * step(0.068, lp.y) * step(lp.y, 0.085);
-      float box  = smoothstep(0.022, 0.019, abs(lp.x)) * step(-0.022, lp.y) * step(lp.y, 0.014);
-      float roof = smoothstep(0.044 - max(-0.022 - lp.y, 0.0) * 1.15, 0.039 - max(-0.022 - lp.y, 0.0) * 1.15, abs(lp.x)) * step(-0.048, lp.y) * step(lp.y, -0.020);
-      float finial = smoothstep(0.008, 0.005, length(lp - vec2(0.0, -0.054)));
-      float toroM = clamp(max(max(ped, base), max(box, max(roof, finial))), 0.0, 1.0);
-      if (toroM > 0.01) {
-        vec3 stone = mix(vec3(0.032, 0.036, 0.034), vec3(0.46, 0.45, 0.42), d_day);
-        col = mix(col, stone, toroM * 0.95);
-      }
-      // Warm breathing candlelight glow inside the stone firebox window
-      float flame = 0.84 + 0.16 * sin(ph * 2.1 + sin(ph * 4.3)) + 0.20 * en;
-      float fWin = smoothstep(0.012, 0.008, abs(lp.x)) * smoothstep(0.012, 0.008, abs(lp.y + 0.004));
-      col += vec3(1.0, 0.72, 0.30) * (fWin * 1.45 + exp(-dot(lp + vec2(0.0, 0.004), lp + vec2(0.0, 0.004)) / 0.0038) * 0.42) * flame * (1.0 - 0.45 * d_day);
-    }
-  } else {
-    // Black mirror koi pond reflecting the warm stone lantern, bamboo, and expanding raindrop ripple rings!
-    float dy = uv.y - pd;
-    vec3 pondN = mix(vec3(0.008, 0.016, 0.018), vec3(0.018, 0.032, 0.034), exp(-dy * 3.0));
-    vec3 pondD = mix(vec3(0.24, 0.32, 0.30), vec3(0.42, 0.48, 0.44), exp(-dy * 2.5));
-    col = mix(pondN, pondD, d_day);
-    // Warm vertical lantern flame reflection rippling on the dark pond water
-    float lRefX = (uv.x - 0.67) * aspect;
-    float ripWave = sin(dy * 95.0 - ph * 1.3 + lRefX * 14.0) * 0.008;
-    float lRef = exp(-pow((lRefX + ripWave) / (0.032 + dy * 0.14), 2.0)) * exp(-dy * 3.4);
-    float flame = 0.84 + 0.16 * sin(ph * 2.1) + 0.20 * en;
-    col += vec3(1.0, 0.70, 0.28) * lRef * 0.62 * flame * (1.0 - 0.45 * d_day);
+		{
+			vec2 pg = (uv - vec2(0.25, pd - 0.048)) * vec2(aspect, 1.0);
+			if (abs(pg.x) < 0.16 && pg.y < 0.04 && pg.y > -0.38) {
+				float pMask = 0.0;
+				vec3 pCol = mix(vec3(0.022, 0.022, 0.028), vec3(0.26, 0.24, 0.22), d_day);
+				float tierY = 0.0;
+				for (int ti = 0; ti < 5; ti++) {
+					float ft = float(ti);
+					float wWall = mix(0.050, 0.026, ft / 4.0);
+					float hWall = mix(0.044, 0.030, ft / 4.0);
+					float wRoof = mix(0.088, 0.048, ft / 4.0);
+					float hRoof = mix(0.024, 0.017, ft / 4.0);
+					float inW = smoothstep(wWall + 0.002, wWall - 0.001, abs(pg.x)) * step(tierY - hWall, pg.y) * step(pg.y, tierY);
+					if (inW > 0.02) {
+						float shoji = smoothstep(wWall * 0.72, wWall * 0.58, abs(pg.x)) * smoothstep(hWall * 0.34, hWall * 0.20, abs(pg.y - (tierY - hWall * 0.48)));
+						float mull = smoothstep(0.18, 0.35, abs(fract(pg.x * 160.0) - 0.5));
+						vec3 wc = mix(vec3(0.024, 0.020, 0.022), vec3(0.28, 0.24, 0.20), d_day);
+						wc += vec3(1.0, 0.76, 0.36) * shoji * (0.45 + 0.55 * mull) * (0.85 + 0.20 * en) * nightMul;
+						pCol = mix(pCol, wc, inW);
+						pMask = max(pMask, inW);
+					}
+					float rM = jpRoof(pg - vec2(0.0, tierY - hWall), wRoof, hRoof, 0.009 - ft * 0.001);
+					if (rM > 0.02) {
+						vec3 rc = mix(vec3(0.018, 0.022, 0.028), vec3(0.18, 0.20, 0.22), d_day);
+						float edgeG = exp(-pow((pg.y - (tierY - hWall - hRoof * 0.55)) / 0.006, 2.0)) * 0.32;
+						rc += vec3(0.95, 0.78, 0.44) * edgeG * nightMul;
+						pCol = mix(pCol, rc, rM);
+						pMask = max(pMask, rM);
+					}
+					tierY -= (hWall + hRoof * 0.42);
+				}
+				float spireH = 0.072;
+				float spireM = smoothstep(0.0038, 0.0014, abs(pg.x)) * step(tierY - spireH, pg.y) * step(pg.y, tierY + 0.005);
+				float rings = exp(-pow(fract((pg.y - tierY) * 140.0) - 0.5, 2.0) * 30.0) * smoothstep(0.008, 0.004, abs(pg.x)) * step(tierY - spireH * 0.78, pg.y) * step(pg.y, tierY - 0.008);
+				float finialGlow = exp(-dot(pg - vec2(0.0, tierY - spireH), pg - vec2(0.0, tierY - spireH)) / 0.00004);
+				float spTot = clamp(max(spireM, rings * 0.85), 0.0, 1.0);
+				if (spTot > 0.02) {
+					pCol = mix(pCol, vec3(0.76, 0.62, 0.34), spTot * 0.88);
+					pMask = max(pMask, spTot);
+				}
+				col = mix(col, pCol, pMask * 0.94);
+				col += vec3(1.0, 0.84, 0.46) * finialGlow * 0.85 * nightMul;
+			}
+			col += vec3(1.0, 0.80, 0.42) * exp(-dot(pg - vec2(0.0, -0.11), pg - vec2(0.0, -0.11)) / 0.022) * 0.15 * nightMul;
+		}
 
-    // Two luminous golden-orange Koi fish gliding serenely beneath the dark pond surface
-    for (int k = 0; k < 2; k++) {
-      float fk = float(k);
-      float ka = ph * (fk < 0.5 ? 0.16 : -0.12) + fk * 3.1;
-      vec2 kp = vec2((fk < 0.5 ? 0.46 : 0.60) + 0.14 * cos(ka), pd + 0.12 + 0.055 * sin(ka * 1.3));
-      vec2 kDir = normalize(vec2(-0.14 * sin(ka), 0.055 * 1.3 * cos(ka * 1.3)) * (fk < 0.5 ? 1.0 : -1.0));
-      vec2 dk = (uv - kp) * vec2(aspect, 1.0);
-      float along = dot(dk, kDir);
-      float side = dk.x * (-kDir.y) + dk.y * kDir.x + 0.004 * sin(along * 85.0 - ph * 4.5) * smoothstep(0.01, -0.04, along);
-      float koiBody = exp(-(pow(along / 0.036, 2.0) + pow(side / (0.009 * smoothstep(-0.045, 0.015, along)), 2.0)));
-      vec3 koiCol = fk < 0.5 ? vec3(0.95, 0.48, 0.18) : vec3(0.96, 0.78, 0.42);
-      col += koiCol * koiBody * 0.42;
-    }
+		{
+			vec2 kp = (uv - vec2(0.525, pd)) * vec2(aspect, 1.0);
+			if (abs(kp.x) < 0.24 && kp.y <= 0.008 && kp.y > -0.32) {
+				float fnd = smoothstep(0.148, 0.140, abs(kp.x)) * step(-0.018, kp.y) * step(kp.y, 0.005);
+				col = mix(col, mix(vec3(0.024, 0.028, 0.026), vec3(0.32, 0.32, 0.30), d_day), fnd * 0.96);
+				float t1 = smoothstep(0.128, 0.122, abs(kp.x)) * step(-0.068, kp.y) * step(kp.y, -0.016);
+				if (t1 > 0.02) {
+					vec3 c1 = mix(vec3(0.042, 0.032, 0.024), vec3(0.36, 0.30, 0.24), d_day);
+					float sh1 = smoothstep(0.105, 0.095, abs(kp.x)) * smoothstep(0.018, 0.010, abs(kp.y + 0.042));
+					float bar1 = smoothstep(0.12, 0.32, abs(fract(kp.x * 115.0) - 0.5));
+					c1 += vec3(1.0, 0.78, 0.38) * sh1 * (0.40 + 0.60 * bar1) * (0.90 + 0.22 * en) * nightMul;
+					col = mix(col, c1, t1 * 0.96);
+				}
+				float r1 = jpRoof(kp - vec2(0.0, -0.066), 0.168, 0.028, 0.013);
+				if (r1 > 0.02) {
+					vec3 rc1 = mix(vec3(0.026, 0.024, 0.028), vec3(0.20, 0.20, 0.22), d_day);
+					rc1 += vec3(0.95, 0.78, 0.42) * exp(-pow((kp.y + 0.072) / 0.006, 2.0)) * 0.28 * nightMul;
+					col = mix(col, rc1, r1 * 0.98);
+				}
+				float t2 = smoothstep(0.102, 0.096, abs(kp.x)) * step(-0.122, kp.y) * step(kp.y, -0.082);
+				if (t2 > 0.02) {
+					float gShimmer = 0.88 + 0.12 * sin(kp.x * 90.0 + ph * 0.35);
+					vec3 goldLeaf = mix(vec3(0.74, 0.56, 0.20), vec3(0.96, 0.78, 0.34), gShimmer) * (0.72 + 0.28 * d_day + 0.16 * en);
+					float pil2 = smoothstep(0.12, 0.26, abs(fract(kp.x * 78.0) - 0.5));
+					goldLeaf *= (0.76 + 0.24 * pil2);
+					float win2 = smoothstep(0.078, 0.070, abs(kp.x)) * smoothstep(0.013, 0.007, abs(kp.y + 0.102)) * smoothstep(0.28, 0.42, abs(fract(kp.x * 54.0) - 0.5));
+					goldLeaf += vec3(1.0, 0.88, 0.52) * win2 * 0.55 * nightMul;
+					col = mix(col, goldLeaf, t2 * 0.97);
+				}
+				float r2 = jpRoof(kp - vec2(0.0, -0.120), 0.136, 0.025, 0.012);
+				if (r2 > 0.02) {
+					vec3 rc2 = mix(vec3(0.028, 0.024, 0.028), vec3(0.22, 0.20, 0.20), d_day);
+					rc2 += vec3(1.0, 0.82, 0.42) * exp(-pow((kp.y + 0.126) / 0.005, 2.0)) * 0.35 * nightMul;
+					col = mix(col, rc2, r2 * 0.98);
+				}
+				float t3 = smoothstep(0.068, 0.062, abs(kp.x)) * step(-0.168, kp.y) * step(kp.y, -0.134);
+				if (t3 > 0.02) {
+					vec3 goldTop = vec3(0.92, 0.74, 0.30) * (0.78 + 0.22 * d_day + 0.18 * en);
+					vec2 aw = kp - vec2(0.0, -0.150);
+					float archW = smoothstep(0.018, 0.012, length(aw * vec2(1.1, 0.85)));
+					goldTop += vec3(1.0, 0.90, 0.58) * archW * 0.65 * nightMul;
+					col = mix(col, goldTop, t3 * 0.97);
+				}
+				float r3 = jpRoof(kp - vec2(0.0, -0.166), 0.104, 0.044, 0.011);
+				if (r3 > 0.02) {
+					vec3 rc3 = mix(vec3(0.030, 0.026, 0.028), vec3(0.22, 0.20, 0.20), d_day);
+					rc3 += vec3(1.0, 0.84, 0.44) * exp(-pow((kp.y + 0.184) / 0.012, 2.0)) * 0.36 * nightMul;
+					col = mix(col, rc3, r3 * 0.98);
+				}
+				vec2 phx = kp - vec2(0.0, -0.220);
+				float phxBody = smoothstep(0.009, 0.004, length(phx * vec2(1.0, 1.3)));
+				float phxWing = smoothstep(0.018, 0.008, abs(phx.x)) * smoothstep(0.006, 0.002, abs(phx.y + abs(phx.x) * 0.45));
+				col = mix(col, vec3(1.0, 0.86, 0.42), clamp(max(phxBody, phxWing), 0.0, 1.0));
+				col += vec3(1.0, 0.82, 0.40) * exp(-dot(phx, phx) / 0.00018) * 0.95 * nightMul;
+			}
+			col += vec3(1.0, 0.80, 0.38) * exp(-dot(kp - vec2(0.0, -0.10), kp - vec2(0.0, -0.10)) / 0.032) * 0.22 * nightMul;
+		}
 
-    // Concentric expanding raindrop ripple rings across the dark pond mirror!
-    for (int r = 0; r < 6; r++) {
-      float fr = float(r);
-      float cyc = floor(ph * 0.52 + fr * 1.7);
-      float age = fract(ph * 0.52 + fr * 1.7);
-      vec2 rp = vec2(0.16 + 0.68 * h21(vec2(cyc, fr + 1.3)), pd + 0.04 + 0.26 * h21(vec2(cyc, fr + 5.9)));
-      vec2 dr = (uv - rp) * vec2(aspect, 2.6); // perspective-foreshortened ellipses on the water surface
-      float dist = length(dr);
-      float rad = age * 0.14;
-      float ring = exp(-pow((dist - rad) / 0.0038, 2.0)) * (1.0 - age) * smoothstep(0.0, 0.08, age);
-      col += mix(vec3(0.62, 0.76, 0.80), vec3(1.0, 0.82, 0.52), exp(-length(rp.x - 0.67) * 4.0)) * ring * (0.48 + 0.22 * en);
-    }
-  }
+		for (int l = 0; l < 2; l++) {
+			float fl = float(l);
+			float cols = 9.0 + fl * 7.0;
+			float bx = uv.x * aspect * cols;
+			float bid = floor(bx);
+			float bh = h21(vec2(bid, 3.1 + fl * 5.7));
+			float openView = smoothstep(0.29, 0.41, abs(uv.x - 0.51));
+			if (bh > 0.34 && openView > 0.05) {
+				float sway = (0.04 + 0.05 * fl) * (1.0 + weather.y * 0.8) * sin(ph * (0.42 + 0.22 * bh) + bid * 1.9) * pow(clamp(pd - uv.y, 0.0, 1.0), 1.4);
+				float stalkPos = 0.5 + (bh - 0.5) * 0.48 + sway;
+				float distS = abs(fract(bx) - stalkPos) / cols;
+				float thick = (0.0075 - 0.0025 * fl) * (0.75 + 0.5 * bh);
+				float inStalk = smoothstep(thick, thick * 0.45, distS);
+				float node = smoothstep(0.08, 0.02, abs(fract(uv.y * (11.0 + fl * 4.0) + bh * 5.0) - 0.5)) * inStalk;
+				vec3 bCol = mix(vec3(0.012, 0.024, 0.020), vec3(0.18, 0.28, 0.20), d_day) * (0.75 + 0.25 * fl);
+				bCol += vec3(0.28, 0.38, 0.24) * node * 0.35;
+				col = mix(col, bCol, inStalk * openView * (0.90 - 0.28 * fl));
+			}
+		}
 
-  // Fine gentle evening rain threads falling across the Kyoto courtyard
-  vec2 rp = rot2(-0.07) * vec2(cx, uv.y);
-  float rcol = floor(rp.x * 88.0);
-  float rh = h21(vec2(rcol, 7.3));
-  float fy = fract(rp.y * 2.6 - ph * 0.44 * (0.7 + 0.5 * rh) + rh * 19.0);
-  float xd = (fract(rp.x * 88.0) - 0.5) / 88.0;
-  float streak = glw(xd, 0.0009) * smoothstep(0.84, 1.0, fy) * step(0.60, rh);
-  col += vec3(0.76, 0.84, 0.86) * streak * 0.22 * (1.0 - 0.4 * d_day);
+		{
+			vec2 lp = (uv - vec2(0.775, pd - 0.092)) * vec2(aspect, 1.0);
+			float rock = smoothstep(0.068, 0.046, length((lp - vec2(0.0, 0.095)) * vec2(0.82, 1.95)) + 0.006 * sin(lp.x * 70.0));
+			col = mix(col, mix(vec3(0.020, 0.032, 0.024), vec3(0.28, 0.32, 0.26), d_day), rock * 0.96);
+			float kiso   = smoothstep(0.032, 0.027, abs(lp.x)) * step(0.066, lp.y) * step(lp.y, 0.084);
+			float sao    = smoothstep(0.012 + (lp.y - 0.015) * 0.05, 0.009 + (lp.y - 0.015) * 0.05, abs(lp.x)) * step(0.014, lp.y) * step(lp.y, 0.068);
+			float chudai = smoothstep(0.028 - max(lp.y - 0.006, 0.0) * 0.8, 0.024 - max(lp.y - 0.006, 0.0) * 0.8, abs(lp.x)) * step(0.004, lp.y) * step(lp.y, 0.018);
+			float box    = smoothstep(0.022, 0.018, abs(lp.x)) * step(-0.026, lp.y) * step(lp.y, 0.006);
+			float kasa   = jpRoof(lp - vec2(0.0, -0.024), 0.054, 0.026, 0.009);
+			float hoju   = smoothstep(0.009, 0.005, length((lp - vec2(0.0, -0.056)) * vec2(1.2, 0.9)));
+			float toroM  = clamp(max(max(kiso, sao), max(max(chudai, box), max(kasa, hoju))), 0.0, 1.0);
+			if (toroM > 0.01) {
+				float gran = 0.88 + 0.12 * vnoise(lp * 180.0);
+				vec3 stone = mix(vec3(0.044, 0.048, 0.044), vec3(0.50, 0.49, 0.45), d_day) * gran;
+				float underRim = exp(-pow((lp.y + 0.024) / 0.006, 2.0)) * smoothstep(0.048, 0.018, abs(lp.x));
+				stone += vec3(1.0, 0.72, 0.30) * underRim * 0.45 * nightMul;
+				col = mix(col, stone, toroM * 0.97);
+			}
+			float flame = 0.84 + 0.16 * sin(ph * 2.1 + sin(ph * 4.3)) + 0.22 * en + 0.65 * weather.w;
+			float fWin = smoothstep(0.013, 0.009, abs(lp.x)) * smoothstep(0.012, 0.008, abs(lp.y + 0.010));
+			float lat = smoothstep(0.0014, 0.0024, abs(lp.x)) * smoothstep(0.0014, 0.0024, abs(lp.y + 0.010));
+			col += vec3(1.0, 0.74, 0.30) * (fWin * (0.55 + 0.95 * lat) + exp(-dot(lp + vec2(0.0, 0.010), lp + vec2(0.0, 0.010)) / 0.0055) * 0.48) * flame * (1.0 - 0.42 * d_day);
+		}
+	} else {
+		float dy = uv.y - pd;
+		vec3 pondN = mix(vec3(0.008, 0.016, 0.018), vec3(0.018, 0.032, 0.034), exp(-dy * 3.0));
+		vec3 pondD = mix(vec3(0.24, 0.32, 0.30), vec3(0.42, 0.48, 0.44), exp(-dy * 2.5));
+		col = mix(pondN, pondD, d_day);
+		float ripWave = sin(dy * 95.0 - ph * 1.3 + cx * 14.0) * 0.0085;
+		float flame = 0.84 + 0.16 * sin(ph * 2.1) + 0.20 * en + 0.55 * weather.w;
+		float pRefX = (uv.x - 0.525) * aspect + ripWave * 1.2;
+		float pavWidth = mix(0.115, 0.042, clamp(dy / 0.24, 0.0, 1.0));
+		float pavRef = exp(-pow(pRefX / max(pavWidth, 0.01), 2.0)) * exp(-dy * 4.2) * (0.72 + 0.28 * sin(dy * 130.0 - ph * 1.6));
+		col += vec3(0.98, 0.76, 0.30) * pavRef * 0.58 * (0.85 + 0.20 * en) * (1.0 - 0.38 * d_day);
+		float pgRefX = (uv.x - 0.25) * aspect + ripWave;
+		float pgRef = exp(-pow(pgRefX / (0.045 + dy * 0.08), 2.0)) * exp(-dy * 5.0);
+		col += vec3(0.95, 0.72, 0.32) * pgRef * 0.26 * nightMul;
+		float lRefX = (uv.x - 0.775) * aspect;
+		float lRef = exp(-pow((lRefX + ripWave) / (0.030 + dy * 0.13), 2.0)) * exp(-dy * 3.4);
+		col += vec3(1.0, 0.72, 0.28) * lRef * 0.65 * flame * (1.0 - 0.42 * d_day);
 
-  // Dark wooden Engawa veranda framing (overhead eave + slender left/right cedar pillars + quiet deck sill)
-  float eave = smoothstep(0.085, 0.068, uv.y);
+		for (int k = 0; k < 2; k++) {
+			float fk = float(k);
+			float ka = ph * (fk < 0.5 ? 0.16 : -0.12) + fk * 3.1;
+			vec2 kp = vec2((fk < 0.5 ? 0.46 : 0.62) + 0.14 * cos(ka), pd + 0.12 + 0.055 * sin(ka * 1.3));
+			vec2 kDir = normalize(vec2(-0.14 * sin(ka), 0.055 * 1.3 * cos(ka * 1.3)) * (fk < 0.5 ? 1.0 : -1.0));
+			vec2 dk = (uv - kp) * vec2(aspect, 1.0);
+			float along = dot(dk, kDir);
+			float side = dk.x * (-kDir.y) + dk.y * kDir.x + 0.004 * sin(along * 85.0 - ph * 4.5) * smoothstep(0.01, -0.04, along);
+			float koiBody = exp(-(pow(along / 0.036, 2.0) + pow(side / (0.009 * smoothstep(-0.045, 0.015, along)), 2.0)));
+			vec3 koiCol = fk < 0.5 ? vec3(0.95, 0.48, 0.18) : vec3(0.96, 0.78, 0.42);
+			col += koiCol * koiBody * 0.46;
+		}
+
+		for (int r = 0; r < 6; r++) {
+			float fr = float(r);
+			float cyc = floor(ph * (0.48 + 0.32 * weather.x) + fr * 1.7);
+			float age = fract(ph * (0.48 + 0.32 * weather.x) + fr * 1.7);
+			vec2 rp = vec2(0.16 + 0.68 * h21(vec2(cyc, fr + 1.3)), pd + 0.04 + 0.26 * h21(vec2(cyc, fr + 5.9)));
+			vec2 dr = (uv - rp) * vec2(aspect, 2.6);
+			float dist = length(dr);
+			float rad = age * 0.14;
+			float ring = exp(-pow((dist - rad) / 0.0038, 2.0)) * (1.0 - age) * smoothstep(0.0, 0.08, age);
+			col += mix(vec3(0.62, 0.76, 0.80), vec3(1.0, 0.82, 0.52), max(exp(-abs(rp.x - 0.525) * 4.5), exp(-abs(rp.x - 0.775) * 5.0))) * ring * (0.48 + 0.22 * en + 0.25 * weather.x);
+		}
+	}
+
+	vec2 rp = rot2(-0.07) * vec2(cx, uv.y);
+	float rcol = floor(rp.x * 88.0);
+	float rh = h21(vec2(rcol, 7.3));
+	float fy = fract(rp.y * 2.6 - ph * 0.44 * (0.7 + 0.5 * rh) + rh * 19.0);
+	float xd = (fract(rp.x * 88.0) - 0.5) / 88.0;
+	float streak = glw(xd, 0.0009) * smoothstep(0.84, 1.0, fy) * step(0.62 - 0.22 * weather.x, rh);
+	col += vec3(0.76, 0.84, 0.86) * streak * (0.20 + 0.18 * weather.x) * (1.0 - 0.4 * d_day);
+
+	float eave = smoothstep(0.085, 0.068, uv.y);
   float sill = smoothstep(0.928, 0.942, uv.y);
   float postL = smoothstep(0.048, 0.036, uv.x);
   float postR = smoothstep(0.952, 0.964, uv.x);
@@ -3599,8 +3743,10 @@ void fragment() {
 	}
 	col += line_col * fig * (0.42 + 0.55 * energy);
 	if (horizon_w > 0.001) {
-		vec3 sky_stars = vec3(0.85, 0.9, 1.0) * stars * (0.75 + 0.35 * energy) * smoothstep(0.52, 0.14, uv.y) * (1.0 - 0.75 * day);
-		vec3 sky_gas = gas * smoothstep(0.70, 0.12, uv.y) * 0.38 * (1.0 - 0.45 * day);
+		float g800_w = (abs(geo.x - 32.0) < 0.5 ? (1.0 - geo.z) : 0.0) + (abs(geo.y - 32.0) < 0.5 ? geo.z : 0.0);
+		float g800_mask = 1.0 - clamp(g800_w, 0.0, 1.0) * smoothstep(0.946, 0.966, length(vec2((uv.x - 0.5) / 0.492, (uv.y - 0.5) / 0.468)));
+		vec3 sky_stars = vec3(0.85, 0.9, 1.0) * stars * (0.75 + 0.35 * energy) * smoothstep(0.52, 0.14, uv.y) * (1.0 - 0.75 * day) * g800_mask;
+		vec3 sky_gas = gas * smoothstep(0.70, 0.12, uv.y) * 0.38 * (1.0 - 0.45 * day) * g800_mask;
 		col = mix(col, horizon_col + sky_stars + sky_gas, horizon_w);
 	} else {
 		col += vec3(0.85, 0.9, 1.0) * stars * (0.8 + 0.4 * energy);
