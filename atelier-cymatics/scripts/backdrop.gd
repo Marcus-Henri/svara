@@ -38,8 +38,9 @@ var _ll_vp: SubViewport            # the figure's lines, drawn small, so the smo
 var _ll_mat: ShaderMaterial
 var _ll_t: float = 0.0
 const LINE_KEYS := ["glow_color", "veil_color", "edge_color", "energy", "t", "motion", "breath", "petals", "mandala", "day", "centre",
-	"geo", "geo_amt", "stars_amt", "hero", "fig_size", "reson", "modes", "mode_mix", "astro", "astro2", "weather", "star_hover", "sky_event"]
+	"geo", "geo_amt", "stars_amt", "hero", "fig_size", "reson", "modes", "mode_mix", "astro", "astro2", "weather", "star_hover", "sky_event", "hourglass"]
 var sky_event: Vector4 = Vector4.ZERO
+var hourglass: Vector4 = Vector4.ZERO
 var weather: Vector4 = Vector4(0.35, 0.25, 0.35, 0.0)
 var star_hover: float = 0.0
 var _astro_t: float = 0.0
@@ -283,6 +284,7 @@ func _apply(_delta: float) -> void:
 	mat.set_shader_parameter("weather", weather)
 	mat.set_shader_parameter("star_hover", star_hover)
 	mat.set_shader_parameter("sky_event", sky_event)
+	mat.set_shader_parameter("hourglass", hourglass)
 	var gt: Texture2D = gas.current() if gas != null else null
 	mat.set_shader_parameter("gas_amt", gas_amt if gt != null else 0.0)
 	if gt != null:

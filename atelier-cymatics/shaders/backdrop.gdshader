@@ -33,6 +33,7 @@ uniform vec4 astro2 = vec4(0.94, 1.0, 0.0, 0.0); // x=yearFrac, y=meteorAmt, z=f
 uniform vec4 weather = vec4(0.0, 0.0, 0.0, 0.0);
 uniform float star_hover = 0.0;
 uniform vec4 sky_event = vec4(0.0, 0.0, 0.0, 0.0);
+uniform vec4 hourglass = vec4(0.0, 0.0, 0.0, 0.0); // x=opacity, y=progress, z=style, w=flipAngle
 
 float h21(vec2 p) {
 	p = fract(p * vec2(123.34, 456.21));
@@ -4062,6 +4063,106 @@ vec4 gasCloud(vec2 uv, float aspect, float res_y, vec3 line_light_c) {
 	return vec4(c * a, a);
 }
 
+float hgBulbR(float ay) {
+	float a = clamp(ay, 0.0, 1.0);
+	return 0.0068 + 0.124 * pow(sin(a * 2.52), 0.72) * smoothstep(0.0, 0.24, a) * smoothstep(1.06, 0.82, a);
+}
+vec3 drawHourglass(vec3 bg, vec2 uv, vec2 c_pos, float aspect, float ph, float en, float d_day, vec4 hg) {
+	float op = hg.x;
+	if (op < 0.002) return bg;
+	vec2 p = (uv - c_pos) * vec2(aspect, 1.0);
+	if (abs(hg.w) > 0.001) {
+		float c = cos(hg.w), s = sin(hg.w);
+		p = vec2(c * p.x - s * p.y, s * p.x + c * p.y);
+	}
+	if (abs(p.x) > 0.24 || abs(p.y) > 0.36) return bg;
+	float prog = clamp(hg.y, 0.0, 1.0);
+	float rem = 1.0 - prog;
+	float st = hg.z;
+	vec3 frameDark = st < 0.5 ? vec3(0.24, 0.18, 0.08) : (st < 1.5 ? vec3(0.04, 0.045, 0.055) : (st < 2.5 ? vec3(0.16, 0.09, 0.06) : vec3(0.18, 0.16, 0.10)));
+	vec3 frameHi   = st < 0.5 ? vec3(0.92, 0.76, 0.42) : (st < 1.5 ? vec3(0.32, 0.36, 0.44) : (st < 2.5 ? vec3(0.54, 0.36, 0.24) : vec3(0.94, 0.80, 0.46)));
+	vec3 sandBase  = st < 0.5 ? vec3(0.92, 0.72, 0.30) : (st < 1.5 ? vec3(0.76, 0.82, 0.92) : (st < 2.5 ? vec3(0.94, 0.64, 0.56) : vec3(0.46, 0.82, 1.0)));
+	vec3 sandHi    = st < 0.5 ? vec3(1.0, 0.92, 0.64)  : (st < 1.5 ? vec3(0.96, 0.98, 1.0)  : (st < 2.5 ? vec3(1.0, 0.88, 0.82)  : vec3(1.0, 0.90, 0.56)));
+	vec3 glassTint = st < 0.5 ? vec3(0.86, 0.90, 0.96) : (st < 1.5 ? vec3(0.55, 0.66, 0.86) : (st < 2.5 ? vec3(0.96, 0.88, 0.84) : vec3(0.36, 0.66, 1.0)));
+
+	vec3 col = bg;
+	float halo = exp(-dot(p * vec2(1.4, 0.95), p * vec2(1.4, 0.95)) / 0.075);
+	col = mix(col, col * 0.45 + sandBase * 0.08, halo * 0.55 * op);
+
+	float ay = abs(p.y) / 0.256;
+	float rB = hgBulbR(ay);
+	float inGlass = smoothstep(rB + 0.003, rB - 0.002, abs(p.x)) * step(abs(p.y), 0.258);
+	if (inGlass > 0.005) {
+		vec3 gBg = mix(col, mix(vec3(0.02, 0.025, 0.04), glassTint * 0.22, d_day), 0.42);
+		col = mix(col, gBg, inGlass * op);
+		if (p.y < -0.002 && rem > 0.001) {
+			float topLevel = mix(-0.002, -0.222, pow(rem, 0.62));
+			float funnelDip = 0.024 * exp(-p.x * p.x / 0.0018) * smoothstep(0.0, 0.14, rem) * smoothstep(1.0, 0.85, rem);
+			float surfY = topLevel + funnelDip + 0.0022 * sin(p.x * 75.0);
+			float inTopSand = smoothstep(surfY - 0.003, surfY + 0.002, p.y) * smoothstep(rB - 0.003, rB - 0.007, abs(p.x));
+			if (inTopSand > 0.01) {
+				float g1 = h21(floor(p * 440.0 + vec2(0.0, -ph * 0.8)));
+				float g2 = h21(floor(p * 820.0 + vec2(3.7, -ph * 1.4)));
+				float cylShade = clamp(0.62 + 0.38 * cos((p.x / max(rB, 0.01)) * 1.45) - (p.y - surfY) * 1.2, 0.28, 1.15);
+				float glint = step(0.86, g2) * (0.55 + 0.45 * sin(ph * 2.2 + g1 * 24.0));
+				vec3 sCol = mix(sandBase * 0.82, sandHi, g1 * 0.38 + glint * 0.55) * cylShade * (0.92 + 0.16 * en);
+				sCol += sandHi * exp(-pow((p.y - surfY) / 0.0055, 2.0)) * 0.35;
+				col = mix(col, sCol, inTopSand * op * 0.98);
+			}
+		}
+		float peakY = mix(0.256, 0.048, pow(prog, 0.58));
+		if (p.y > 0.01 && prog > 0.001) {
+			float coneY = peakY + abs(p.x) * 0.70 + 0.002 * sin(p.x * 90.0);
+			float inBotSand = smoothstep(coneY - 0.003, coneY + 0.002, p.y) * smoothstep(rB - 0.003, rB - 0.007, abs(p.x));
+			if (inBotSand > 0.01) {
+				float g1 = h21(floor(p * 440.0));
+				float g2 = h21(floor(p * 820.0 + 7.1));
+				float slopeShade = clamp(0.56 + 0.42 * cos((p.x / max(rB, 0.01)) * 1.35) - (p.y - coneY) * 1.4, 0.25, 1.18);
+				float glint = step(0.85, g2) * (0.55 + 0.45 * sin(ph * 1.9 + g1 * 20.0));
+				vec3 sCol = mix(sandBase * 0.78, sandHi, g1 * 0.38 + glint * 0.55) * slopeShade * (0.92 + 0.16 * en);
+				sCol += sandHi * exp(-pow((p.y - coneY) / 0.006, 2.0)) * exp(-p.x * p.x / 0.004) * 0.42;
+				col = mix(col, sCol, inBotSand * op * 0.98);
+			}
+		}
+		if (rem > 0.001 && prog < 0.999 && p.y > -0.006 && p.y < peakY + 0.006) {
+			float streamW = 0.0025 + 0.0010 * sin(p.y * 95.0 - ph * 12.0);
+			float inStream = exp(-pow(p.x / streamW, 2.0));
+			float fallGrain = 0.65 + 0.65 * h21(floor(vec2(p.x * 520.0, (p.y - ph * 0.46) * 420.0)));
+			col += mix(sandBase, sandHi, 0.68) * inStream * fallGrain * 1.05 * op;
+			vec2 sp = p - vec2(0.0, peakY);
+			float spR = length(sp);
+			if (spR < 0.024) {
+				float spG = h21(floor(vec2(atan(sp.y, sp.x) * 18.0, (spR - ph * 0.08) * 180.0)));
+				col += sandHi * step(0.80, spG) * exp(-spR * 85.0) * 0.85 * op;
+			}
+		}
+		float rim = exp(-pow((abs(p.x) - rB) / 0.0055, 2.0));
+		float specL = exp(-pow((p.x + rB * 0.64) / (0.008 + rB * 0.08), 2.0)) * smoothstep(0.05, 0.25, ay) * smoothstep(0.98, 0.80, ay);
+		float specR = exp(-pow((p.x - rB * 0.74) / 0.006, 2.0)) * smoothstep(0.08, 0.30, ay) * smoothstep(0.95, 0.78, ay);
+		col += glassTint * (rim * 0.42 + specL * 0.36 + specR * 0.16) * op;
+	}
+
+	float capW = st > 0.5 && st < 1.5 ? 0.132 : 0.164;
+	float inCap = smoothstep(capW + 0.003, capW - 0.002, abs(p.x)) * step(0.255, abs(p.y)) * step(abs(p.y), 0.296);
+	float capLip = smoothstep(capW * 0.88 + 0.003, capW * 0.88 - 0.002, abs(p.x)) * step(0.244, abs(p.y)) * step(abs(p.y), 0.258);
+	float rods = 0.0;
+	if (st < 0.5 || st > 1.5) {
+		float rodX = st > 2.5 ? 0.148 + 0.012 * cos(p.y * 10.0) : 0.146;
+		rods = smoothstep(0.0058, 0.0032, abs(abs(p.x) - rodX)) * step(abs(p.y), 0.260);
+		if (st > 2.5) {
+			rods = max(rods, exp(-pow((length(p * vec2(1.0, 0.62)) - 0.154) / 0.0042, 2.0)) * 0.9);
+		}
+	}
+	float frameM = clamp(max(max(inCap, capLip), rods), 0.0, 1.0);
+	if (frameM > 0.01) {
+		float metShade = clamp(0.45 + 0.55 * cos((p.x / max(capW, 0.01)) * 2.1 + 0.45), 0.08, 1.0);
+		vec3 fCol = mix(frameDark, frameHi, pow(metShade, 1.35));
+		fCol += frameHi * exp(-pow((abs(p.y) - 0.257) / 0.0028, 2.0)) * smoothstep(capW, capW * 0.85, abs(p.x)) * 0.45;
+		col = mix(col, fCol, frameM * op * 0.98);
+	}
+	return col;
+}
+
 void fragment() {
 	vec2 uv = UV;
 	float aspect = SCREEN_PIXEL_SIZE.y / SCREEN_PIXEL_SIZE.x;
@@ -4192,6 +4293,9 @@ void fragment() {
 	float gl2 = max(gas.r, max(gas.g, gas.b));
 	if (gl2 > 0.0005) { day_col *= mix(vec3(1.0), vec3(0.62) + 0.38 * gas / gl2, clamp(gl2 * 1.6, 0.0, 0.55)); }
 	col = mix(col, day_col, day * (1.0 - horizon_w));
+	if (hourglass.x > 0.002 && line_pass < 0.5) {
+		col = drawHourglass(col, uv, centre, aspect, ph, energy, day, hourglass);
+	}
 	// Fine film grain prevents banding in the dark gradients
 	col += (h21(uv * 1733.0 + fract(t)) - 0.5) * 0.012;
 	COLOR = vec4(max(col, vec3(0.0)), 1.0);

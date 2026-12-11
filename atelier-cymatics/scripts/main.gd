@@ -213,6 +213,15 @@ var cap_i: int = 0
 var cap_chakra: int = -1
 const SIT_MINUTES = [5, 10, 15, 20, 30, 45, 60]
 const SIT_FADE: float = 25.0
+const HG_MINUTES = [10, 15, 30, 45, 60, 1]
+var hg_active: bool = false
+var hg_total: float = 1800.0
+var hg_t: float = 0.0
+var hg_done: bool = false
+var hg_op: float = 0.0
+var hg_style: int = 0
+var hg_flip_t: float = 0.0
+var hg_flipped: bool = false
 
 # sleep mode: the sound fades slowly to silence while the screen dims
 const SLEEP_MINUTES = [20, 30, 45, 60, 90, 120, 240, 480]
@@ -473,6 +482,35 @@ func on_sky_event(idx: int) -> void:
 	sky_event_mode = idx
 	if backdrop != null:
 		backdrop.sky_event = _compute_sky_event()
+	if hg_active:
+		hg_op = minf(1.0, hg_op + delta * 1.6)
+		var hg_ang: float = 0.0
+		if hg_flip_t > 0.0:
+			hg_flip_t += delta
+			var u: float = clampf(hg_flip_t / 1.05, 0.0, 1.0)
+			var e3: float = 4.0 * u * u * u if u < 0.5 else 1.0 - pow(-2.0 * u + 2.0, 3.0) / 2.0
+			if u >= 0.5 and not hg_flipped:
+				hg_flipped = true
+				hg_t = 0.0
+			hg_ang = e3 * PI
+			if u >= 1.0:
+				hg_flip_t = 0.0
+				hg_ang = 0.0
+		elif not hg_done:
+			hg_t += delta
+			if hg_t >= hg_total:
+				hg_t = hg_total
+				hg_done = true
+				_bell(0.95, 196.0)
+				ui.toast("The glass has emptied  ·  %d min complete" % int(round(hg_total / 60.0)))
+		var left_s: int = int(ceil(maxf(0.0, hg_total - hg_t)))
+		ui.hg_status.text = "Complete · tap Flip to turn again" if hg_done else "%d:%02d remaining" % [left_s / 60, left_s % 60]
+		backdrop.hourglass = Vector4(hg_op, clampf(hg_t / maxf(1.0, hg_total), 0.0, 1.0), float(hg_style), hg_ang)
+	elif hg_op > 0.001:
+		hg_op = maxf(0.0, hg_op - delta * 1.9)
+		backdrop.hourglass = Vector4(hg_op, clampf(hg_t / maxf(1.0, hg_total), 0.0, 1.0), float(hg_style), 0.0)
+	elif backdrop.hourglass.x > 0.0:
+		backdrop.hourglass = Vector4.ZERO
 
 func _compute_sky_event() -> Vector4:
 	if backdrop != null and backdrop.motion < 0.01:
@@ -2810,6 +2848,40 @@ func on_sit_toggle() -> void:
 	else:
 		_start_sit()
 
+func on_hg_style(idx: int) -> void:
+	hg_style = idx
+
+func on_hg_toggle() -> void:
+	if hg_active:
+		hg_active = false
+		hg_done = false
+		ui.hg_btn.text = "Start Sandglass"
+		ui.hg_status.text = ""
+		ui.toast("Sandglass put away")
+	else:
+		hg_total = float(HG_MINUTES[ui.hg_dur_opt.selected]) * 60.0
+		hg_t = 0.0
+		hg_done = false
+		hg_flip_t = 0.0
+		hg_flipped = false
+		hg_active = true
+		ui.hg_btn.text = "Put Glass Away"
+		ui.toast("Sandglass turned  ·  %d min" % HG_MINUTES[ui.hg_dur_opt.selected])
+
+func on_hg_flip() -> void:
+	if not hg_active:
+		on_hg_toggle()
+		return
+	hg_total = float(HG_MINUTES[ui.hg_dur_opt.selected]) * 60.0
+	hg_done = false
+	if backdrop != null and backdrop.motion < 0.01:
+		hg_t = 0.0
+		hg_flip_t = 0.0
+	else:
+		hg_flip_t = 0.001
+		hg_flipped = false
+	ui.toast("Sandglass flipped  ·  %d min" % HG_MINUTES[ui.hg_dur_opt.selected])
+
 func _start_sit() -> void:
 	_stop_sleep(false)
 	_stop_focus(false)
@@ -3374,6 +3446,35 @@ func _process(delta: float) -> void:
 	var w_ocean: float = clampf(music.scape_level if music.scape == 2 else 0.0, 0.0, 1.0)
 	backdrop.weather = Vector4(w_rain, w_wind, w_ocean, backdrop.weather.w)
 	backdrop.sky_event = _compute_sky_event()
+	if hg_active:
+		hg_op = minf(1.0, hg_op + delta * 1.6)
+		var hg_ang: float = 0.0
+		if hg_flip_t > 0.0:
+			hg_flip_t += delta
+			var u: float = clampf(hg_flip_t / 1.05, 0.0, 1.0)
+			var e3: float = 4.0 * u * u * u if u < 0.5 else 1.0 - pow(-2.0 * u + 2.0, 3.0) / 2.0
+			if u >= 0.5 and not hg_flipped:
+				hg_flipped = true
+				hg_t = 0.0
+			hg_ang = e3 * PI
+			if u >= 1.0:
+				hg_flip_t = 0.0
+				hg_ang = 0.0
+		elif not hg_done:
+			hg_t += delta
+			if hg_t >= hg_total:
+				hg_t = hg_total
+				hg_done = true
+				_bell(0.95, 196.0)
+				ui.toast("The glass has emptied  ·  %d min complete" % int(round(hg_total / 60.0)))
+		var left_s: int = int(ceil(maxf(0.0, hg_total - hg_t)))
+		ui.hg_status.text = "Complete · tap Flip to turn again" if hg_done else "%d:%02d remaining" % [left_s / 60, left_s % 60]
+		backdrop.hourglass = Vector4(hg_op, clampf(hg_t / maxf(1.0, hg_total), 0.0, 1.0), float(hg_style), hg_ang)
+	elif hg_op > 0.001:
+		hg_op = maxf(0.0, hg_op - delta * 1.9)
+		backdrop.hourglass = Vector4(hg_op, clampf(hg_t / maxf(1.0, hg_total), 0.0, 1.0), float(hg_style), 0.0)
+	elif backdrop.hourglass.x > 0.0:
+		backdrop.hourglass = Vector4.ZERO
 	var kinetic: float = synth.get_kinetic_energy()
 	if music_on:
 		kinetic = maxf(kinetic, music.energy * 0.9)

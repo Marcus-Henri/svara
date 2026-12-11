@@ -1298,6 +1298,22 @@ function focusTestEars() {
   const pomob = button(f, 'Begin work cycle', 'gold', () => { S.pomo ? pomoStop(false) : pomoStart(); }); pomob.id = 'pomobtn';
   const pomos = el('div', 'small'); pomos.id = 'pomostat'; f.appendChild(pomos);
 
+  f = fold(p, 'Sandglass timer', false, 'Fine-grained glass hourglass — 10 to 60 min or custom', 'hg-sec');
+  note(f, 'Watch fine sand gather grain by grain over any sky or sacred figure. A single warm singing bowl sounds when the last grain falls.');
+  select(f, 'hgdur', 'Duration', ['10 min', '15 min', '30 min', '45 min', '60 min', 'Custom (minutes)', '1 min (quick preview)'], 2, (v) => {
+    const cw = $('#hg-custom-wrap'); if (cw) cw.hidden = (v !== 5);
+  });
+  const hgCw = el('div', 'row'); hgCw.id = 'hg-custom-wrap'; hgCw.hidden = true; hgCw.style.alignItems = 'center'; hgCw.style.gap = '10px';
+  const hgCl = el('label', 'small', 'Minutes (1–180)'); hgCl.setAttribute('for', 'hg-custom'); hgCw.appendChild(hgCl);
+  const hgCi = el('input', 'time-in'); hgCi.type = 'number'; hgCi.id = 'hg-custom'; hgCi.min = '1'; hgCi.max = '180'; hgCi.value = '20'; hgCi.style.maxWidth = '92px'; hgCw.appendChild(hgCi);
+  f.appendChild(hgCw);
+  select(f, 'hgstyle', 'Hourglass style', ['Heirloom Brass & 24K Gold', 'Obsidian & Silver Moon-Dust', 'Kyoto Cedar & Rose-Gold Quartz', 'Celestial Sapphire & Stardust'], 0, () => { hgSyncReadout(); });
+  toggle(f, 'hgnum', 'Show quiet countdown below glass', true, () => { hgSyncReadout(); });
+  const hgrow = el('div', 'row'); f.appendChild(hgrow);
+  const hgb = button(hgrow, 'Start sandglass', 'gold', () => { S.hg ? hgStop(false) : hgStart(); }); hgb.id = 'hgbtn';
+  const hgf = button(hgrow, 'Flip glass', '', () => { hgFlip(); }); hgf.id = 'hgflip';
+  const hgs = el('div', 'small'); hgs.id = 'hgstat'; f.appendChild(hgs);
+
   f = fold(p, 'Guided sessions', false, 'Grounding, sleep, and a session for each chakra', 'sess-sec');
   select(f, 'session', null, SESSIONS.map((q) => q.name), 0, (v) => { $('#sessblurb').textContent = SESSIONS[v].blurb; });
   const sbl = note(f, SESSIONS[0].blurb); sbl.id = 'sessblurb';
@@ -1655,6 +1671,95 @@ function pomoTick(dt) {
       pomoStop(true);
     }
   }
+}
+
+/* ---------- Fine-Grained GPU Sandglass Hour Timer (10..60 min or Custom, 4 heirloom styles) */
+const HG_MINS = [10, 15, 30, 45, 60, 0, 1];
+const HG_STYLES = ['Heirloom Brass & 24K Gold', 'Obsidian & Silver Moon-Dust', 'Kyoto Cedar & Rose-Gold Quartz', 'Celestial Sapphire & Stardust'];
+function hgFmt(sec) {
+  const s = Math.max(0, Math.ceil(sec));
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), r = s % 60;
+  return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}` : `${m}:${String(r).padStart(2, '0')}`;
+}
+function hgChosenSec() {
+  const idx = ctl.hgdur ? ctl.hgdur.get() : 2;
+  if (idx === 5) {
+    const raw = parseFloat($('#hg-custom')?.value || '20');
+    return clamp(Math.round(Number.isFinite(raw) ? raw : 20), 1, 180) * 60;
+  }
+  return (HG_MINS[idx] || 30) * 60;
+}
+function hgSyncReadout() {
+  let rd = $('#hgreadout');
+  if (!rd) {
+    rd = el('div', 'hgreadout'); rd.id = 'hgreadout'; rd.setAttribute('aria-live', 'off'); rd.hidden = true;
+    document.body.appendChild(rd);
+  }
+  const hg = S.hg;
+  const show = !!hg && (ctl.hgnum ? ctl.hgnum.get() : true);
+  if (!show) { rd.classList.remove('on'); rd.hidden = true; return; }
+  const left = Math.max(0, hg.total - hg.t);
+  const stName = HG_STYLES[ctl.hgstyle ? ctl.hgstyle.get() : 0] || '';
+  rd.hidden = false;
+  rd.classList.add('on');
+  rd.innerHTML = (hg.done ? '0:00' : hgFmt(left)) + `<small>${hg.done ? 'Glass emptied · ' + stName : stName}</small>`;
+  const shift = plate ? (plate.panelShift || 0) * 50 : 0;
+  rd.style.left = `calc(${(50 + shift).toFixed(2)}%)`;
+}
+function hgStart() {
+  const total = hgChosenSec();
+  const mins = Math.round(total / 60);
+  S.hg = { total, t: 0, done: false, op: S.hg ? S.hg.op : 0, flipT: 0, flipDur: 1.05, flipped: false };
+  S.hgLastStyle = ctl.hgstyle ? ctl.hgstyle.get() : 0;
+  S.hgFlow = 0.55;
+  keepAwake(true);
+  const b = $('#hgbtn'); if (b) b.textContent = 'Put glass away';
+  hgSyncReadout();
+  toast(`Sandglass turned · ${mins} ${mins === 1 ? 'minute' : 'minutes'}`, 2600);
+}
+function hgFlip() {
+  if (!S.hg) { hgStart(); return; }
+  const total = hgChosenSec();
+  S.hg.total = total;
+  S.hg.done = false;
+  if (S.reduce) {
+    S.hg.t = 0; S.hg.flipT = 0;
+  } else {
+    S.hg.flipT = 0.001; S.hg.flipped = false;
+  }
+  S.hgFlow = 0.72;
+  hgSyncReadout();
+  toast(`Sandglass flipped · ${Math.round(total / 60)} min`, 2000);
+}
+function hgStop(done) {
+  if (!S.hg) return;
+  S.hgFadeOut = S.hg.op || 1;
+  S.hgLastProg = clamp(S.hg.t / Math.max(1, S.hg.total), 0, 1);
+  S.hgLastStyle = ctl.hgstyle ? ctl.hgstyle.get() : 0;
+  S.hg = null;
+  keepAwake(false);
+  const b = $('#hgbtn'); if (b) b.textContent = 'Start sandglass';
+  const st = $('#hgstat'); if (st) st.textContent = '';
+  const rd = $('#hgreadout'); if (rd) { rd.classList.remove('on'); rd.hidden = true; }
+  if (done) toast('Sandglass put away', 1800);
+}
+function hgTick(dt) {
+  const hg = S.hg; if (!hg) return;
+  if (!hg.done && hg.flipT <= 0) {
+    hg.t += dt;
+    if (hg.t >= hg.total) {
+      hg.t = hg.total;
+      hg.done = true;
+      if (audio.ready) {
+        audio.playZenBell(0.75);
+        audio.playNote(196, 0.55, 0, 0);
+      }
+      toast(`The glass has emptied · ${Math.round(hg.total / 60)} min complete`, 6000);
+    }
+  }
+  const st = $('#hgstat');
+  if (st) st.textContent = hg.done ? `Complete · ${Math.round(hg.total / 60)} min elapsed (tap Flip to turn again)` : `${hgFmt(hg.total - hg.t)} remaining`;
+  hgSyncReadout();
 }
 
 /* ---------- Local Smart-Light Bridge (Zero-Cloud WLED & Philips Hue LAN Sync) */
@@ -2328,7 +2433,7 @@ $('#q-pour').addEventListener('click', () => pourAll());
 $('#q-lore').addEventListener('click', () => openLore());
 $('#q-zen').addEventListener('click', () => toggleZen());
 addEventListener('keydown', (e) => {
-  if (e.target.tagName === 'INPUT' && (e.target.type === 'text' || e.target.type === 'email')) return;
+  if (e.target.tagName === 'INPUT' && (e.target.type === 'text' || e.target.type === 'email' || e.target.type === 'number')) return;
   if (e.target.tagName === 'SELECT') return;
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.key === 'Escape') { hideLoreCard(); if (S.galleryMode) { toggleGalleryMode(false); return; } if (npEl && !npEl.hidden) { npOpen(false); npBtn.focus(); } else if (!$('#safety').hidden) binauralDecline(); else if (!$('#pro').hidden) closeModal($('#pro')); else if (!$('#about').hidden) closeAbout(); else if (!$('#join').hidden) closeJoin(); else if (!$('#lore').hidden) closeLore(); else if (!gal.hidden || !$('#mrail').hidden || !$('#scenes').hidden) closeDrawers(); else if (S.zen) toggleZen(false); return; }
@@ -2722,6 +2827,7 @@ function clockTick(dt) {
   if (S.voyage) voyageTick(dt);
   if (S.sunrise) sunriseTick();
   if (S.pomo) pomoTick(dt);
+  if (S.hg) hgTick(dt);
   if (S.journey) journeyTick(dt);
   if (S.sit) sitTick(dt);
   if (S.focus) focusTick(dt);
@@ -2793,6 +2899,28 @@ function frameTick(dt) {
     const skyEv = computeSkyEventVec();
     plate.skyEvent = skyEv;
     audio.setSkyEvent(skyEv);
+    if (S.hg) {
+      const hg = S.hg;
+      hg.op = Math.min(1, (hg.op || 0) + dt * 1.6);
+      let ang = 0;
+      if (hg.flipT > 0) {
+        hg.flipT += dt;
+        const u = clamp(hg.flipT / hg.flipDur, 0, 1);
+        const e3 = u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+        if (u >= 0.5 && !hg.flipped) { hg.flipped = true; hg.t = 0; }
+        ang = e3 * Math.PI;
+        if (u >= 1) { hg.flipT = 0; ang = 0; }
+      }
+      const prog = clamp(hg.t / Math.max(1, hg.total), 0, 1);
+      plate.hourglass = [hg.op, prog, ctl.hgstyle ? ctl.hgstyle.get() : 0, ang];
+      if (!hg.done) hgSyncReadout();
+    } else if (S.hgFadeOut > 0.001) {
+      S.hgFadeOut = Math.max(0, S.hgFadeOut - dt * 1.9);
+      plate.hourglass = [S.hgFadeOut, S.hgLastProg || 0, S.hgLastStyle || 0, 0];
+    } else if (plate.hourglass && plate.hourglass[0] > 0) {
+      plate.hourglass = [0, 0, 0, 0];
+    }
+    S.hgFlow = Math.max(0, (S.hgFlow || 0) - dt * 0.9);
     document.body.classList.toggle('dark-sky', plate._figB === 34);
     if (S.lightSync) pushRoomLight(false, false);
   }
@@ -2813,7 +2941,7 @@ function frameTick(dt) {
   // grain sounds: pouring and brushing
   const pouring = plate.isPouring() && plate.pour.time < plate.pour.dur;
   const brushing = drag && drag.kind === 'brush' ? Math.min(1, Math.hypot(plate.cursor.vx, plate.cursor.vy) * 40) : 0;
-  S.flow = lerp(S.flow || 0, Math.max(pouring ? 1 : 0, brushing * 0.7), 1 - Math.exp(-4 * dt));
+  S.flow = lerp(S.flow || 0, Math.max(pouring ? 1 : 0, brushing * 0.7, (S.hgFlow || 0) * 0.55), 1 - Math.exp(-4 * dt));
   if (audio.ready) audio.setFlow(S.flow * 0.9);
   gasDrive(dt);
   if (S.recT0 && audio._rec) { const s = (performance.now() - S.recT0) / 1000; $('#recstat').textContent = `Recording ${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`; }
@@ -3258,6 +3386,7 @@ const NP_LAYERS = [
   run('focus', 'Focus', () => ico('focus'), () => (S.focus ? S.focus.g.name : 'Binaural beats'), () => !!S.focus, () => focusStop(false), focusStart),
   run('sleep', 'Sleep', () => ico('sleep'), () => 'Sleep mode', () => !!S.sleep, () => sleepStop(false), sleepStart),
   run('sit', 'Stillness', () => ico('sit'), () => 'Stillness timer', () => !!S.sit, () => sitStop(false), sitStart),
+  run('hg', 'Sandglass', () => ico('sit'), () => (S.hg ? (S.hg.done ? 'Sandglass · complete' : `Sandglass · ${hgFmt(Math.max(0, S.hg.total - S.hg.t))}`) : 'Sandglass timer'), () => !!S.hg, () => hgStop(false), hgStart),
   run('sess', 'Session', () => ico('journey'), () => (S.sess ? S.sess.def.name : 'Guided session'), () => !!S.sess, () => sessionStop(false), () => { npOpen(false); if (S.zen) toggleZen(false); if (sheetMQ.matches && sheetState < 2) applySheet(2); openFold('sess-sec'); }),
   run('journey', 'Journey', () => ico('journey'), () => 'Chakra journey', () => !!S.journey, () => stopJourney(false), () => { npOpen(false); if (S.zen) toggleZen(false); if (sheetMQ.matches && sheetState < 2) applySheet(2); openFold('journey-sec'); }),
 ];

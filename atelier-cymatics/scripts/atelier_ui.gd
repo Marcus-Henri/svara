@@ -73,6 +73,11 @@ var daily_sub: Label
 var daily_dots: Label
 var daily_btn: Button
 var sit_status: Label
+var hg_dur_opt: OptionButton
+var hg_style_opt: OptionButton
+var hg_btn: Button
+var hg_flip_btn: Button
+var hg_status: Label
 var focus_goal_opt: OptionButton
 var focus_note: Label
 var focus_dur_opt: OptionButton
@@ -1217,6 +1222,29 @@ func _build_page_journey() -> void:
 	sit_status.add_theme_font_size_override("font_size", 13)
 	sit_status.add_theme_color_override("font_color", T.MUTED)
 	f.add_child(sit_status)
+
+	f = _fold(p, "Sandglass Timer", false, "Fine-grained glass hourglass — 10 to 60 min")
+	_note(f, "Watch fine sand gather grain by grain over any sky or sacred figure. A single warm singing bowl sounds when the last grain falls.")
+	hg_dur_opt = _option(f, ["10 min", "15 min", "30 min", "45 min", "60 min", "1 min (preview)"], 2, func(_i): pass)
+	hg_style_opt = _option(f, ["Heirloom Brass & 24K Gold", "Obsidian & Silver Moon-Dust", "Kyoto Cedar & Rose-Gold Quartz", "Celestial Sapphire & Stardust"], 0, main.on_hg_style)
+	var hgrow = HBoxContainer.new()
+	hgrow.add_theme_constant_override("separation", 6)
+	f.add_child(hgrow)
+	hg_btn = Button.new()
+	hg_btn.text = "Start Sandglass"
+	hg_btn.theme_type_variation = "Gold"
+	hg_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hg_btn.pressed.connect(main.on_hg_toggle)
+	hgrow.add_child(hg_btn)
+	hg_flip_btn = Button.new()
+	hg_flip_btn.text = "Flip Glass"
+	hg_flip_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hg_flip_btn.pressed.connect(main.on_hg_flip)
+	hgrow.add_child(hg_flip_btn)
+	hg_status = Label.new()
+	hg_status.add_theme_font_size_override("font_size", 13)
+	hg_status.add_theme_color_override("font_color", T.MUTED)
+	f.add_child(hg_status)
 
 	f = _fold(p, "Zen Bell", false, "A bell and an affirmation on the hour")
 	_note(f, "A clear bell rings on the hour, with a positive affirmation on the screen. Svara has to be open for it to ring.")
