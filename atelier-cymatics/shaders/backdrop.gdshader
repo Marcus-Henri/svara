@@ -3634,85 +3634,220 @@ vec3 mistForest(vec2 uv, float aspect, float ph, float en, float br, float d_day
   return col;
 }
 
+float dhBell(float u, float c, float w) {
+	float d = abs(u - c);
+	d = min(d, 1.0 - d);
+	return smoothstep(w, w * 0.35, d);
+}
+float mittenButte(vec2 p, float h, float w, float thumbSide) {
+	if (p.y > 0.02 || p.y < -h - 0.02 || abs(p.x) > w * 2.6) return 0.0;
+	float ty = clamp(-p.y / max(h, 0.001), 0.0, 1.0);
+	float baseApron = smoothstep(w * (2.2 - ty * 3.0), w * (1.8 - ty * 3.0), abs(p.x)) * step(ty, 0.38);
+	float mainTower = smoothstep(w * (0.72 - ty * 0.14), w * (0.64 - ty * 0.14), abs(p.x + thumbSide * w * 0.18)) * smoothstep(1.02, 0.96, ty);
+	float tx = p.x - thumbSide * w * 0.88;
+	float thumb = smoothstep(w * (0.28 - ty * 0.18), w * (0.21 - ty * 0.18), abs(tx)) * smoothstep(0.68, 0.62, ty);
+	return clamp(max(baseApron, max(mainTower, thumb)), 0.0, 1.0);
+}
+float saguaro(vec2 p, float h) {
+	if (p.y > 0.01 || p.y < -h - 0.02 || abs(p.x) > h * 0.7) return 0.0;
+	float r = h * 0.075;
+	float trunk = smoothstep(r, r * 0.65, abs(p.x)) * smoothstep(-h, -h + r, p.y) * step(p.y, 0.0);
+	vec2 al = p - vec2(-h * 0.22, -h * 0.50);
+	float armL_v = smoothstep(r * 0.82, r * 0.5, abs(al.x)) * step(-h * 0.28, al.y) * step(al.y, 0.0);
+	float armL_h = smoothstep(r * 0.80, r * 0.5, abs(al.y)) * step(-h * 0.24, p.x) * step(p.x, 0.0);
+	vec2 ar = p - vec2(h * 0.20, -h * 0.62);
+	float armR_v = smoothstep(r * 0.78, r * 0.48, abs(ar.x)) * step(-h * 0.24, ar.y) * step(ar.y, 0.0);
+	float armR_h = smoothstep(r * 0.76, r * 0.48, abs(ar.y)) * step(0.0, p.x) * step(p.x, h * 0.22);
+	return clamp(max(trunk, max(max(armL_v, armL_h), max(armR_v, armR_h))), 0.0, 1.0);
+}
 vec3 desertHighway(vec2 uv, float aspect, float ph, float en, float br, float d_day) {
-  float cx = (uv.x - 0.5) * aspect;
-  float hz = 0.55;
-  // Colossal 2 AM Southwestern desert night sky (warm terracotta-cobalt twilight in Day mode)
-  vec3 skyN = mix(vec3(0.007, 0.009, 0.024), vec3(0.038, 0.036, 0.072), pow(clamp(uv.y / hz, 0.0, 1.0), 1.55));
-  vec3 skyD = mix(vec3(0.28, 0.46, 0.72), vec3(0.90, 0.68, 0.48), pow(clamp(uv.y / hz, 0.0, 1.0), 1.35));
-  vec3 col = mix(skyN, skyD, d_day);
+	float cx = (uv.x - 0.5) * aspect;
+	float hz = 0.56;
+	float nightMul = 1.0 - 0.50 * d_day;
+	float jU = fract(ph / 270.0 + 0.02);
+	float wArch  = dhBell(jU, 0.10, 0.14);
+	float wMon   = dhBell(jU, 0.31, 0.14);
+	float wSed   = dhBell(jU, 0.52, 0.13);
+	float wCany  = dhBell(jU, 0.72, 0.13);
+	float wSag   = dhBell(jU, 0.91, 0.13);
 
-  // Subtle diagonal Milky Way stardust arch + live Moon + seasonal constellations + shooting stars
-  if (uv.y < hz) {
-    float mwAxis = (cx * 0.55 + (uv.y - 0.26) * 0.85);
-    float mwBand = exp(-mwAxis * mwAxis * 14.0) * smoothstep(hz, hz - 0.22, uv.y);
-    float mwDust = smoothstep(0.32, 0.82, fbm2(vec2(cx * 6.5, uv.y * 7.5)));
-    col += vec3(0.26, 0.30, 0.46) * mwBand * mwDust * 0.34 * (1.0 - day);
+	vec3 skyTopN = vec3(0.006, 0.009, 0.024);
+	vec3 skyBotN = vec3(0.044, 0.036, 0.070);
+	skyBotN = mix(skyBotN, vec3(0.072, 0.038, 0.056), wMon * 0.8 + wSed * 0.9);
+	skyBotN = mix(skyBotN, vec3(0.058, 0.036, 0.078), wCany * 0.85);
+	vec3 skyN = mix(skyTopN, skyBotN, pow(clamp(uv.y / hz, 0.0, 1.0), 1.50));
+	vec3 skyD = mix(vec3(0.24, 0.44, 0.72), vec3(0.92, 0.66, 0.44), pow(clamp(uv.y / hz, 0.0, 1.0), 1.32));
+	vec3 col = mix(skyN, skyD, d_day);
 
-    col += celestialSky(uv, aspect, d_day, vec2(clamp(0.70 + astro.w * 0.22, 0.44, 0.86), 0.19), vec2(clamp(0.30 + astro.z * 0.22, 0.16, 0.56), 0.22), 0.032, 0.96);
-    col += seasonalConstellation(uv, aspect, d_day, ph, astro2.x);
-    col += shootingStar(uv, aspect, ph, d_day, astro2.y);
+	if (uv.y < hz + 0.02) {
+		float mwAxis = (cx * 0.54 + (uv.y - 0.25) * 0.85);
+		float mwBand = exp(-mwAxis * mwAxis * 13.0) * smoothstep(hz, hz - 0.22, uv.y);
+		float mwDust = smoothstep(0.30, 0.82, fbm2(vec2(cx * 6.5, uv.y * 7.5)));
+		col += vec3(0.28, 0.32, 0.48) * mwBand * mwDust * 0.38 * (1.0 - d_day);
 
-    // Distant lonely high-altitude airplane crossing the desert sky (48 s cycle)
-    float ap = fract(ph * 0.0208 + 0.55);
-    float apFade = smoothstep(0.0, 0.10, ap) * smoothstep(1.0, 0.88, ap);
-    vec2 apPos = vec2(mix(0.12, 0.88, ap), mix(0.26, 0.18, ap));
-    vec2 dap = (uv - apPos) * vec2(aspect, 1.0);
-    col += (vec3(1.0, 0.92, 0.78) * exp(-dot(dap, dap) / 0.000018) + vec3(1.0, 0.30, 0.24) * exp(-dot(dap - vec2(-0.007, 0.0), dap - vec2(-0.007, 0.0)) / 0.000009) * (0.5 + 0.5 * sin(ph * 2.0))) * apFade;
+		col += celestialSky(uv, aspect, d_day, vec2(clamp(0.70 + astro.w * 0.20, 0.46, 0.86), 0.19), vec2(clamp(0.28 + astro.z * 0.20, 0.16, 0.54), 0.21), 0.032, 0.96);
+		col += seasonalConstellation(uv, aspect, d_day, ph, astro2.x);
+		col += shootingStar(uv, aspect, ph, d_day, astro2.y);
 
-    // Distant warm amber desert town glow resting low on the far horizon
-    float townGlow = exp(-pow((cx - 0.18) / 0.26, 2.0)) * exp(-pow((uv.y - hz) / 0.055, 2.0));
-    col += vec3(1.0, 0.64, 0.32) * townGlow * (0.34 + 0.14 * en) * (1.0 - 0.45 * d_day);
+		float ap = fract(ph * 0.019 + 0.48);
+		float apFade = smoothstep(0.0, 0.10, ap) * smoothstep(1.0, 0.88, ap);
+		vec2 apPos = vec2(mix(0.12, 0.88, ap), mix(0.25, 0.17, ap));
+		vec2 dap = (uv - apPos) * vec2(aspect, 1.0);
+		col += (vec3(1.0, 0.92, 0.78) * exp(-dot(dap, dap) / 0.000018) + vec3(1.0, 0.30, 0.24) * exp(-dot(dap - vec2(-0.007, 0.0), dap - vec2(-0.007, 0.0)) / 0.000009) * (0.5 + 0.5 * sin(ph * 2.0))) * apFade;
 
-    // Sculpted flat-topped desert mesas & distant ridge along the horizon
-    float mesa1 = hz - 0.055 * smoothstep(0.12, 0.20, abs(cx + 0.42)) * (1.0 - smoothstep(0.36, 0.46, abs(cx + 0.42)));
-    float mesa2 = hz - 0.042 * (1.0 - smoothstep(0.14, 0.22, abs(cx - 0.46)));
-    float ridge = min(mesa1, mesa2) - 0.014 * sin(cx * 6.5 + 1.2) * smoothstep(0.06, 0.35, abs(cx));
-    float inMesa = smoothstep(ridge - 0.003, ridge + 0.003, uv.y);
-    col = mix(col, mix(vec3(0.016, 0.014, 0.028), vec3(0.34, 0.22, 0.19), d_day), inMesa);
-  } else {
-    // Endless dark desert floor + perspective two-lane midnight highway converging cleanly to horizon center
-    float dy = max(uv.y - hz, 0.002);
-    float z = 0.22 / dy;
-    float roadHalf = 0.022 + dy * 1.15;
-    vec3 sandN = mix(vec3(0.022, 0.018, 0.032), vec3(0.010, 0.009, 0.018), smoothstep(0.0, 0.45, dy));
-    vec3 sandD = mix(vec3(0.56, 0.39, 0.28), vec3(0.42, 0.28, 0.20), smoothstep(0.0, 0.45, dy));
-    float scrub = vnoise(vec2(cx * z * 1.4, z * 0.9 - ph * 1.2));
-    col = mix(sandN, sandD, d_day) * (0.86 + 0.24 * scrub);
+		if (weather.x > 0.25 && d_day < 0.5) {
+			float ltPulse = pow(max(0.0, sin(ph * 0.38) * sin(ph * 1.17)), 14.0);
+			float ltZone = exp(-pow((cx + 0.28) / 0.32, 2.0)) * exp(-pow((uv.y - (hz - 0.04)) / 0.09, 2.0));
+			col += vec3(0.62, 0.52, 0.88) * ltZone * ltPulse * 0.42 * weather.x;
+		}
 
-    // Asphalt highway deck
-    float inRoad = smoothstep(roadHalf + 0.006, roadHalf - 0.004, abs(cx));
-    vec3 asp = mix(vec3(0.015, 0.016, 0.024), vec3(0.18, 0.18, 0.20), d_day);
-    // Subtle moonlight & headlight reflection sheen down the center of the asphalt
-    asp += vec3(0.28, 0.32, 0.42) * exp(-pow(cx / (roadHalf * 0.55), 2.0)) * 0.12 * (1.0 - 0.5 * d_day);
-    col = mix(col, asp, inRoad);
+		float townGlow = exp(-pow((cx - 0.16) / 0.32, 2.0)) * exp(-pow((uv.y - hz) / 0.062, 2.0));
+		col += mix(vec3(1.0, 0.60, 0.30), vec3(1.0, 0.72, 0.42), wSag) * townGlow * (0.30 + 0.22 * wSag + 0.14 * en) * nightMul;
 
-    // Crisp white shoulder lines + gliding warm-gold dashed centerline stripes moving smoothly toward viewer
-    float edgeLine = exp(-pow((abs(cx) - roadHalf * 0.90) / (0.0022 + dy * 0.014), 2.0));
-    float dashPhase = fract(z * 0.55 - ph * 0.72);
-    float dash = smoothstep(0.42, 0.46, dashPhase) * smoothstep(0.88, 0.84, dashPhase);
-    float centerLine = exp(-pow(cx / (0.0024 + dy * 0.016), 2.0)) * dash;
-    float roadFade = smoothstep(0.002, 0.035, dy);
-    col += vec3(0.76, 0.80, 0.86) * edgeLine * 0.42 * roadFade;
-    col += vec3(1.0, 0.82, 0.42) * centerLine * (0.85 + 0.20 * en) * roadFade;
+		if (wArch > 0.01) {
+			float aP = clamp(jU / 0.22, 0.0, 1.0);
+			float aScale = mix(0.62, 1.14, sin(aP * 3.14159));
+			float lasal = hz - (0.048 + 0.032 * abs(sin(cx * 3.4 + 0.8)) + 0.015 * abs(sin(cx * 8.2))) * wArch;
+			col = mix(col, mix(vec3(0.018, 0.020, 0.040), vec3(0.38, 0.36, 0.44), d_day), smoothstep(lasal - 0.004, lasal + 0.004, uv.y) * wArch * 0.85);
+			vec2 archC = vec2(mix(0.28, 0.44, aP), hz - 0.01);
+			vec2 apA = (vec2(cx, uv.y) - archC) / max(aScale, 0.2);
+			float slick = smoothstep(-0.025 + abs(apA.x) * 0.22, -0.020 + abs(apA.x) * 0.22, apA.y) * smoothstep(0.28, 0.16, abs(apA.x));
+			vec2 ringP = apA - vec2(0.0, -0.105);
+			float outerD = length(vec2(ringP.x / 0.095, ringP.y / 0.118));
+			float innerD = length(vec2((ringP.x + 0.006) / 0.056, (ringP.y - 0.008) / 0.078));
+			float rockVar = 0.06 * sin(atan(ringP.y, ringP.x) * 7.0 + 1.2) + 0.03 * cos(ringP.y * 85.0);
+			float inArch = smoothstep(1.04 + rockVar, 0.94 + rockVar, outerD) * smoothstep(0.92 + rockVar * 0.5, 1.04 + rockVar * 0.5, innerD) * step(ringP.y, 0.095);
+			float archM = clamp(max(slick, inArch), 0.0, 1.0);
+			if (archM > 0.02) {
+				float strata = 0.85 + 0.15 * sin(apA.y * 140.0 + apA.x * 12.0);
+				vec3 redRock = mix(vec3(0.048, 0.022, 0.026), vec3(0.68, 0.30, 0.19), d_day) * strata;
+				float rimG = smoothstep(0.90, 1.02, outerD) * inArch;
+				redRock += vec3(0.95, 0.56, 0.32) * rimG * 0.32 * nightMul;
+				col = mix(col, redRock, archM * wArch);
+			}
+			vec2 brP = (vec2(cx, uv.y) - vec2(mix(-0.28, -0.46, aP), hz)) / max(aScale, 0.2);
+			float pedB = smoothstep(0.065 - max(-brP.y, 0.0) * 0.55, 0.058 - max(-brP.y, 0.0) * 0.55, abs(brP.x)) * step(-0.085, brP.y) * step(brP.y, 0.01);
+			float capB = smoothstep(0.042, 0.035, length((brP - vec2(0.0, -0.118)) * vec2(0.88, 1.18)));
+			float brM = clamp(max(pedB, capB), 0.0, 1.0);
+			col = mix(col, mix(vec3(0.034, 0.018, 0.026), vec3(0.56, 0.26, 0.18), d_day), brM * wArch);
+		}
 
-    // Gliding roadside amber reflector posts passing steadily along left & right shoulders
-    float postPhase = fract(z * 0.28 - ph * 0.36);
-    float nearPost = smoothstep(0.06, 0.0, abs(postPhase - 0.5));
-    float postX = abs(cx) - roadHalf * 1.06;
-    float postGlow = exp(-pow(postX / (0.004 + dy * 0.025), 2.0)) * nearPost * roadFade;
-    col += vec3(1.0, 0.72, 0.32) * postGlow * 0.75 * (1.0 - 0.45 * d_day);
+		if (wMon > 0.01) {
+			float mP = clamp((jU - 0.18) / 0.26, 0.0, 1.0);
+			float mScale = mix(0.70, 1.12, sin(mP * 3.14159));
+			float m1 = mittenButte((vec2(cx, uv.y) - vec2(mix(-0.26, -0.40, mP), hz)) / mScale, 0.175, 0.072, 1.0);
+			float m2 = mittenButte((vec2(cx, uv.y) - vec2(mix( 0.06,  0.14, mP), hz)) / mScale, 0.155, 0.066, -1.0);
+			vec2 mkP = (vec2(cx, uv.y) - vec2(mix(0.36, 0.52, mP), hz)) / mScale;
+			float m3 = smoothstep(0.115 - max(-mkP.y, 0.0) * 0.45, 0.105 - max(-mkP.y, 0.0) * 0.45, abs(mkP.x)) * step(-0.125, mkP.y) * step(mkP.y, 0.01);
+			float monM = clamp(max(m1, max(m2, m3)), 0.0, 1.0);
+			if (monM > 0.02) {
+				float strata = 0.86 + 0.14 * sin(uv.y * 190.0);
+				vec3 monCol = mix(vec3(0.042, 0.018, 0.024), vec3(0.66, 0.27, 0.17), d_day) * strata;
+				monCol += vec3(0.92, 0.44, 0.24) * exp(-pow((uv.y - (hz - 0.14 * mScale)) / 0.04, 2.0)) * 0.18 * nightMul;
+				col = mix(col, monCol, monM * wMon);
+			}
+		}
 
-    // Distant lonely car miles ahead: tiny pair of warm ruby taillights hovering calmly near the horizon
-    float carDy = 0.038 + 0.012 * sin(ph * 0.09);
-    float carX = 0.014;
-    vec2 tcL = vec2(cx - (carX - 0.006), dy - carDy);
-    vec2 tcR = vec2(cx - (carX + 0.006), dy - carDy);
-    float tailGlow = exp(-dot(tcL, tcL) / 0.000014) + exp(-dot(tcR, tcR) / 0.000014);
-    float tailHalo = exp(-dot(vec2(cx - carX, dy - carDy), vec2(cx - carX, dy - carDy)) / 0.00028) * 0.35;
-    col += vec3(1.0, 0.24, 0.20) * (tailGlow * 1.15 + tailHalo) * (1.0 - 0.5 * d_day);
-  }
-  return col;
+		if (wSed > 0.01) {
+			float sP = clamp((jU - 0.39) / 0.25, 0.0, 1.0);
+			float sScale = mix(0.72, 1.12, sin(sP * 3.14159));
+			vec2 sp = (vec2(cx, uv.y) - vec2(mix(-0.18, -0.34, sP), hz)) / sScale;
+			float cathH = 0.065 * smoothstep(0.24, 0.12, abs(sp.x))
+				+ 0.135 * exp(-pow((sp.x + 0.095) / 0.028, 2.0))
+				+ 0.175 * exp(-pow((sp.x + 0.020) / 0.032, 2.0))
+				+ 0.160 * exp(-pow((sp.x - 0.055) / 0.028, 2.0))
+				+ 0.115 * exp(-pow((sp.x - 0.115) / 0.024, 2.0));
+			float inCath = smoothstep(hz - cathH * sScale - 0.004, hz - cathH * sScale + 0.004, uv.y) * smoothstep(0.28, 0.18, abs(sp.x));
+			vec2 br = (vec2(cx, uv.y) - vec2(mix(0.30, 0.46, sP), hz)) / sScale;
+			float bellH = 0.135 * exp(-pow(br.x / 0.095, 2.0)) + 0.035 * smoothstep(0.035, 0.020, abs(br.x));
+			float inBell = smoothstep(hz - bellH * sScale - 0.004, hz - bellH * sScale + 0.004, uv.y) * smoothstep(0.20, 0.12, abs(br.x));
+			float sedM = clamp(max(inCath, inBell), 0.0, 1.0);
+			if (sedM > 0.02) {
+				float bands = 0.84 + 0.16 * sin(uv.y * 220.0);
+				vec3 sedCol = mix(vec3(0.055, 0.018, 0.024), vec3(0.74, 0.25, 0.16), d_day) * bands;
+				col = mix(col, sedCol, sedM * wSed);
+			}
+		}
+
+		if (wCany > 0.01) {
+			float cDrift = ph * 0.018;
+			for (int cl = 0; cl < 3; cl++) {
+				float fcl = float(cl);
+				float rx = cx * (1.2 + fcl * 0.4) + cDrift * (0.4 + fcl * 0.35) + fcl * 2.7;
+				float mesaStep = floor(0.5 + 3.0 * (0.5 + 0.5 * sin(rx * 2.2) * cos(rx * 4.7))) / 3.0;
+				float temple = 0.045 * exp(-pow(fract(rx * 0.35) - 0.5, 2.0) * 55.0);
+				float cTop = hz - ((0.145 - fcl * 0.042) * (0.45 + 0.55 * mesaStep) + temple * (1.0 - fcl * 0.25));
+				float inCL = smoothstep(cTop - 0.004, cTop + 0.004, uv.y);
+				vec3 cColN = mix(vec3(0.045, 0.028, 0.058), vec3(0.018, 0.014, 0.026), fcl / 2.0);
+				vec3 cColD = mix(vec3(0.54, 0.34, 0.38), vec3(0.42, 0.20, 0.16), fcl / 2.0);
+				col = mix(col, mix(cColN, cColD, d_day), inCL * wCany * (0.78 + 0.10 * fcl));
+			}
+		}
+
+		float baseRidge = hz - (0.024 + 0.014 * sin(cx * 4.5 + ph * 0.015) + 0.008 * cos(cx * 11.0));
+		col = mix(col, mix(vec3(0.016, 0.014, 0.026), vec3(0.32, 0.21, 0.18), d_day), smoothstep(baseRidge - 0.003, baseRidge + 0.003, uv.y) * 0.85);
+	} else {
+		float dy = max(uv.y - hz, 0.002);
+		float z = 0.22 / dy;
+		float roadBend = 0.11 * sin(ph * 0.042) * pow(clamp(1.0 - dy / 0.44, 0.0, 1.0), 2.1);
+		float rcx = cx - roadBend;
+		float roadHalf = 0.020 + dy * 1.12;
+		vec3 sandN = mix(vec3(0.024, 0.018, 0.032), vec3(0.010, 0.009, 0.018), smoothstep(0.0, 0.44, dy));
+		vec3 sandD = mix(vec3(0.58, 0.39, 0.27), vec3(0.42, 0.28, 0.19), smoothstep(0.0, 0.44, dy));
+		float scrub = vnoise(vec2(rcx * z * 1.3, z * 0.85 - ph * 0.34));
+		col = mix(sandN, sandD, d_day) * (0.86 + 0.24 * scrub);
+
+		float inRoad = smoothstep(roadHalf + 0.006, roadHalf - 0.004, abs(rcx));
+		vec3 asp = mix(vec3(0.015, 0.016, 0.024), vec3(0.18, 0.18, 0.20), d_day);
+		float headPool = exp(-pow(rcx / (roadHalf * 0.85), 2.0)) * smoothstep(0.02, 0.38, dy) * 0.16 * nightMul;
+		asp += vec3(0.86, 0.78, 0.62) * headPool;
+		col = mix(col, asp, inRoad);
+
+		float edgeLine = exp(-pow((abs(rcx) - roadHalf * 0.90) / (0.0022 + dy * 0.014), 2.0));
+		float dashPhase = fract(z * 0.52 - ph * 0.22);
+		float dash = smoothstep(0.42, 0.46, dashPhase) * smoothstep(0.88, 0.84, dashPhase);
+		float centerLine = exp(-pow(rcx / (0.0024 + dy * 0.016), 2.0)) * dash;
+		float roadFade = smoothstep(0.002, 0.035, dy);
+		col += vec3(0.76, 0.80, 0.86) * edgeLine * 0.42 * roadFade;
+		col += vec3(1.0, 0.82, 0.42) * centerLine * (0.85 + 0.20 * en) * roadFade;
+
+		float postPhase = fract(z * 0.26 - ph * 0.11);
+		float nearPost = smoothstep(0.055, 0.0, abs(postPhase - 0.5));
+		float postX = abs(rcx) - roadHalf * 1.07;
+		float postGlow = exp(-pow(postX / (0.004 + dy * 0.024), 2.0)) * nearPost * roadFade;
+		col += vec3(1.0, 0.72, 0.32) * postGlow * 0.72 * nightMul;
+
+		float carDy = 0.036 + 0.010 * sin(ph * 0.07);
+		float carBend = 0.11 * sin(ph * 0.042) * pow(clamp(1.0 - carDy / 0.44, 0.0, 1.0), 2.1);
+		float carX = carBend + 0.012;
+		vec2 tcL = vec2(cx - (carX - 0.0055), dy - carDy);
+		vec2 tcR = vec2(cx - (carX + 0.0055), dy - carDy);
+		float tailGlow = exp(-dot(tcL, tcL) / 0.000014) + exp(-dot(tcR, tcR) / 0.000014);
+		float tailHalo = exp(-dot(vec2(cx - carX, dy - carDy), vec2(cx - carX, dy - carDy)) / 0.00026) * 0.35;
+		col += vec3(1.0, 0.24, 0.20) * (tailGlow * 1.15 + tailHalo) * nightMul;
+	}
+
+	float sagAmt = clamp(wSag * 1.15 + 0.25, 0.0, 1.0);
+	if (sagAmt > 0.05) {
+		for (int sc = 0; sc < 4; sc++) {
+			float fsc = float(sc);
+			if (sc >= 2 && wSag < 0.05) continue;
+			float uS = fract(ph * 0.042 + fsc * 0.25 + 0.12);
+			float side = mod(fsc, 2.0) < 0.5 ? -1.0 : 1.0;
+			float depthS = pow(uS, 2.2);
+			float baseY = hz + 0.015 + depthS * 0.42;
+			float bendS = 0.11 * sin(ph * 0.042) * pow(clamp(1.0 - (baseY - hz) / 0.44, 0.0, 1.0), 2.1);
+			float baseX = bendS + side * (0.095 + depthS * 0.78);
+			float sagH = (0.025 + depthS * 0.24);
+			float inSag = saguaro(vec2(cx - baseX, uv.y - baseY), sagH);
+			if (inSag > 0.02) {
+				float fadeS = smoothstep(0.02, 0.14, uS) * smoothstep(0.99, 0.92, uS) * (sc >= 2 ? wSag : sagAmt);
+				vec3 sagCol = mix(vec3(0.010, 0.018, 0.016), vec3(0.16, 0.26, 0.16), d_day);
+				col = mix(col, sagCol, inSag * fadeS * 0.96);
+			}
+		}
+	}
+	return col;
 }
 
 vec3 horizonWorld(float i, vec2 uv, float aspect, float ph, float en, float br, float d_day) {
