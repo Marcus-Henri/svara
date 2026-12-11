@@ -4119,85 +4119,309 @@ vec3 kyotoCourtyard(vec2 uv, float aspect, float ph, float en, float br, float d
   col += vec3(0.95, 0.74, 0.42) * exp(-pow((uv.y - 0.930) / 0.003, 2.0)) * 0.16 * (1.0 - 0.4 * day);
   return col;
 }`, 'kyotoCourtyard'],
-  34: [`vec3 orbitalCupola(vec2 uv, float aspect, float ph, float en, float br, float day) {
+  34: [`// Multi-scale procedural 3D impact crater heightfield (real shadowed bowls & raised rims for Moon & Mars!)
+float craterHeight(vec2 q) {
+  float h = 0.0;
+  for (int oct = 0; oct < 2; oct++) {
+    float sc = oct == 0 ? 1.0 : 2.35;
+    float amp = oct == 0 ? 1.0 : 0.45;
+    vec2 g = q * sc;
+    vec2 id = floor(g), f = fract(g);
+    float best = 0.0;
+    for (int j = -1; j <= 1; j++) {
+      for (int i = -1; i <= 1; i++) {
+        vec2 nb = vec2(float(i), float(j));
+        vec2 cid = id + nb;
+        float ch = h21(cid + float(oct) * 19.3);
+        if (ch > 0.42) {
+          vec2 ctr = nb + vec2(h21(cid + 3.1), h21(cid + 8.7)) * 0.72 + 0.14;
+          float rad = mix(0.16, 0.42, h21(cid + 14.9));
+          float d = length(f - ctr) / rad;
+          if (d < 1.35) {
+            float bowl = smoothstep(0.0, 0.92, d) - 1.0; // concave depression inside rim
+            float rim  = exp(-pow((d - 0.96) / 0.16, 2.0)) * 0.34;
+            float peak = exp(-d * d * 24.0) * 0.22 * step(0.76, ch); // central peak on large craters
+            best += (bowl * 0.62 + rim + peak) * amp;
+          }
+        }
+      }
+    }
+    h += best;
+  }
+  return h;
+}
+vec3 orbitalCupola(vec2 uv, float aspect, float ph, float en, float br, float day) {
   vec2 p = (uv - vec2(0.5, 0.50)) * vec2(aspect, 1.0);
   // Deep orbital space black-indigo
-  vec3 col = vec3(0.005, 0.008, 0.018);
+  vec3 col = vec3(0.004, 0.007, 0.016);
 
-  // Live real-phase Moon floating silently in deep space above Earth's curved limb + seasonal constellations
-  col += celestialSky(uv, aspect, 0.0, vec2(clamp(0.28 + uAstro.w * 0.20, 0.18, 0.44), 0.21), vec2(0.72, 0.20), 0.028, 0.95);
+  // Seamless 3-World Solar System Grand Tour (~36 s per world, 108 s full cycle):
+  // 0: Mars Orbit + SpaceX Nascent Colony ("Mars Base Alpha") -> 1: Cratered Moon + Earthrise -> 2: Earth Orbit + Aurora
+  float worldPer = 36.0;
+  float cyc = mod(ph / worldPer, 3.0);
+  float wMars  = (smoothstep(2.86, 3.0, cyc) + smoothstep(1.0, 0.86, cyc) * step(cyc, 1.0)) * (1.0 - step(1.0, cyc) * (1.0 - step(2.86, cyc)));
+  // Smooth continuous circular weights for 3 worlds (Mars [0..1], Moon [1..2], Earth [2..3])
+  float f0 = clamp(1.0 - abs(cyc - 0.5) * 1.15, 0.0, 1.0);
+  float f1 = clamp(1.0 - abs(cyc - 1.5) * 1.15, 0.0, 1.0);
+  float f2 = clamp(1.0 - abs(cyc - 2.5) * 1.15, 0.0, 1.0);
+  float dWrap = min(abs(cyc - 0.0), abs(cyc - 3.0));
+  wMars = smoothstep(0.0, 0.18, cyc) * smoothstep(1.12, 0.88, cyc) + smoothstep(0.14, 0.0, dWrap) * 0.5;
+  float wMoon = smoothstep(0.88, 1.12, cyc) * smoothstep(2.12, 1.88, cyc);
+  float wEarth = smoothstep(1.88, 2.12, cyc) * smoothstep(3.0, 2.86, cyc) + smoothstep(0.14, 0.0, dWrap) * 0.5;
+  float wSum = max(wMars + wMoon + wEarth, 0.001);
+  wMars /= wSum; wMoon /= wSum; wEarth /= wSum;
+
+  // Live sky objects: Earth's live Moon (in Earth orbit), distant glowing Earthrise (in Moon orbit), pale blue Earth dot (in Mars orbit)
+  col += celestialSky(uv, aspect, 0.0, vec2(clamp(0.28 + uAstro.w * 0.20, 0.18, 0.44), 0.21), vec2(0.72, 0.20), 0.028, 0.95 * wEarth);
+  // In Mars or Moon orbit, still render Special Sky Events (Starlink, Starship, Santa, Hanabi) + constellations!
+  if (wEarth < 0.99) {
+    col += specialSkyEvents(uv, aspect, ph, 0.0, uEvent) * (1.0 - wEarth);
+  }
   col += seasonalConstellation(uv, aspect, 0.0, ph, uAstro2.x);
   col += shootingStar(uv, aspect, ph, 0.0, uAstro2.y);
 
-  // Curved planetary Earth sphere filling the lower half of the viewport
+  // Luminous Sapphire Earthrise floating in deep space during Lunar Orbit (wMoon)!
+  if (wMoon > 0.01) {
+    vec2 erP = (uv - vec2(0.32, 0.23)) * vec2(aspect, 1.0);
+    float erR = 0.048;
+    float erD = length(erP) / erR;
+    if (erD < 1.6) {
+      float mask = smoothstep(1.03, 0.96, erD);
+      float zE = sqrt(max(0.0, 1.0 - min(erD * erD, 1.0)));
+      vec3 nE = normalize(vec3(erP / erR, zE));
+      float sunL = smoothstep(-0.15, 0.55, dot(nE, normalize(vec3(0.72, -0.35, 0.58))));
+      float cld = smoothstep(0.45, 0.78, fbm2(nE.xy * 4.2 + vec2(ph * 0.015, 1.4)));
+      vec3 eSurf = mix(vec3(0.10, 0.34, 0.78), vec3(0.95, 0.97, 1.0), cld * 0.72) * sunL;
+      eSurf += vec3(0.28, 0.68, 1.0) * exp(-abs(erD - 1.0) * 14.0) * 0.55;
+      col += (eSurf * mask + vec3(0.22, 0.58, 1.0) * exp(-erD * 2.6) * 0.24) * wMoon;
+    }
+  }
+  // Distant pale-blue dot of Earth & tiny Phobos in the Martian sky (wMars)!
+  if (wMars > 0.01) {
+    vec2 dotE = (uv - vec2(0.70, 0.22)) * vec2(aspect, 1.0);
+    col += vec3(0.56, 0.84, 1.0) * (exp(-dot(dotE, dotE) / 0.000018) * 1.4 + exp(-dot(dotE, dotE) / 0.00018) * 0.35) * wMars;
+    vec2 phob = (uv - vec2(0.28, 0.25)) * vec2(aspect, 1.0);
+    float phD = length(phob * vec2(0.88, 1.15));
+    col += vec3(0.68, 0.62, 0.56) * smoothstep(0.012, 0.009, phD) * 0.72 * wMars;
+  }
+
+  // =========================================================================
+  // CLASSIC BRUSHED-SILVER SAUCER UFO gliding silently outside the cupola windows!
+  // =========================================================================
+  {
+    float ufoCyc = fract(ph / 28.0 + 0.14);
+    if (ufoCyc < 0.44) {
+      float uu = ufoCyc / 0.44;
+      float uFade = smoothstep(0.0, 0.14, uu) * smoothstep(1.0, 0.82, uu);
+      vec2 uPos = vec2(mix(-0.56, 0.58, uu), mix(-0.18, -0.05, uu) + 0.038 * sin(uu * 6.28318));
+      vec2 du = p - uPos;
+      // Gentle banking tilt as the saucer glides past the hexagonal window panes
+      du = rot2(-0.12 + 0.08 * sin(uu * 3.14159)) * du;
+      // Sleek lenticular brushed-silver disc hull
+      float discD = length(vec2(du.x / 0.052, du.y / 0.0135));
+      float inDisc = smoothstep(1.04, 0.92, discD);
+      // Raised translucent glass cockpit cupola dome on top
+      vec2 domeP = du - vec2(0.0, -0.009);
+      float domeD = length(vec2(domeP.x / 0.021, domeP.y / 0.013));
+      float inDome = smoothstep(1.04, 0.90, domeD) * step(domeP.y, 0.003);
+      if (inDisc > 0.01 || inDome > 0.01) {
+        float metalShade = clamp(0.65 - du.y * 28.0 - du.x * 5.0, 0.12, 1.0);
+        vec3 hullC = mix(vec3(0.16, 0.20, 0.26), vec3(0.84, 0.89, 0.95), metalShade);
+        // Specular metallic highlight streak along upper saucer rim
+        hullC += vec3(1.0, 0.98, 0.94) * exp(-pow((du.y + 0.005) / 0.0035, 2.0)) * smoothstep(0.045, 0.01, abs(du.x)) * 0.45;
+        vec3 domeC = mix(vec3(0.24, 0.68, 0.86), vec3(0.86, 0.96, 1.0), clamp(0.7 - domeP.y * 35.0, 0.0, 1.0));
+        col = mix(col, hullC, inDisc * uFade * 0.96);
+        col = mix(col, domeC, inDome * uFade * 0.82);
+      }
+      // 5 calm orbiting rim lights cycling softly along the saucer's equator
+      for (int rl = 0; rl < 5; rl++) {
+        float angL = ph * 1.4 + float(rl) * 1.2566;
+        float lx = sin(angL) * 0.042;
+        float ly = cos(angL) * 0.0035 + 0.001;
+        float frontVis = smoothstep(-0.3, 0.3, cos(angL));
+        vec2 dl = du - vec2(lx, ly);
+        vec3 lCol = mod(float(rl), 2.0) < 0.5 ? vec3(0.42, 0.95, 1.0) : vec3(1.0, 0.86, 0.48);
+        col += lCol * exp(-dot(dl, dl) / 0.000014) * 1.35 * frontVis * uFade;
+      }
+      // Ethereal soft ionized propulsion glow beneath the saucer belly
+      vec2 bel = du - vec2(0.0, 0.012);
+      col += vec3(0.32, 0.86, 1.0) * exp(-dot(bel * vec2(0.65, 1.6), bel * vec2(0.65, 1.6)) / 0.0012) * 0.32 * uFade;
+    }
+  }
+
+  // Curved planetary sphere filling the lower half of the cupola viewport
   vec2 earthC = vec2(0.0, 1.24);
   float earthR = 1.14;
   float ed = length(p - earthC);
   float hLimb = ed - earthR;
 
-  // Radiant thin sapphire-cyan atmospheric limb glow curving across space
-  float atmo = exp(-max(hLimb, 0.0) * 34.0) * 0.95 + exp(-max(hLimb, 0.0) * 11.0) * 0.34;
-  vec3 atmoCol = mix(vec3(0.18, 0.62, 1.0), vec3(0.56, 0.88, 1.0), exp(-max(hLimb, 0.0) * 55.0));
+  // Dynamic atmospheric limb glow: sapphire-cyan for Earth, thin dusty peach-blue for Mars, razor-crisp airless black for the Moon!
+  vec3 atmoEarth = mix(vec3(0.18, 0.62, 1.0), vec3(0.56, 0.88, 1.0), exp(-max(hLimb, 0.0) * 55.0));
+  vec3 atmoMars  = mix(vec3(0.86, 0.42, 0.24), vec3(0.48, 0.68, 0.94), exp(-max(hLimb, 0.0) * 42.0));
+  vec3 atmoCol = atmoEarth * wEarth + atmoMars * wMars * 0.65;
+  float atmoStr = wEarth + wMars * 0.52;
+  float atmo = (exp(-max(hLimb, 0.0) * 34.0) * 0.95 + exp(-max(hLimb, 0.0) * 11.0) * 0.34) * atmoStr;
   col += atmoCol * atmo * (0.85 + 0.25 * en) * smoothstep(-0.02, 0.005, hLimb);
 
-  // Shimmering emerald-violet Aurora curtain arching gracefully above the dark planetary horizon!
-  if (hLimb > 0.002 && hLimb < 0.18) {
+  // Shimmering emerald-violet Aurora Borealis arching above Earth's limb (wEarth only)
+  if (wEarth > 0.01 && hLimb > 0.002 && hLimb < 0.18) {
     float angE = atan(p.x, -(p.y - earthC.y));
     float aurWave = 0.026 + 0.016 * sin(angE * 9.0 + ph * 0.22) + 0.008 * cos(angE * 17.0 - ph * 0.16);
     float aurVert = exp(-pow((hLimb - aurWave) / 0.024, 2.0));
     float aurRays = 0.55 + 0.45 * sin(angE * 52.0 + ph * 0.45 + vnoise(vec2(angE * 18.0, hLimb * 30.0)) * 4.0);
     float aurZone = exp(-pow((angE - 0.12) / 0.42, 2.0));
     vec3 aurCol = mix(vec3(0.14, 0.92, 0.58), vec3(0.52, 0.26, 0.88), smoothstep(0.018, 0.065, hLimb));
-    col += aurCol * aurVert * aurRays * aurZone * (0.48 + 0.24 * en) * (1.0 - 0.65 * day);
+    col += aurCol * aurVert * aurRays * aurZone * (0.48 + 0.24 * en) * (1.0 - 0.65 * day) * wEarth;
   }
 
-  // Earth surface below the limb: slow orbital rotation, night oceans, continents & golden city light webs!
+  // Planetary Surface Rendering (Mars + SpaceX Colony | Cratered Moonscape | Earth + City Webs)
   if (hLimb <= 0.006) {
-    float inEarth = smoothstep(0.006, -0.004, hLimb);
+    float inPlanet = smoothstep(0.006, -0.004, hLimb);
     float angE = atan(p.x, -(p.y - earthC.y));
-    // Slow majestic orbital drift (90-minute ISS orbit vibe!)
-    vec2 gCoord = vec2(angE * 4.5 + ph * 0.028, (earthR - ed) * 6.5 + ph * 0.008);
-    float cont = fbm2(gCoord * 0.85);
-    float land = smoothstep(0.46, 0.56, cont);
-    float clouds = smoothstep(0.52, 0.82, fbm2(gCoord * 1.65 + vec2(4.2, -ph * 0.005)));
-    // Night side (deep sapphire ocean + charcoal continents) vs Day side (orbital turquoise ocean + white cloud swirls)
-    vec3 surfN = mix(vec3(0.010, 0.022, 0.052), vec3(0.022, 0.030, 0.044), land);
-    surfN += vec3(0.06, 0.10, 0.16) * clouds * 0.42;
-    vec3 surfD = mix(vec3(0.08, 0.28, 0.56), vec3(0.26, 0.38, 0.28), land);
-    surfD = mix(surfD, vec3(0.92, 0.94, 0.97), clouds * 0.78);
-    vec3 eCol = mix(surfN, surfD, day);
-    // Warm golden metropolitan city light webs glowing across the night continents!
-    float cityHub = pow(clamp(fbm2(gCoord * 4.2 + 2.1), 0.0, 1.0), 3.6) * land;
-    vec2 cg = gCoord * 28.0;
-    vec2 ci = floor(cg); vec2 cf = fract(cg) - 0.5;
-    float ch = h21(ci + 3.4);
-    float cDot = exp(-dot(cf, cf) * 20.0) * step(0.44, ch) * smoothstep(0.10, 0.34, cityHub);
-    eCol += vec3(1.0, 0.78, 0.38) * (cDot * 1.15 + cityHub * 0.55) * (1.0 - clouds * 0.55) * (1.0 - 0.78 * day);
-    // Atmospheric Fresnel rim scatter along the planet edge
-    float limbFresnel = exp(-max(-hLimb, 0.0) * 22.0);
-    eCol += atmoCol * limbFresnel * 0.65;
-    col = mix(col, eCol, inEarth);
+    vec2 gCoord = vec2(angE * 4.5 + ph * 0.022, (earthR - ed) * 6.5 + ph * 0.006);
+    vec3 surfCol = vec3(0.0);
+
+    // ---- WORLD 0: MARS ORBIT + SPACEX NASCENT COLONY ("MARS BASE ALPHA") ----
+    if (wMars > 0.01) {
+      vec2 mq = gCoord * 1.45;
+      float c0 = craterHeight(mq);
+      float cx1 = craterHeight(mq + vec2(0.025, 0.0));
+      float cy1 = craterHeight(mq + vec2(0.0, 0.025));
+      float sunSlope = clamp(0.56 + (c0 - cx1) * 2.8 + (c0 - cy1) * 1.6, 0.14, 1.35);
+      // Valles Marineris grand canyon scar + rusty ochre/terracotta basalt plains
+      float canyon = exp(-pow((gCoord.y - (0.55 + 0.14 * sin(gCoord.x * 1.6))) / 0.075, 2.0)) * smoothstep(0.3, 0.7, fbm2(gCoord * 2.5));
+      float dustVar = fbm2(gCoord * 1.8 + 4.1);
+      vec3 marsBase = mix(vec3(0.34, 0.14, 0.08), vec3(0.76, 0.36, 0.20), dustVar);
+      marsBase = mix(marsBase, vec3(0.16, 0.06, 0.04), canyon * 0.78);
+      // Soft day/night terminator curvature across the Martian globe
+      float term = smoothstep(-0.42, 0.48, angE + 0.24) * (0.68 + 0.32 * day) + 0.24;
+      vec3 mCol = marsBase * sunSlope * term;
+
+      // SPACEX NASCENT MARS COLONY ("MARS BASE ALPHA") framed right in the sunlit central plain!
+      // Drifts gently across the central hexagonal cupola window on each Mars pass
+      vec2 baseC = vec2(mix(0.18, -0.14, clamp(cyc, 0.0, 1.0)), 0.26);
+      vec2 bp = p - baseC;
+      if (length(bp) < 0.22) {
+        // Neat dark-sapphire photovoltaic solar-array farm to the left of the colony
+        vec2 solP = bp - vec2(-0.078, 0.026);
+        if (abs(solP.x) < 0.036 && abs(solP.y) < 0.018) {
+          float sGrid = smoothstep(0.12, 0.30, abs(fract(solP.x * 180.0) - 0.5)) * smoothstep(0.15, 0.35, abs(fract(solP.y * 240.0) - 0.5));
+          mCol = mix(mCol, vec3(0.08, 0.22, 0.46) * (0.65 + 0.55 * sGrid), 0.90);
+        }
+        // Pressurized lit tubular corridors linking 3 translucent geodesic biodomes!
+        float tube1 = smoothstep(0.0038, 0.0015, abs(bp.y - 0.012)) * step(-0.042, bp.x) * step(bp.x, 0.042);
+        float tube2 = smoothstep(0.0035, 0.0014, abs(bp.x - 0.004)) * step(-0.026, bp.y) * step(bp.y, 0.024);
+        mCol += vec3(0.95, 0.86, 0.68) * clamp(max(tube1, tube2), 0.0, 1.0) * 0.75;
+        // 3 Geodesic Biodomes (central amber habitat + emerald hydroponic greenhouse + north science dome!)
+        for (int dm = 0; dm < 3; dm++) {
+          vec2 dc = dm == 0 ? vec2(0.0, 0.012) : (dm == 1 ? vec2(-0.036, 0.014) : vec2(0.036, 0.010));
+          float dr = dm == 0 ? 0.022 : 0.015;
+          vec2 dd = bp - dc;
+          float rD = length(dd) / dr;
+          if (rD < 1.3) {
+            float inDm = smoothstep(1.04, 0.90, rD);
+            // Geodesic hexagonal strut glint + warm amber/emerald interior glow
+            float geoL = 0.78 + 0.22 * sin(dd.x * 420.0) * cos(dd.y * 420.0);
+            vec3 dCol = dm == 1 ? vec3(0.32, 0.92, 0.56) : vec3(1.0, 0.80, 0.44);
+            vec3 domeS = mix(vec3(0.62, 0.78, 0.92), dCol, 0.68) * geoL * (0.95 + 0.25 * en);
+            mCol = mix(mCol, domeS, inDm * 0.94);
+            mCol += dCol * exp(-rD * rD * 2.2) * 0.35;
+          }
+        }
+        // TWO GLEAMING UPRIGHT STAINLESS-STEEL SPACEX STARSHIPS on circular illuminated landing pads!
+        for (int st = 0; st < 2; st++) {
+          vec2 padC = st == 0 ? vec2(0.088, 0.024) : vec2(0.122, 0.004);
+          vec2 sp = bp - padC;
+          // Circular concrete landing pad + amber perimeter beacons
+          float padR = length(sp * vec2(1.0, 1.7));
+          float inPad = smoothstep(0.018, 0.014, padR);
+          mCol = mix(mCol, vec3(0.22, 0.20, 0.20), inPad * 0.85);
+          float padRim = exp(-pow((padR - 0.015) / 0.0022, 2.0));
+          mCol += vec3(1.0, 0.76, 0.34) * padRim * 0.65;
+          // Gleaming upright stainless-steel Starship hull (Pad 2 slowly rises on a gentle methalox flame!)
+          float lift = st == 1 ? smoothstep(0.45, 0.92, fract(ph * 0.045)) * 0.055 : 0.0;
+          vec2 rP = sp - vec2(0.0, -0.018 - lift);
+          float noseT = clamp((rP.y + 0.018) / 0.036, 0.0, 1.0);
+          float rW = 0.0042 * smoothstep(0.0, 0.28, noseT);
+          float inShip = smoothstep(rW + 0.0012, rW - 0.0005, abs(rP.x)) * step(-0.018, rP.y) * step(rP.y, 0.016);
+          if (inShip > 0.02) {
+            // Iconic two-tone Starship: gleaming sunlit stainless steel on left, dark ceramic heatshield on right!
+            vec3 shipCol = rP.x < 0.0008 ? vec3(0.92, 0.94, 0.98) : vec3(0.12, 0.13, 0.16);
+            mCol = mix(mCol, shipCol, inShip * 0.96);
+          }
+          // Soft amber-blue Raptor methalox exhaust flame under Pad 2 Starship during liftoff/landing!
+          if (st == 1 && lift > 0.002) {
+            vec2 fP = sp - vec2(0.0, -0.002 - lift * 0.6);
+            float plume = exp(-pow(fP.x / 0.0055, 2.0)) * exp(-pow(fP.y / (0.014 + lift * 0.5), 2.0));
+            mCol += mix(vec3(1.0, 0.82, 0.44), vec3(0.48, 0.80, 1.0), 0.30) * plume * 1.4;
+          }
+        }
+      }
+      // Subtle thin Martian horizon scatter
+      mCol += atmoMars * exp(-max(-hLimb, 0.0) * 26.0) * 0.45;
+      surfCol += mCol * wMars;
+    }
+
+    // ---- WORLD 1: LUNAR ORBIT — PHOTOREALISTIC CRATERED MOONSCAPE ----
+    if (wMoon > 0.01) {
+      vec2 lq = gCoord * 1.75;
+      float c0 = craterHeight(lq);
+      float cx1 = craterHeight(lq + vec2(0.022, 0.0));
+      float cy1 = craterHeight(lq + vec2(0.0, 0.022));
+      // Crisp high-contrast airless lunar sunlight & deep crater shadows!
+      float lShade = clamp(0.50 + (c0 - cx1) * 4.2 + (c0 - cy1) * 2.2, 0.06, 1.45);
+      float maria = smoothstep(0.44, 0.62, fbm2(gCoord * 0.95 + 1.8));
+      vec3 regolith = mix(vec3(0.18, 0.19, 0.21), vec3(0.56, 0.57, 0.59), maria);
+      // Fine lunar micro-regolith grain + bright crater ejecta dust
+      regolith += vec3(0.14) * max(c0, 0.0);
+      float termM = smoothstep(-0.38, 0.42, angE + 0.16) * 0.88 + 0.12;
+      vec3 mnCol = regolith * lShade * termM;
+      // Tiny warm golden Artemis / Starship HLS Lunar South Pole outpost glint near the crater rim!
+      vec2 outP = p - vec2(-0.04, 0.28);
+      mnCol += vec3(1.0, 0.84, 0.48) * (exp(-dot(outP, outP) / 0.000035) * 1.4 + exp(-dot(outP, outP) / 0.00045) * 0.35);
+      surfCol += mnCol * wMoon;
+    }
+
+    // ---- WORLD 2: EARTH ORBIT — OCEANS, CONTINENTS & GOLDEN CITY WEBS ----
+    if (wEarth > 0.01) {
+      float cont = fbm2(gCoord * 0.85);
+      float land = smoothstep(0.46, 0.56, cont);
+      float clouds = smoothstep(0.52, 0.82, fbm2(gCoord * 1.65 + vec2(4.2, -ph * 0.005)));
+      vec3 surfN = mix(vec3(0.010, 0.022, 0.052), vec3(0.022, 0.030, 0.044), land);
+      surfN += vec3(0.06, 0.10, 0.16) * clouds * 0.42;
+      vec3 surfD = mix(vec3(0.08, 0.28, 0.56), vec3(0.26, 0.38, 0.28), land);
+      surfD = mix(surfD, vec3(0.92, 0.94, 0.97), clouds * 0.78);
+      vec3 eCol = mix(surfN, surfD, day);
+      float cityHub = pow(clamp(fbm2(gCoord * 4.2 + 2.1), 0.0, 1.0), 3.6) * land;
+      vec2 cg = gCoord * 28.0;
+      vec2 ci = floor(cg), cf = fract(cg) - 0.5;
+      float ch = h21(ci + 3.4);
+      float cDot = exp(-dot(cf, cf) * 20.0) * step(0.44, ch) * smoothstep(0.10, 0.34, cityHub);
+      eCol += vec3(1.0, 0.78, 0.38) * (cDot * 1.15 + cityHub * 0.55) * (1.0 - clouds * 0.55) * (1.0 - 0.78 * day);
+      eCol += atmoEarth * exp(-max(-hLimb, 0.0) * 22.0) * 0.65;
+      surfCol += eCol * wEarth;
+    }
+
+    col = mix(col, surfCol, inPlanet);
   }
 
-  // Iconic ISS 7-Window Hexagonal Observation Cupola interior frame (6 radial struts + central hexagonal ring)
+  // Iconic 7-Window Hexagonal Observation Cupola interior frame catching live Mars amber / Lunar silver / Earth sapphire rim light!
   {
     float rC = length(p);
     float angC = atan(p.y, p.x);
-    // Hexagonal central window ring (radius ~0.275) + outer circular hull frame (radius ~0.74)
     float hexAngle = mod(angC + 0.5235988, 1.0471976) - 0.5235988;
     float hexR = rC * cos(hexAngle);
     float innerRing = smoothstep(0.017, 0.010, abs(hexR - 0.265));
-    // 6 radial metallic trapezoidal struts radiating outward from the hexagon vertices to the outer hull
     float spokeAng = abs(mod(angC + 0.5235988, 1.0471976) - 0.5235988);
     float spokeDist = rC * sin(spokeAng);
     float radialStrut = smoothstep(0.020, 0.011, spokeDist) * smoothstep(0.255, 0.275, hexR);
     float outerHull = smoothstep(0.68, 0.74, hexR);
     float cupolaM = clamp(max(max(innerRing, radialStrut), outerHull), 0.0, 1.0);
-    // Subtle dark brushed titanium cupola interior catching soft blue Earthshine on its beveled edges
-    vec3 hullCol = vec3(0.018, 0.022, 0.030);
+    vec3 hullCol = vec3(0.016, 0.020, 0.028);
     float edgeBevel = smoothstep(0.024, 0.015, abs(hexR - 0.265)) * (1.0 - innerRing * 0.85);
+    vec3 bounceCol = vec3(0.86, 0.44, 0.24) * wMars + vec3(0.66, 0.70, 0.76) * wMoon + vec3(0.28, 0.58, 0.88) * wEarth;
     col = mix(col, hullCol, cupolaM * 0.96);
-    col += vec3(0.28, 0.58, 0.88) * edgeBevel * 0.24;
+    col += bounceCol * edgeBevel * 0.28;
   }
   return col;
 }`, 'orbitalCupola'],
