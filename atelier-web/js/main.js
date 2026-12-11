@@ -181,6 +181,42 @@ function decodeShare(str) {
   }
 }
 
+/* ---------- short share links: only what differs from a fresh start, as plain text
+   #z=fig:12~style:3~bpm:62   (old long #s= links keep working) */
+let SHARE_DEFAULTS = null;
+function shareBase() { if (!SHARE_DEFAULTS) SHARE_DEFAULTS = getState(); return SHARE_DEFAULTS; }
+function encodeShort(st) {
+  const d = shareBase(), parts = [];
+  for (const k of Object.keys(st)) {
+    if (k === 'v') continue;
+    const v = st[k], b = d[k];
+    if (v === b) continue;
+    if (typeof v === 'boolean') parts.push(k + ':' + (v ? 1 : 0));
+    else if (typeof v === 'number' && Number.isFinite(v)) {
+      const r = Math.round(v * 1000) / 1000;
+      if (typeof b === 'number' && Math.abs(r - b) < 0.0005) continue;
+      parts.push(k + ':' + r);
+    }
+  }
+  return parts.join('~');
+}
+function decodeShort(str) {
+  const d = shareBase(), o = Object.assign({}, d);
+  String(str).slice(0, 2000).split('~').forEach((p) => {
+    const i = p.indexOf(':'); if (i < 1) return;
+    const k = p.slice(0, i); if (!Object.prototype.hasOwnProperty.call(d, k) || k === 'v') return;
+    const n = Number(p.slice(i + 1)); if (!Number.isFinite(n)) return;
+    o[k] = typeof d[k] === 'boolean' ? n === 1 : n;
+  });
+  return o;
+}
+const shareLinkNow = () => location.origin + location.pathname + '#z=' + encodeShort(getState());
+function shareLine() {
+  const fi = ctl.fig && FIG_INFO[ctl.fig.get()], name = fi ? fi.n : chakraName(S.chakra);
+  const sty = audio.style > 0 && STYLES[audio.style] ? ' \u00B7 ' + STYLES[audio.style] : '';
+  return name + sty + ' \u00B7 ' + Math.round(S.freq) + ' Hz \u2014 a quiet room of sound and light. Step inside:';
+}
+
 /* ---------- accessible modal focus trap + background inert + restore */
 const modalStack = [];
 const BG_CHROME = ['#panel', '#dock', '#looks', '#pause', '#themebtn', '#npbtn', '#mrail', '#scenes', '#figgal'];
@@ -1402,7 +1438,7 @@ function applyState(o) {
   o = cleanState(o);
   Object.keys(o).forEach((k) => { if (ctl[k] && k !== 'freq') ctl[k].set(o[k], false); });
   if (o.free) { ctl.freq.set(o.freq, true); S.free = true; applyFrequency(o.freq, false); setReadout(o.freq, 'Free Sweep', 'Continuous acoustic resonance'); setOrbs(); }
-  else if (o.style > 0) { S.free = false; setOrbs(); }
+  else if (o.style > 0) { S.free = false; selectChakra(o.chakra, true); }   // keep the shared chakra and its pitch, with music on too
   else selectChakra(o.chakra, true);
 }
 const loadPresets = () => { try { return JSON.parse(localStorage.getItem(PRESET_KEY) || '{}'); } catch (e) { return {}; } };
@@ -2056,15 +2092,16 @@ async function shareCard() {
   if (!blob) return;
   const name = `svara_${Math.round(S.freq)}Hz.png`;
   const file = new File([blob], name, { type: 'image/png' });
-  const link = location.origin + location.pathname + '#s=' + encodeShare(getState());
+  const link = shareLinkNow(), text = shareLine() + '\n' + link;
   try {
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
-      await navigator.share({ files: [file], title: 'Svara', text: 'Sound you can see \u2014 ' + Math.round(S.freq) + ' Hz in sand. ' + link });
+      await navigator.share({ files: [file], title: 'Svara', text });
       return;
     }
+    if (navigator.share) { await navigator.share({ title: 'Svara', text }); return; }       // no picture, but still the share sheet
   } catch (e) { if (e && e.name === 'AbortError') return; }
   download(blob, name);
-  try { await navigator.clipboard.writeText(link); toast('Card saved \u00B7 link copied'); } catch (e) { toast('Card saved'); }
+  try { await navigator.clipboard.writeText(text); toast('Card saved \u00B7 message and link copied, just paste it'); } catch (e) { toast('Card saved'); }
 }
 if (new URLSearchParams(location.search).get('debug') === '1') window.__shareCard = makeShareCard;
 /* ---------- loop studio: play for one loop, Svara repeats it, then layer more on top */
@@ -2224,7 +2261,7 @@ function voiceTick(dt) {
   const rs = el('div', 'small'); rs.id = 'recstat'; f.appendChild(rs);
   button(f, 'Copy share link', '', async () => {
     if (!gate('shareLink')) return;
-    const link = location.origin + location.pathname + '#s=' + encodeShare(getState());
+    const link = shareLinkNow();
     try { await navigator.clipboard.writeText(link); toast('Share link copied'); } catch (e) { prompt('Copy this link', link); }
   });
   button(f, 'Listen together (shared room link)', '', async () => {
@@ -3855,6 +3892,7 @@ async function boot() {
   try { S.quotes = await (await fetch('data/quotes.json?v=8')).json(); } catch (e) { console.warn('quotes unavailable', e); }
   try { S.affirm = (await (await fetch('data/affirmations.json?v=1')).json()).affirmations; } catch (e) { console.warn('affirmations unavailable', e); }
   refreshPresets();
+  shareBase();                                         // the fresh-start values a short link is measured against
   applyPlateMode(ctl.platemode.get());                // the plate starts off: the smoke and the figure are the hero
   if (ctl.fig.get() === 6) plate.setFigure(pickAvoid(driftPoolNow(), [1]));   // figures Drift from the start
   syncLooks(); syncScenes();
@@ -3865,8 +3903,8 @@ async function boot() {
   applyTheme();
   markLocks();
   // restore a shared scene ("Postcard Link" arrival card) or a synchronized room
-  if (location.hash.startsWith('#s=')) {
-    const o = decodeShare(location.hash.slice(3));
+  if (location.hash.startsWith('#s=') || location.hash.startsWith('#z=')) {
+    const o = location.hash.startsWith('#z=') ? decodeShort(location.hash.slice(3)) : decodeShare(location.hash.slice(3));
     if (o) {
       S.pendingShare = cleanState(o);
       const figNm = o.fig != null && FIG_INFO[o.fig] ? FIG_INFO[o.fig].n : '';

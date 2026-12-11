@@ -1982,9 +1982,10 @@ const HORIZON_SRC = {
     col += vec3(1.0, 0.78, 0.42) * atcRef * (0.28 + 0.12 * en) * (1.0 - 0.5 * day);
   }
 
-  // Aircraft A: Slow Landing on Left/Center Runway (28 s cycle)
+  // Aircraft A: Slow Landing on Left/Center Runway. Landing and takeoff share one calm turn of the sky: the landing comes first, the takeoff follows.
+  float rwTurn = localTurn(0.0, 1.0);
   {
-    float u = localTurn(0.0, 2.0);
+    float u = rwTurn;
     float rx1 = -0.22;
     float fadeA = smoothstep(0.0, 0.10, u) * smoothstep(1.0, 0.84, u);
     float zA = mix(12.5, 0.58, pow(u, 1.35));
@@ -2013,7 +2014,7 @@ const HORIZON_SRC = {
   }
   // Aircraft B: Slow Takeoff on Right Parallel Runway climbing gracefully past the ATC tower (37 s prime cycle)
   {
-    float v = localTurn(1.0, 2.0);
+    float v = clamp((rwTurn - 0.2) / 0.8, 0.0, 1.0);
     float rx2 = 0.56;
     float fadeB = smoothstep(0.0, 0.08, v) * smoothstep(1.0, 0.82, v);
     float zB = mix(0.95, 11.5, pow(v, 1.4));
