@@ -3550,6 +3550,7 @@ vec3 nightTrain(vec2 uv, float aspect, float ph, float en, float br, float day) 
   32: [`vec3 cloudSea(vec2 uv, float aspect, float ph, float en, float br, float day) {
   float cx = (uv.x - 0.5) * aspect;
   float illum = 0.5 - 0.5 * cos(uAstro.x * 6.2831853);
+  float nightMul = 1.0 - 0.55 * day;
   // Gently curved high-altitude planetary horizon
   float hz = 0.54 + 0.048 * cx * cx;
   vec3 stratN = mix(vec3(0.008, 0.012, 0.030), vec3(0.048, 0.078, 0.165), pow(clamp(uv.y / hz, 0.0, 1.0), 1.8));
@@ -3571,22 +3572,30 @@ vec3 nightTrain(vec2 uv, float aspect, float ph, float en, float br, float day) 
       float iceRing = exp(-pow((mDist - 0.125) / 0.014, 2.0)) * uAstro2.z * (1.0 - day * 2.0);
       col += vec3(0.78, 0.86, 1.0) * iceRing * 0.16;
     }
-    // Distant high-altitude cruising aircraft passing silently over the cloud deck (39 s cycle)
-    float ap = fract(ph * 0.0256 + 0.48);
-    float apFade = smoothstep(0.0, 0.10, ap) * smoothstep(1.0, 0.88, ap);
-    vec2 apPos = vec2(mix(0.10, 0.90, ap), mix(0.36, 0.30, ap));
-    vec2 dap = (uv - apPos) * vec2(aspect, 1.0);
-    float apCore = exp(-dot(dap, dap) / 0.000016);
-    float apNav = exp(-dot(dap - vec2(-0.006, 0.0), dap - vec2(-0.006, 0.0)) / 0.000008) * (0.5 + 0.5 * sin(ph * 2.0));
-    float contrail = exp(-pow(dap.y / 0.0026, 2.0)) * smoothstep(-0.14, 0.0, dap.x) * step(dap.x, 0.0) * 0.22;
-    col += (vec3(1.0, 0.94, 0.82) * apCore * 1.1 + vec3(1.0, 0.30, 0.24) * apNav * 0.8 + vec3(0.84, 0.88, 0.96) * contrail) * apFade;
+    // Two distant high-altitude cruising airliners gliding silently in opposite directions above the cloud deck
+    for (int ai = 0; ai < 2; ai++) {
+      float fa = float(ai);
+      float ap = fract(ph * (fa < 0.5 ? 0.024 : 0.017) + (fa < 0.5 ? 0.48 : 0.12));
+      float apFade = smoothstep(0.0, 0.10, ap) * smoothstep(1.0, 0.88, ap);
+      vec2 apPos = fa < 0.5
+        ? vec2(mix(0.10, 0.90, ap), mix(0.36, 0.30, ap))
+        : vec2(mix(0.92, 0.08, ap), mix(0.24, 0.31, ap));
+      vec2 dap = (uv - apPos) * vec2(aspect, 1.0);
+      float dirS = fa < 0.5 ? -1.0 : 1.0;
+      float apCore = exp(-dot(dap, dap) / 0.000016);
+      float apNav = exp(-dot(dap - vec2(0.006 * dirS, 0.0), dap - vec2(0.006 * dirS, 0.0)) / 0.000008) * (0.5 + 0.5 * sin(ph * (2.0 + fa * 0.4)));
+      float tAlong = dap.x * dirS;
+      float contrail = exp(-pow(dap.y / 0.0026, 2.0)) * smoothstep(0.14, 0.0, tAlong) * step(0.0, tAlong) * 0.22;
+      col += (vec3(1.0, 0.94, 0.82) * apCore * 1.1 + (fa < 0.5 ? vec3(1.0, 0.30, 0.24) : vec3(0.26, 0.94, 0.50)) * apNav * 0.85 + vec3(0.84, 0.88, 0.96) * contrail) * apFade;
+    }
   }
   if (uv.y >= hz) {
     float dy = max(uv.y - hz, 0.004);
     float z = 0.26 / dy;
-    vec2 cp = vec2(cx * z * 0.65, z * 0.45 + ph * 0.18);
+    float windBoost = 1.0 + uWeather.y * 0.45;
+    vec2 cp = vec2(cx * z * 0.65, z * 0.45 + ph * 0.14 * windBoost);
     float c1 = fbm2(cp * 0.75);
-    float c2 = fbm2(cp * 1.55 + vec2(3.4, -ph * 0.05));
+    float c2 = fbm2(cp * 1.55 + vec2(3.4, -ph * 0.04));
     float height = clamp(c1 * 0.68 + c2 * 0.32, 0.0, 1.0);
     float cBack = fbm2((cp + vec2(0.0, 0.18)) * 0.75);
     float lit = clamp((height - cBack) * 3.2 + 0.45, 0.0, 1.0);
@@ -3599,6 +3608,163 @@ vec3 nightTrain(vec2 uv, float aspect, float ph, float en, float br, float day) 
     vec3 cloudD = mix(valleyD, crestD, smoothstep(0.22, 0.82, height) * (0.60 + 0.40 * lit));
     vec3 cloudCol = mix(cloudN, cloudD, day);
     cloudCol += mix(vec3(0.95, 0.68, 0.34), vec3(0.98, 0.90, 0.76), day) * nearHoriz * (0.35 + 0.22 * en) * smoothstep(0.35, 0.75, height);
+
+    // =========================================================================
+    // PARTING CLOUD-DECK APERTURES: Periodically opens organically to reveal
+    // miniature aerial vistas 35,000 ft below with true 3D altitude parallax!
+    // 0: 2049 Pyramid & Geisha | 1: Midnight Lighthouse & Ships |
+    // 2: Alpine Chalet & Night Ski Slopes | 3: Kyoto Bamboo & Koi Pond |
+    // 4: Illuminated Night Airport Runways
+    // =========================================================================
+    float winPer = 26.0;
+    float winSlot = mod(floor(ph / winPer), 5.0);
+    float winT = fract(ph / winPer);
+    float openEnv = smoothstep(0.05, 0.22, winT) * smoothstep(0.96, 0.74, winT);
+    if (openEnv > 0.01 && uv.y > hz + 0.03) {
+      // Soft organic cotton-torn aperture drifting gently beneath the aircraft wingtip
+      vec2 winC = vec2(mix(0.46, 0.34, winT), mix(0.71, 0.80, winT));
+      vec2 wd = (uv - winC) * vec2(aspect, 1.0);
+      float wNoise = (c1 - 0.5) * 0.095 + (c2 - 0.5) * 0.048;
+      float ellip = length(vec2(wd.x / 0.275, wd.y / 0.148)) + wNoise;
+      float openRad = mix(0.35, 1.02, openEnv);
+      float hole = smoothstep(openRad, openRad - 0.34, ellip) * openEnv * smoothstep(hz + 0.03, hz + 0.11, uv.y);
+      float silverRim = smoothstep(openRad + 0.12, openRad - 0.04, ellip) * smoothstep(openRad - 0.32, openRad - 0.06, ellip) * openEnv * smoothstep(hz + 0.03, hz + 0.11, uv.y);
+
+      if (hole > 0.005) {
+        // Slower ground-level coordinates (42% slower than cloud scroll -> true 3D altitude parallax!)
+        vec2 gp = vec2(wd.x - (winT - 0.5) * 0.08, wd.y + (winT - 0.5) * 0.045);
+        vec3 gCol = mix(vec3(0.012, 0.018, 0.032), vec3(0.26, 0.32, 0.38), day);
+
+        if (winSlot < 0.5) {
+          // 0) AERIAL 2049 METROPOLIS: Glowing city avenues, stepped Tyrell Pyramid & SVARA Geisha Hologram!
+          gCol = mix(vec3(0.014, 0.018, 0.034), vec3(0.24, 0.27, 0.33), day);
+          vec2 ag = gp * vec2(44.0, 62.0);
+          vec2 ai = floor(ag), af = fract(ag) - 0.5;
+          float ah = h21(ai + 7.1);
+          float avLine = exp(-pow(af.x * 7.0, 2.0)) * 0.35 + exp(-pow(af.y * 7.0, 2.0)) * 0.35;
+          float cDot = exp(-dot(af, af) * 20.0) * step(0.45, ah);
+          gCol += mix(vec3(1.0, 0.78, 0.42), vec3(0.32, 0.78, 1.0), step(0.76, ah)) * (cDot * 0.75 + avLine * 0.25) * nightMul;
+          // Miniature Stepped Tyrell Pyramid (left-center of the opening)
+          vec2 pp = gp - vec2(-0.078, 0.012);
+          float pBase = max(abs(pp.x) / 0.068, abs(pp.y) / 0.052);
+          if (pBase < 1.0) {
+            float tier = fract(pBase * 5.0);
+            float pStep = exp(-pow((tier - 0.5) * 6.0, 2.0));
+            vec3 pyrC = mix(vec3(0.025, 0.026, 0.040), vec3(0.34, 0.35, 0.38), day);
+            pyrC += vec3(1.0, 0.80, 0.44) * (pStep * 0.58 + exp(-pBase * 3.8) * 0.62) * nightMul;
+            gCol = mix(gCol, pyrC, smoothstep(1.0, 0.88, pBase));
+          }
+          // Translucent SVARA / स्वर Geisha Hologram shining up through the misty skyline (right-center!)
+          vec2 hp = gp - vec2(0.068, -0.008);
+          float hu = (hp.x + 0.058) / 0.116;
+          float hv = (hp.y + 0.072) / 0.144;
+          if (hu >= 0.0 && hu <= 1.0 && hv >= 0.0 && hv <= 1.0 && uGeishaReady > 0.5) {
+            vec3 port = texture(uGeisha, clamp(vec2(hu, hv), 0.002, 0.998)).rgb;
+            float luma = dot(port, vec3(0.299, 0.587, 0.114));
+            float hA = smoothstep(0.04, 0.22, luma) * smoothstep(0.0, 0.10, hu) * smoothstep(1.0, 0.90, hu) * smoothstep(0.0, 0.10, hv) * smoothstep(1.0, 0.82, hv);
+            float scan = 0.72 + 0.28 * sin(hv * 110.0 - ph * 1.4);
+            gCol = mix(gCol, gCol * 0.35 + (port * vec3(1.10, 1.02, 0.92) + vec3(0.18, 0.70, 0.95) * 0.15) * scan * 1.25, clamp(hA * 0.92, 0.0, 0.92));
+          }
+          // Tiny spinner light gliding across the canyon below
+          vec2 sp = gp - vec2(mix(0.14, -0.14, fract(ph * 0.08 + 0.2)), -0.045);
+          gCol += vec3(0.65, 0.92, 1.0) * exp(-dot(sp, sp) / 0.00003) * 1.4 * nightMul;
+        } else if (winSlot < 1.5) {
+          // 1) AERIAL MIDNIGHT COAST: Rolling dark ocean, sweeping golden Lighthouse Fresnel beam & red/green ships!
+          float wv = sin(gp.x * 46.0 - ph * 0.8) * 0.5 + cos(gp.y * 58.0 + ph * 0.5) * 0.5;
+          gCol = mix(vec3(0.009, 0.018, 0.040), vec3(0.020, 0.042, 0.075), 0.5 + 0.5 * wv);
+          gCol = mix(gCol, vec3(0.20, 0.36, 0.52), day * 0.85);
+          // Curved dark rocky headland in upper-right of the cloud break
+          vec2 hd = gp - vec2(0.088, -0.022);
+          float inLand = smoothstep(0.076, 0.052, length(hd * vec2(0.85, 1.35)) + 0.012 * sin(atan(hd.y, hd.x) * 4.0));
+          gCol = mix(gCol, mix(vec3(0.018, 0.024, 0.036), vec3(0.28, 0.30, 0.28), day), inLand);
+          // Lighthouse lantern + sweeping 360-deg golden Fresnel beam seen from 35,000 ft!
+          vec2 lp = gp - vec2(0.074, -0.022);
+          float bAng = ph * 0.55;
+          vec2 bDir = vec2(cos(bAng), sin(bAng));
+          float bAl = dot(lp, bDir);
+          float bPr = abs(lp.x * bDir.y - lp.y * bDir.x);
+          if (bAl > 0.0) {
+            float beam = exp(-pow(bPr / (0.005 + bAl * 0.22), 2.0)) * exp(-bAl * 9.5);
+            gCol += vec3(1.0, 0.90, 0.60) * beam * 0.95 * nightMul;
+          }
+          gCol += vec3(1.0, 0.94, 0.72) * (exp(-dot(lp, lp) / 0.000045) * 1.9 + exp(-dot(lp, lp) / 0.00045) * 0.55) * nightMul;
+          // Two miniature ships gliding with silver V-wakes & red/green navigation lights!
+          for (int si = 0; si < 2; si++) {
+            float fs = float(si);
+            vec2 sp = gp - (fs < 0.5 ? vec2(mix(0.04, -0.13, winT), 0.032) : vec2(mix(-0.12, 0.02, winT), -0.038));
+            float wake = exp(-pow(sp.y / (0.003 + abs(sp.x) * 0.22), 2.0)) * smoothstep(0.065, 0.0, fs < 0.5 ? sp.x : -sp.x) * step(0.0, fs < 0.5 ? sp.x : -sp.x);
+            gCol += vec3(0.68, 0.80, 0.95) * wake * 0.34;
+            float rL = exp(-dot(sp - vec2(-0.007, 0.002), sp - vec2(-0.007, 0.002)) / 0.000018) * 1.8;
+            float gL = exp(-dot(sp - vec2( 0.007, -0.002), sp - vec2( 0.007, -0.002)) / 0.000018) * 1.8;
+            gCol += (vec3(1.0, 0.22, 0.20) * rL + vec3(0.20, 0.98, 0.48) * gL) * nightMul;
+          }
+        } else if (winSlot < 2.5) {
+          // 2) AERIAL SNOW-COVERED ALPINE VALLEY, ILLUMINATED NIGHT SKI SLOPES & GLOWING CHALET!
+          float ridge = fbm2(gp * 14.0 + vec2(2.3, 1.7));
+          gCol = mix(mix(vec3(0.022, 0.036, 0.068), vec3(0.32, 0.44, 0.62), smoothstep(0.35, 0.78, ridge)), mix(vec3(0.55, 0.62, 0.70), vec3(0.95, 0.97, 1.0), smoothstep(0.30, 0.72, ridge)), day);
+          // Winding illuminated night-skiing piste curving gracefully down the mountain slope
+          float pisteX = -0.025 + 0.055 * sin(gp.y * 26.0 + 0.8);
+          float inPiste = exp(-pow((gp.x - pisteX) / 0.017, 2.0)) * smoothstep(0.095, 0.055, abs(gp.y));
+          gCol += vec3(0.58, 0.84, 1.0) * inPiste * 0.58 * nightMul;
+          // Warm golden piste lamps & carving skier dots gliding down the run
+          for (int sk = 0; sk < 4; sk++) {
+            float fsk = float(sk);
+            float sku = fract(ph * 0.075 + fsk * 0.25);
+            float sky = mix(-0.082, 0.082, sku);
+            float skx = -0.025 + 0.055 * sin(sky * 26.0 + 0.8) + 0.007 * sin(sku * 22.0 + fsk);
+            vec2 dSk = gp - vec2(skx, sky);
+            gCol += vec3(1.0, 0.88, 0.55) * exp(-dot(dSk, dSk) / 0.000018) * 1.65 * nightMul;
+          }
+          // Glowing Alpine Chalet village hearth beside a dark frozen glacial lake
+          vec2 lakeD = gp - vec2(0.082, 0.026);
+          float inLake = smoothstep(0.044, 0.028, length(lakeD * vec2(0.85, 1.35)));
+          gCol = mix(gCol, mix(vec3(0.014, 0.026, 0.050), vec3(0.32, 0.46, 0.60), day), inLake * 0.90);
+          vec2 chD = gp - vec2(0.048, -0.014);
+          gCol += vec3(1.0, 0.74, 0.32) * (exp(-dot(chD, chD) / 0.000055) * 1.9 + exp(-dot(chD, chD) / 0.00065) * 0.55) * nightMul;
+        } else if (winSlot < 3.5) {
+          // 3) AERIAL KYOTO BAMBOO FOREST & GOLDEN KOI POND COURTYARD!
+          float canopy = fbm2(gp * 26.0 + vec2(sin(ph * 0.3) * 0.15, 0.0));
+          gCol = mix(mix(vec3(0.012, 0.032, 0.028), vec3(0.035, 0.088, 0.065), canopy), mix(vec3(0.14, 0.26, 0.18), vec3(0.28, 0.44, 0.30), canopy), day);
+          // Serene dark mirror Koi Pond in the bamboo clearing
+          vec2 pd = gp - vec2(0.012, 0.006);
+          float inPond = smoothstep(0.068, 0.048, length(pd * vec2(0.82, 1.25)));
+          gCol = mix(gCol, mix(vec3(0.008, 0.016, 0.022), vec3(0.16, 0.24, 0.26), day), inPond);
+          // Two luminous golden koi gliding slowly in circular arcs inside the pond!
+          for (int k = 0; k < 2; k++) {
+            float ka = ph * (k == 0 ? 0.38 : -0.32) + float(k) * 3.14;
+            vec2 kp = pd - vec2(cos(ka) * 0.032, sin(ka) * 0.018);
+            gCol += (k == 0 ? vec3(1.0, 0.72, 0.28) : vec3(1.0, 0.90, 0.68)) * exp(-dot(kp, kp) / 0.000028) * 1.7 * inPond;
+          }
+          // Warm amber stone lantern (tōrō) courtyard glow right beside the pond
+          vec2 lanD = gp - vec2(-0.062, -0.012);
+          gCol += vec3(1.0, 0.78, 0.38) * (exp(-dot(lanD, lanD) / 0.00006) * 1.9 + exp(-dot(lanD, lanD) / 0.0009) * 0.55) * nightMul;
+        } else {
+          // 4) AERIAL NIGHT AIRPORT: Parallel glowing runway light-rows, taxiway veins & departing jet!
+          gCol = mix(vec3(0.012, 0.016, 0.026), vec3(0.22, 0.24, 0.28), day);
+          vec2 rp = rot2(0.26) * gp;
+          float r1 = smoothstep(0.014, 0.009, abs(rp.y + 0.024)) * smoothstep(0.16, 0.12, abs(rp.x));
+          float r2 = smoothstep(0.014, 0.009, abs(rp.y - 0.026)) * smoothstep(0.16, 0.12, abs(rp.x));
+          gCol = mix(gCol, vec3(0.022, 0.026, 0.038), clamp(r1 + r2, 0.0, 1.0));
+          float edgeLights = (exp(-pow((abs(rp.y + 0.024) - 0.011) / 0.0022, 2.0)) + exp(-pow((abs(rp.y - 0.026) - 0.011) / 0.0022, 2.0))) * step(0.55, sin(rp.x * 240.0)) * smoothstep(0.155, 0.12, abs(rp.x));
+          float centerL = (exp(-pow((rp.y + 0.024) / 0.0018, 2.0)) + exp(-pow((rp.y - 0.026) / 0.0018, 2.0))) * smoothstep(0.15, 0.11, abs(rp.x));
+          gCol += (vec3(1.0, 0.84, 0.46) * edgeLights * 1.15 + vec3(0.45, 0.82, 1.0) * centerL * 0.45) * nightMul;
+          // Departing airliner accelerating down runway 1 + rotating green/white ATC tower beacon
+          vec2 jetP = rp - vec2(mix(-0.13, 0.14, winT), -0.024);
+          gCol += vec3(1.0, 0.94, 0.78) * exp(-dot(jetP, jetP) / 0.000035) * 1.9 * nightMul;
+          vec2 atcP = rp - vec2(-0.01, 0.002);
+          vec3 atcCol = sin(ph * 1.8) > 0.0 ? vec3(0.32, 0.98, 0.56) : vec3(1.0, 0.96, 0.88);
+          gCol += atcCol * exp(-dot(atcP, atcP) / 0.000045) * (0.6 + 0.6 * abs(sin(ph * 1.8))) * nightMul;
+        }
+
+        // Subtle high-altitude aerial haze over the ground below + soft cotton cloud-rim silver lining!
+        vec3 aerialHaze = mix(vec3(0.032, 0.052, 0.095), vec3(0.62, 0.70, 0.80), day);
+        gCol = mix(gCol, aerialHaze, 0.16);
+        cloudCol = mix(cloudCol, gCol, hole);
+      }
+      // Moonlit silver-gold rim light along the parting cloud wall
+      cloudCol += mix(vec3(0.62, 0.76, 0.96), vec3(1.0, 0.92, 0.80), day) * silverRim * (0.28 + 0.22 * illum);
+    }
+
     col = mix(col, cloudCol, smoothstep(0.004, 0.032, dy));
   }
 
@@ -3609,7 +3775,6 @@ vec3 nightTrain(vec2 uv, float aspect, float ph, float en, float br, float day) 
       float leadY  = 0.89 - wx * 0.48;
       float trailY = 0.98 - wx * 0.26;
       float inWing = smoothstep(leadY - 0.004, leadY + 0.004, uv.y) * smoothstep(trailY + 0.006, trailY - 0.004, uv.y) * smoothstep(-0.01, 0.02, wx);
-      // Graceful upturned winglet tip near uv.x = 0.72..0.755
       float tipY = 0.89 - max(0.028 - abs(wx - 0.008), 0.0) * 3.1;
       float inTip = smoothstep(0.024, 0.018, abs(wx - 0.008)) * smoothstep(tipY - 0.004, tipY + 0.004, uv.y) * smoothstep(0.91, 0.88, uv.y);
       float wingM = clamp(max(inWing, inTip), 0.0, 1.0);
@@ -3619,13 +3784,17 @@ vec3 nightTrain(vec2 uv, float aspect, float ph, float en, float br, float day) 
         wCol += mix(vec3(0.55, 0.70, 0.92), vec3(1.0, 0.95, 0.85), day) * leadHighlight;
         col = mix(col, wCol, wingM * 0.96);
       }
-      // Calm breathing starboard emerald-green wingtip navigation lamp + gentle white pulse
+      // Calm breathing starboard emerald-green wingtip navigation lamp
       vec2 navP = (uv - vec2(0.722, 0.805)) * vec2(aspect, 1.0);
       float navBreath = 0.58 + 0.42 * sin(ph * 1.45);
       float navG = exp(-dot(navP, navP) / 0.000038) * 1.4 + exp(-dot(navP, navP) / 0.00075) * 0.36;
       col += vec3(0.22, 0.98, 0.56) * navG * navBreath * (1.0 - 0.55 * day);
     }
   }
+  // Subtle rounded aircraft cabin window framing around the extreme outer corners
+  vec2 cEdge = abs(uv - 0.5) * 2.0;
+  float winFrame = smoothstep(0.90, 1.06, length(pow(cEdge, vec2(4.0))));
+  col *= (1.0 - winFrame * 0.44);
   return col;
 }`, 'cloudSea'],
   33: [`vec3 kyotoCourtyard(vec2 uv, float aspect, float ph, float en, float br, float day) {
