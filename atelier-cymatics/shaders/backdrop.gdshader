@@ -3355,18 +3355,79 @@ vec3 orbitalCupola(vec2 uv, float aspect, float ph, float en, float br, float d_
 	col += shootingStar(uv, aspect, ph, 0.0, astro2.y);
 
 	if (wMoon > 0.01) {
-		vec2 erP = (uv - vec2(0.32, 0.23)) * vec2(aspect, 1.0);
-		float erR = 0.048;
+		vec2 erP = (uv - vec2(0.57, 0.33)) * vec2(aspect, 1.0);
+		float erR = 0.092;
 		float erD = length(erP) / erR;
-		if (erD < 1.6) {
+		if (erD < 1.65) {
 			float mask = smoothstep(1.03, 0.96, erD);
 			float zE = sqrt(max(0.0, 1.0 - min(erD * erD, 1.0)));
 			vec3 nE = normalize(vec3(erP / erR, zE));
-			float sunL = smoothstep(-0.15, 0.55, dot(nE, normalize(vec3(0.72, -0.35, 0.58))));
-			float cld = smoothstep(0.45, 0.78, fbm2(nE.xy * 4.2 + vec2(ph * 0.015, 1.4)));
-			vec3 eSurf = mix(vec3(0.10, 0.34, 0.78), vec3(0.95, 0.97, 1.0), cld * 0.72) * sunL;
-			eSurf += vec3(0.28, 0.68, 1.0) * exp(-abs(erD - 1.0) * 14.0) * 0.55;
-			col += (eSurf * mask + vec3(0.22, 0.58, 1.0) * exp(-erD * 2.6) * 0.24) * wMoon;
+			float sunL = smoothstep(-0.18, 0.50, dot(nE, normalize(vec3(0.68, -0.34, 0.64))));
+			vec2 spUV = nE.xy * 2.4 + vec2(ph * 0.012, 0.8);
+			float landE = smoothstep(0.47, 0.58, fbm2(spUV * 1.45));
+			float desertE = smoothstep(0.55, 0.78, fbm2(spUV * 2.2 + 3.1)) * landE;
+			float cld = smoothstep(0.46, 0.76, fbm2(nE.xy * 3.8 + vec2(ph * 0.018, 1.4)));
+			vec3 oceanC = vec3(0.06, 0.28, 0.72);
+			vec3 contC = mix(vec3(0.18, 0.48, 0.26), vec3(0.76, 0.64, 0.42), desertE);
+			vec3 dayEarth = mix(mix(oceanC, contC, landE), vec3(0.96, 0.98, 1.0), cld * 0.76);
+			float nCities = pow(clamp(fbm2(spUV * 4.5 + 1.9), 0.0, 1.0), 3.4) * landE * (1.0 - sunL) * (1.0 - cld * 0.5);
+			vec3 eSurf = dayEarth * (0.04 + 0.96 * sunL) + vec3(1.0, 0.80, 0.40) * nCities * 0.95;
+			eSurf += vec3(0.32, 0.74, 1.0) * pow(1.0 - zE, 2.6) * (0.28 + 0.72 * sunL) * 0.95;
+			col = mix(col, eSurf, mask * wMoon * 0.98);
+			col += vec3(0.24, 0.62, 1.0) * exp(-max(erD - 1.0, 0.0) * 6.5) * smoothstep(0.85, 1.04, erD) * 0.34 * wMoon;
+		}
+		for (int sat = 0; sat < 6; sat++) {
+			float fs = float(sat);
+			float su = fract(ph * 0.026 + 0.12 - fs * 0.032);
+			float sFade = smoothstep(0.03, 0.14, su) * smoothstep(0.97, 0.84, su);
+			vec2 sPos = vec2(mix(-0.46, 0.46, su), -0.08 - 0.10 * sin(su * 3.14159));
+			vec2 ds = p - sPos;
+			float glint = 0.68 + 0.32 * sin(ph * 2.4 + fs * 1.7);
+			float sDot = exp(-dot(ds, ds) / 0.000010) * 1.45;
+			float sWing = exp(-pow(ds.y / 0.0014, 2.0)) * exp(-pow(ds.x / 0.0075, 2.0)) * 0.65;
+			col += mix(vec3(0.95, 0.97, 1.0), vec3(0.44, 0.78, 1.0), 0.35) * (sDot + sWing) * glint * sFade * wMoon;
+		}
+		{
+			float ru = fract(ph * 0.018 + 0.38);
+			float rFade = smoothstep(0.04, 0.16, ru) * smoothstep(0.96, 0.84, ru);
+			vec2 rPos = vec2(mix(0.36, -0.34, ru), -0.22 + 0.04 * sin(ru * 6.28318));
+			vec2 dr = rot2(0.24) * (p - rPos);
+			if (abs(dr.x) < 0.045 && abs(dr.y) < 0.022 && rFade > 0.01) {
+				float bus = smoothstep(0.0065, 0.0045, abs(dr.x)) * smoothstep(0.0055, 0.0038, abs(dr.y));
+				float wings = smoothstep(0.034, 0.031, abs(dr.x)) * step(0.008, abs(dr.x)) * smoothstep(0.0045, 0.0032, abs(dr.y));
+				float dish = smoothstep(0.0045, 0.0028, length(dr - vec2(0.0, 0.0075)));
+				float cellG = 0.75 + 0.25 * sin(dr.x * 520.0);
+				col = mix(col, vec3(0.88, 0.78, 0.46), bus * rFade * 0.95);
+				col = mix(col, vec3(0.16, 0.44, 0.86) * cellG, wings * rFade * 0.92);
+				col = mix(col, vec3(0.92, 0.94, 0.98), dish * rFade * 0.92);
+				col += vec3(0.45, 0.82, 1.0) * exp(-dot(dr, dr) / 0.00018) * 0.25 * rFade * wMoon;
+			}
+		}
+		{
+			float shU = fract(ph * 0.022 + 0.24);
+			float shFade = smoothstep(0.04, 0.16, shU) * smoothstep(0.96, 0.82, shU);
+			vec2 shPos = vec2(mix(-0.24, 0.16, shU), 0.015 - 0.025 * sin(shU * 3.14159));
+			vec2 ds = rot2(-0.42) * (p - shPos);
+			if (abs(ds.x) < 0.075 && abs(ds.y) < 0.035 && shFade > 0.01) {
+				float tBody = clamp((ds.x + 0.042) / 0.084, 0.0, 1.0);
+				float hullR = 0.0088 * smoothstep(1.0, 0.68, tBody);
+				float inHull = smoothstep(hullR + 0.0014, hullR - 0.0006, abs(ds.y)) * step(-0.042, ds.x) * step(ds.x, 0.042);
+				float aftFin = smoothstep(0.0155, 0.0135, abs(ds.y)) * step(0.007, abs(ds.y)) * step(-0.042, ds.x) * step(ds.x, -0.025);
+				float fwdFin = smoothstep(0.0125, 0.0105, abs(ds.y)) * step(0.0055, abs(ds.y)) * step(0.014, ds.x) * step(ds.x, 0.026);
+				if (inHull > 0.01 || aftFin > 0.01 || fwdFin > 0.01) {
+					float sunSide = clamp(0.68 - ds.y * 52.0, 0.16, 1.0);
+					vec3 shipC = mix(vec3(0.24, 0.27, 0.34), vec3(0.96, 0.97, 1.0), sunSide);
+					float solarBand = step(-0.006, ds.x) * step(ds.x, 0.007);
+					shipC = mix(shipC, vec3(0.08, 0.18, 0.34), solarBand * 0.85);
+					float crewWin = smoothstep(0.0022, 0.0010, abs(ds.y + 0.001)) * step(0.016, ds.x) * step(ds.x, 0.022);
+					shipC += vec3(1.0, 0.86, 0.52) * crewWin * 0.95;
+					float mShip = clamp(max(inHull, max(aftFin, fwdFin)), 0.0, 1.0);
+					col = mix(col, shipC, mShip * shFade * wMoon * 0.98);
+				}
+				vec2 pl = ds - vec2(-0.056, 0.0);
+				float thr = exp(-pow(pl.y / 0.0045, 2.0)) * exp(-pow(pl.x / 0.018, 2.0)) * step(ds.x, -0.040);
+				col += mix(vec3(0.45, 0.82, 1.0), vec3(1.0, 0.86, 0.56), 0.35) * thr * (0.95 + 0.25 * sin(ph * 5.0)) * shFade * wMoon;
+			}
 		}
 	}
 	if (wMars > 0.01) {
@@ -3517,8 +3578,23 @@ vec3 orbitalCupola(vec2 uv, float aspect, float ph, float en, float br, float d_
 			regolith += vec3(0.14) * max(c0, 0.0);
 			float termM = smoothstep(-0.38, 0.42, angE + 0.16) * 0.88 + 0.12;
 			vec3 mnCol = regolith * lShade * termM;
-			vec2 outP = p - vec2(-0.04, 0.28);
-			mnCol += vec3(1.0, 0.84, 0.48) * (exp(-dot(outP, outP) / 0.000035) * 1.4 + exp(-dot(outP, outP) / 0.00045) * 0.35);
+			vec2 outP = p - vec2(-0.06, 0.21);
+			if (length(outP) < 0.09) {
+				float lPad = smoothstep(0.016, 0.012, length(outP * vec2(1.0, 1.7)));
+				mnCol = mix(mnCol, vec3(0.32, 0.34, 0.38), lPad * 0.75);
+				vec2 hs = outP - vec2(0.0, -0.018);
+				float hT = clamp((hs.y + 0.018) / 0.036, 0.0, 1.0);
+				float hW = 0.0044 * smoothstep(0.0, 0.28, hT);
+				float inHls = smoothstep(hW + 0.0012, hW - 0.0005, abs(hs.x)) * step(-0.018, hs.y) * step(hs.y, 0.016);
+				float hShad = smoothstep(0.0045, 0.0020, abs(outP.y - 0.001)) * step(0.002, outP.x) * step(outP.x, 0.038);
+				mnCol *= (1.0 - 0.65 * hShad);
+				if (inHls > 0.02) {
+					vec3 hlsC = hs.x < 0.0008 ? vec3(0.96, 0.97, 1.0) : vec3(0.22, 0.25, 0.30);
+					mnCol = mix(mnCol, hlsC, inHls * 0.96);
+				}
+				vec2 habP = outP - vec2(-0.024, 0.005);
+				mnCol += vec3(1.0, 0.84, 0.48) * (exp(-dot(habP, habP) / 0.000032) * 1.45 + exp(-dot(habP, habP) / 0.00042) * 0.36);
+			}
 			surfCol += mnCol * wMoon;
 		}
 
