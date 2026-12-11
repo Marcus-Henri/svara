@@ -55,6 +55,8 @@ var density: float = 0.5
 var swing: float = 0.0
 var volume: float = 0.75
 var softness: float = 0.0          # 0..1: rolls off the highs for a hushed, ASMR-friendly mix
+var breath_active: bool = false    # Eyes-Closed Living Breath filter (1.8 kHz <-> 3.6 kHz)
+var breath_level: float = 0.0      # 0..1 inhale/exhale phase
 var wander: bool = true            # random stereo placement of notes
 
 # --- ASMR bed levels (0..1)
@@ -1494,7 +1496,8 @@ func _process(delta: float) -> void:
 			play_drop(_rng.randf_range(0.1, 0.8))
 			_drop_timer = _rng.randf_range(0.5, 1.5) / (0.3 + drop_rate * 2.2)
 
-	_lp.cutoff_hz = lerpf(_lp.cutoff_hz, lerpf(4200.0, 2600.0, softness), clampf(delta * 4.0, 0.0, 1.0))
+	var lp_target: float = 1800.0 * pow(2.0, clampf(breath_level, 0.0, 1.0)) if breath_active else lerpf(4200.0, 2600.0, softness)
+	_lp.cutoff_hz = lerpf(_lp.cutoff_hz, lp_target, clampf(delta * (5.5 if breath_active else 4.0), 0.0, 1.0))
 
 func _on_bank_ready() -> void:
 	ready_flag = true

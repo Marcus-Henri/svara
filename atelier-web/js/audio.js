@@ -147,10 +147,13 @@ export class AudioEngine {
     this.musicGain.connect(this.musicSend); this.musicSend.connect(this.verbIn);
 
     // dedicated ambience bus: bypasses musicLP & musicGain so >4.2 kHz HRTF pinna cues and sand sparkle stay intact
+    // inline ambLP sits transparently at 18 kHz until Breath Guide activates the Eyes-Closed Living Breath filter (1.8 kHz <-> 3.6 kHz)
     this.ambBus = ctx.createGain(); this.ambBus.gain.value = 1;
-    this.ambBus.connect(this.master);
+    this.ambLP = ctx.createBiquadFilter(); this.ambLP.type = 'lowpass'; this.ambLP.frequency.value = 18000; this.ambLP.Q.value = 0.45;
+    this.ambBus.connect(this.ambLP);
+    this.ambLP.connect(this.master);
     this.ambSend = ctx.createGain(); this.ambSend.gain.value = 0.12;
-    this.ambBus.connect(this.ambSend); this.ambSend.connect(this.verbIn);
+    this.ambLP.connect(this.ambSend); this.ambSend.connect(this.verbIn);
 
     this._buildDrone();
     this._buildOm();
@@ -321,32 +324,52 @@ export class AudioEngine {
   }
   focusBeatNow() {
     const f = this._f; if (!f || !this.ctx) return 0;
-    const k = f.ramp > 0 ? Math.min(1, Math.max(0, (this.ctx.currentTime - f.t0) / f.ramp)) : 1;
+    const el = Math.max(0, this.ctx.currentTime - f.t0);
+    if (f.contour && f.contour.length >= 2 && f.total > 0) {
+      const p = clamp(el / f.total, 0, 1);
+      for (let i = 1; i < f.contour.length; i++) {
+        const [p0, h0] = f.contour[i - 1], [p1, h1] = f.contour[i];
+        if (p <= p1 || i === f.contour.length - 1) {
+          const u = p1 > p0 ? clamp((p - p0) / (p1 - p0), 0, 1) : 1;
+          return h0 + (h1 - h0) * u;
+        }
+      }
+      return f.contour[f.contour.length - 1][1];
+    }
+    const k = f.ramp > 0 ? Math.min(1, Math.max(0, el / f.ramp)) : 1;
     return f.from + (f.to - f.from) * k;
   }
   _focusSchedule(carrier) {
-    const f = this._f, t = this.ctx.currentTime, now = this.focusBeatNow(), end = f.t0 + f.ramp;
+    const f = this._f, t = this.ctx.currentTime, now = this.focusBeatNow();
     const sep = this.fIso ? 0 : 1;
-    for (const [o, s] of [[this.fL, -0.5 * sep], [this.fR, 0.5 * sep]]) {
-      o.frequency.cancelScheduledValues(t);
-      o.frequency.setValueAtTime(o.frequency.value, t);
-      o.frequency.linearRampToValueAtTime(carrier + s * now, t + 0.6);           // a soft retune, never a jump
-      if (end > t + 0.6) o.frequency.linearRampToValueAtTime(carrier + s * f.to, end);
-    }
-    if (this.fIsoOsc) {
-      this.fIsoOsc.frequency.cancelScheduledValues(t);
-      this.fIsoOsc.frequency.setValueAtTime(Math.max(0.5, now), t);
-      if (end > t + 0.6) this.fIsoOsc.frequency.linearRampToValueAtTime(Math.max(0.5, f.to), end);
-    }
+    const scheduleTrack = (param, fn) => {
+      param.cancelScheduledValues(t);
+      param.setValueAtTime(param.value, t);
+      param.linearRampToValueAtTime(fn(now), t + 0.6);           // a soft retune, never a jump
+      if (f.contour && f.contour.length >= 2 && f.total > 0) {
+        for (let i = 0; i < f.contour.length; i++) {
+          const [pf, hz] = f.contour[i];
+          const wt = f.t0 + pf * f.total;
+          if (wt > t + 0.65) param.linearRampToValueAtTime(fn(hz), wt);
+        }
+      } else {
+        const end = f.t0 + f.ramp;
+        if (end > t + 0.6) param.linearRampToValueAtTime(fn(f.to), end);
+      }
+    };
+    scheduleTrack(this.fL.frequency, (b) => carrier - 0.5 * sep * b);
+    scheduleTrack(this.fR.frequency, (b) => carrier + 0.5 * sep * b);
+    if (this.fIsoOsc) scheduleTrack(this.fIsoOsc.frequency, (b) => Math.max(0.5, b));
   }
-  focusStart(carrier, from, to, ramp, level) {
+  focusStart(carrier, from, to, ramp, level, contour = null, total = 0) {
     if (!this.binauralOK) return;
     if (!this.ctx) return;
     if (!this.fL) this._buildFocus();
-    this._f = { carrier, from, to, ramp: Math.max(0, ramp), t0: this.ctx.currentTime };
+    const initHz = contour && contour.length ? contour[0][1] : from;
+    this._f = { carrier, from: initHz, to, ramp: Math.max(0, ramp), t0: this.ctx.currentTime, contour, total: Math.max(0, total) };
     const t = this.ctx.currentTime;
     const sep = this.fIso ? 0 : 1;
-    for (const [o, s] of [[this.fL, -0.5 * sep], [this.fR, 0.5 * sep]]) { o.frequency.cancelScheduledValues(t); o.frequency.value = carrier + s * from; }
+    for (const [o, s] of [[this.fL, -0.5 * sep], [this.fR, 0.5 * sep]]) { o.frequency.cancelScheduledValues(t); o.frequency.value = carrier + s * initHz; }
     this._focusSchedule(carrier);
     this.focusLevel(level, 6);
   }
@@ -488,14 +511,39 @@ export class AudioEngine {
   }
   _applyMusicFilter() {
     if (!this.ctx || !this.musicLP) return;
+    const t = this.ctx.currentTime;
+    if (this._breathActive) {
+      // Eyes-Closed "Living Breath" Acoustic Filter: breathe BOTH ambient pad (musicLP) and rain/nature bed (ambLP)
+      // smoothly across 1.8 kHz (exhale stillness) <-> 3.6 kHz (inhale bloom) so you can meditate with eyes closed
+      const breathHz = 1800 * Math.pow(2, clamp(this._breathRaw || 0, 0, 1));
+      if (Math.abs(breathHz - (this._lastLP || 0)) >= 10) {
+        this._lastLP = breathHz;
+        this.musicLP.frequency.setTargetAtTime(breathHz, t, 0.16);
+      }
+      if (this.ambLP && Math.abs(breathHz - (this._lastAmbLP || 0)) >= 10) {
+        this._lastAmbLP = breathHz;
+        this.ambLP.frequency.setTargetAtTime(breathHz, t, 0.16);
+      }
+      return;
+    }
     const base = this.hushed ? Math.min(2600, this._circadianTop) : this._circadianTop;
-    const hz = clamp(base * (1 + this._breathBoost * 0.22), 1400, 5200);
-    if (Math.abs(hz - (this._lastLP || 0)) < 18) return;
-    this._lastLP = hz;
-    this.musicLP.frequency.setTargetAtTime(hz, this.ctx.currentTime, 0.25);
+    const hz = clamp(base, 1400, 5200);
+    if (Math.abs(hz - (this._lastLP || 0)) >= 18) {
+      this._lastLP = hz;
+      this.musicLP.frequency.setTargetAtTime(hz, t, 0.25);
+    }
+    if (this.ambLP && Math.abs(18000 - (this._lastAmbLP || 0)) >= 50) {
+      this._lastAmbLP = 18000;
+      this.ambLP.frequency.setTargetAtTime(18000, t, 0.32);
+    }
   }
   setCircadianTop(hz) { this._circadianTop = clamp(hz, 2200, 4400); this._applyMusicFilter(); }
-  setBreathSwell(lvl) { this._breathBoost = clamp(lvl, 0, 1) - 0.5; this._applyMusicFilter(); }
+  setBreathSwell(lvl, active = false) {
+    this._breathActive = !!active;
+    this._breathRaw = clamp(lvl, 0, 1);
+    this._breathBoost = this._breathRaw - 0.5;
+    this._applyMusicFilter();
+  }
   // The zen bell, the same voice as the one in Icon Dance: a soft strike, a bright ring and a long fading hum,
   // seven partials with slightly detuned pairs for the slow shimmer of real bronze.
   playZenBell(vol = 0.8) {

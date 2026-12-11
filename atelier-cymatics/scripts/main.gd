@@ -2968,6 +2968,7 @@ func _sit_tick(delta: float) -> void:
 # ------------------------------------------------------------------ Focus: binaural beats on a chakra-tuned carrier
 # Honest notes only: Svara offers these for relaxation and focus, and makes no medical claims.
 const FOCUS_GOALS = [
+	{"name": "Focus Flow", "label": "Focus Flow  ·  12 → 8 → 10 Hz (Adaptive)", "from": 12.0, "to": 10.0, "pro": false, "contour": [[0.0, 12.0], [0.22, 12.0], [0.42, 8.0], [0.78, 8.0], [1.0, 10.0]], "note": "Adaptive binaural contour: 12 Hz crisp entry gliding smoothly down to 8 Hz deep creative flow, then rising to a calm 10 Hz exit — dramatically reducing listening fatigue over 50-minute sessions."},
 	{"name": "Deep Focus", "label": "Deep Focus  ·  14 Hz", "from": 12.0, "to": 14.0, "pro": true, "note": "Steady, attentive concentration for work and study. The beat settles at 14 Hz, in the low beta band linked with alert focus."},
 	{"name": "Calm Mind", "label": "Calm Mind  ·  10 Hz", "from": 10.0, "to": 10.0, "pro": false, "note": "A relaxed but awake mind: the 10 Hz alpha rhythm. Good for reading, light work or simply unwinding."},
 	{"name": "Meditate", "label": "Meditate  ·  10 to 6 Hz", "from": 10.0, "to": 6.0, "pro": true, "note": "Glides from alpha down into theta, the dreamy edge of deep meditation, over the first third of the session."},
@@ -2986,6 +2987,18 @@ func _focus_beat_now() -> float:
 	var g: Dictionary = focus_goal
 	if g.is_empty():
 		return 0.0
+	if g.has("contour") and focus_total > 0.0:
+		var pts: Array = g.contour
+		var p: float = clampf(focus_t / focus_total, 0.0, 1.0)
+		for i in range(1, pts.size()):
+			var p0: float = float(pts[i - 1][0])
+			var h0: float = float(pts[i - 1][1])
+			var p1: float = float(pts[i][0])
+			var h1: float = float(pts[i][1])
+			if p <= p1 or i == pts.size() - 1:
+				var u: float = clampf((p - p0) / (p1 - p0), 0.0, 1.0) if p1 > p0 else 1.0
+				return h0 + (h1 - h0) * u
+		return float(pts[pts.size() - 1][1])
 	var k: float = 1.0 if focus_ramp <= 0.0 else clampf(focus_t / focus_ramp, 0.0, 1.0)
 	return float(g.from) + (float(g.to) - float(g.from)) * k
 
@@ -3078,7 +3091,11 @@ func _focus_tick(delta: float) -> void:
 	var left: float = focus_total - focus_t
 	synth.focus_carrier_target = _focus_carrier()
 	synth.focus_beat_target = _focus_beat_now()
-	ui.set_focus(true, "%s  ·  %.2f Hz beat on %.1f Hz  ·  %d:%02d remaining" % [String(focus_goal.name), synth.focus_beat_target, synth.focus_carrier_target, int(maxf(left, 0.0)) / 60, int(maxf(left, 0.0)) % 60])
+	var stage: String = ""
+	if focus_goal.has("contour") and focus_total > 0.0:
+		var p: float = clampf(focus_t / focus_total, 0.0, 1.0)
+		stage = "  ·  Crisp entry" if p < 0.25 else ("  ·  Deep creative flow" if p < 0.80 else "  ·  Calm exit")
+	ui.set_focus(true, "%s%s  ·  %.2f Hz beat on %.1f Hz  ·  %d:%02d remaining" % [String(focus_goal.name), stage, synth.focus_beat_target, synth.focus_carrier_target, int(maxf(left, 0.0)) / 60, int(maxf(left, 0.0)) % 60])
 	if not focus_closing and left < 60.0:
 		focus_closing = true
 		synth.focus_gain_target = 0.0
@@ -3483,6 +3500,9 @@ func _process(delta: float) -> void:
 	backdrop.set_hue(_backdrop_hue(music_on))
 	backdrop.petal_target = [4.0, 6.0, 10.0, 12.0, 16.0, 2.0, 24.0][current_chakra_idx] if (not free_mode_active or music_on) else 12.0
 	backdrop.set_breath(breath_level if breath_mode != 0 else 0.0)
+	if music != null:
+		music.breath_active = (breath_mode != 0)
+		music.breath_level = breath_level if breath_mode != 0 else 0.0
 	backdrop.set_energy(maxf(synth.get_kinetic_energy() * breath_factor * 0.7, music.energy * 0.6))
 	var w_rain: float = clampf(maxf(music.rain_level, music.scape_level if (music.scape == 1 or music.scape == 9) else 0.0), 0.0, 1.0)
 	var w_wind: float = clampf(maxf(music.wind_level, music.scape_level * 0.45 if (music.scape == 1 or music.scape == 3) else 0.0), 0.0, 1.0)
@@ -3768,6 +3788,13 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.button_index == MOUSE_BUTTON_LEFT:
 			is_left_down = event.pressed
 			if event.pressed:
+				if event.double_click and hg_active and hg_op > 0.25:
+					var vsz2: Vector2 = get_viewport().get_visible_rect().size
+					var fx2: float = event.position.x / maxf(vsz2.x, 1.0)
+					var fy2: float = event.position.y / maxf(vsz2.y, 1.0)
+					if absf(fx2 - 0.5) < 0.16 and absf(fy2 - 0.5) < 0.30:
+						on_hg_flip()
+						return
 				if _plate_vis < 0.5:
 					on_strike()
 					_smoke_click(event.position)

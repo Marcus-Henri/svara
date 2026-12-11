@@ -1165,8 +1165,8 @@ func _build_page_journey() -> void:
 	var gnames: Array = []
 	for g in main.FOCUS_GOALS:
 		gnames.append(String(g.label))
-	focus_goal_opt = _option(f, gnames, 1, main.on_focus_goal)
-	focus_note = _note(f, String(main.FOCUS_GOALS[1].note))
+	focus_goal_opt = _option(f, gnames, 0, main.on_focus_goal)
+	focus_note = _note(f, String(main.FOCUS_GOALS[0].note))
 	focus_dur_opt = _option(f, ["25 min", "50 min", "90 min"], 0, func(_i): pass)
 	focus_vol_slider = _slider(f, "Beat Level", 0.0, 1.0, 0.01, 0.5, "%.2f", main.on_focus_vol)
 	focus_spk_btn = _toggle_button(f, "No Headphones: Speaker Mode", main.on_focus_speakers)

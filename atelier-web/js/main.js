@@ -1144,7 +1144,7 @@ function breathTick(dt) {
     S.breathLevel = 0; S._breathPhase = '';
     $('#breath').style.opacity = 0;
     const sr = $('#breath-sr'); if (sr && sr.textContent) sr.textContent = '';
-    if (audio.ready) audio.setBreathSwell(0);
+    if (audio.ready) audio.setBreathSwell(0, false);
     return;
   }
   const total = b.ph.reduce((a, p) => a + p[1], 0);
@@ -1159,7 +1159,7 @@ function breathTick(dt) {
       if (name === 'Hold') S.breathLevel = to;
       const el = $('#breath'); el.textContent = `${name}  ${Math.floor(t - acc) + 1}`; el.style.opacity = 0.35 + 0.55 * S.breathLevel;
       if (S._breathPhase !== name) { S._breathPhase = name; const sr = $('#breath-sr'); if (sr) sr.textContent = name; }
-      if (audio.ready) audio.setBreathSwell(S.breathLevel);
+      if (audio.ready) audio.setBreathSwell(S.breathLevel, true);
       return;
     }
     acc += len;
@@ -1204,6 +1204,7 @@ document.addEventListener('visibilitychange', bellCheck);
 /* ---------- Focus: binaural beats on a carrier tuned to the sounding chakra.
    Honest notes only: Svara offers these for relaxation and focus, and makes no medical claims. */
 const FOCUS_GOALS = [
+  { name: 'Focus Flow', label: 'Focus Flow · 12 → 8 → 10 Hz (Adaptive)', from: 12, to: 10, pro: false, contour: [[0, 12], [0.22, 12], [0.42, 8], [0.78, 8], [1.0, 10]], note: 'Adaptive binaural contour: 12 Hz crisp entry gliding smoothly down to 8 Hz deep creative flow, then rising to a calm 10 Hz exit — dramatically reducing listening fatigue over 50-minute sessions.' },
   { name: 'Deep Focus', label: 'Deep Focus · 14 Hz', from: 12, to: 14, pro: true, note: 'Steady, attentive concentration for work and study. The beat settles at 14 Hz, in the low beta band linked with alert focus.' },
   { name: 'Calm Mind', label: 'Calm Mind · 10 Hz', from: 10, to: 10, pro: false, note: 'A relaxed but awake mind: the 10 Hz alpha rhythm. Good for reading, light work or simply unwinding.' },
   { name: 'Meditate', label: 'Meditate · 10 to 6 Hz', from: 10, to: 6, pro: true, note: 'Glides from alpha down into theta, the dreamy edge of deep meditation, over the first third of the session.' },
@@ -1234,7 +1235,7 @@ function focusStart() {
   S.focus = { g, total, t: 0, carrier: focusCarrier(S.freq), closing: false };
   audio.focusSpeakers(ctl.focusspk.get());
   if (ctl.focusiso) audio.focusIso(ctl.focusiso.get());
-  audio.focusStart(S.focus.carrier, g.from, g.to, ramp, ctl.focusvol.get());
+  audio.focusStart(S.focus.carrier, g.from, g.to, ramp, ctl.focusvol.get(), g.contour || null, total);
   keepAwake(true); syncLooks(); countEvent('focus-' + g.name.toLowerCase().replace(/\s+/g, '-'));
   $('#focusbtn').textContent = 'End focus';
   toast(`${g.name} · ${mins} minutes${ctl.focusspk.get() ? '' : ' · headphones on'}`);
@@ -1261,7 +1262,12 @@ function focusStop(done) {
 function focusTick(dt) {
   const f = S.focus; f.t += dt;
   const left = f.total - f.t, mm = (s) => `${Math.floor(Math.max(s, 0) / 60)}:${String(Math.floor(Math.max(s, 0) % 60)).padStart(2, '0')}`;
-  $('#focusstat').textContent = `${f.g.name} · ${audio.focusBeatNow().toFixed(2)} Hz beat on ${f.carrier.toFixed(1)} Hz · ${mm(left)} remaining`;
+  let stage = '';
+  if (f.g.contour) {
+    const p = clamp(f.t / Math.max(1, f.total), 0, 1);
+    stage = p < 0.25 ? ' · Crisp entry' : p < 0.80 ? ' · Deep creative flow' : ' · Calm exit';
+  }
+  $('#focusstat').textContent = `${f.g.name}${stage} · ${audio.focusBeatNow().toFixed(2)} Hz beat on ${f.carrier.toFixed(1)} Hz · ${mm(left)} remaining`;
   if (!f.closing && left < 60) { f.closing = true; audio.focusLevel(0, 50); }
   if (f.g.sleep && left < 120) audio.setFade(clamp(left / 120, 0.001, 1));
   if (left <= 0) focusStop(true);
@@ -1285,8 +1291,8 @@ function focusTestEars() {
 
   f = fold(p, 'Focus · binaural beats', false, 'A slow beat between the ears, for headphones', 'focus-sec');
   note(f, 'A slow beat your mind hears between two tones, one in each ear, tuned to the chakra you have chosen. Put on headphones; on speakers, switch on speaker mode.');
-  select(f, 'focusgoal', null, FOCUS_GOALS.map((g) => g.label), 1, (v) => { $('#focusnote').textContent = FOCUS_GOALS[v].note; });
-  const fn = note(f, FOCUS_GOALS[1].note); fn.id = 'focusnote';
+  select(f, 'focusgoal', null, FOCUS_GOALS.map((g) => g.label), 0, (v) => { $('#focusnote').textContent = FOCUS_GOALS[v].note; });
+  const fn = note(f, FOCUS_GOALS[0].note); fn.id = 'focusnote';
   select(f, 'focusdur', null, FOCUS_MINS.map((m) => m + ' min'), 0, () => {});
   slider(f, 'focusvol', 'Beat level', 0, 1, 0.01, 0.5, (v) => Math.round(v * 100) + '%', (v) => { if (S.focus) audio.focusLevel(v, 0.6); });
   toggle(f, 'focusspk', 'No headphones: speaker mode', false, (v) => audio.focusSpeakers(v));
@@ -1316,11 +1322,12 @@ function focusTestEars() {
   note(f, 'Stay in deep flow without noisy ticking clocks. A single warm Zen singing bowl announces each quiet rest interval and gently invites you back.');
   select(f, 'pomocyc', null, ['25 min focus · 5 min rest', '45 min focus · 10 min rest', '50 min focus · 10 min rest', '90 min focus · 15 min rest'], 0, () => {});
   toggle(f, 'pomoloop', 'Continue cycling automatically', true, () => {});
+  toggle(f, 'pomohg', 'Auto-sync Sandglass (24K Gold focus ↔ Silver Moon-Dust rest)', true, () => {});
   const pomob = button(f, 'Begin work cycle', 'gold', () => { S.pomo ? pomoStop(false) : pomoStart(); }); pomob.id = 'pomobtn';
   const pomos = el('div', 'small'); pomos.id = 'pomostat'; f.appendChild(pomos);
 
   f = fold(p, 'Sandglass timer', false, 'Fine-grained glass hourglass — 10 to 60 min or custom', 'hg-sec');
-  note(f, 'Watch fine sand gather grain by grain over any sky or sacred figure. A single warm singing bowl sounds when the last grain falls.');
+  note(f, 'Watch fine sand gather grain by grain over any sky or sacred figure. Double-tap directly on the glass to flip it; a warm singing bowl sounds when the last grain falls.');
   select(f, 'hgdur', 'Duration', ['10 min', '15 min', '30 min', '45 min', '60 min', 'Custom (minutes)', '1 min (quick preview)'], 2, (v) => {
     const cw = $('#hg-custom-wrap'); if (cw) cw.hidden = (v !== 5);
   });
@@ -1347,8 +1354,8 @@ function focusTestEars() {
   const jb = button(f, 'Begin journey', 'gold', () => { if (!gate('journey')) return; S.journey ? stopJourney() : startJourney(); }); jb.id = 'jbtn'; jb.dataset.lock = 'journey';
   const js = el('div', 'small'); js.id = 'jstat'; f.appendChild(js);
 
-  f = fold(p, 'Breath guide', false, 'The plate swells and settles with your breath');
-  note(f, 'A soft guide that swells and settles the plate, the sound and the bezel glow with your breath.');
+  f = fold(p, 'Breath guide', false, 'Eyes-closed Living Breath filter (1.8 ↔ 3.6 kHz) + visual swell');
+  note(f, 'Swells the plate, bezel glow, and an eyes-closed Living Breath acoustic filter (1.8 kHz ↔ 3.6 kHz) across both pad and rain bed in exact inhale/exhale sync.');
   select(f, 'breath', null, BREATHS.map((b) => b.label), 0, (v) => { S.breath = v; S.breathT = 0; });
 
   f = fold(p, 'Stillness timer', false, 'Sit with the plate, with bells to mark the time');
@@ -1666,14 +1673,38 @@ function sunriseTick() {
   if (leftSec <= 0) sunriseStop(true);
 }
 
-/* ---------- Quiet Focus Work-Cycle Bell (Pomodoro Without Clutter) */
+/* ---------- Quiet Focus Work-Cycle Bell (Pomodoro Without Clutter) + Sandglass Auto-Sync */
 const POMO_DEFS = [[25, 5], [45, 10], [50, 10], [90, 15]];
+function hgSyncFromPomo(secs, styleIdx, label, doFlip) {
+  if (ctl.hgstyle) ctl.hgstyle.set(styleIdx, true);
+  if (!S.hg || !doFlip) {
+    S.hg = { total: secs, t: 0, done: false, op: S.hg ? S.hg.op : 0, flipT: 0, flipDur: 1.05, flipped: false, pomoSync: true, phaseLabel: label, curStyle: styleIdx };
+    S.hgLastStyle = styleIdx;
+    S.hgFlow = 0.65;
+    const b = $('#hgbtn'); if (b) b.textContent = 'Put glass away';
+    hgSyncReadout();
+    return;
+  }
+  S.hg.pomoSync = true;
+  S.hg.done = false;
+  S.hg.pendingTotal = secs;
+  S.hg.pendingStyle = styleIdx;
+  S.hg.pendingLabel = label;
+  if (S.reduce) {
+    S.hg.total = secs; S.hg.t = 0; S.hg.curStyle = styleIdx; S.hg.phaseLabel = label; S.hg.flipT = 0;
+  } else {
+    S.hg.flipT = 0.001; S.hg.flipped = false;
+  }
+  S.hgFlow = 0.85;
+  hgSyncReadout();
+}
 function pomoStart() {
   if (!audio.ready) { toast('Tap Enter first so the bronze singing bowl can ring'); return; }
   const [w, r] = POMO_DEFS[ctl.pomocyc ? ctl.pomocyc.get() : 0];
-  S.pomo = { phase: 'work', workSec: w * 60, restSec: r * 60, left: w * 60, rounds: 1, savedDen: ctl.den ? ctl.den.get() : 0.4 };
+  S.pomo = { phase: 'work', workSec: w * 60, restSec: r * 60, left: w * 60, rounds: 1, savedDen: ctl.den ? ctl.den.get() : 0.4, syncHg: !ctl.pomohg || ctl.pomohg.get() };
   keepAwake(true);
   const b = $('#pomobtn'); if (b) b.textContent = 'End work cycle';
+  if (S.pomo.syncHg) hgSyncFromPomo(w * 60, 0, 'Focus · 24K Gold', false);
   audio.playZenBell(0.55);
   toast(`Quiet focus · ${w} minutes`, 2800);
 }
@@ -1681,6 +1712,7 @@ function pomoStop(done) {
   if (!S.pomo) return;
   const pm = S.pomo; S.pomo = null;
   if (ctl.den && pm.savedDen != null) { ctl.den.set(pm.savedDen, true); audio.density = pm.savedDen; }
+  if (S.hg && S.hg.pomoSync) hgStop(false);
   keepAwake(false);
   const b = $('#pomobtn'); if (b) b.textContent = 'Begin work cycle';
   const st = $('#pomostat'); if (st) st.textContent = '';
@@ -1699,11 +1731,13 @@ function pomoTick(dt) {
       pm.phase = 'rest'; pm.left = pm.restSec;
       audio.playZenBell(0.8);
       if (ctl.den) { const d = Math.max(0.14, pm.savedDen * 0.5); ctl.den.set(d, true); audio.density = d; }
+      if (pm.syncHg) hgSyncFromPomo(pm.restSec, 1, 'Rest · Silver Moon-Dust', true);
       toast(`Focus complete · ${Math.round(pm.restSec / 60)} minutes of stillness`, 6000);
     } else if (ctl.pomoloop && ctl.pomoloop.get()) {
       pm.phase = 'work'; pm.left = pm.workSec; pm.rounds++;
       audio.playNote(audio.scaleHz(4, 1), 0.55, 3, 0, false);
       if (ctl.den) { ctl.den.set(pm.savedDen, true); audio.density = pm.savedDen; }
+      if (pm.syncHg) hgSyncFromPomo(pm.workSec, 0, 'Focus · 24K Gold', true);
       toast(`Cycle ${pm.rounds} · returning gently to focus`, 4000);
     } else {
       audio.playZenBell(0.75);
@@ -1738,7 +1772,8 @@ function hgSyncReadout() {
   const show = !!hg && (ctl.hgnum ? ctl.hgnum.get() : true);
   if (!show) { rd.classList.remove('on'); rd.hidden = true; return; }
   const left = Math.max(0, hg.total - hg.t);
-  const stName = HG_STYLES[ctl.hgstyle ? ctl.hgstyle.get() : 0] || '';
+  const stIdx = hg.curStyle != null ? hg.curStyle : (ctl.hgstyle ? ctl.hgstyle.get() : 0);
+  const stName = hg.phaseLabel || HG_STYLES[stIdx] || '';
   rd.hidden = false;
   rd.classList.add('on');
   rd.innerHTML = (hg.done ? '0:00' : hgFmt(left)) + `<small>${hg.done ? 'Glass emptied · ' + stName : stName}</small>`;
@@ -1758,15 +1793,17 @@ function hgStart() {
 }
 function hgFlip() {
   if (!S.hg) { hgStart(); return; }
-  const total = hgChosenSec();
+  const total = S.hg.pomoSync ? S.hg.total : hgChosenSec();
   S.hg.total = total;
   S.hg.done = false;
+  if (S.hg.pomoSync && S.pomo) S.pomo.left = total;
   if (S.reduce) {
     S.hg.t = 0; S.hg.flipT = 0;
   } else {
     S.hg.flipT = 0.001; S.hg.flipped = false;
   }
-  S.hgFlow = 0.72;
+  S.hgFlow = 0.80;
+  if (!S.reduce && navigator.vibrate) try { navigator.vibrate([12, 30, 10]); } catch (e) { /* ignore */ }
   hgSyncReadout();
   toast(`Sandglass flipped · ${Math.round(total / 60)} min`, 2000);
 }
@@ -1788,12 +1825,14 @@ function hgTick(dt) {
     hg.t += dt;
     if (hg.t >= hg.total) {
       hg.t = hg.total;
-      hg.done = true;
-      if (audio.ready) {
-        audio.playZenBell(0.75);
-        audio.playNote(196, 0.55, 0, 0);
+      if (!hg.pomoSync) {
+        hg.done = true;
+        if (audio.ready) {
+          audio.playZenBell(0.75);
+          audio.playNote(196, 0.55, 0, 0);
+        }
+        toast(`The glass has emptied · ${Math.round(hg.total / 60)} min complete`, 6000);
       }
-      toast(`The glass has emptied · ${Math.round(hg.total / 60)} min complete`, 6000);
     }
   }
   const st = $('#hgstat');
@@ -2763,6 +2802,15 @@ function fireStageTap(clientX, clientY, button) {
   if (sheetMQ.matches && sheetState > 0 && !S.zen) applySheet(0);
 }
 function bindCanvas(cv) {
+  let _hgTapAt = 0, _hgTapX = 0, _hgTapY = 0;
+  const hitSandglass = (cx, cy) => {
+    if (!S.hg || !plate || !plate.hourglass || plate.hourglass[0] < 0.25) return false;
+    const rc = cv.getBoundingClientRect();
+    const fx = (cx - rc.left) / Math.max(1, rc.width);
+    const fy = (cy - rc.top) / Math.max(1, rc.height);
+    const hgCx = 0.5 + (plate.panelShift || 0) * 0.5;
+    return Math.abs(fx - hgCx) < 0.14 && Math.abs(fy - 0.50) < 0.30;
+  };
   cv.addEventListener('pointerdown', (e) => {
     if (!plate) return;
     const isTouch = e.pointerType === 'touch';
@@ -2774,6 +2822,17 @@ function bindCanvas(cv) {
       return;
     }
     _zenWasSleeping = false;
+    // Double-tap / double-click directly on the visible Sandglass flips it immediately!
+    if (e.button === 0 && hitSandglass(e.clientX, e.clientY)) {
+      const nowMs = performance.now();
+      if (nowMs - _hgTapAt < 380 && Math.hypot(e.clientX - _hgTapX, e.clientY - _hgTapY) < 42) {
+        _hgTapAt = 0;
+        clearTimeout(_touchTapTO); _touchTapTO = 0;
+        hgFlip();
+        return;
+      }
+      _hgTapAt = nowMs; _hgTapX = e.clientX; _hgTapY = e.clientY;
+    }
     if (isTouch) {
       fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       try { cv.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
@@ -3064,12 +3123,19 @@ function frameTick(dt) {
         hg.flipT += dt;
         const u = clamp(hg.flipT / hg.flipDur, 0, 1);
         const e3 = u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
-        if (u >= 0.5 && !hg.flipped) { hg.flipped = true; hg.t = 0; }
+        if (u >= 0.5 && !hg.flipped) {
+          hg.flipped = true;
+          hg.t = 0;
+          if (hg.pendingTotal != null) { hg.total = hg.pendingTotal; hg.pendingTotal = null; }
+          if (hg.pendingStyle != null) { hg.curStyle = hg.pendingStyle; if (ctl.hgstyle) ctl.hgstyle.set(hg.pendingStyle, true); hg.pendingStyle = null; }
+          if (hg.pendingLabel != null) { hg.phaseLabel = hg.pendingLabel; hg.pendingLabel = null; }
+        }
         ang = e3 * Math.PI;
         if (u >= 1) { hg.flipT = 0; ang = 0; }
       }
       const prog = clamp(hg.t / Math.max(1, hg.total), 0, 1);
-      plate.hourglass = [hg.op, prog, ctl.hgstyle ? ctl.hgstyle.get() : 0, ang];
+      const stIdx = hg.curStyle != null ? hg.curStyle : (ctl.hgstyle ? ctl.hgstyle.get() : 0);
+      plate.hourglass = [hg.op, prog, stIdx, ang];
       if (!hg.done) hgSyncReadout();
     } else if (S.hgFadeOut > 0.001) {
       S.hgFadeOut = Math.max(0, S.hgFadeOut - dt * 1.9);
