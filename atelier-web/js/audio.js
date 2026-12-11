@@ -1101,9 +1101,11 @@ export class AudioEngine {
     } else if (f === 25) { // Airports Lounge: ultra-subtle distant high-altitude jet-wash air swell
       if (!this._hzAt.jet) { this._hzAt.jet = now + rnd(8, 16); return; }
       if (now >= this._hzAt.jet) { this._playJetWash(); this._hzAt.jet = now + rnd(34, 54); }
-    } else if (f === 27) { // 2049 Rain: ultra-quiet low-passed distant hover-spinner pass (~29s)
-      if (!this._hzAt.spin) { this._hzAt.spin = now + rnd(6, 12); return; }
-      if (now >= this._hzAt.spin) { this._playSpinnerPass(); this._hzAt.spin = now + rnd(27, 34); }
+    } else if (f === 27) { // 2049 Rain: ultra-quiet low-passed hover-spinner pass (~29s) + faint distant off-world airship drone (~52s)
+      if (!this._hzAt.spin) { this._hzAt.spin = now + rnd(6, 12); }
+      else if (now >= this._hzAt.spin) { this._playSpinnerPass(); this._hzAt.spin = now + rnd(27, 34); }
+      if (!this._hzAt.blimp) { this._hzAt.blimp = now + rnd(16, 26); }
+      else if (now >= this._hzAt.blimp) { this._playAirshipDrone(); this._hzAt.blimp = now + rnd(44, 62); }
     } else if (f === 30 || f === 37) { // Penthouse Rain & Library in the Rain: delicate panned glass-tap raindrop micro-transients
       if (!this._hzAt.tap) { this._hzAt.tap = now + rnd(0.6, 1.4); return; }
       if (now >= this._hzAt.tap) { this._playGlassTap(); this._hzAt.tap = now + rnd(0.9, 2.6); }
@@ -1242,6 +1244,22 @@ export class AudioEngine {
     src.connect(lp); lp.connect(g); o.connect(og); og.connect(p); g.connect(p);
     p.connect(this.ambBus); p.connect(this.verbIn);
     src.start(t, rnd(0, 2)); src.stop(t + 10.2); o.start(t); o.stop(t + 10.2);
+  }
+  _playAirshipDrone() {
+    const ctx = this.ctx, t = ctx.currentTime + 0.05;
+    const o1 = ctx.createOscillator(); o1.type = 'sine';
+    o1.frequency.setValueAtTime(54, t); o1.frequency.exponentialRampToValueAtTime(51, t + 14.0);
+    const o2 = ctx.createOscillator(); o2.type = 'triangle';
+    o2.frequency.setValueAtTime(108, t); o2.frequency.exponentialRampToValueAtTime(102, t + 14.0);
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 145; lp.Q.value = 0.7;
+    const g = ctx.createGain(); g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(0.024, t + 5.2);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 14.5);
+    const p = ctx.createStereoPanner();
+    p.pan.setValueAtTime(-0.68, t); p.pan.linearRampToValueAtTime(0.28, t + 14.0);
+    o1.connect(lp); o2.connect(lp); lp.connect(g); g.connect(p);
+    p.connect(this.ambBus); p.connect(this.verbIn);
+    o1.start(t); o1.stop(t + 14.8); o2.start(t); o2.stop(t + 14.8);
   }
   _playGlassTap() {
     const ctx = this.ctx, t = ctx.currentTime + 0.01;

@@ -1616,28 +1616,43 @@ vec3 neoRainCity(vec2 uv, float aspect, float ph, float en, float br, float d_da
     col += seasonalConstellation(uv, aspect, d_day, ph, astro2.x);
   }
 
-  // Distant silent neon airship/blimp drifting across the upper-left mist (~90 s cycle)
+  // Distant Neon Off-World Advertising Blimp drifting high above the far skyline (~92 s cycle)
+  // Casts a sweeping pale-gold volumetric spotlight cone down through the rain toward the Tyrell Pyramid
+  float blimpBeamMask = 0.0;
   {
-    float bu90 = fract(ph * 0.0111 + 0.12);
+    float bu90 = fract(ph * 0.0108 + 0.14);
     float bFade = smoothstep(0.0, 0.10, bu90) * smoothstep(1.0, 0.88, bu90);
-    float blX = mix(-0.72, 0.04, bu90);
-    float blY = 0.155 + 0.010 * sin(ph * 0.14);
+    float blX = mix(-0.74, 0.18, bu90);
+    float blY = 0.138 + 0.011 * sin(ph * 0.13);
     vec2 db = vec2(cx - blX, uv.y - blY);
-    float hull = smoothstep(1.0, 0.72, length(vec2(db.x / 0.062, db.y / 0.016)));
-    col = mix(col, vec3(0.014, 0.019, 0.028), hull * 0.82 * bFade * step(uv.y, st));
-    float strip = exp(-pow(db.x / 0.040, 2.0)) * exp(-pow((db.y - 0.011) / 0.0045, 2.0));
-    col += vec3(1.0, 0.76, 0.42) * strip * 0.80 * bFade * (1.0 - 0.45 * d_day);
-    for (int k = 0; k < 2; k++) {
-      float fk = float(k);
-      vec2 bOrig = vec2(blX + (fk < 0.5 ? -0.024 : 0.024), blY + 0.015);
-      float ang = (fk < 0.5 ? -0.26 : 0.22) + 0.18 * sin(ph * 0.22 + fk * 2.4);
-      vec2 bDir = vec2(sin(ang), cos(ang));
-      vec2 rel = vec2(cx, uv.y) - bOrig;
-      float along = dot(rel, bDir);
-      float perp = abs(rel.x * bDir.y - rel.y * bDir.x);
-      float cone = exp(-pow(perp / (0.007 + max(along, 0.0) * 0.13), 2.0)) * smoothstep(0.0, 0.035, along) * exp(-along * 4.0);
-      col += vec3(1.0, 0.84, 0.54) * cone * 0.22 * bFade * (1.0 - 0.5 * d_day);
-    }
+    float hull = smoothstep(1.0, 0.70, length(vec2(db.x / 0.078, db.y / 0.020)));
+    float gond = smoothstep(0.026, 0.020, abs(db.x)) * smoothstep(0.008, 0.004, abs(db.y - 0.019));
+    float dirMask = clamp(max(hull, gond), 0.0, 1.0);
+    col = mix(col, vec3(0.010, 0.015, 0.024), dirMask * 0.88 * bFade * step(uv.y, st));
+    float strip = exp(-pow(db.x / 0.048, 2.0)) * exp(-pow((db.y - 0.006) / 0.0055, 2.0));
+    float stripScan = 0.78 + 0.22 * sin(db.x * 190.0 - ph * 2.2);
+    col += mix(vec3(1.0, 0.76, 0.38), vec3(0.38, 0.90, 1.0), 0.28 + 0.22 * sin(ph * 0.35)) * strip * stripScan * 0.92 * bFade * (1.0 - 0.45 * d_day);
+    float navL = exp(-dot(db - vec2(-0.072, 0.0), db - vec2(-0.072, 0.0)) / 0.000018) * (0.55 + 0.45 * sin(ph * 1.8));
+    float navR = exp(-dot(db - vec2( 0.072, 0.0), db - vec2( 0.072, 0.0)) / 0.000018) * (0.55 + 0.45 * cos(ph * 1.8));
+    col += (vec3(1.0, 0.28, 0.22) * navL + vec3(0.32, 0.92, 1.0) * navR) * bFade;
+    vec2 aimTarget = vec2(-0.07 + 0.14 * sin(ph * 0.16), 0.46);
+    vec2 bOrig = vec2(blX + 0.012, blY + 0.020);
+    vec2 bDir = normalize(aimTarget - bOrig);
+    vec2 relB = vec2(cx, uv.y) - bOrig;
+    float alongB = dot(relB, bDir);
+    float perpB = abs(relB.x * bDir.y - relB.y * bDir.x);
+    float mainCone = exp(-pow(perpB / (0.009 + max(alongB, 0.0) * 0.155), 2.0)) * smoothstep(0.0, 0.032, alongB) * exp(-alongB * 2.25);
+    float mainCore = exp(-pow(perpB / (0.003 + max(alongB, 0.0) * 0.055), 2.0)) * smoothstep(0.0, 0.025, alongB) * exp(-alongB * 3.1);
+    blimpBeamMask = clamp(mainCone * bFade, 0.0, 1.0);
+    col += vec3(1.0, 0.88, 0.62) * (mainCone * 0.24 + mainCore * 0.18) * bFade * (1.0 - 0.52 * d_day) * step(uv.y, st);
+    vec2 bOrig2 = vec2(blX - 0.028, blY + 0.018);
+    float ang2 = -0.32 + 0.22 * sin(ph * 0.24 + 1.8);
+    vec2 bDir2 = vec2(sin(ang2), cos(ang2));
+    vec2 rel2 = vec2(cx, uv.y) - bOrig2;
+    float along2 = dot(rel2, bDir2);
+    float perp2 = abs(rel2.x * bDir2.y - rel2.y * bDir2.x);
+    float cone2 = exp(-pow(perp2 / (0.006 + max(along2, 0.0) * 0.11), 2.0)) * smoothstep(0.0, 0.03, along2) * exp(-along2 * 3.8);
+    col += vec3(1.0, 0.82, 0.50) * cone2 * 0.16 * bFade * (1.0 - 0.52 * d_day) * step(uv.y, st);
   }
 
   // Two slow volumetric searchlights sweeping lazily behind the skyline
@@ -1705,7 +1720,50 @@ vec3 neoRainCity(vec2 uv, float aspect, float ph, float en, float br, float d_da
       vec2 pwf = fract(pg) - 0.5;
       float pwin = exp(-(pwf.x * pwf.x * 24.0 + pwf.y * pwf.y * 18.0)) * step(0.52, pwh) * (0.55 + 0.45 * sin(ph * 0.14 + pwh * 40.0));
       pCol += mix(vec3(1.0, 0.78, 0.42), vec3(0.48, 0.88, 1.0), step(0.80, pwh)) * pwin * 0.62 * (1.0 - 0.42 * d_day);
+      for (int elv = 0; elv < 4; elv++) {
+        float fe = float(elv);
+        float side = elv < 2 ? -1.0 : 1.0;
+        float railOff = (elv == 0 || elv == 2) ? 0.048 : 0.115;
+        float railSlope = (elv == 0 || elv == 2) ? 0.28 : 0.50;
+        float railX = side * (railOff + pyH * railSlope);
+        float elT = fract(ph * (0.022 + fe * 0.006) + fe * 0.29);
+        float elU = (elv == 1 || elv == 3) ? (1.0 - elT) : elT;
+        float elY = mix(0.04, 0.49, elU);
+        float dRail = abs(px - railX);
+        float dCar = abs(pyH - elY);
+        float carGlow = exp(-pow(dRail / 0.0042, 2.0)) * exp(-pow(dCar / 0.011, 2.0));
+        float carTrail = exp(-pow(dRail / 0.0024, 2.0)) * exp(-pow((pyH - elY) / 0.055, 2.0)) * 0.24;
+        pCol += vec3(1.0, 0.86, 0.50) * (carGlow * 1.25 + carTrail) * (1.0 - 0.42 * d_day);
+      }
       col = mix(col, pCol, inPyr * 0.94);
+    }
+
+    {
+      for (int te = 0; te < 3; te++) {
+        float ft = float(te);
+        float tx = te == 0 ? -0.40 : (te == 1 ? 0.34 : 0.52);
+        float ty0 = te == 0 ? 0.31 : (te == 1 ? 0.36 : 0.29);
+        float eu = fract(ph * (0.026 + ft * 0.008) + ft * 0.37);
+        if (te == 1) eu = 1.0 - eu;
+        float ey = mix(ty0, st - 0.03, eu);
+        float ev = exp(-pow((cx - tx) / 0.0032, 2.0)) * exp(-pow((uv.y - ey) / 0.010, 2.0));
+        float et = exp(-pow((cx - tx) / 0.0018, 2.0)) * exp(-pow((uv.y - ey) / 0.048, 2.0)) * 0.22;
+        col += vec3(1.0, 0.82, 0.46) * (ev * 0.95 + et) * (1.0 - 0.45 * d_day);
+      }
+      for (int sv = 0; sv < 3; sv++) {
+        float fs = float(sv);
+        vec2 vOrig = sv == 0 ? vec2(-0.48, 0.37) : (sv == 1 ? vec2(-0.24, 0.49) : vec2(0.32, 0.60));
+        float rise = vOrig.y - uv.y;
+        if (rise > 0.0 && rise < 0.16) {
+          float drift = 0.018 * sin(rise * 26.0 - ph * 0.55 + fs * 2.1) + rise * 0.18;
+          float sx = (cx - vOrig.x) - drift;
+          float w = 0.010 + rise * 0.24;
+          float nSt = fbm2(vec2(sx * 24.0 + fs * 3.1, rise * 18.0 + ph * 0.42));
+          float plume = exp(-pow(sx / w, 2.0)) * smoothstep(0.0, 0.022, rise) * smoothstep(0.16, 0.03, rise) * smoothstep(0.28, 0.78, nSt);
+          vec3 sTint = sv == 0 ? vec3(0.38, 0.78, 0.92) : vec3(0.82, 0.72, 0.52);
+          col += sTint * plume * 0.20 * (1.0 - 0.45 * d_day);
+        }
+      }
     }
 
     // Atmospheric mist veil separating Distant Background from Mid-Ground skyline!
@@ -1810,6 +1868,10 @@ vec3 neoRainCity(vec2 uv, float aspect, float ph, float en, float br, float d_da
     float hy1 = 0.615;
     float hu = (cx - hx0) / (hx1 - hx0);
     float hv = (uv.y - hy0) / (hy1 - hy0);
+    float gazeTap = (wish_tap.w > 19.5 && wish_tap.z < 10.5)
+      ? smoothstep(0.0, 0.75, wish_tap.z) * smoothstep(10.5, 6.2, wish_tap.z) : 0.0;
+    float tapCx = (wish_tap.x - 0.5) * aspect;
+    float gazeBias = clamp((tapCx - 0.385) * 0.018, -0.008, 0.008) * gazeTap;
 
     // Subtle upward conical holographic projector beam rising from the rooftop below (y = 0.63 -> 0.56)
     vec2 emit = vec2(0.385, 0.625);
@@ -1818,7 +1880,7 @@ vec3 neoRainCity(vec2 uv, float aspect, float ph, float en, float br, float d_da
       float coneW = 0.018 + relE.y * 0.52;
       float beam = exp(-pow(relE.x / coneW, 2.0)) * smoothstep(0.28, 0.02, relE.y) * smoothstep(0.0, 0.025, relE.y);
       float bScan = 0.78 + 0.22 * sin(uv.y * 190.0 - ph * 1.6);
-      col += mix(vec3(0.32, 0.84, 0.98), vec3(1.0, 0.82, 0.48), 0.42) * beam * bScan * (0.20 + 0.08 * en + 0.14 * weather.w) * (1.0 - 0.55 * d_day);
+      col += mix(vec3(0.32, 0.84, 0.98), vec3(1.0, 0.82, 0.48), 0.42) * beam * bScan * (0.20 + 0.08 * en + 0.14 * max(weather.w, gazeTap)) * (1.0 - 0.55 * d_day);
     }
     // Glowing projector emitter lens on the wedge rooftop
     col += vec3(0.55, 0.92, 1.0) * exp(-dot(vec2(cx - emit.x, uv.y - emit.y), vec2(cx - emit.x, uv.y - emit.y)) / 0.00018) * 0.85 * (1.0 - 0.5 * d_day);
@@ -1851,7 +1913,9 @@ vec3 neoRainCity(vec2 uv, float aspect, float ph, float en, float br, float d_da
       float fanW = 0.0;
       vec2 gUv = vec2(hu, hv);
       float wakeOn = passThru * spFade1;
-      vec3 portrait = sampleLivingGeisha(vec2(hu, hv), ph, weather.w, spDist1, wakeOn, fanW, gUv);
+      float gPulse = clamp(max(weather.w, gazeTap), 0.0, 1.0);
+      vec2 tapShifted = vec2(clamp(hu - gazeBias * smoothstep(0.60, 0.28, hv), 0.002, 0.998), hv);
+      vec3 portrait = sampleLivingGeisha(tapShifted, ph, gPulse, spDist1, wakeOn, fanW, gUv);
 
       float luma = dot(portrait, vec3(0.299, 0.587, 0.114));
       float holoAlpha = smoothstep(0.032, 0.22, luma) * geisha_ready;
@@ -1898,6 +1962,25 @@ vec3 neoRainCity(vec2 uv, float aspect, float ph, float en, float br, float d_da
     float head2 = exp(-dot(dp2, dp2) / 0.000032) * 1.15;
     float tail2 = exp(-pow(dp2.y / 0.0028, 2.0)) * smoothstep(0.08, 0.0, dp2.x) * step(0.0, dp2.x) * 0.55;
     col += (vec3(1.0, 0.94, 0.82) * head2 + vec3(1.0, 0.34, 0.28) * tail2) * spFade2 * step(uv.y, st);
+
+    float dustPower = clamp(gazeTap * 1.15 + weather.w * 0.55 + en * 0.22, 0.0, 1.25);
+    if (dustPower > 0.04 && cx > 0.18 && cx < 0.58 && uv.y > 0.46) {
+      float tAge = wish_tap.w > 19.5 ? wish_tap.z : ph;
+      for (int dm = 0; dm < 18; dm++) {
+        float fm = float(dm);
+        float h1 = h21(vec2(fm, 17.3));
+        float h2 = h21(vec2(fm, 43.9));
+        float dropP = fract(tAge * (0.14 + 0.08 * h2) + h1);
+        float dx0 = 0.385 + (h1 - 0.5) * 0.17 + 0.022 * sin(ph * 1.1 + fm * 1.9 + dropP * 5.0);
+        float dy0 = mix(0.50, 0.94, dropP);
+        float isRef = step(st, dy0);
+        vec2 dpD = vec2((cx - dx0) * (1.0 - 0.35 * isRef), uv.y - dy0);
+        float mote = exp(-dot(dpD, dpD) / mix(0.000018, 0.000048, isRef));
+        float mEnv = smoothstep(0.0, 0.12, dropP) * smoothstep(1.0, 0.72, dropP) * (0.55 + 0.45 * sin(ph * 3.5 + fm * 4.1));
+        vec3 mCol = mix(vec3(0.36, 0.92, 1.0), vec3(1.0, 0.84, 0.46), fract(fm * 0.37));
+        col += mCol * mote * mEnv * dustPower * (1.0 - 0.45 * d_day);
+      }
+    }
   }
 
   // Slow-drifting volumetric rain-mist bank passing gently across the lower canyon
@@ -1923,7 +2006,8 @@ vec3 neoRainCity(vec2 uv, float aspect, float ph, float en, float br, float d_da
     col += vec3(0.55, 0.78, 0.90) * exp(-pow((abs(cx) - 0.28 - dy * 0.85) / 0.008, 2.0)) * 0.18 * stFade;
   }
 
-  // Two depths of gentle slanted midnight rain scaled by soundscape Rain intensity
+  // Two depths of gentle slanted midnight rain — raindrops physically catch her hologram laser & blimp searchlight!
+  float holoRainZone = exp(-pow((cx - 0.385) / 0.145, 2.0)) * smoothstep(0.18, 0.30, uv.y) * smoothstep(0.66, 0.54, uv.y);
   for (int l = 0; l < 2; l++) {
     float fl = float(l);
     vec2 ruv = vec2(cx + uv.y * 0.12, uv.y) * vec2(74.0 + fl * 52.0, 7.5 + fl * 4.5);
@@ -1932,8 +2016,12 @@ vec3 neoRainCity(vec2 uv, float aspect, float ph, float en, float br, float d_da
     vec2 rf = fract(ruv) - 0.5;
     float rh = h21(rid + fl * 31.7);
     float streak = smoothstep(0.065, 0.010, abs(rf.x)) * smoothstep(0.45, 0.0, abs(rf.y)) * step(0.83, rh);
-    vec3 rainTint = mix(vec3(0.72, 0.86, 0.98), vec3(1.0, 0.88, 0.68), smoothstep(-0.05, 0.45, cx));
-    col += rainTint * streak * (0.11 + 0.14 * weather.x - fl * 0.035) * (1.0 - 0.45 * d_day);
+    vec3 rainBase = mix(vec3(0.72, 0.86, 0.98), vec3(1.0, 0.88, 0.68), smoothstep(-0.05, 0.45, cx));
+    vec3 holoScatter = mix(vec3(1.0, 0.86, 0.50), vec3(0.34, 0.94, 1.0), step(0.91, rh));
+    vec3 rainTint = mix(rainBase, holoScatter, clamp(holoRainZone * 0.92, 0.0, 1.0));
+    rainTint = mix(rainTint, vec3(1.0, 0.90, 0.64), blimpBeamMask * 0.72);
+    float rainBoost = 1.0 + holoRainZone * (1.65 + 0.55 * weather.w) + blimpBeamMask * 1.15;
+    col += rainTint * streak * (0.11 + 0.14 * weather.x - fl * 0.035) * rainBoost * (1.0 - 0.45 * d_day);
   }
   return col;
 }

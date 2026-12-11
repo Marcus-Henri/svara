@@ -2726,10 +2726,12 @@ function fireStageTap(clientX, clientY, button) {
         // Midnight Lighthouse: tapping the lantern/beam pulses the Fresnel glow & sounds a warm bronze bell
         plate.scenePulse = 1.0;
         audio.playZenBell(0.45);
-      } else if (fig === 27 && fx > 0.50 && fy > 0.42 && fy < 0.78) {
-        // 2049 Rain: tapping the SVARA स्वर Geisha fan sends a warm champagne shimmer + bowed cello overtone
+      } else if (fig === 27 && fx > 0.46 && fy > 0.18 && fy < 0.78) {
+        // 2049 Rain: Gaze Follows Your Tap! She turns to smile toward you as cyan-gold holographic dust cascades from her fan into the street reflection
+        plate.wishTap = [fx, fy, 0.001, 20.0];
         plate.scenePulse = 1.0;
         audio.playNote(audio.scaleHz(2, 0), 0.55, 17, 0.35, false);
+        audio.playSkyChime(audio.scaleHz(4, 1), 0.42);
       } else if (fig === 37 && fx < 0.36 && fy > 0.56) {
         // Library in the Rain: tapping the emerald-brass banker's lamp warms its glow & strikes a soft felt-piano chord!
         plate.scenePulse = 1.0;
