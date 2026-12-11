@@ -2302,8 +2302,23 @@ async function toggleRecord() {
   b.innerHTML = `Record audio ${kb('R')}`; $('#recstat').textContent = '';
   if (blob) { const ext = blob.type.includes('mp4') ? 'm4a' : 'webm'; download(blob, `svara_${Math.round(S.freq)}Hz_${Date.now()}.${ext}`); toast('Recording saved'); }
 }
+/* On a phone or tablet, Zen also takes the whole screen, so the browser's address bar and toolbar go away. Leaving Zen
+   brings them back. A browser without fullscreen (Safari on iPhone) simply stays as it is. */
+let zenOwnsFullscreen = false;
+function zenFullscreen(on) {
+  const root = document.documentElement;
+  if (on) {
+    if (!matchMedia('(pointer: coarse)').matches || document.fullscreenElement || !root.requestFullscreen) return;
+    root.requestFullscreen({ navigationUI: 'hide' }).then(() => { zenOwnsFullscreen = true; }).catch(() => {});
+  } else if (zenOwnsFullscreen) {
+    zenOwnsFullscreen = false;
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  }
+}
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) zenOwnsFullscreen = false; });
 function toggleZen(force) {
   S.zen = force != null ? force : !S.zen; document.body.classList.toggle('zen', S.zen);
+  zenFullscreen(S.zen);
   clearTimeout(zenPeekT); document.body.classList.remove('zen-peek');
   $('#panel-toggle').textContent = S.zen ? 'Controls' : 'Zen';
   const h = $('#zenhint'); if (S.zen) { h.classList.add('show'); setTimeout(() => h.classList.remove('show'), 5000); }
