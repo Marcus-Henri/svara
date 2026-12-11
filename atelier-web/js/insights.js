@@ -1,33 +1,22 @@
-// Visitor and install counts, through Vercel Web Analytics.
-// It sets no cookies and stores nothing on the device; it only counts page views, same-origin.
-// The numbers show in the Vercel dashboard: project "svara", Analytics tab (switch it on there once).
+// Visitor counts, through Cloudflare Web Analytics (free, no cookies, nothing stored on the device).
+// It counts page views, countries, devices and where visitors came from. The numbers show in the
+// Cloudflare dashboard: Analytics & Logs, Web Analytics.
 //
-// Installs are counted as views of made-up pages, which the free plan includes:
-//   /event/installed       someone installed Svara as an app
-//   /event/opened-as-app   someone opened the installed app
-//   /event/install-click   someone pressed Install
-//   /event/pro-dialog      someone opened the Pro / upgrade dialog
+// To switch it on, paste the site token Cloudflare gives you (the "token" in its snippet) below.
+// The token is public by design: it is visible in the page source of every site that uses it.
+// With the token empty, or anywhere but the live address, nothing is loaded and nothing is sent.
 
-const live = /\.vercel\.app$/.test(location.hostname);
+const CF_TOKEN = '1ac425b2033049f7ae4dd3596cbeeddc';
 
-window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
+const live = location.hostname === 'svara.svarasoundapp.workers.dev';
 
-if (live) {
+if (live && CF_TOKEN) {
   const s = document.createElement('script');
-  s.defer = true; s.src = '/_vercel/insights/script.js';
+  s.type = 'module'; s.src = 'https://static.cloudflareinsights.com/beacon.min.js';
+  s.setAttribute('data-cf-beacon', JSON.stringify({ token: CF_TOKEN }));
   document.head.appendChild(s);
 }
 
-export function countEvent(name) {
-  if (!live) return;
-  const path = '/event/' + name;
-  try { window.va('pageview', { route: path, path }); } catch (e) { /* counting must never break the app */ }
-}
-
-addEventListener('appinstalled', () => countEvent('installed'));
-try {
-  if (matchMedia('(display-mode: standalone)').matches && !sessionStorage.getItem('svara-opened')) {
-    sessionStorage.setItem('svara-opened', '1');
-    countEvent('opened-as-app');
-  }
-} catch (e) { /* private mode */ }
+// Kept so the rest of the app can say what happened (an install, the Pro dialog). Page views are all
+// Cloudflare's free analytics counts, so these are quiet no-ops; sales are counted by Polar.
+export function countEvent() { /* no-op */ }
