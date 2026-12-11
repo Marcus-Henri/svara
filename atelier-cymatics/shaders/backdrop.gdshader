@@ -28,6 +28,7 @@ uniform float gas_gain = 3.0;
 uniform float line_pass = 0.0;               // 1: draw only the figure's lines (a small pass the smoke is emitted from and lit by)
 uniform float line_light = 1.0;
 uniform sampler2D lines_tex : filter_linear, repeat_disable;
+uniform vec4 astro = vec4(0.054, 0.25, 0.0, -0.15); // x=moonPhase, y=dayCoVis, z=sunOff, w=moonOff
 
 float h21(vec2 p) {
 	p = fract(p * vec2(123.34, 456.21));
@@ -782,6 +783,47 @@ bool isGoldFig(float f) { return (f > 3.5 && f < 5.5) || (f > 8.5 && f < 9.5) ||
 bool isHorizonFig(float f) { return f > 24.5; }
 
 // ---------- Full-bleed Horizon Worlds (25 Night Runway, 26 Midnight Skyline, 27 2049 Rain) ----------
+vec3 realMoon(vec2 d, float rad, float phase, float dayAmt) {
+	float r = length(d) / rad;
+	float illum = 0.5 - 0.5 * cos(phase * 6.2831853);
+	vec3 outCol = vec3(0.0);
+	float halo = (exp(-r * 2.1) * 0.34 + exp(-r * 0.72) * 0.13) * (0.14 + 0.86 * illum) * (1.0 - 0.85 * dayAmt);
+	outCol += vec3(0.76, 0.85, 0.98) * halo;
+	if (r < 1.05) {
+		float edge = smoothstep(1.04, 0.93, r);
+		vec2 p = d / rad;
+		float nz = sqrt(max(0.0, 1.0 - dot(p, p)));
+		vec3 N = normalize(vec3(p.x, -p.y, nz));
+		float ang = phase * 6.2831853;
+		vec3 L = normalize(vec3(sin(ang), 0.16, -cos(ang)));
+		float ndl = dot(N, L);
+		float lit = smoothstep(-0.04, 0.15, ndl);
+		float maria = 0.74 + 0.26 * fbm2(p * 3.4 + vec2(1.4, 2.7));
+		float earthshine = (0.048 + 0.042 * (1.0 - illum)) * (1.0 - dayAmt);
+		float limb = smoothstep(0.72, 0.98, r) * 0.055 * (1.0 - illum) * (1.0 - dayAmt);
+		vec3 nightM = vec3(0.95, 0.96, 1.0) * (lit * maria * 1.22 + earthshine * maria + limb);
+		vec3 dayM = vec3(0.98, 0.97, 0.94) * lit * maria * 0.56;
+		outCol += mix(nightM, dayM, dayAmt) * edge;
+	}
+	return outCol;
+}
+
+vec3 celestialSky(vec2 uv, float aspect, float dayAmt, vec2 moonUv, vec2 sunUv, float moonRad, float strength) {
+	float phase = astro.x;
+	float dayCoVis = astro.y;
+	vec2 mp = (uv - moonUv) * vec2(aspect, 1.0);
+	float moonVis = mix(1.0, dayCoVis * 0.88, dayAmt);
+	vec3 c = realMoon(mp, moonRad, phase, dayAmt) * moonVis * strength;
+	if (dayAmt > 0.005) {
+		vec2 sp = (uv - sunUv) * vec2(aspect, 1.0);
+		float sd = length(sp);
+		float sunDisk = smoothstep(0.032, 0.025, sd);
+		float sunHalo = exp(-sd * 6.5) * 0.42 + exp(-sd * 2.0) * 0.18;
+		c += (vec3(1.0, 0.97, 0.88) * sunDisk * 0.92 + vec3(1.0, 0.86, 0.62) * sunHalo) * dayAmt * strength;
+	}
+	return c;
+}
+
 vec3 nightRunway(vec2 uv, float aspect, float ph, float en, float br, float d_day) {
 	float hz = 0.48;
 	float vpX = 0.44;
@@ -803,6 +845,7 @@ vec3 nightRunway(vec2 uv, float aspect, float ph, float en, float br, float d_da
 		float ctw = 0.72 + 0.28 * sin(ph * (0.4 + ch) + ch * 25.0);
 		vec3 cCol = mix(vec3(1.0, 0.76, 0.40), vec3(0.60, 0.84, 1.0), step(0.88, ch));
 		col += cCol * exp(-dot(cf, cf) * 22.0) * clit * ctw * (0.42 - 0.22 * d_day);
+		col += celestialSky(uv, aspect, d_day, vec2(clamp(0.34 + astro.w * 0.25, 0.24, 0.56), 0.22), vec2(clamp(0.62 + astro.z * 0.22, 0.46, 0.78), 0.21), 0.028, 0.92);
 		float termIn = smoothstep(0.16, 0.145, abs(uv.x - (atcX + 0.01))) * step(hz - 0.030, uv.y);
 		if (termIn > 0.01) {
 			col = mix(col, mix(vec3(0.020, 0.028, 0.046), vec3(0.34, 0.37, 0.43), d_day), termIn * 0.95);
@@ -1236,6 +1279,7 @@ vec3 midnightSkyline(vec2 uv, float aspect, float ph, float en, float br, float 
 		float apNav = exp(-dot(dap - vec2(-0.007, 0.001), dap - vec2(-0.007, 0.001)) / 0.000008) * (0.5 + 0.5 * sin(ph * 1.8));
 		float apTrail = exp(-pow(dap.y / 0.0022, 2.0)) * smoothstep(-0.055, 0.0, dap.x) * step(dap.x, 0.0) * 0.18;
 		col += (vec3(1.0, 0.92, 0.78) * (apCore + apHalo) + vec3(1.0, 0.30, 0.24) * apNav * 0.8 + vec3(0.75, 0.84, 0.96) * apTrail) * apFade;
+		col += celestialSky(uv, aspect, d_day, vec2(clamp(0.27 + astro.w * 0.22, 0.18, 0.45), 0.22), vec2(clamp(0.72 + astro.z * 0.22, 0.56, 0.86), 0.20), 0.030, 0.95);
 		vec3 skyBld = skylineSample(uv, aspect, wl, ph, en, d_day);
 		float bMask = smoothstep(0.004, 0.022, max(skyBld.r, max(skyBld.g, skyBld.b)));
 		col = mix(col, skyBld, bMask);
@@ -1264,6 +1308,7 @@ vec3 neoRainCity(vec2 uv, float aspect, float ph, float en, float br, float d_da
 	vec3 col = mix(fogN, fogD, d_day);
 	float coreGlow = exp(-cx * cx * 3.2) * exp(-pow((uv.y - 0.56) / 0.34, 2.0));
 	col += mix(vec3(0.10, 0.26, 0.34), vec3(0.35, 0.24, 0.14), 0.35 + 0.35 * sin(ph * 0.12)) * coreGlow * (0.75 + 0.35 * en);
+	if (uv.y < st) col += celestialSky(uv, aspect, d_day, vec2(clamp(0.50 + astro.w * 0.18, 0.36, 0.64), 0.19), vec2(clamp(0.50 + astro.z * 0.18, 0.36, 0.64), 0.22), 0.028, 0.48);
 	for (int s = 0; s < 2; s++) {
 		float fs = float(s);
 		vec2 orig = vec2(fs < 0.5 ? -0.32 : 0.36, st + 0.06);
@@ -1364,60 +1409,227 @@ vec3 neoRainCity(vec2 uv, float aspect, float ph, float en, float br, float d_da
 }
 
 vec3 midnightLighthouse(vec2 uv, float aspect, float ph, float en, float br, float d_day) {
-	float hz = 0.48;
-	float cx = (uv.x - 0.5) * aspect;
-	vec3 skyN = mix(vec3(0.012, 0.020, 0.044), vec3(0.045, 0.075, 0.130), pow(clamp(uv.y / hz, 0.0, 1.0), 1.6));
-	vec3 skyD = mix(vec3(0.56, 0.65, 0.76), vec3(0.88, 0.83, 0.75), pow(clamp(uv.y / hz, 0.0, 1.0), 1.4));
-	vec3 col = mix(skyN, skyD, d_day);
-	col += mix(vec3(0.14, 0.19, 0.28), vec3(0.42, 0.39, 0.35), d_day) * exp(-abs(uv.y - hz) * 14.0) * (0.55 + 0.25 * en);
-	vec2 moonP = vec2(0.20, 0.21);
-	vec2 dm = vec2(cx, uv.y) - moonP;
-	float md = length(dm);
-	if (uv.y < hz) {
-		float moonDisk = smoothstep(0.036, 0.031, md);
-		float moonGlow = exp(-md * 9.0) * 0.42 + exp(-md * 2.8) * 0.16;
-		col += mix(vec3(0.92, 0.94, 0.98), vec3(1.0, 0.96, 0.88), d_day) * (moonDisk * 0.95 + moonGlow * (1.0 - 0.4 * d_day));
-		float landX = -0.34 * aspect;
-		float headH = hz - (0.075 * smoothstep(landX + 0.34, landX - 0.12, cx) + 0.016 * sin(cx * 18.0 + 1.2) * smoothstep(landX + 0.30, landX, cx));
-		float inLand = smoothstep(headH - 0.004, headH + 0.003, uv.y);
-		col = mix(col, mix(vec3(0.012, 0.017, 0.028), vec3(0.24, 0.27, 0.32), d_day), inLand * 0.96);
-		vec2 lhBase = vec2(-0.31 * aspect, headH + 0.01);
-		float lhH = 0.095;
-		float lhW = mix(0.011, 0.0065, clamp((lhBase.y - uv.y) / lhH, 0.0, 1.0));
-		float inTower = step(abs(cx - lhBase.x), lhW) * step(lhBase.y - lhH, uv.y) * step(uv.y, lhBase.y);
-		col = mix(col, mix(vec3(0.035, 0.044, 0.062), vec3(0.86, 0.83, 0.78), d_day), inTower);
-		vec2 lampP = vec2(lhBase.x, lhBase.y - lhH - 0.004);
-		vec2 dl = vec2(cx, uv.y) - lampP;
-		float lantern = exp(-dot(dl, dl) / 0.000055) * 1.6 + exp(-dot(dl, dl) / 0.0008) * 0.45;
-		float sweep = sin(ph * 0.22);
-		float bDirX = sweep >= 0.0 ? 1.0 : -1.0;
-		float reach = 0.25 + 0.75 * abs(sweep);
-		vec2 bDir = normalize(vec2(bDirX * (0.85 + 0.15 * reach), -0.06 + 0.05 * cos(ph * 0.22)));
-		float along = dot(dl, bDir);
-		float perp = abs(dl.x * bDir.y - dl.y * bDir.x);
-		float cone = exp(-pow(perp / (0.007 + max(along, 0.0) * 0.14), 2.0)) * smoothstep(0.0, 0.04, along) * exp(-along * (1.2 / reach));
-		float faceFlare = pow(max(0.0, cos(ph * 0.22)), 6.0) * exp(-length(dl) * 9.0) * 0.65;
-		col += vec3(1.0, 0.83, 0.48) * (lantern + cone * (0.42 + 0.22 * en) + faceFlare) * (1.0 - 0.48 * d_day);
-	} else {
-		float dy = max(uv.y - hz, 0.0025);
-		float z = 0.16 / dy;
-		float wx = cx * z;
-		float wave = sin(z * 2.4 - ph * 0.95 + vnoise(vec2(wx * 0.6, z * 0.35)) * 3.8)
-				   + 0.45 * sin(z * 5.2 + ph * 0.65 + wx * 1.3);
-		vec3 seaN = mix(vec3(0.012, 0.022, 0.046), vec3(0.024, 0.048, 0.088), exp(-dy * 3.0));
-		vec3 seaD = mix(vec3(0.28, 0.37, 0.46), vec3(0.46, 0.54, 0.62), exp(-dy * 2.5));
-		col = mix(seaN, seaD, d_day);
-		float pathW = (0.042 + dy * 0.18) * (1.0 + 0.48 * en + 0.15 * br);
-		float moonPath = exp(-pow((cx - moonP.x) / pathW, 2.0));
-		float spec = pow(clamp(0.5 + 0.5 * wave, 0.0, 1.0), 5.0);
-		float sparkle = pow(clamp(0.5 + 0.5 * sin(wx * 9.5 + z * 3.2 - ph * 1.1), 0.0, 1.0), 10.0);
-		col += mix(vec3(0.84, 0.90, 1.0), vec3(1.0, 0.92, 0.74), 0.35) * moonPath * (spec * 0.65 + sparkle * 0.48 + 0.10) * smoothstep(0.002, 0.03, dy) * (1.0 - 0.35 * d_day);
-		float sweep = sin(ph * 0.22);
-		float refX = -0.31 * aspect + sweep * (0.35 + dy * 0.9);
-		float lhRef = exp(-pow((cx - refX) / (0.09 + dy * 0.28), 2.0)) * (0.35 + 0.65 * spec) * exp(-dy * 2.2);
-		col += vec3(1.0, 0.80, 0.42) * lhRef * (0.24 + 0.18 * en) * (1.0 - 0.55 * d_day);
-	}
-	return col;
+  float hz = 0.50;
+  float cx = (uv.x - 0.5) * aspect;
+  float illum = 0.5 - 0.5 * cos(astro.x * 6.2831853);
+  vec2 moonUv = vec2(clamp(0.34 + astro.w * 0.22, 0.22, 0.50), 0.22);
+  vec2 sunUv  = vec2(clamp(0.68 + astro.z * 0.20, 0.52, 0.82), 0.21);
+  // Deep marine midnight indigo sky with a faint warm twilight horizon band
+  vec3 skyN = mix(vec3(0.009, 0.016, 0.038), vec3(0.036, 0.068, 0.128), pow(clamp(uv.y / hz, 0.0, 1.0), 1.55));
+  vec3 skyD = mix(vec3(0.46, 0.60, 0.78), vec3(0.90, 0.84, 0.74), pow(clamp(uv.y / hz, 0.0, 1.0), 1.35));
+  vec3 col = mix(skyN, skyD, d_day);
+  // Soft coastal dusk/sea mist glow along the horizon
+  col += mix(vec3(0.14, 0.20, 0.30), vec3(0.42, 0.38, 0.32), d_day) * exp(-abs(uv.y - hz) * 14.0) * (0.55 + 0.20 * en);
+  col += vec3(0.34, 0.21, 0.13) * exp(-abs(uv.y - hz) * 18.0) * exp(-pow((uv.x - 0.82) / 0.36, 2.0)) * 0.45 * (1.0 - 0.5 * d_day);
+
+  // Lighthouse anchor on rugged rocky headland at x = 0.73 (clear of left panel, sweeping open sea to the left)
+  float lhX = 0.73;
+  float lhx = (uv.x - lhX) * aspect;
+  // Rugged coastal cliff promontory jutting out from the right shore
+  float cliffSlope = smoothstep(-0.22, -0.02, lhx) * smoothstep(0.42, 0.08, lhx);
+  float cliffTop = hz - (0.088 * cliffSlope + 0.014 * fbm2(vec2(lhx * 16.0, 2.4)) * cliffSlope);
+  float lhBaseY = hz - 0.086;
+  float lhH = 0.175;
+  vec2 lampUv = vec2(lhX, lhBaseY - lhH - 0.012);
+  vec2 dLamp = (uv - lampUv) * vec2(aspect, 1.0);
+
+  // Slow majestic Fresnel beam rotation (sweeps far across the left sea, pauses softly toward viewer, sweeps right)
+  float bAng = ph * 0.24;
+  float sweepX = -cos(bAng); // predominantly piercing left across the open ocean, swinging smoothly to right
+  float towardViewer = pow(max(0.0, sin(bAng)), 5.0);
+
+  if (uv.y < hz) {
+    // Subtle diagonal Milky Way stardust veil arching softly behind the lighthouse (brightest on New/Crescent moon nights!)
+    vec2 mwP = rot2(-0.52) * vec2(cx - 0.14, uv.y - 0.22);
+    float mwBand = exp(-mwP.x * mwP.x * 28.0) * smoothstep(0.0, 0.22, hz - uv.y);
+    float mwDust = fbm2(mwP * vec2(8.5, 5.2) + vec2(2.1, 0.8));
+    vec3 mwCol = mix(vec3(0.10, 0.18, 0.34), vec3(0.24, 0.18, 0.36), mwDust);
+    col += mwCol * mwBand * (0.45 + 0.55 * mwDust) * (0.42 - 0.20 * illum) * (1.0 - d_day);
+
+    // Real astronomical Moon (and Sun+Moon co-visibility in Day mode)
+    col += celestialSky(uv, aspect, d_day, moonUv, sunUv, 0.036, 1.0);
+
+    // Piercing volumetric lighthouse searchlight beam cutting far across the dark night sky & mist!
+    {
+      float dirSign = sweepX >= 0.0 ? 1.0 : -1.0;
+      float stretch = 0.35 + 0.65 * abs(sweepX);
+      vec2 bDir = normalize(vec2(dirSign * (0.94 + 0.06 * stretch), -0.075 + 0.04 * sin(bAng)));
+      float along = dot(dLamp, bDir);
+      float perp = abs(dLamp.x * bDir.y - dLamp.y * bDir.x);
+      // Razor-crisp collimated Fresnel core + softer outer atmospheric mist cone piercing edge-to-edge
+      float coreW = 0.0045 + max(along, 0.0) * 0.072;
+      float hazeW = 0.0110 + max(along, 0.0) * 0.145;
+      float beamCore = exp(-pow(perp / coreW, 2.0)) * smoothstep(0.0, 0.025, along) * exp(-along * (0.85 / stretch));
+      float beamHaze = exp(-pow(perp / hazeW, 2.0)) * smoothstep(0.0, 0.045, along) * exp(-along * (0.72 / stretch));
+      // Subtle opposing secondary facet back-beam
+      float backAlong = dot(dLamp, -bDir);
+      float backBeam = exp(-pow(perp / (0.008 + max(backAlong, 0.0) * 0.11), 2.0)) * smoothstep(0.0, 0.03, backAlong) * exp(-backAlong * 2.4) * 0.38;
+      vec3 bCol = mix(vec3(0.86, 0.94, 1.0), vec3(1.0, 0.88, 0.60), 0.42);
+      col += bCol * (beamCore * 0.58 + beamHaze * 0.24 + backBeam * 0.26) * (0.88 + 0.24 * en) * (1.0 - 0.62 * d_day);
+    }
+
+    // Rugged rocky headland cliff
+    float inCliff = smoothstep(cliffTop - 0.003, cliffTop + 0.003, uv.y) * step(0.01, cliffSlope);
+    if (inCliff > 0.01) {
+      float rockTex = fbm2(vec2(lhx * 38.0, (uv.y - cliffTop) * 48.0));
+      vec3 rockCol = mix(vec3(0.018, 0.022, 0.032), vec3(0.055, 0.050, 0.046), rockTex);
+      rockCol = mix(rockCol, vec3(0.28, 0.29, 0.32), d_day);
+      // Warm golden light spilling onto the cliff rock beneath the lighthouse & keeper's cottage
+      float cliffLit = exp(-pow((lhx - 0.015) / 0.11, 2.0)) * exp(-max(uv.y - cliffTop, 0.0) * 20.0);
+      rockCol += vec3(0.95, 0.72, 0.38) * cliffLit * (0.28 + 0.16 * rockTex) * (1.0 - 0.5 * d_day);
+      col = mix(col, rockCol, inCliff * 0.98);
+    }
+
+    // Cozy keeper's cottage beside the lighthouse base (right of tower) with warm lit windows
+    {
+      vec2 cp = vec2(lhx - 0.044, uv.y - (lhBaseY - 0.018));
+      float inWall = smoothstep(0.030, 0.027, abs(cp.x)) * smoothstep(0.020, 0.017, abs(cp.y));
+      float inRoof = step(abs(cp.x), 0.034) * step(cp.y, -0.016) * step(-0.036 + abs(cp.x) * 0.58, cp.y);
+      if (inWall > 0.01 || inRoof > 0.01) {
+        vec3 cCol = mix(vec3(0.036, 0.042, 0.055), vec3(0.84, 0.82, 0.78), d_day);
+        if (inRoof > 0.01) cCol = mix(vec3(0.018, 0.022, 0.030), vec3(0.28, 0.25, 0.24), d_day);
+        float w1 = smoothstep(0.0055, 0.0035, abs(cp.x + 0.010)) * smoothstep(0.007, 0.0045, abs(cp.y + 0.001));
+        float w2 = smoothstep(0.0055, 0.0035, abs(cp.x - 0.011)) * smoothstep(0.007, 0.0045, abs(cp.y + 0.001));
+        cCol += vec3(1.0, 0.78, 0.38) * max(w1, w2) * 1.35 * (1.0 - 0.4 * d_day);
+        col = mix(col, cCol, clamp(max(inWall, inRoof), 0.0, 1.0));
+      }
+    }
+
+    // Classic tapered whitewashed stone lighthouse tower + warm doorway + gallery railing + Fresnel lantern
+    {
+      float th = lhBaseY - uv.y;
+      float tw = mix(0.0195, 0.0115, clamp(th / lhH, 0.0, 1.0));
+      float inTower = smoothstep(tw + 0.0015, tw - 0.0012, abs(lhx)) * step(-0.006, th) * step(th, lhH);
+      if (inTower > 0.01) {
+        float shade = smoothstep(-tw, tw, lhx);
+        vec3 stoneN = mix(vec3(0.085, 0.098, 0.125), vec3(0.024, 0.030, 0.044), shade * 0.85);
+        vec3 stoneD = mix(vec3(0.92, 0.90, 0.86), vec3(0.66, 0.65, 0.63), shade * 0.75);
+        vec3 tCol = mix(stoneN, stoneD, d_day);
+        // Subtle warm lantern down-wash near top of shaft
+        tCol += vec3(1.0, 0.82, 0.48) * exp(-max(lhH - th, 0.0) * 28.0) * 0.28 * (1.0 - 0.5 * d_day);
+        // Warm glowing arched doorway at base & tiny keeper's window midway up
+        float door = smoothstep(0.0048, 0.0032, abs(lhx)) * step(0.0, th) * smoothstep(0.024, 0.019, th);
+        float winMid = smoothstep(0.0032, 0.0020, abs(lhx)) * smoothstep(0.0055, 0.0035, abs(th - lhH * 0.52));
+        tCol += vec3(1.0, 0.74, 0.32) * (door * 1.45 + winMid * 1.05) * (1.0 - 0.4 * d_day);
+        col = mix(col, tCol, inTower);
+      }
+      // Dark iron gallery balcony deck right beneath lantern room
+      float gallery = smoothstep(0.0185, 0.0160, abs(lhx)) * smoothstep(0.0055, 0.0030, abs(th - lhH));
+      col = mix(col, vec3(0.018, 0.022, 0.032), gallery);
+      // Glowing Fresnel glass lantern room + dark domed cupola cap
+      float inLantern = smoothstep(0.0115, 0.0092, abs(lhx)) * step(lhH + 0.003, th) * step(th, lhH + 0.022);
+      float inDome = smoothstep(0.0135, 0.0110, length(vec2(lhx, (th - (lhH + 0.022)) * 1.1))) * step(lhH + 0.021, th);
+      col = mix(col, mix(vec3(0.022, 0.026, 0.036), vec3(0.26, 0.24, 0.24), d_day), inDome);
+      float lanternBloom = exp(-dot(dLamp, dLamp) / 0.00014) * 1.6 + exp(-dot(dLamp, dLamp) / 0.0014) * 0.48 + towardViewer * exp(-length(dLamp) * 8.5) * 0.85;
+      col += mix(vec3(1.0, 0.90, 0.64), vec3(0.95, 0.98, 1.0), 0.35) * (inLantern * 1.35 + lanternBloom) * (1.0 - 0.45 * d_day);
+    }
+  } else {
+    // ---- Visibly moving, alive dark ocean water with rolling swells, surf foam, reflections & ships ----
+    float dy = max(uv.y - hz, 0.0022);
+    float z = 0.19 / dy;
+    float wx = cx * z;
+    // Multi-layered moving ocean swells traveling steadily shoreward + organic surface chop
+    float sw1 = sin(z * 2.2 - ph * 1.35 + vnoise(vec2(wx * 0.45 + ph * 0.14, z * 0.32 - ph * 0.22)) * 4.2);
+    float sw2 = sin(z * 4.8 - ph * 1.95 - wx * 0.85 + vnoise(vec2(wx * 1.2 - ph * 0.18, z * 0.65)) * 2.6);
+    float chop = vnoise(vec2(wx * 3.8 + ph * 0.35, z * 1.9 - ph * 0.75)) - 0.5;
+    float waveH = sw1 * 0.55 + sw2 * 0.32 + chop * 0.45;
+    float crest = pow(clamp(0.5 + 0.5 * waveH, 0.0, 1.0), 4.0);
+    float fineGlint = pow(clamp(0.5 + 0.5 * sin(wx * 7.5 + z * 4.5 - ph * 1.7 + chop * 4.0), 0.0, 1.0), 9.0);
+
+    // Rich deep marine indigo-teal water shading showing moving wave troughs & lit crests
+    vec3 troughN = vec3(0.008, 0.017, 0.036);
+    vec3 crestN  = vec3(0.028, 0.062, 0.112);
+    vec3 seaN = mix(troughN, crestN, clamp(crest * 0.72 + exp(-dy * 3.5) * 0.35, 0.0, 1.0));
+    vec3 seaD = mix(vec3(0.18, 0.32, 0.45), vec3(0.46, 0.58, 0.68), clamp(crest * 0.65 + exp(-dy * 2.5) * 0.40, 0.0, 1.0));
+    col = mix(seaN, seaD, d_day);
+    // Subtle pale moonlit/sky sheen across every moving wave crest so the ocean clearly reads as alive & rolling
+    col += mix(vec3(0.22, 0.34, 0.52), vec3(0.75, 0.82, 0.88), d_day) * (crest * 0.22 + fineGlint * 0.14) * smoothstep(0.003, 0.04, dy);
+
+    // Live lunar-phase moonlight path (subtle silver thread on crescent nights, broad luminous highway toward Full Moon!)
+    float moonCx = (moonUv.x - 0.5) * aspect;
+    float pathW = (0.045 + dy * 0.22) * (1.0 + 0.38 * en + 0.12 * br);
+    float moonPath = exp(-pow((cx - moonCx) / pathW, 2.0));
+    float moonWater = (0.14 + 0.86 * illum) * (1.0 - 0.82 * d_day);
+    col += mix(vec3(0.84, 0.91, 1.0), vec3(1.0, 0.94, 0.78), 0.25) * moonPath * (crest * 0.65 + fineGlint * 0.52 + 0.08) * moonWater * smoothstep(0.002, 0.025, dy);
+    // Warm sun shimmer on water in Day mode
+    if (d_day > 0.01) {
+      float sunCx = (sunUv.x - 0.5) * aspect;
+      float sunPath = exp(-pow((cx - sunCx) / (0.055 + dy * 0.26), 2.0));
+      col += vec3(1.0, 0.92, 0.72) * sunPath * (crest * 0.55 + fineGlint * 0.65) * d_day * 0.65;
+    }
+
+    // Warm golden lighthouse & doorway reflection dancing on the moving water directly below the headland (like Photo 2!)
+    float lhWaterRef = exp(-pow(lhx / (0.045 + dy * 0.16), 2.0)) * exp(-dy * 2.4) * (0.45 + 0.75 * crest + 0.35 * fineGlint);
+    col += vec3(1.0, 0.76, 0.36) * lhWaterRef * (0.58 + 0.20 * en) * (1.0 - 0.45 * d_day);
+
+    // Sweeping lighthouse searchlight reflection skimming across the moving dark ocean waves
+    float sweepRefX = (lhX - 0.5) * aspect + sweepX * (0.38 + dy * 1.15);
+    float lhBeamRef = exp(-pow((cx - sweepRefX) / (0.10 + dy * 0.32), 2.0)) * (0.32 + 0.68 * crest) * exp(-dy * 2.0);
+    col += vec3(0.92, 0.92, 0.78) * lhBeamRef * (0.28 + 0.18 * en) * (1.0 - 0.55 * d_day);
+
+    // Crashing white-silver surf & sea foam curling around the base of the rocky headland & foreground rocks
+    float surfBand = exp(-pow((dy - 0.045 * smoothstep(-0.26, 0.05, lhx)) / 0.028, 2.0)) * smoothstep(-0.32, -0.04, lhx) * smoothstep(0.42, 0.06, lhx);
+    float foamPulse = 0.55 + 0.45 * sin(ph * 1.15 - lhx * 12.0 + vnoise(vec2(lhx * 22.0, dy * 35.0 - ph * 0.5)) * 4.0);
+    float foamTex = smoothstep(0.32, 0.78, fbm2(vec2(lhx * 26.0 + ph * 0.15, dy * 42.0 - ph * 0.45)));
+    col += mix(vec3(0.62, 0.74, 0.88), vec3(0.94, 0.96, 0.98), d_day) * surfBand * foamPulse * foamTex * 0.62;
+
+    // Rocky headland submerged cliff foot extending slightly into the surf + dark foreground sea rock (lower-left)
+    float footY = hz + 0.052 * smoothstep(-0.20, 0.04, lhx) * smoothstep(0.40, 0.08, lhx) + 0.012 * vnoise(vec2(lhx * 22.0, 4.1)) * smoothstep(-0.22, 0.0, lhx);
+    float inFoot = smoothstep(footY + 0.004, footY - 0.004, uv.y) * smoothstep(-0.22, -0.14, lhx) * smoothstep(0.42, 0.30, lhx);
+    col = mix(col, mix(vec3(0.012, 0.016, 0.024), vec3(0.22, 0.24, 0.28), d_day), inFoot * 0.94);
+
+    // ---- Two maritime ships cruising calmly across the moving sea with distinctive RED (port) & GREEN (starboard) nav lights! ----
+    for (int s = 0; s < 2; s++) {
+      float fs = float(s);
+      float dir = fs < 0.5 ? 1.0 : -1.0; // Ship 0: mid-distance left->right (53s); Ship 1: closer right->left (67s)
+      float u = fract(ph * (fs < 0.5 ? 0.019 : 0.015) + (fs < 0.5 ? 0.28 : 0.64));
+      float sx = fs < 0.5 ? mix(-0.78, 0.35, u) : mix(0.48, -0.82, u);
+      float sy = hz + (fs < 0.5 ? 0.115 : 0.235) + 0.0022 * sin(ph * 1.4 + fs * 3.0); // gentle ocean bobbing
+      float sc = fs < 0.5 ? 0.026 : 0.044;
+      vec2 ds = vec2(cx - sx, uv.y - sy);
+      // Dark ship hull + wheelhouse bridge + slender mast silhouette
+      float inHull = smoothstep(sc, sc * 0.85, abs(ds.x)) * step(-sc * 0.14, ds.y) * smoothstep(sc * 0.10, sc * 0.02, ds.y);
+      float inCab  = smoothstep(sc * 0.36, sc * 0.28, abs(ds.x + dir * sc * 0.18)) * step(-sc * 0.34, ds.y) * step(ds.y, -sc * 0.10);
+      float inMast = exp(-pow((ds.x - dir * sc * 0.12) / (sc * 0.032), 2.0)) * step(-sc * 0.62, ds.y) * step(ds.y, -sc * 0.12);
+      float shipMask = clamp(max(max(inHull, inCab), inMast * 0.85), 0.0, 1.0);
+      col = mix(col, mix(vec3(0.010, 0.014, 0.024), vec3(0.18, 0.20, 0.24), d_day), shipMask * 0.96);
+
+      // Pale V-wake trailing smoothly behind the vessel on the moving dark water
+      float behind = -ds.x * dir;
+      if (behind > 0.0 && behind < sc * 5.2 && abs(ds.y) < sc * 0.65) {
+        float wakeSpread = 0.003 + behind * 0.12;
+        float wakeLine = exp(-pow((abs(ds.y) - wakeSpread * 0.72) / (0.0028 + behind * 0.025), 2.0)) * exp(-behind / (sc * 2.6));
+        col += mix(vec3(0.42, 0.62, 0.82), vec3(0.86, 0.90, 0.94), d_day) * wakeLine * 0.38;
+      }
+
+      // Distinctive maritime navigation lights: crisp RED (port), crisp GREEN (starboard), warm WHITE masthead/cabin
+      vec2 pWhite = vec2(dir * sc * 0.12, -sc * 0.58);
+      vec2 pCab   = vec2(-dir * sc * 0.18, -sc * 0.24);
+      vec2 pRed   = vec2(-dir * sc * 0.62, -sc * 0.16);
+      vec2 pGreen = vec2( dir * sc * 0.68, -sc * 0.16);
+      float lr = sc * 0.10;
+      float wDot = exp(-dot(ds - pWhite, ds - pWhite) / (lr * lr * 0.75)) * 1.4 + exp(-dot(ds - pCab, ds - pCab) / (lr * lr * 1.1)) * 1.0;
+      float rDot = exp(-dot(ds - pRed,   ds - pRed)   / (lr * lr * 0.95)) * 1.7 + exp(-dot(ds - pRed,   ds - pRed)   / (lr * lr * 7.5)) * 0.42;
+      float gDot = exp(-dot(ds - pGreen, ds - pGreen) / (lr * lr * 0.95)) * 1.7 + exp(-dot(ds - pGreen, ds - pGreen) / (lr * lr * 7.5)) * 0.42;
+      col += (vec3(1.0, 0.92, 0.72) * wDot + vec3(1.0, 0.20, 0.16) * rDot + vec3(0.18, 1.0, 0.48) * gDot) * (1.0 - 0.55 * d_day);
+
+      // Shimmering vertical Red, Green & Warm-White reflections dancing on the moving waves below each ship!
+      if (ds.y > 0.0 && ds.y < 0.16) {
+        float wRip = 0.45 + 0.55 * sin(ds.y * 165.0 - ph * 2.2 + wx * 4.0);
+        float wDecay = exp(-ds.y * 18.0) * wRip;
+        float rRef = exp(-pow((ds.x - pRed.x) / (lr * 1.8 + ds.y * 0.12), 2.0)) * wDecay;
+        float gRef = exp(-pow((ds.x - pGreen.x) / (lr * 1.8 + ds.y * 0.12), 2.0)) * wDecay;
+        float wRef = exp(-pow((ds.x - pCab.x) / (lr * 2.0 + ds.y * 0.14), 2.0)) * wDecay;
+        col += (vec3(1.0, 0.22, 0.18) * rRef * 0.65 + vec3(0.18, 0.98, 0.50) * gRef * 0.65 + vec3(1.0, 0.88, 0.60) * wRef * 0.42) * (1.0 - 0.55 * d_day);
+      }
+    }
+
+    // Quiet foreground dark sea rock silhouette in the lower-left corner (depth framing like Photo 1 & Photo 7)
+    float fgRockH = 0.94 - 0.068 * exp(-pow((uv.x - 0.16) / 0.12, 2.0)) - 0.022 * fbm2(vec2(uv.x * 24.0, 6.3)) * exp(-pow((uv.x - 0.16) / 0.15, 2.0));
+    float inFgRock = smoothstep(fgRockH - 0.004, fgRockH + 0.004, uv.y) * smoothstep(0.32, 0.22, uv.x);
+    col = mix(col, mix(vec3(0.010, 0.013, 0.020), vec3(0.18, 0.20, 0.23), d_day), inFgRock * 0.95);
+  }
+  return col;
 }
 
 vec3 alpineCabin(vec2 uv, float aspect, float ph, float en, float br, float d_day) {
@@ -1432,6 +1644,7 @@ vec3 alpineCabin(vec2 uv, float aspect, float ph, float en, float br, float d_da
 	float ridge = lk - (0.095 + 0.055 * cos(cx * 2.9 - 0.5) + 0.025 * abs(sin(cx * 28.0 + sin(cx * 9.0))) * smoothstep(0.08, 0.42, abs(cx - 0.14)));
 	vec2 cabP = vec2(0.16 * aspect, lk - 0.032);
 	if (uv.y < lk) {
+		col += celestialSky(uv, aspect, d_day, vec2(clamp(0.32 + astro.w * 0.24, 0.20, 0.48), 0.21), vec2(clamp(0.70 + astro.z * 0.22, 0.56, 0.84), 0.21), 0.030, 0.95);
 		float inPeak = smoothstep(peak - 0.004, peak + 0.004, uv.y);
 		float snowRim = exp(-max(uv.y - peak, 0.0) * 26.0) * inPeak;
 		vec3 mtnCol = mix(vec3(0.028, 0.040, 0.072), vec3(0.46, 0.52, 0.62), d_day);
@@ -1552,10 +1765,7 @@ vec3 nightTrain(vec2 uv, float aspect, float ph, float en, float br, float d_day
 	vec3 skyN = mix(vec3(0.012, 0.019, 0.042), vec3(0.055, 0.085, 0.145), pow(clamp(uv.y / hz, 0.0, 1.0), 1.6));
 	vec3 skyD = mix(vec3(0.54, 0.65, 0.78), vec3(0.92, 0.86, 0.76), pow(clamp(uv.y / hz, 0.0, 1.0), 1.4));
 	vec3 col = mix(skyN, skyD, d_day);
-	vec2 mp = vec2(-0.24 * aspect, 0.21);
-	vec2 dm = vec2(cx, uv.y) - mp;
-	float moon = smoothstep(0.030, 0.025, length(dm)) * (1.0 - smoothstep(0.026, 0.021, length(dm - vec2(0.011, -0.005))));
-	col += vec3(0.94, 0.95, 0.98) * (moon * 0.9 + exp(-length(dm) * 10.0) * 0.22) * (1.0 - 0.6 * d_day);
+	col += celestialSky(uv, aspect, d_day, vec2(clamp(0.30 + astro.w * 0.22, 0.18, 0.46), 0.21), vec2(clamp(0.72 + astro.z * 0.22, 0.56, 0.84), 0.22), 0.031, 0.96);
 	float hx = cx + scroll * 0.18;
 	float hill1 = hz - (0.095 + 0.055 * sin(hx * 2.1 + 0.4) + 0.028 * cos(hx * 4.7 + 1.5));
 	float inH1 = smoothstep(hill1 - 0.004, hill1 + 0.004, uv.y);
@@ -1605,6 +1815,9 @@ vec3 cloudSea(vec2 uv, float aspect, float ph, float en, float br, float d_day) 
 	float wideRim = exp(-abs(uv.y - hz) * 6.5);
 	col += mix(vec3(1.0, 0.72, 0.34), vec3(1.0, 0.88, 0.68), d_day) * rim * (0.72 + 0.28 * en);
 	col += mix(vec3(0.32, 0.18, 0.26), vec3(0.42, 0.36, 0.30), d_day) * wideRim * 0.42;
+	if (uv.y < hz) {
+		col += celestialSky(uv, aspect, d_day, vec2(clamp(0.32 + astro.w * 0.26, 0.18, 0.52), 0.21), vec2(clamp(0.72 + astro.z * 0.22, 0.56, 0.86), 0.22), 0.032, 0.95);
+	}
 	if (uv.y >= hz) {
 		float dy = max(uv.y - hz, 0.004);
 		float z = 0.26 / dy;

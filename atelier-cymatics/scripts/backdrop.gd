@@ -38,7 +38,23 @@ var _ll_vp: SubViewport            # the figure's lines, drawn small, so the smo
 var _ll_mat: ShaderMaterial
 var _ll_t: float = 0.0
 const LINE_KEYS := ["glow_color", "veil_color", "edge_color", "energy", "t", "motion", "breath", "petals", "mandala", "day", "centre",
-	"geo", "geo_amt", "stars_amt", "hero", "fig_size", "reson", "modes", "mode_mix"]
+	"geo", "geo_amt", "stars_amt", "hero", "fig_size", "reson", "modes", "mode_mix", "astro"]
+var _astro_t: float = 0.0
+var _astro_vec: Vector4 = Vector4(0.054, 0.25, 0.0, -0.15)
+
+static func _compute_astro() -> Vector4:
+	# Exact real astronomical lunar phase from UTC clock (Epoch: 2000-01-06 18:14 UTC, Synodic: 29.530588853 days)
+	var synodic_sec: float = 29.530588853 * 86400.0
+	var epoch_sec: float = 947182440.0
+	var phase: float = fposmod((Time.get_unix_time_from_system() - epoch_sec) / synodic_sec, 1.0)
+	var elong: float = minf(phase, 1.0 - phase)
+	var day_covis: float = clampf(minf((elong - 0.03) / 0.07, (0.47 - elong) / 0.07), 0.0, 1.0)
+	var dt := Time.get_datetime_dict_from_system(false)
+	var hr: float = float(dt.get("hour", 12)) + float(dt.get("minute", 0)) / 60.0
+	var sun_off: float = clampf(((hr - 12.0) / 6.0) * 0.28, -0.32, 0.32)
+	var d_dir: float = 1.0 if phase < 0.5 else -1.0
+	var moon_off: float = clampf(-0.18 * d_dir + 0.14 * sin(phase * TAU), -0.32, 0.32)
+	return Vector4(phase, day_covis, sun_off, moon_off)
 
 func set_figure(i: int) -> void:
 	if i == _fig_b:
@@ -187,6 +203,11 @@ func _apply(_delta: float) -> void:
 	mat.set_shader_parameter("reson", 0.0 if reduced_motion else reson)
 	mat.set_shader_parameter("modes", modes)
 	mat.set_shader_parameter("mode_mix", mode_mix)
+	_astro_t -= _delta
+	if _astro_t <= 0.0:
+		_astro_t = 30.0
+		_astro_vec = _compute_astro()
+	mat.set_shader_parameter("astro", _astro_vec)
 	var gt: Texture2D = gas.current() if gas != null else null
 	mat.set_shader_parameter("gas_amt", gas_amt if gt != null else 0.0)
 	if gt != null:
