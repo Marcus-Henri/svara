@@ -1,17 +1,20 @@
 // Feature flags for the freemium edition.
 //
-// Today every feature is unlocked (PREVIEW_ALL = true): this is the full product.
-// When it is time to charge, flip PREVIEW_ALL to false and set PLAN from your billing
-// provider (Stripe Payment Links, Paddle, Lemon Squeezy...). The UI then locks the "pro"
-// features, shows a PRO mark beside them and offers the upgrade dialog.
+// Free is the taste, Pro (a one-time $49 license, sold through Polar) is everything.
+// A buyer pastes the license key Polar emails them; the app checks it once with Polar and
+// remembers it on that device (see js/license.js), so Pro keeps working offline.
 //
-// To look at either edition without changing anything, open the app with ?plan=free or ?plan=pro.
+// To look at either edition without changing anything, open the app with ?plan=free (anyone)
+// or ?plan=pro (only on localhost or with ?debug=1, so the address cannot be used to unlock Pro).
 
-export const PREVIEW_ALL = true;
-export const PLAN = 'full';            // 'free' | 'full'
+import { hasLicense } from './license.js';
 
+export const PREVIEW_ALL = false;
+
+const host = (() => { try { return location.hostname; } catch (e) { return ''; } })();
+const dbg = (() => { try { return new URLSearchParams(location.search).get('debug') === '1' || host === 'localhost' || host === '127.0.0.1'; } catch (e) { return false; } })();
 const q = (() => { try { return new URLSearchParams(location.search).get('plan'); } catch (e) { return null; } })();
-export const OVERRIDE = q === 'free' || q === 'pro' ? q : null;
+export const OVERRIDE = q === 'free' || (q === 'pro' && dbg) ? q : null;
 
 // 'free' features are always available; 'pro' features need the full plan.
 export const FEATURES = {
@@ -37,7 +40,7 @@ export const FEATURES = {
   drift: 'pro',             // ASMR textures that drift in and out
   soundscapesBasic: 'free', // rain and thunderstorm, soft rain, and rainstick
   soundscapesAll: 'pro',    // ocean waves, quiet forest, gentle stream, deep night hum, brown noise
-  sleep: 'pro',             // sleep mode with a gentle fade-out
+  sleep: 'pro',             // sleep mode: a 20 or 30 minute taste is free, longer nights are Pro
   daily: 'free',            // chakra of the day and the streak
   packs: 'pro',             // Night and Nature scene pack
   loops: 'pro',             // layered loops: one layer is free, four are Pro
@@ -50,7 +53,7 @@ export const FEATURES = {
 // What the edition is right now: 'free' or 'pro'.
 export function planName() {
   if (OVERRIDE) return OVERRIDE;
-  return PREVIEW_ALL || PLAN === 'full' ? 'pro' : 'free';
+  return PREVIEW_ALL || hasLicense() ? 'pro' : 'free';
 }
 
 export function can(feature) {

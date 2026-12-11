@@ -146,8 +146,22 @@
       <div class="pro-col"><h3>Free</h3><ul id="pro-free"></ul></div>
       <div class="pro-col pro"><h3>Pro</h3><ul id="pro-pro"></ul></div>
     </div>
-    <div class="about-actions"><button id="pro-join" class="gold" type="button">Tell me when Pro opens</button><button id="pro-switch" type="button" hidden></button></div>
-    <div class="overlay-foot">Pro is not on sale yet. Leave your email and you will be the first to hear. © Svara. All rights reserved.</div>
+    <div id="pro-buy-box" class="pro-buy">
+      <div class="pro-price"><span class="pro-amt">$49</span><span class="pro-once">one payment · yours for good</span></div>
+      <div class="about-actions"><a id="pro-buy" class="gold btn-link" href="https://buy.polar.sh/polar_cl_IF9BSkNsiH7V4dbH3oXYyJgQP5yaHjn98aevV0ZWhix" target="_blank" rel="noopener">Get Svara Pro</a><button id="pro-havekey" type="button">I have a key</button></div>
+      <p id="pro-code" class="small pro-codeline"></p>
+      <div id="pro-keybox" class="pro-keybox" hidden>
+        <label for="pro-key" class="small">Paste the license key from your Polar email</label>
+        <div class="pro-keyrow"><input id="pro-key" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="SVARA-XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX"><button id="pro-unlock" class="gold" type="button">Unlock</button></div>
+        <p id="pro-keystat" class="small" role="status" aria-live="polite"></p>
+      </div>
+    </div>
+    <div id="pro-own" class="pro-buy" hidden>
+      <p class="small"><span id="pro-own-key"></span> · works offline, checked quietly now and then</p>
+      <div class="about-actions"><button id="pro-remove" type="button">Remove the key from this device</button></div>
+    </div>
+    <div class="about-actions"><button id="pro-join" type="button">Keep me posted by email</button><button id="pro-switch" type="button" hidden></button></div>
+    <div class="overlay-foot">Paid securely through Polar, which handles tax and receipts. Fourteen days to change your mind, see the <a href="legal.html" target="_blank" rel="noopener">terms</a>. © Svara. All rights reserved.</div>
   </div>
 </div>
 <div id="safety" class="overlay" hidden>

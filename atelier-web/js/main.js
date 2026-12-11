@@ -1,6 +1,7 @@
 import { SandPlate, FallbackPlate, modeForHz, computeAstroInfo } from './sand.js';
 import { AudioEngine, SCALES, KEYS, STYLES, INSTRUMENTS, TIMBRES, INTONATIONS } from './audio.js';
 import { can, planName, OVERRIDE } from './features.js';
+import { hasLicense, licenseHint, removeLicense, unlock, recheck, buyUrl, campaignCode, rememberCampaign, PORTAL } from './license.js';
 import { chakraSVG, ORB_FACTS } from './symbols.js';
 import { detectPitch, noteName } from './voice.js';
 import { countEvent } from './insights.js';
@@ -13,6 +14,7 @@ const SCAPES = ['Off', 'Rain and thunderstorm', 'Ocean waves', 'Quiet forest', '
   'Rainstick, slowly turning', 'Soft rain', 'Brown noise'];
 // Retired sounds: they keep their numbers so old share links and saved scenes still read, but they are never offered or played.
 // The fireplace and the crickets crackled; the Tanpura Drone style and the tanpura voice were not loved.
+const PASSABLE = ['style', 'inst', 'scape', 'fig'];     // a shared link may show a friend these, for this visit only
 const GONE = { style: [8], inst: [9, 11, 12, 13, 14, 15, 16], scape: [4, 5] };
 const SWAP = { style: { 8: 15 }, inst: { 9: 0 }, scape: { 4: 7, 5: 9 } };     // what a retired value becomes when an old link asks for it
 const shown = (kind, list) => list.map((name, i) => (GONE[kind].includes(i) ? null : name));
@@ -107,34 +109,73 @@ function setTheme(p) { themePref = p; try { localStorage.setItem(THEME_KEY, p); 
 setInterval(() => { if (themePref === 'auto') applyTheme(); }, 15000);
 
 /* ================================================================== plans: what is free, what is pro */
+const FREE_STYLES = [0, 1, 3, 6, 10, 12, 15, 16, 33];       // off, Arpeggio Garden, Chord Pads, Wind Chimes, Gamelan Dream, Raga Dawn, Piano Nocturne, Airports Drift, Clair de Lune
+const FREE_WORLDS = [25, 27, 28, 30, 32, 33];               // Night Runway, 2049 Rain, Midnight Lighthouse, Rain on Glass, Cloud Sea, Kyoto Courtyard
+const SHARE_PASS = {};          // what a friend's shared link lets them see on this one visit (nothing is saved)
 const GATES = {                 // control id -> the feature it needs, and which values stay free
-  style: { f: 'music', ok: (v) => v <= 1 },
+  style: { f: 'music', ok: (v) => FREE_STYLES.includes(v) },
   inst: { f: 'music', ok: (v) => v === 0 },
-  scape: { f: 'soundscapesAll', ok: (v) => v === 0 || v === 1 || v === 8 || v === 9 },
-  fig: { f: 'figures', ok: (v) => v <= 1 || v === 7 || v === 11 || v === 13 || v === 15 || v === 19 || v === 21 },     // Lotus, Flower of Life, and a taste of each wave (Seed of Life, Triple Moon, Cross, Dove)
+  scape: { f: 'soundscapesAll', ok: (v) => v === 0 || v === 1 || v === 2 || v === 3 || v === 8 || v === 9 },     // rain, soft rain and rainstick, plus the ocean and the forest
+  fig: { f: 'figures', ok: (v) => v <= 1 || v === 7 || v === 11 || v === 13 || v === 15 || v === 19 || v === 21 || FREE_WORLDS.includes(v) },     // Lotus, Flower of Life, a taste of each wave (Seed of Life, Triple Moon, Cross, Dove) and six living worlds
   sand: { f: 'asmr', ok: (v) => v === 0 }, rain: { f: 'asmr', ok: (v) => v === 0 },
   wind: { f: 'asmr', ok: (v) => v === 0 }, drops: { f: 'asmr', ok: (v) => v === 0 },
   wander: { f: 'wander', ok: (v) => !v }, scenedrift: { f: 'asmr', ok: (v) => !v }, asmrauto: { f: 'drift', ok: (v) => !v },
   sitdur: { f: 'stillnessLong', ok: (v) => v <= 1 },
+  sleepdur: { f: 'sleep', ok: (v) => v <= 1 },                  // a 20 or 30 minute sleep is free, longer nights are Pro
 };
+for (const [id, g] of Object.entries(GATES)) { const base = g.ok; g.ok = (v) => base(v) || SHARE_PASS[id] === v; }
 const PRO_LIST = {
-  free: ['Every chakra tone, free sweep and the sand plate', 'Focus: Calm Mind and Earth Resonance, 25 minutes', 'Arpeggio Garden with the crystal bowl', 'Rain and thunderstorm, soft rain, and rainstick', 'Today\u2019s chakra and your listening streak', 'The full lore and the breath guide', 'Stillness timer up to 10 minutes', 'Sing to the sand: the plate follows your voice', 'Loop studio with one layer', 'Share cards and share links (with a small Svara mark)', 'Grounding session'],
-  pro: ['All composer styles and instruments', 'Wander and Drift: the music and textures move on their own', 'Ocean waves, quiet forest, gentle stream, deep night hum, and layered ambience', 'Sleep mode with a slow fade and dimming', 'Night and Nature soundscapes', 'Pour all the sand', 'Every Focus goal and journey, with 50 and 90-minute sessions', 'Guided journey, every session and the seven chakra sessions', 'All 25 sacred figures and galleries', 'Loop studio with four layers', 'Longer stillness sessions up to 60 minutes', '4K stills, audio recording, video postcards, saved settings', 'Share cards without the mark'],
+  free: ['Every chakra tone, free sweep and the sand plate', 'Eight music styles, including Piano Nocturne, Airports Drift and Clair de Lune', 'Six living worlds: 2049 Rain, Night Runway, Rain on Glass, Midnight Lighthouse, Kyoto Courtyard, Cloud Sea', 'Rain, thunderstorm, ocean and forest ambience', 'A 30 minute sleep session', 'Focus: Calm Mind and Earth Resonance, 25 minutes', 'Today\u2019s chakra and your listening streak', 'The full lore and the breath guide', 'Sing to the sand: the plate follows your voice', 'Share cards and share links (with a small Svara mark)', 'Grounding session'],
+  pro: ['All 35 music styles and 20 instruments', 'Wander and Drift: the music and textures move on their own', 'All 19 living worlds and every sacred figure, with the galleries', 'Every ambience: stream, night hum, brown noise and layered textures', 'Sleep mode for the whole night, up to 8 hours', 'Every Focus goal and journey, with 50 and 90-minute sessions', 'The guided journey, every session and the seven chakra sessions', 'Pour all the sand, and the Night and Nature soundscapes', 'Loop studio with four layers, and stillness up to 60 minutes', '4K stills, audio recording, video postcards and saved settings', 'Share cards without the mark', 'One payment, yours for good'],
 };
 const FEATURE_NAME = { focus: 'Every Focus goal and longer sessions', music: 'All styles and instruments', soundscapesAll: 'More ambience', asmr: 'Texture beds and soundscapes', wander: 'Wander', drift: 'Drift', circle: 'The mandala plate', stillnessLong: 'Longer stillness sessions', sleep: 'Sleep mode', packs: 'The Night and Nature soundscapes', pour: 'Pour all the sand', journey: 'The guided journey', sessions: 'Guided sessions', chakraSessions: 'The seven chakra sessions', export: '4K stills and recording', presets: 'Saved settings', loops: 'Layered loops', figures: 'More sacred figures' };
 function gate(feature) {
   if (can(feature)) return true;
   openPro(feature); return false;
 }
-function openPro(feature) {
+function openPro(feature, opts) {
   countEvent('pro-dialog');
-  const lead = feature && FEATURE_NAME[feature] ? `${FEATURE_NAME[feature]} is part of Svara Pro.` : 'Svara is free to play. Pro adds the full music, soundscapes and sleep tools.';
+  const lead = feature && FEATURE_NAME[feature] ? `${FEATURE_NAME[feature]} is part of Svara Pro.` : 'Svara is free to play. Pro opens every style, world and sleep night, once, for good.';
   $('#pro-lead').textContent = lead;
   $('#pro-free').innerHTML = PRO_LIST.free.map((x) => `<li>${x}</li>`).join('');
   $('#pro-pro').innerHTML = PRO_LIST.pro.map((x) => `<li>${x}</li>`).join('');
   const sw = $('#pro-switch'); sw.hidden = !OVERRIDE;
   if (OVERRIDE) sw.textContent = OVERRIDE === 'free' ? 'Preview the Pro edition' : 'Preview the Free edition';
+  paintPro(opts);
   openModal($('#pro'), $('#pro-close'));
+}
+// the buy / unlock part of the Pro dialog: three states (not yet bought, just paid, already Pro)
+function paintPro(opts) {
+  const own = hasLicense(), code = campaignCode();
+  $('#pro-buy-box').hidden = own;
+  $('#pro-own').hidden = !own;
+  $('#pro-own-key').textContent = own ? 'Key ' + licenseHint() : '';
+  const buy = $('#pro-buy'); buy.href = buyUrl('pro-dialog');
+  $('#pro-code').textContent = code ? 'Your code ' + code + ' is added for you at checkout.' : '';
+  $('#pro-keybox').hidden = !(opts && opts.paid) && !S.proKeyOpen;
+  $('#pro-join').hidden = own;
+  const lead = $('#pro-lead');
+  if (own) lead.textContent = 'Svara Pro is on this device. Thank you for supporting it.';
+  else if (opts && opts.paid) lead.textContent = 'Thank you! Polar has emailed you a license key. Paste it below to open everything.';
+  const st = $('#pro-keystat'); st.textContent = ''; st.className = 'small';
+}
+async function tryUnlock() {
+  const inp = $('#pro-key'), btn = $('#pro-unlock'), st = $('#pro-keystat');
+  if (!inp.value.trim()) { st.textContent = 'Paste the license key from your Polar email.'; return; }
+  btn.disabled = true; st.className = 'small'; st.textContent = 'Checking your key\u2026';
+  const r = await unlock(inp.value);
+  btn.disabled = false;
+  if (r.ok) {
+    countEvent('pro-unlocked'); st.className = 'small ok'; st.textContent = 'Unlocked. Welcome to Svara Pro.';
+    inp.value = ''; setTimeout(() => { const u = new URL(location.href); u.searchParams.delete('unlocked'); u.searchParams.delete('checkout_id'); location.href = u.toString(); }, 1100);
+    return;
+  }
+  st.className = 'small bad';
+  st.textContent = r.why === 'offline' ? 'Could not reach the license service. Check your connection and try again.'
+    : r.why === 'limit' ? 'This key is already on its five devices. Free one at ' + PORTAL.replace('https://', '') + ' and try again.'
+    : r.why === 'revoked' ? 'This key is no longer active (it may have been refunded). Write to us if that is a surprise.'
+    : r.why === 'empty' ? 'Paste the license key from your Polar email.'
+    : 'That key was not recognised. Copy it again from the email, without extra spaces.';
 }
 function markLocks() {
   // PRO marks beside anything the current plan does not include
@@ -156,6 +197,7 @@ function markLocks() {
   if (ctl.fig && !can('figures') && !GATES.fig.ok(ctl.fig.get())) ctl.fig.set(1, false);     // free plan: Drift is Pro, so begin with the Flower of Life
   const chip = $('#planchip');
   if (OVERRIDE) { chip.hidden = false; chip.textContent = OVERRIDE === 'free' ? 'Free \u00B7 upgrade' : 'Pro'; chip.className = 'ver planchip ' + OVERRIDE; }
+  else if (!can('music')) { chip.hidden = false; chip.textContent = 'Get Pro'; chip.className = 'ver planchip free'; }
   else { chip.hidden = true; }
   if (typeof syncLooks === 'function' && ctl.fig) syncLooks();
 }
@@ -361,7 +403,7 @@ function slider(p, id, label, min, max, step, val, fmt, cb) {
     lastOk = +inp.value; upd(); cb(+inp.value, true);
   });
   f.append(lab, inp); p.appendChild(f); upd();
-  ctl[id] = { get: () => +inp.value, set: (v, silent) => { inp.value = v; upd(); if (!silent) cb(+inp.value, false); }, el: inp };
+  ctl[id] = { get: () => +inp.value, set: (v, silent) => { inp.value = v; upd(); const g = GATES[id]; if (!g || can(g.f) || g.ok(+inp.value)) lastOk = +inp.value; if (!silent) cb(+inp.value, false); }, el: inp };
   return ctl[id];
 }
 function select(p, id, label, options, val, cb) {
@@ -377,7 +419,7 @@ function select(p, id, label, options, val, cb) {
     lastOk = +s.value; cb(+s.value, true);
   });
   f.appendChild(s); p.appendChild(f);
-  ctl[id] = { get: () => +s.value, set: (v, silent) => { s.value = v; if (!silent) cb(+s.value, false); }, el: s };
+  ctl[id] = { get: () => +s.value, set: (v, silent) => { s.value = v; const g = GATES[id]; if (!g || can(g.f) || g.ok(+s.value)) lastOk = +s.value; if (!silent) cb(+s.value, false); }, el: s };
   return ctl[id];
 }
 function seg(p, id, labels, val, cb) {
@@ -877,7 +919,7 @@ document.addEventListener('visibilitychange', () => {
 });
 function sessionStart(idx) {
   focusStop(false);
-  if (idx > 0 && !SESSIONS[idx].free && !gate(SESSIONS[idx].chakraSession ? 'chakraSessions' : 'sessions')) { toast('This session is part of the full edition'); return; }
+  if (idx > 0 && !SESSIONS[idx].free && !gate(SESSIONS[idx].chakraSession ? 'chakraSessions' : 'sessions')) { toast('This session is part of Svara Pro'); return; }
   stopJourney(); sitStop(false);
   if (audio.style !== 0) { ctl.style.set(0, true); audio.setStyle(0); }
   const def = SESSIONS[idx];
@@ -996,14 +1038,15 @@ function sitTick(dt) {
 function sleepStart() {
   if (!binauralOK()) { askBinauralConsent(sleepStart); return; }
   focusStop(false);
-  if (!gate('sleep')) { toast('Sleep mode is part of the full edition'); return; }
-  sitStop(false); sessionStop(false);
   const mins = [20, 30, 45, 60, 90, 120, 240, 480][ctl.sleepdur.get()];
+  if (mins > 30 && !gate('sleep')) { toast('Nights longer than 30 minutes are part of Svara Pro'); return; }
+  sitStop(false); sessionStop(false);
   if (!ctl.scape.get()) { ctl.scape.set(2, true); audio.setScape(2, 0.55); }
   S.wander = false; ctl.wander.set(false, true); S.asmrAuto = false; ctl.asmrauto.set(false, true);
   audio.setHush(true); ctl.hush.set(true, true);
-  if (![3, 7, 9, 10, 15, 16, 17, 18, 19, 20].includes(audio.style)) {
-    const st = pick([7, 3, 9, 10, 15, 16, 17, 18, 19, 20]);
+  const sleepy = [7, 3, 9, 10, 15, 16, 17, 18, 19, 20].filter((x) => can('music') || GATES.style.ok(x));
+  if (!sleepy.includes(audio.style)) {
+    const st = pick(sleepy);
     audio.crossfadeMusic(() => { ctl.style.set(st, true); audio.setStyle(st); startMusicMode(); selectChakra(S.chakra, true); }, { fadeOut: 1.5, hold: 0.35, fadeIn: 1.8 });
   }
   audio.bpm = Math.min(audio.bpm, 40); audio.density = Math.min(audio.density, 0.26);
@@ -1324,7 +1367,7 @@ function focusTestEars() {
   let f = fold(p, 'Sleep mode', false, 'The sound fades to silence and the screen dims');
   note(f, 'Drift off to a soundscape. The sound fades slowly to silence, the screen dims, and everything rests when the time is up.');
   select(f, 'sleepdur', null, ['20 min', '30 min', '45 min', '60 min', '90 min', '2 hours', '4 hours', '8 hours (all night)'], 1, () => {});
-  const slb = button(f, 'Begin sleep mode', 'gold', () => { S.sleep ? sleepStop(false) : sleepStart(); }); slb.id = 'sleepbtn'; slb.dataset.lock = 'sleep';
+  const slb = button(f, 'Begin sleep mode', 'gold', () => { S.sleep ? sleepStop(false) : sleepStart(); }); slb.id = 'sleepbtn';
   const sls = el('div', 'small'); sls.id = 'sleepstat'; f.appendChild(sls);
 
   f = fold(p, 'Focus · binaural beats', false, 'A slow beat between the ears, for headphones', 'focus-sec');
@@ -1419,18 +1462,19 @@ function getState() {
   const o = {}; Object.keys(ctl).forEach((k) => { if (!['scene', 'fluidmode', 'bell', 'bellfrom', 'bellto', 'bellvol', 'bellaff', 'session', 'jdur', 'sitdur', 'sitbell', 'sleepdur', 'theme', 'looplen', 'pourkind', 'poursec'].includes(k)) o[k] = ctl[k].get(); });
   o.chakra = S.chakra; o.free = S.free; o.v = 1; return o;
 }
-function cleanState(raw) {
+function cleanState(raw, preview) {
   // a share link is untrusted input: keep only known controls with plain numbers or booleans
   const o = {}; if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return o;
   for (const k of Object.keys(raw)) {
     if (k !== 'chakra' && k !== 'free' && !Object.prototype.hasOwnProperty.call(ctl, k)) continue;
     const v = raw[k];
     if (typeof v === 'number' && Number.isFinite(v)) o[k] = v; else if (typeof v === 'boolean') o[k] = v; else continue;
-    const g = GATES[k]; if (g && !can(g.f) && !g.ok(o[k])) delete o[k];
+    const g = GATES[k];
+    if (g && !can(g.f) && !g.ok(o[k])) { if (preview && PASSABLE.includes(k)) SHARE_PASS[k] = o[k]; else delete o[k]; }
   }
   for (const k of Object.keys(GONE)) if (GONE[k].includes(o[k])) o[k] = SWAP[k][o[k]];     // an old link may ask for a retired sound
   if ('scene' in o && SCENES[o.scene] && SCENES[o.scene].off) delete o.scene;
-  if ('style' in o && !can('music') && o.style > 1) delete o.style;
+  if ('style' in o && !can('music') && !GATES.style.ok(o.style)) delete o.style;
   if ('chakra' in o) o.chakra = Math.max(0, Math.min(6, Math.round(o.chakra)));
   return o;
 }
@@ -3409,7 +3453,7 @@ function chooseFigure(fig) {
   const g = GATES.fig; if (!can(g.f) && !g.ok(fig)) { gate(g.f); return false; }
   ctl.fig.set(fig, false);
   const info = FIG_INFO[fig];
-  if (info && info.m != null && ctl.figmusic && ctl.figmusic.get() && can('music') && audio.style !== info.m) ctl.style.set(info.m, false);
+  if (info && info.m != null && ctl.figmusic && ctl.figmusic.get() && (can('music') || GATES.style.ok(info.m)) && audio.style !== info.m) ctl.style.set(info.m, false);
   toast(fig === 6 ? 'Drift: the figure will change every few minutes' : (info ? info.n + '  ·  ' + info.lore : LOOKS.find((L) => L.fig === fig).label), fig === 6 ? 1800 : 3600);
   return true;
 }
@@ -3531,7 +3575,7 @@ function renderGallery() {
       }
       if (info.m != null) {
         const mus = el('button', 'fg-tune fg-music', `♪ Hear its music: ${STYLES[info.m]}`); mus.type = 'button';
-        mus.addEventListener('click', () => { if (!can('music')) { gate('music'); return; } chooseFigure(id); ctl.style.set(info.m, false); toggleGallery(); });
+        mus.addEventListener('click', () => { if (!can('music') && !GATES.style.ok(info.m)) { gate('music'); return; } chooseFigure(id); ctl.style.set(info.m, false); toggleGallery(); });
         card.appendChild(mus);
       }
       gal.appendChild(card);
@@ -3675,8 +3719,8 @@ const musicRail = makeSoundPanel($('#mrail'), {
   items: STYLES.map((name, i) => {
     const world = i > 0 ? Object.keys(FIG_INFO).map(Number).find((id) => FIG_INFO[id].m === i) : undefined;      // the scene this music was written for
     return {
-      key: name, label: name.replace(' (drone only)', ': pure tone'), desc: STYLE_INFO[name] || '', canFav: i > 0, hide: GONE.style.includes(i), svg: MUSIC_ICONS[i] || MUSIC_ICONS[0], pro: () => i > 1 && !can('music'),
-      link: world === undefined ? null : { text: `Pairs with ${FIG_INFO[world].n} — show it`, go: () => { if (!can('music')) { gate('music'); return; } chooseFigure(world); ctl.style.set(i, false); closeDrawers(); } },
+      key: name, label: name.replace(' (drone only)', ': pure tone'), desc: STYLE_INFO[name] || '', canFav: i > 0, hide: GONE.style.includes(i), svg: MUSIC_ICONS[i] || MUSIC_ICONS[0], pro: () => i > 1 && !can('music') && !GATES.style.ok(i),
+      link: world === undefined ? null : { text: `Pairs with ${FIG_INFO[world].n} — show it`, go: () => { if (!can('music') && !GATES.style.ok(i)) { gate('music'); return; } chooseFigure(world); ctl.style.set(i, false); closeDrawers(); } },
     };
   }),
   onPick: (i) => {
@@ -3902,11 +3946,14 @@ async function boot() {
   plate.setModeForHz(528);
   applyTheme();
   markLocks();
+  rememberCampaign();
+  recheck().then((r) => { if (r === 'revoked') { toast('Your Svara Pro key is no longer active', 5000); setTimeout(() => location.reload(), 3500); } });
+  if (new URLSearchParams(location.search).get('unlocked') === '1' && !hasLicense()) setTimeout(() => openPro(null, { paid: true }), 600);
   // restore a shared scene ("Postcard Link" arrival card) or a synchronized room
   if (location.hash.startsWith('#s=') || location.hash.startsWith('#z=')) {
     const o = location.hash.startsWith('#z=') ? decodeShort(location.hash.slice(3)) : decodeShare(location.hash.slice(3));
     if (o) {
-      S.pendingShare = cleanState(o);
+      S.pendingShare = cleanState(o, true);
       const figNm = o.fig != null && FIG_INFO[o.fig] ? FIG_INFO[o.fig].n : '';
       const styNm = o.style > 0 && STYLES[o.style] ? STYLES[o.style] : '';
       const subParts = [figNm, styNm].filter(Boolean).join(' · ');
@@ -3986,6 +4033,11 @@ $('#planchip').addEventListener('click', () => openPro());
 $('#pro-close').addEventListener('click', () => closeModal($('#pro')));
 $('#pro').addEventListener('click', (e) => { if (e.target.id === 'pro') closeModal($('#pro')); });
 $('#pro-join').addEventListener('click', () => { closeModal($('#pro')); openJoin('pro'); });
+$('#pro-buy').addEventListener('click', () => { countEvent('pro-buy-click'); });
+$('#pro-havekey').addEventListener('click', () => { S.proKeyOpen = true; $('#pro-keybox').hidden = false; $('#pro-key').focus(); });
+$('#pro-unlock').addEventListener('click', tryUnlock);
+$('#pro-key').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); tryUnlock(); } });
+$('#pro-remove').addEventListener('click', () => { removeLicense(); location.reload(); });
 $('#pro-switch').addEventListener('click', () => { const u = new URL(location.href); u.searchParams.set('plan', OVERRIDE === 'free' ? 'pro' : 'free'); location.href = u.toString(); });
 const splashReduceBtn = $('#splash-reduce');
 if (splashReduceBtn) {

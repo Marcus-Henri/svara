@@ -509,6 +509,20 @@ body.paused #stage { filter: saturate(.8) brightness(.92); transition: filter .4
 .pro-col li { font-size: 14.5px; line-height: 1.4; padding: 5px 0 5px 20px; position: relative; color: #ebe5d6; }
 .pro-col li::before { content: ''; position: absolute; left: 2px; top: 12px; width: 7px; height: 7px; border-radius: 50%; background: var(--gold); }
 .pro-col li.hot { color: var(--gold-bright); }
+
+.pro-buy { margin-top: 14px; padding-top: 6px; }
+.pro-price { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.pro-amt { font-family: var(--serif); font-size: 38px; color: var(--gold-bright); line-height: 1; }
+.pro-once { color: var(--muted); font-size: 14px; letter-spacing: .04em; }
+.about-actions a.btn-link { display: inline-block; text-decoration: none; padding: 11px 24px; border-radius: 11px; border: 1px solid rgba(214,178,94,.55); background: linear-gradient(180deg, rgba(214,178,94,.28), rgba(214,178,94,.10)); color: var(--gold-bright); font-size: 15.5px; letter-spacing: .04em; }
+.about-actions a.btn-link:hover { background: rgba(214,178,94,.26); }
+.pro-codeline { margin: 8px 0 0; color: var(--gold); }
+.pro-keybox { margin-top: 12px; }
+.pro-keyrow { display: flex; gap: 10px; margin-top: 6px; }
+.pro-keyrow input { flex: 1; min-width: 0; font-size: 14px; letter-spacing: .02em; }
+.pro-keyrow button { padding: 10px 20px; border-radius: 11px; border: 1px solid rgba(214,178,94,.55); }
+.pro-keybox .small.ok { color: #9bd3a8; } .pro-keybox .small.bad { color: #e9a08a; }
+body.day .pro-keybox .small.ok { color: #2f6b3c; } body.day .pro-keybox .small.bad { color: #9a3b22; }
 @media (max-width: 640px) { .pro-grid { grid-template-columns: 1fr; } }
 
 /* daylight: warm paper, deep gold ink. The same figures, drawn for the day. */
