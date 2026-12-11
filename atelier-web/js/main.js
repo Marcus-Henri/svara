@@ -2544,7 +2544,7 @@ const FIG_INFO = {
   23: { n: 'Orbital Station', lore: 'A great wheel turning above the curve of a world, its windows lit, the night all round it.', c: 3, m: 14 },
   24: { n: 'Hyperspace', lore: 'Stars drawn out into lines as you drift towards a single point of light.', c: 4, m: 14 },
   25: { n: 'Night Runway', lore: 'Seen from a quiet departure lounge window: wet-tarmac runways, a distant glowing ATC tower, and slow silent departures and arrivals.', c: 3, m: 16 },
-  26: { n: 'Midnight Skyline', lore: 'Glass towers reflected in dark harbour water, warm apartment windows waking and sleeping, and a distant plane crossing the stars.', c: 5, m: 17 },
+  26: { n: 'Midnight Skyline', lore: 'A future world-capitals skyline over a moonlit bay — Eiffel Tower, Shard, Empire State, Taipei 101, Burj Khalifa, Petronas, Marina Bay Sands & Sydney Opera House beneath mountains, with waterfront monorails and fountains.', c: 5, m: 17 },
   27: { n: '2049 Rain', lore: 'Monumental rain-veiled monoliths, slow sweeping searchlights, gliding spinners, and wet mirror streets in midnight fog.', c: 6, m: 18 },
   28: { n: 'Midnight Lighthouse', lore: 'Dark glassy sea stretching edge-to-edge, one ultra-slow golden beam parting the mist, and a moonlit path that widens with the sound.', c: 4, m: 7 },
   29: { n: 'Alpine Cabin', lore: 'Snow-dusted twilight peaks and pine ridges, a warm hearth glow reflected across frozen ice, and weightless snow in three depths.', c: 3, m: 19 },
