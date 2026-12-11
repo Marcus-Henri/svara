@@ -3831,23 +3831,133 @@ vec3 desertHighway(vec2 uv, float aspect, float ph, float en, float br, float d_
 		col += vec3(1.0, 0.24, 0.20) * (tailGlow * 1.15 + tailHalo) * nightMul;
 	}
 
-	float sagAmt = clamp(wSag * 1.15 + 0.25, 0.0, 1.0);
+	{
+		float uG = fract(ph * 0.025 + 0.54);
+		float depthG = pow(uG, 2.25);
+		float fadeG = smoothstep(0.05, 0.22, uG) * smoothstep(0.99, 0.90, uG);
+		if (fadeG > 0.01) {
+			float gBaseY = hz + 0.018 + depthG * 0.36;
+			float gBend = 0.11 * sin(ph * 0.042) * pow(clamp(1.0 - (gBaseY - hz) / 0.44, 0.0, 1.0), 2.1);
+			float gBaseX = gBend - (0.135 + depthG * 0.68);
+			float gs = 0.22 + depthG * 1.15;
+			vec2 gp = (vec2(cx - gBaseX, uv.y - gBaseY)) / gs;
+			if (abs(gp.x) < 0.26 && gp.y < 0.08 && gp.y > -0.26) {
+				float spill = exp(-pow((gp.x + 0.01) / 0.13, 2.0)) * exp(-pow((gp.y - 0.012) / 0.026, 2.0));
+				col += vec3(1.0, 0.76, 0.38) * spill * 0.36 * fadeG * nightMul;
+				float offB = smoothstep(0.055, 0.050, abs(gp.x + 0.082)) * step(-0.068, gp.y) * step(gp.y, 0.002);
+				if (offB > 0.02) {
+					vec3 oc = mix(vec3(0.028, 0.032, 0.042), vec3(0.62, 0.58, 0.52), d_day);
+					float oWin = smoothstep(0.036, 0.030, abs(gp.x + 0.082)) * smoothstep(0.018, 0.012, abs(gp.y + 0.032));
+					oc += vec3(1.0, 0.80, 0.42) * oWin * 1.15 * nightMul;
+					col = mix(col, oc, offB * fadeG * 0.96);
+				}
+				float canRoof = smoothstep(0.115, 0.108, abs(gp.x - 0.010)) * step(-0.086, gp.y) * step(gp.y, -0.068);
+				float pil1 = smoothstep(0.007, 0.004, abs(gp.x - 0.085)) * step(-0.070, gp.y) * step(gp.y, 0.002);
+				float pil2 = smoothstep(0.007, 0.004, abs(gp.x + 0.020)) * step(-0.070, gp.y) * step(gp.y, 0.002);
+				float pmp1 = smoothstep(0.009, 0.006, abs(gp.x - 0.012)) * step(-0.028, gp.y) * step(gp.y, 0.002);
+				float pmp2 = smoothstep(0.009, 0.006, abs(gp.x - 0.052)) * step(-0.028, gp.y) * step(gp.y, 0.002);
+				float strM = clamp(max(max(canRoof, max(pil1, pil2)), max(pmp1, pmp2)), 0.0, 1.0);
+				if (strM > 0.02) {
+					col = mix(col, mix(vec3(0.04, 0.045, 0.055), vec3(0.76, 0.74, 0.70), d_day), strM * fadeG * 0.96);
+				}
+				float nTop = exp(-pow((gp.y + 0.078) / 0.0045, 2.0)) * smoothstep(0.112, 0.098, abs(gp.x - 0.010));
+				float nUnder = exp(-pow((gp.y + 0.064) / 0.0055, 2.0)) * smoothstep(0.102, 0.082, abs(gp.x - 0.010));
+				col += (vec3(0.24, 0.92, 0.96) * nTop * 1.15 + vec3(1.0, 0.86, 0.56) * nUnder * 0.95) * fadeG * nightMul;
+				float pole = smoothstep(0.005, 0.0025, abs(gp.x - 0.132)) * step(-0.175, gp.y) * step(gp.y, 0.004);
+				col = mix(col, vec3(0.05, 0.05, 0.06), pole * fadeG * 0.92);
+				vec2 sgn = gp - vec2(0.132, -0.175);
+				float signBox = smoothstep(0.036, 0.030, abs(sgn.x)) * smoothstep(0.024, 0.019, abs(sgn.y));
+				float signRim = exp(-pow((max(abs(sgn.x) / 0.034, abs(sgn.y) / 0.022) - 1.0) / 0.18, 2.0));
+				col = mix(col, vec3(0.12, 0.03, 0.04), signBox * fadeG * 0.94);
+				col += (vec3(1.0, 0.36, 0.28) * signRim * 1.35 + vec3(1.0, 0.84, 0.44) * signBox * 0.65 + vec3(1.0, 0.40, 0.30) * exp(-dot(sgn, sgn) / 0.0045) * 0.35) * fadeG * nightMul;
+			}
+		}
+
+		float uC = fract(ph * 0.025 + 0.46);
+		float depthC = pow(uC, 2.25);
+		float fadeC = smoothstep(0.05, 0.22, uC) * smoothstep(0.99, 0.90, uC);
+		if (fadeC > 0.01) {
+			float cBaseY = hz + 0.018 + depthC * 0.36;
+			float cBend = 0.11 * sin(ph * 0.042) * pow(clamp(1.0 - (cBaseY - hz) / 0.44, 0.0, 1.0), 2.1);
+			float cBaseX = cBend + (0.145 + depthC * 0.68);
+			float cs = 0.22 + depthC * 1.15;
+			vec2 cp = (vec2(cx - cBaseX, uv.y - cBaseY)) / cs;
+			if (abs(cp.x) < 0.28 && cp.y < 0.08 && cp.y > -0.32) {
+				float cSpill = exp(-pow(cp.x / 0.16, 2.0)) * exp(-pow((cp.y - 0.015) / 0.032, 2.0));
+				col += vec3(1.0, 0.66, 0.36) * cSpill * 0.36 * fadeC * nightMul;
+				float hall = smoothstep(0.145, 0.138, abs(cp.x - 0.02)) * step(-0.072, cp.y) * step(cp.y, 0.004);
+				float tower = smoothstep(0.056, 0.050, abs(cp.x - 0.02)) * step(-0.145, cp.y) * step(cp.y, -0.068);
+				float bldM = clamp(max(hall, tower), 0.0, 1.0);
+				if (bldM > 0.02) {
+					vec3 bc = mix(vec3(0.032, 0.022, 0.036), vec3(0.58, 0.52, 0.46), d_day);
+					float wRib = smoothstep(0.24, 0.40, abs(fract((cp.x - 0.02) * 85.0) - 0.5)) * smoothstep(0.032, 0.022, abs(cp.y + 0.036)) * smoothstep(0.12, 0.10, abs(cp.x - 0.02));
+					float tRib = smoothstep(0.22, 0.38, abs(fract((cp.x - 0.02) * 95.0) - 0.5)) * smoothstep(0.032, 0.022, abs(cp.y + 0.106)) * smoothstep(0.044, 0.036, abs(cp.x - 0.02));
+					bc += vec3(1.0, 0.80, 0.42) * clamp(wRib + tRib, 0.0, 1.0) * 0.92 * nightMul;
+					col = mix(col, bc, bldM * fadeC * 0.96);
+				}
+				float mq1 = exp(-pow((cp.y + 0.072) / 0.0045, 2.0)) * smoothstep(0.144, 0.130, abs(cp.x - 0.02));
+				float mq2 = exp(-pow((cp.y + 0.145) / 0.0045, 2.0)) * smoothstep(0.056, 0.046, abs(cp.x - 0.02));
+				float breathC = 0.84 + 0.16 * sin(ph * 1.15);
+				col += (vec3(1.0, 0.82, 0.42) * mq1 * 1.25 + vec3(1.0, 0.34, 0.52) * mq2 * 1.20) * breathC * fadeC * nightMul;
+				float pylon = smoothstep(0.015, 0.011, abs(cp.x + 0.112)) * step(-0.225, cp.y) * step(cp.y, 0.004);
+				col = mix(col, vec3(0.045, 0.026, 0.042), pylon * fadeC * 0.96);
+				float bulbY = exp(-pow((cp.x + 0.112) / 0.009, 2.0)) * step(-0.215, cp.y) * step(cp.y, -0.015);
+				float bulbDots = 0.55 + 0.45 * sin(cp.y * 190.0 - ph * 1.6);
+				col += mix(vec3(0.26, 0.92, 0.96), vec3(1.0, 0.82, 0.42), 0.5 + 0.5 * sin(cp.y * 65.0)) * bulbY * bulbDots * 1.25 * fadeC * nightMul;
+				vec2 sb = cp - vec2(-0.112, -0.238);
+				float sbAng = atan(sb.y, sb.x);
+				float sbR = length(sb);
+				float rays = pow(0.5 + 0.5 * cos(sbAng * 8.0 + ph * 0.25), 6.0);
+				float star = exp(-sbR / 0.024) * (0.45 + 0.95 * rays) + exp(-dot(sb, sb) / 0.00018) * 1.4;
+				col += vec3(1.0, 0.84, 0.46) * star * breathC * fadeC * nightMul;
+			}
+		}
+	}
+
+	float sagAmt = clamp(wSag * 1.15 + 0.48, 0.0, 1.0);
 	if (sagAmt > 0.05) {
 		for (int sc = 0; sc < 4; sc++) {
 			float fsc = float(sc);
 			if (sc >= 2 && wSag < 0.05) continue;
-			float uS = fract(ph * 0.042 + fsc * 0.25 + 0.12);
+			float uS = fract(ph * 0.040 + fsc * 0.25 + 0.18);
 			float side = mod(fsc, 2.0) < 0.5 ? -1.0 : 1.0;
 			float depthS = pow(uS, 2.2);
 			float baseY = hz + 0.015 + depthS * 0.42;
 			float bendS = 0.11 * sin(ph * 0.042) * pow(clamp(1.0 - (baseY - hz) / 0.44, 0.0, 1.0), 2.1);
 			float baseX = bendS + side * (0.095 + depthS * 0.78);
-			float sagH = (0.025 + depthS * 0.24);
-			float inSag = saguaro(vec2(cx - baseX, uv.y - baseY), sagH);
+			float sagH = (0.028 + depthS * 0.25);
+			vec2 sp = vec2(cx - baseX, uv.y - baseY);
+			float inSag = saguaro(sp, sagH);
+			float fadeS = smoothstep(0.02, 0.14, uS) * smoothstep(0.99, 0.92, uS) * (sc >= 2 ? wSag : sagAmt);
 			if (inSag > 0.02) {
-				float fadeS = smoothstep(0.02, 0.14, uS) * smoothstep(0.99, 0.92, uS) * (sc >= 2 ? wSag : sagAmt);
-				vec3 sagCol = mix(vec3(0.026, 0.044, 0.042) + vec3(0.10, 0.08, 0.05) * depthS, vec3(0.16, 0.28, 0.16), d_day);
+				vec3 sagCol = mix(vec3(0.026, 0.046, 0.042) + vec3(0.10, 0.08, 0.05) * depthS, vec3(0.16, 0.28, 0.16), d_day);
 				col = mix(col, sagCol, inSag * fadeS * 0.96);
+			}
+			if (sky_event.x > 0.01 && fadeS > 0.02 && abs(sp.x) < sagH * 0.55 && sp.y < 0.01 && sp.y > -sagH * 1.18) {
+				float xmasVis = sky_event.x * fadeS * (0.55 + 0.45 * nightMul);
+				vec2 stP = sp - vec2(0.0, -sagH * 1.03);
+				float stR = length(stP) / max(sagH * 0.10, 0.002);
+				float stRay = pow(0.5 + 0.5 * cos(atan(stP.y, stP.x) * 5.0), 4.0);
+				float starG = exp(-stR * 1.8) * (0.55 + 0.95 * stRay) + exp(-stR * stR * 4.5) * 1.25;
+				col += vec3(1.0, 0.88, 0.46) * starG * 1.15 * xmasVis;
+				for (int oi = 0; oi < 6; oi++) {
+					vec2 oOff = oi == 0 ? vec2(-0.22, -0.74)
+							  : oi == 1 ? vec2(-0.18, -0.52)
+							  : oi == 2 ? vec2( 0.20, -0.82)
+							  : oi == 3 ? vec2( 0.18, -0.62)
+							  : oi == 4 ? vec2(-0.02, -0.76)
+							  :           vec2( 0.03, -0.44);
+					vec2 od = sp - oOff * sagH;
+					float oRad = max(sagH * 0.048, 0.0018);
+					float od2 = dot(od, od) / (oRad * oRad);
+					float orb = exp(-od2 * 1.6) * 1.45 + exp(-od2 * 0.22) * 0.36;
+					float twk = 0.78 + 0.22 * sin(ph * 1.6 + float(oi) * 1.9 + fsc * 2.3);
+					vec3 oCol = (oi == 0 || oi == 3) ? vec3(1.0, 0.22, 0.20)
+							  : (oi == 1 || oi == 4) ? vec3(1.0, 0.84, 0.38)
+							  : oi == 2              ? vec3(0.32, 0.78, 1.0)
+							  :                        vec3(0.24, 0.96, 0.52);
+					col += oCol * orb * twk * xmasVis;
+				}
 			}
 		}
 	}
