@@ -2547,7 +2547,7 @@ const FIG_INFO = {
   26: { n: 'Midnight Skyline', lore: 'A future world-capitals skyline over a moonlit bay — Eiffel Tower, Shard, Empire State, Taipei 101, Burj Khalifa, Petronas, Marina Bay Sands & Sydney Opera House beneath mountains, with waterfront monorails and fountains.', c: 5, m: 17 },
   27: { n: '2049 Rain', lore: 'Monumental rain-veiled monoliths, slow sweeping searchlights, gliding spinners, and wet mirror streets in midnight fog.', c: 6, m: 18 },
   28: { n: 'Midnight Lighthouse', lore: 'Rolling coastal swells, breaking surf, ships gliding past with red and green navigation lights, a piercing Fresnel beam, and Earth’s real live lunar phase above.', c: 4, m: 7 },
-  29: { n: 'Alpine Cabin', lore: 'Snow-dusted twilight peaks and pine ridges, a warm hearth glow reflected across frozen ice, and weightless snow in three depths.', c: 3, m: 19 },
+  29: { n: 'Alpine Cabin', lore: 'A warm glowing A-frame chalet beneath snow-dusted peaks, a distant illuminated night-skiing slope with carving skiers and moving ski-lift chairs, curling woodsmoke, and gentle snowfall.', c: 3, m: 19 },
   30: { n: 'Rain on Glass', lore: 'Golden and sapphire city bokeh behind a dark penthouse windowpane, with slow raindrops optically bending the light as they glide.', c: 5, m: 16 },
   31: { n: 'Night Train', lore: 'A quiet sleeper window gliding past moonlit hills, occasional warm village clusters, and undulating telephone wires.', c: 1, m: 20 },
   32: { n: 'Cloud Sea', lore: 'An endless moonlit blanket of slow-rolling clouds at 35,000 feet, beneath a deep starfield and a faint golden dawn rim.', c: 6, m: 16 },

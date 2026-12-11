@@ -2301,52 +2301,219 @@ vec3 midnightSkyline(vec2 uv, float aspect, float ph, float en, float br, float 
   return col;
 }`, 'midnightLighthouse'],
   29: [`vec3 alpineCabin(vec2 uv, float aspect, float ph, float en, float br, float day) {
-  float lk = 0.68;
+  float lk = 0.72;
   float cx = (uv.x - 0.5) * aspect;
-  // Twilight alpine sky warming softly to rose-gold near the peaks
-  vec3 skyN = mix(vec3(0.015, 0.022, 0.052), vec3(0.11, 0.10, 0.19), pow(clamp(uv.y / lk, 0.0, 1.0), 1.5));
-  vec3 skyD = mix(vec3(0.54, 0.64, 0.78), vec3(0.92, 0.84, 0.78), pow(clamp(uv.y / lk, 0.0, 1.0), 1.3));
+  float illum = 0.5 - 0.5 * cos(uAstro.x * 6.2831853);
+  // Crisp Swiss-Alpine blue-hour twilight sky warming subtly toward the horizon
+  vec3 skyN = mix(vec3(0.012, 0.024, 0.062), vec3(0.065, 0.115, 0.215), pow(clamp(uv.y / lk, 0.0, 1.0), 1.45));
+  vec3 skyD = mix(vec3(0.46, 0.62, 0.82), vec3(0.92, 0.86, 0.78), pow(clamp(uv.y / lk, 0.0, 1.0), 1.3));
   vec3 col = mix(skyN, skyD, day);
-  col += mix(vec3(0.22, 0.13, 0.12), vec3(0.32, 0.24, 0.18), day) * exp(-pow((uv.y - lk + 0.08) / 0.18, 2.0)) * 0.65;
+  col += mix(vec3(0.14, 0.12, 0.18), vec3(0.32, 0.24, 0.18), day) * exp(-pow((uv.y - lk + 0.12) / 0.18, 2.0)) * 0.48;
 
-  // Distant snow-dusted peaks & mid-ground pine ridges
-  float peak = lk - (0.24 * exp(-pow((cx + 0.16) / 0.42, 2.0)) + 0.29 * exp(-pow((cx - 0.26) / 0.36, 2.0))
-                     + 0.12 * abs(sin(cx * 5.2 + 0.6)) + 0.03 * vnoise(vec2(cx * 14.0, 2.1)));
-  float ridge = lk - (0.095 + 0.055 * cos(cx * 2.9 - 0.5) + 0.025 * abs(sin(cx * 28.0 + sin(cx * 9.0))) * smoothstep(0.08, 0.42, abs(cx - 0.14)));
-  vec2 cabP = vec2(0.16 * aspect, lk - 0.032);
+  // Sweeping Alpine ski mountain (center-left to center) + flanking dramatic snow peaks
+  float skiMtn = lk - (0.405 * exp(-pow((uv.x - 0.56) / 0.29, 2.0))
+                     + 0.185 * exp(-pow((uv.x - 0.22) / 0.24, 2.0))
+                     + 0.340 * exp(-pow((uv.x - 0.86) / 0.20, 2.0))
+                     + 0.026 * abs(sin(uv.x * 18.0 + 0.7))
+                     + 0.014 * vnoise(vec2(uv.x * 26.0, 2.1)));
+  // Foreground snow-dusted pine valley slope along the lakeside
+  float valleyY = lk - (0.068 + 0.032 * cos(uv.x * 6.5 - 0.6)
+                      + 0.022 * abs(sin(uv.x * 58.0 + sin(uv.x * 17.0))) * smoothstep(0.06, 0.20, abs(uv.x - 0.76)) * smoothstep(0.08, 0.22, abs(uv.x - 0.38)));
+  vec2 cabUv = vec2(0.765, lk - 0.048);
 
   if (uv.y < lk) {
-    col += celestialSky(uv, aspect, day, vec2(clamp(0.32 + uAstro.w * 0.24, 0.20, 0.48), 0.21), vec2(clamp(0.70 + uAstro.z * 0.22, 0.56, 0.84), 0.21), 0.030, 0.95);
-    float inPeak = smoothstep(peak - 0.004, peak + 0.004, uv.y);
-    // Moonlit snow slope catching pale silver-blue light near the crest
-    float snowRim = exp(-max(uv.y - peak, 0.0) * 26.0) * inPeak;
-    vec3 mtnCol = mix(vec3(0.028, 0.040, 0.072), vec3(0.46, 0.52, 0.62), day);
-    mtnCol += mix(vec3(0.34, 0.44, 0.64), vec3(0.45, 0.46, 0.48), day) * snowRim * (0.65 + 0.20 * en);
-    col = mix(col, mtnCol, inPeak);
-    // Foreground pine ridge silhouette
-    float inRidge = smoothstep(ridge - 0.003, ridge + 0.003, uv.y);
-    col = mix(col, mix(vec3(0.012, 0.018, 0.032), vec3(0.18, 0.22, 0.28), day), inRidge * 0.96);
-    // Tiny alpine glass cabin nestled near the shore with a warm golden hearth glow
-    vec2 dc = vec2(cx, uv.y) - cabP;
-    float cabWin = smoothstep(0.024, 0.018, abs(dc.x)) * smoothstep(0.014, 0.009, abs(dc.y));
-    float cabRoof = step(abs(dc.x), 0.032) * step(dc.y, -0.010) * step(-0.026 + abs(dc.x) * 0.5, dc.y);
-    col = mix(col, vec3(0.02, 0.025, 0.035), cabRoof);
-    float hearth = 0.85 + 0.15 * sin(ph * 1.4 + sin(ph * 2.9)) + 0.25 * en;
-    col += vec3(1.0, 0.72, 0.32) * cabWin * hearth * 1.35;
-    col += vec3(1.0, 0.62, 0.24) * exp(-dot(dc, dc) / 0.0035) * 0.34 * hearth * (1.0 - 0.45 * day);
+    // Delicate emerald-indigo Aurora Borealis ribbon drifting quietly above the alpine peaks
+    float aurWave = 0.16 + 0.035 * sin(uv.x * 5.5 + ph * 0.12) + 0.018 * cos(uv.x * 11.0 - ph * 0.08);
+    float aurBand = exp(-pow((uv.y - aurWave) / 0.055, 2.0)) * smoothstep(0.0, 0.16, skiMtn - uv.y);
+    float aurCurtain = 0.55 + 0.45 * sin(uv.x * 24.0 + ph * 0.22 + vnoise(vec2(uv.x * 10.0, uv.y * 8.0 - ph * 0.08)) * 4.0);
+    col += mix(vec3(0.14, 0.58, 0.48), vec3(0.28, 0.36, 0.72), uv.x) * aurBand * aurCurtain * (0.18 + 0.10 * en) * (1.0 - 0.4 * illum) * (1.0 - day);
+
+    // Real live astronomical Moon (and Sun+Moon co-visibility in Day mode)
+    col += celestialSky(uv, aspect, day, vec2(clamp(0.28 + uAstro.w * 0.22, 0.16, 0.44), 0.20), vec2(clamp(0.72 + uAstro.z * 0.20, 0.56, 0.86), 0.20), 0.030, 0.96);
+
+    // Snow-dusted Alpine peaks & ski mountain
+    float inPeak = smoothstep(skiMtn - 0.0035, skiMtn + 0.0035, uv.y);
+    if (inPeak > 0.01) {
+      float snowTex = fbm2(vec2(uv.x * 26.0, uv.y * 34.0));
+      float snowRim = exp(-max(uv.y - skiMtn, 0.0) * 24.0);
+      vec3 mtnN = mix(vec3(0.022, 0.038, 0.076), vec3(0.068, 0.105, 0.175), snowTex * 0.65 + snowRim * 0.55);
+      vec3 mtnD = mix(vec3(0.48, 0.56, 0.68), vec3(0.92, 0.94, 0.98), snowRim * 0.65 + snowTex * 0.35);
+      vec3 mtnCol = mix(mtnN, mtnD, day);
+      mtnCol += mix(vec3(0.32, 0.46, 0.70), vec3(0.22, 0.24, 0.28), day) * snowRim * (0.45 + 0.25 * illum + 0.15 * en);
+      col = mix(col, mtnCol, inPeak);
+
+      // ---- Illuminated Night-Skiing Slope curving gracefully down the mountain face ----
+      float tSlope = clamp((uv.y - 0.345) / (0.645 - 0.345), 0.0, 1.0);
+      float inRunY = step(0.340, uv.y) * step(uv.y, 0.655);
+      if (inRunY > 0.5) {
+        float runCx = mix(0.565, 0.360, tSlope) + 0.036 * sin(tSlope * 5.2);
+        float runW  = mix(0.015, 0.044, tSlope);
+        float dRun  = abs(uv.x - runCx);
+        float piste = exp(-pow(dRun / runW, 2.0)) * smoothstep(0.0, 0.06, tSlope) * smoothstep(1.0, 0.92, tSlope);
+        vec3 pisteGlow = mix(vec3(0.36, 0.68, 1.0), vec3(1.0, 0.80, 0.48), smoothstep(0.55, 0.95, tSlope) * 0.55);
+        col += pisteGlow * piste * (0.46 + 0.14 * en) * (1.0 - 0.55 * day);
+        // Necklace of crisp slope floodlights curving down the edge of the ski run (like Photo 3!)
+        for (int lp = 0; lp < 11; lp++) {
+          float lt = (float(lp) + 0.3) / 11.0;
+          float lx = mix(0.565, 0.360, lt) + 0.036 * sin(lt * 5.2) - mix(0.013, 0.036, lt);
+          float ly = mix(0.345, 0.645, lt);
+          vec2 dlp = (uv - vec2(lx, ly)) * vec2(aspect, 1.0);
+          float lamp = exp(-dot(dlp, dlp) / 0.000018) * 1.4 + exp(-dot(dlp, dlp) / 0.00028) * 0.28;
+          vec3 lCol = lt > 0.65 ? vec3(1.0, 0.82, 0.48) : vec3(0.76, 0.92, 1.0);
+          col += lCol * lamp * (1.0 - 0.55 * day);
+        }
+        // ---- Tiny Skiers as Dots carving calm S-turns down the illuminated ski slope! ----
+        for (int sk = 0; sk < 6; sk++) {
+          float fsk = float(sk);
+          float st = fract(ph * (0.026 + 0.007 * mod(fsk, 3.0)) + fsk * 0.173);
+          float sFade = smoothstep(0.0, 0.07, st) * smoothstep(1.0, 0.90, st);
+          float baseRunX = mix(0.565, 0.360, st) + 0.036 * sin(st * 5.2);
+          float carveAmp = mix(0.007, 0.024, st);
+          float sx = baseRunX + carveAmp * sin(st * (14.0 + 4.0 * mod(fsk, 2.0)) + fsk * 3.1);
+          float sy = mix(0.352, 0.635, st);
+          vec2 dsk = (uv - vec2(sx, sy)) * vec2(aspect, 1.0);
+          float dotR = mix(0.0022, 0.0038, st);
+          // Crisp dark skier dot silhouetted against the glowing snow + subtle warm jacket/headlamp spark
+          float skierDark = smoothstep(dotR * 1.35, dotR * 0.55, length(dsk)) * sFade;
+          col = mix(col, vec3(0.015, 0.022, 0.038), skierDark * 0.88);
+          float skierSpark = exp(-dot(dsk - vec2(0.0, -dotR * 0.4), dsk - vec2(0.0, -dotR * 0.4)) / (dotR * dotR * 0.85)) * sFade;
+          vec3 jCol = mod(fsk, 2.0) < 0.5 ? vec3(1.0, 0.84, 0.52) : vec3(0.95, 0.45, 0.40);
+          col += jCol * skierSpark * 0.85;
+        }
+      }
+
+      // ---- Distant Ski Lift: pylons, aerial cable & moving lift chairs going UP and DOWN the mountain! ----
+      {
+        vec2 botLift = vec2(0.325, 0.635);
+        vec2 topLift = vec2(0.595, 0.320);
+        vec2 liftVec = topLift - botLift;
+        float liftLen = length(liftVec);
+        vec2 liftDir = liftVec / liftLen;
+        vec2 rel = uv - botLift;
+        float proj = dot(rel, liftDir);
+        float lt = proj / liftLen;
+        if (lt > -0.02 && lt < 1.02) {
+          // Gentle gravity sag between lift towers
+          float sag = 0.0045 * sin(clamp(lt, 0.0, 1.0) * 12.566) * sin(clamp(lt, 0.0, 1.0) * 12.566);
+          float cableY = mix(botLift.y, topLift.y, lt) + sag;
+          // Two parallel aerial cables (uphill & downhill return strands)
+          float dCabUp = abs(uv.y - cableY);
+          float dCabDn = abs(uv.y - (cableY + 0.0065));
+          float cableLine = (exp(-pow(dCabUp / 0.0010, 2.0)) + exp(-pow(dCabDn / 0.0010, 2.0)) * 0.78) * step(0.0, lt) * step(lt, 1.0);
+          col = mix(col, mix(vec3(0.45, 0.62, 0.85), vec3(0.20, 0.24, 0.30), day), cableLine * 0.55);
+
+          // 4 slender steel lift pylons along the ascent with tiny warm summit/tower beacons
+          for (int p = 0; p < 4; p++) {
+            float pt = (float(p) + 0.8) / 4.6;
+            vec2 pTop = mix(botLift, topLift, pt);
+            float inPylon = smoothstep(0.0018, 0.0007, abs(uv.x - pTop.x)) * step(pTop.y - 0.004, uv.y) * step(uv.y, pTop.y + 0.026);
+            float crossArm = smoothstep(0.0065, 0.0045, abs(uv.x - pTop.x)) * smoothstep(0.0018, 0.0008, abs(uv.y - pTop.y));
+            col = mix(col, vec3(0.02, 0.03, 0.05), clamp(max(inPylon, crossArm), 0.0, 1.0) * 0.90);
+            vec2 dpL = (uv - vec2(pTop.x, pTop.y - 0.005)) * vec2(aspect, 1.0);
+            col += vec3(1.0, 0.82, 0.46) * exp(-dot(dpL, dpL) / 0.000010) * 0.95 * (1.0 - 0.5 * day);
+          }
+
+          // Moving ski-lift chairs: 7 chairs gliding UP on upper strand, 7 chairs gliding DOWN on return strand!
+          for (int ch = 0; ch < 7; ch++) {
+            float fch = float(ch);
+            // Uphill chair (gliding calmly from botLift -> topLift)
+            float uUp = fract(fch / 7.0 + ph * 0.016);
+            float sagUp = 0.0045 * sin(uUp * 12.566) * sin(uUp * 12.566);
+            vec2 cUp = vec2(mix(botLift.x, topLift.x, uUp), mix(botLift.y, topLift.y, uUp) + sagUp + 0.0045);
+            vec2 dUp = (uv - cUp) * vec2(aspect, 1.0);
+            float chairUp = smoothstep(0.0042, 0.0022, abs(dUp.x)) * smoothstep(0.0036, 0.0016, abs(dUp.y));
+            float hangUp  = smoothstep(0.0012, 0.0005, abs(dUp.x)) * step(-0.0050, dUp.y) * step(dUp.y, 0.0);
+            col = mix(col, vec3(0.015, 0.022, 0.036), clamp(max(chairUp, hangUp), 0.0, 1.0) * 0.92);
+            col += vec3(0.95, 0.86, 0.65) * exp(-dot(dUp, dUp) / 0.000009) * 0.55 * (1.0 - 0.45 * day);
+
+            // Downhill return chair (gliding calmly from topLift -> botLift)
+            float uDn = fract(fch / 7.0 - ph * 0.016 + 0.07);
+            float sagDn = 0.0045 * sin(uDn * 12.566) * sin(uDn * 12.566);
+            vec2 cDn = vec2(mix(botLift.x, topLift.x, uDn), mix(botLift.y, topLift.y, uDn) + sagDn + 0.0110);
+            vec2 dDn = (uv - cDn) * vec2(aspect, 1.0);
+            float chairDn = smoothstep(0.0038, 0.0019, abs(dDn.x)) * smoothstep(0.0032, 0.0014, abs(dDn.y));
+            float hangDn  = smoothstep(0.0011, 0.0004, abs(dDn.x)) * step(-0.0045, dDn.y) * step(dDn.y, 0.0);
+            col = mix(col, vec3(0.018, 0.025, 0.040), clamp(max(chairDn, hangDn), 0.0, 1.0) * 0.85);
+            col += vec3(0.70, 0.88, 1.0) * exp(-dot(dDn, dDn) / 0.000008) * 0.42 * (1.0 - 0.45 * day);
+          }
+          // Glowing summit lift station house at topLift
+          vec2 dSt = (uv - topLift) * vec2(aspect, 1.0);
+          float inSt = smoothstep(0.014, 0.011, abs(dSt.x)) * smoothstep(0.009, 0.006, abs(dSt.y));
+          col = mix(col, vec3(0.025, 0.032, 0.048), inSt * 0.92);
+          col += vec3(1.0, 0.84, 0.52) * exp(-dot(dSt, dSt) / 0.00018) * 0.55 * (1.0 - 0.45 * day);
+        }
+      }
+    }
+
+    // Foreground snowy pine valley ridge + distant Swiss ski-resort chalets at the slope base
+    float inRidge = smoothstep(valleyY - 0.003, valleyY + 0.003, uv.y);
+    col = mix(col, mix(vec3(0.014, 0.024, 0.046), vec3(0.24, 0.30, 0.38), day), inRidge * 0.96);
+
+    // Warm distant Alpine village chalets nestled at the foot of the ski run (x = 0.30..0.46)
+    for (int v = 0; v < 4; v++) {
+      float fv = float(v);
+      vec2 vp = vec2(0.305 + fv * 0.044, lk - 0.026 - 0.008 * mod(fv, 2.0));
+      vec2 dv = (uv - vp) * vec2(aspect, 1.0);
+      float vWall = smoothstep(0.018, 0.015, abs(dv.x)) * smoothstep(0.012, 0.009, abs(dv.y));
+      float vRoof = step(abs(dv.x), 0.021) * step(dv.y, -0.009) * step(-0.023 + abs(dv.x) * 0.68, dv.y);
+      if (vWall > 0.01 || vRoof > 0.01) {
+        vec3 vc = vRoof > 0.01 ? mix(vec3(0.20, 0.25, 0.34), vec3(0.90, 0.92, 0.96), day) : mix(vec3(0.03, 0.04, 0.06), vec3(0.45, 0.42, 0.38), day);
+        float vw = smoothstep(0.0032, 0.0018, abs(abs(dv.x) - 0.006)) * smoothstep(0.0038, 0.0020, abs(dv.y));
+        vc += vec3(1.0, 0.78, 0.40) * vw * 1.35 * (1.0 - 0.45 * day);
+        col = mix(col, vc, clamp(max(vWall, vRoof), 0.0, 1.0));
+      }
+      col += vec3(1.0, 0.72, 0.32) * exp(-dot(dv, dv) / 0.0012) * 0.14 * (1.0 - 0.5 * day);
+    }
+
+    // Hero foreground A-Frame Alpine Timber Chalet (right-center lakeside, like Photo 1!) with chimney woodsmoke
+    {
+      vec2 dc = (uv - cabUv) * vec2(aspect, 1.0);
+      // Curling translucent chimney woodsmoke drifting softly upward
+      vec2 smP = dc - vec2(0.036, -0.068);
+      if (smP.y < 0.0 && smP.y > -0.14 && abs(smP.x) < 0.06) {
+        float sy = -smP.y;
+        float sway = 0.014 * sin(sy * 35.0 - ph * 0.85) + sy * 0.16;
+        float smW = 0.006 + sy * 0.22;
+        float smoke = exp(-pow((smP.x - sway) / smW, 2.0)) * smoothstep(0.14, 0.01, sy) * (0.55 + 0.45 * fbm2(vec2(smP.x * 28.0, sy * 24.0 + ph * 0.45)));
+        col += mix(vec3(0.42, 0.48, 0.58), vec3(0.88, 0.90, 0.92), day) * smoke * 0.22;
+      }
+      float hearth = 0.88 + 0.12 * sin(ph * 1.5 + sin(ph * 3.1)) + 0.22 * en;
+      // Dark stone chimney on right roof slope
+      float chim = smoothstep(0.006, 0.004, abs(dc.x - 0.034)) * step(-0.068, dc.y) * step(dc.y, -0.032);
+      col = mix(col, vec3(0.025, 0.028, 0.036), chim);
+      // Steep A-frame chalet body & snow-covered pitched roof
+      float halfW = 0.056;
+      float roofY = -0.072 + abs(dc.x) * 1.08;
+      float inChalet = smoothstep(halfW + 0.002, halfW - 0.002, abs(dc.x)) * step(roofY, dc.y) * step(dc.y, 0.036);
+      float inSnowRoof = smoothstep(halfW + 0.010, halfW + 0.004, abs(dc.x)) * smoothstep(0.0085, 0.002, abs(dc.y - (roofY - 0.004)));
+      if (inChalet > 0.01) {
+        vec3 wallCol = mix(vec3(0.024, 0.028, 0.038), vec3(0.24, 0.20, 0.18), day);
+        // Panoramic lower living-room glass doors + warm upper triangular gable window (like Photo 1!)
+        float lowWin = smoothstep(0.036, 0.032, abs(dc.x)) * smoothstep(0.002, 0.006, dc.y) * smoothstep(0.034, 0.030, dc.y);
+        float upWin  = smoothstep(0.017, 0.014, abs(dc.x)) * step(roofY + 0.012, dc.y) * smoothstep(-0.006, -0.010, dc.y);
+        float mul    = exp(-pow(dc.x / 0.0022, 2.0)) + exp(-pow((abs(dc.x) - 0.018) / 0.0018, 2.0)) * lowWin;
+        float winGlow = max(lowWin, upWin) * (1.0 - clamp(mul, 0.0, 0.85));
+        wallCol = mix(wallCol, vec3(1.0, 0.72, 0.30) * hearth * 1.35, winGlow);
+        col = mix(col, wallCol, inChalet);
+      }
+      col = mix(col, mix(vec3(0.45, 0.56, 0.74), vec3(0.95, 0.96, 0.98), day), inSnowRoof * 0.92);
+      // Warm amber hearth light spilling onto the snowy chalet deck
+      col += vec3(1.0, 0.66, 0.26) * exp(-dot(dc * vec2(0.85, 1.4), dc * vec2(0.85, 1.4)) / 0.0065) * 0.34 * hearth * (1.0 - 0.45 * day);
+    }
   } else {
-    // Dark frozen alpine lake reflecting the peaks, twilight sky, and warm cabin hearth
+    // Dark frozen alpine lake reflecting the glowing chalet hearth, alpine village & illuminated ski run
     float dy = uv.y - lk;
-    float iceTex = vnoise(vec2(cx * 14.0, dy * 35.0));
-    vec3 iceN = mix(vec3(0.018, 0.028, 0.056), vec3(0.045, 0.068, 0.112), exp(-dy * 2.8) * (0.7 + 0.3 * iceTex));
-    vec3 iceD = mix(vec3(0.52, 0.58, 0.66), vec3(0.74, 0.78, 0.84), exp(-dy * 2.2));
+    float iceTex = fbm2(vec2(cx * 14.0, dy * 34.0));
+    vec3 iceN = mix(vec3(0.014, 0.026, 0.056), vec3(0.042, 0.070, 0.120), exp(-dy * 2.8) * (0.68 + 0.32 * iceTex));
+    vec3 iceD = mix(vec3(0.50, 0.58, 0.68), vec3(0.76, 0.80, 0.86), exp(-dy * 2.2));
     col = mix(iceN, iceD, day);
-    // Warm amber hearth glow reflecting vertically across the dark ice
-    float hearth = 0.85 + 0.15 * sin(ph * 1.4) + 0.25 * en;
-    float hRef = exp(-pow((cx - cabP.x) / (0.038 + dy * 0.16), 2.0)) * exp(-dy * 3.2) * (0.75 + 0.25 * iceTex);
-    col += vec3(1.0, 0.68, 0.28) * hRef * 0.68 * hearth * (1.0 - 0.45 * day);
-    // Subtle moonlit horizon reflection sheen
-    col += vec3(0.52, 0.64, 0.84) * exp(-dy * 7.5) * 0.16 * (0.7 + 0.3 * iceTex);
+    float hearth = 0.88 + 0.12 * sin(ph * 1.5) + 0.22 * en;
+    // Warm chalet hearth reflection vertically across the frozen ice
+    float hRef = exp(-pow(((uv.x - cabUv.x) * aspect) / (0.048 + dy * 0.18), 2.0)) * exp(-dy * 3.0) * (0.72 + 0.28 * iceTex);
+    col += vec3(1.0, 0.68, 0.28) * hRef * 0.72 * hearth * (1.0 - 0.45 * day);
+    // Distant alpine village & cool ice-blue ski-slope reflection on the left-center ice
+    float vRef = exp(-pow(((uv.x - 0.37) * aspect) / (0.095 + dy * 0.22), 2.0)) * exp(-dy * 3.8) * (0.7 + 0.3 * iceTex);
+    col += mix(vec3(0.45, 0.72, 1.0), vec3(1.0, 0.78, 0.42), 0.45) * vRef * 0.36 * (1.0 - 0.45 * day);
   }
 
   // Weightless snowfall drifting slowly past in 3 parallax depths
@@ -2357,13 +2524,13 @@ vec3 midnightSkyline(vec2 uv, float aspect, float ph, float en, float br, float 
     vec2 sp = vec2(uv.x * aspect, uv.y) * sc;
     sp.y -= ph * spd * sc * 0.18;
     sp.x += sin(uv.y * (3.5 + fl) + ph * (0.28 + 0.08 * fl) + fl * 2.1) * (0.55 - 0.12 * fl);
-    vec2 id = floor(sp), f = fract(sp) - 0.5;
+    vec2 id = floor(sp); vec2 f = fract(sp) - 0.5;
     float h = h21(id + vec2(fl * 17.3, 4.9));
     vec2 off = (vec2(h21(id + 2.3), h21(id + 8.7)) - 0.5) * 0.62;
     float dFlake = length(f - off);
     float rad = 0.11 - fl * 0.022;
     float flake = smoothstep(rad, rad * 0.25, dFlake) * step(0.68 + fl * 0.05, h);
-    vec3 fCol = mix(vec3(0.86, 0.91, 1.0), vec3(1.0, 0.90, 0.72), smoothstep(0.35, 0.05, length(vec2(cx, uv.y) - cabP)));
+    vec3 fCol = mix(vec3(0.88, 0.93, 1.0), vec3(1.0, 0.90, 0.72), smoothstep(0.35, 0.05, length((uv - cabUv) * vec2(aspect, 1.0))));
     col += fCol * flake * (0.52 - fl * 0.11) * (0.85 + 0.25 * en);
   }
   return col;
