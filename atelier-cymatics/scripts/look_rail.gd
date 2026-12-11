@@ -46,6 +46,8 @@ const LOOKS = [
 	{"fig": 30, "kind": "penthouse", "tip": "Rain on Glass"},
 	{"fig": 31, "kind": "train", "tip": "Night Train"},
 	{"fig": 32, "kind": "cloudsea", "tip": "Cloud Sea"},
+	{"fig": 33, "kind": "kyoto", "tip": "Kyoto Courtyard"},
+	{"fig": 34, "kind": "cupola", "tip": "Orbital Cupola"},
 ]
 const PINS_PATH = "user://look_pins.cfg"
 const DEFAULT_PINS = [1, 2, 3, 4, 5, 0, 6]

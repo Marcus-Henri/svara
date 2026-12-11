@@ -14,7 +14,8 @@ const INST_GAIN = [0.85, 0.95, 0.9, 0.55, 0.60, 0.9, 0.9, 0.85, 0.55, 0.7, 0.8, 
 
 const STYLES = ["Off  (drone only)", "Arpeggio Garden", "Rain of Notes", "Chord Pads", "Melody Drift", "Euclidean Pulse",
 	"Wind Chimes", "Bowl Swells", "Tanpura Drone", "Lullaby Box", "Gamelan Dream", "Gregorian Chant", "Raga Dawn", "Nile Evening", "Neon Nocturne",
-	"Piano Nocturne", "Airports Drift", "Harbour Nocturne", "Tears in Rain", "Winter Hearth", "Night Train"]
+	"Piano Nocturne", "Airports Drift", "Harbour Nocturne", "Tears in Rain", "Winter Hearth", "Night Train",
+	"Mirror Plateaux", "Orbital Drift", "Velvet Decay", "Arctic Stillness"]
 
 const SCALE_DEFS = [
 	{"name": "Major Pentatonic", "st": [0, 2, 4, 7, 9]},
@@ -30,6 +31,8 @@ const SCALE_DEFS = [
 const SOLFEGGIO = [396.0, 417.0, 528.0, 639.0, 741.0, 852.0, 963.0]
 const KEY_NAMES = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"]
 const JUST = [1.0, 1.0666667, 1.125, 1.2, 1.25, 1.3333333, 1.40625, 1.5, 1.6, 1.6666667, 1.8, 1.875]
+const SHRUTI = [1.0, 1.0534979, 1.1111111, 1.1851852, 1.25, 1.3333333, 1.40625, 1.5, 1.5802469, 1.6875, 1.7777778, 1.875]
+const INTONATIONS = ["Equal (12-TET)", "Pure Just (5-Limit)", "22-Shruti Raga"]
 const PROGRESSION = [0, 5, 3, 4]   # scale degrees of the chord roots, one chord per bar
 
 var bank: RefCounted
@@ -41,6 +44,9 @@ var instrument: int = Inst.BOWL
 var scale_idx: int = 0
 var key_idx: int = 0
 var just_tuning: bool = false
+var intonation: int = 0            # 0 Equal, 1 Pure Just, 2 22-Shruti Raga
+var horizon_fig: int = 0
+var _hz_at: Dictionary = {}
 var ref_a: float = 440.0
 var bpm: float = 60.0
 var density: float = 0.5
@@ -92,6 +98,10 @@ var _harb: Dictionary = {}
 var _tears: Dictionary = {}
 var _wint: Dictionary = {}
 var _trn: Dictionary = {}
+var _mir: Dictionary = {}
+var _orb: Dictionary = {}
+var _dec: Dictionary = {}
+var _arc: Dictionary = {}
 
 var _accum: float = 0.0
 var _step: int = 0
@@ -270,6 +280,15 @@ func root_hz() -> float:
 	var c4: float = ref_a * pow(2.0, -9.0 / 12.0)
 	return c4 * pow(2.0, float(key_idx) / 12.0)
 
+func _ratio_for_semi(semis_f: float) -> float:
+	var mode: int = intonation if intonation > 0 else (1 if just_tuning else 0)
+	var semis: int = int(semis_f)
+	if mode == 1 and is_equal_approx(semis_f, float(semis)):
+		return JUST[posmod(semis, 12)] * pow(2.0, floorf(float(semis) / 12.0))
+	if mode == 2 and is_equal_approx(semis_f, float(semis)):
+		return SHRUTI[posmod(semis, 12)] * pow(2.0, floorf(float(semis) / 12.0))
+	return pow(2.0, semis_f / 12.0)
+
 # Frequency of scale degree `deg` (may be negative / above the scale) shifted by `oct` octaves
 func scale_hz(deg: int, oct: int = 0) -> float:
 	var def = SCALE_DEFS[scale_idx]
@@ -281,12 +300,8 @@ func scale_hz(deg: int, oct: int = 0) -> float:
 	var n2: int = st.size()
 	var o2: int = floori(float(deg) / float(n2))
 	var semis_f: float = float(st[posmod(deg, n2)])
-	var semis: int = int(semis_f)
 	var oct_total: int = o2 + oct
-	if just_tuning:
-		if is_equal_approx(semis_f, float(semis)):
-			return root_hz() * JUST[semis % 12] * pow(2.0, float(oct_total) + floorf(float(semis) / 12.0))
-	return root_hz() * pow(2.0, (semis_f + 12.0 * float(oct_total)) / 12.0)
+	return root_hz() * _ratio_for_semi(semis_f) * pow(2.0, float(oct_total))
 
 func midi_to_hz(note: int) -> float:
 	return ref_a * pow(2.0, float(note - 69) / 12.0)
@@ -367,7 +382,7 @@ func _mode_hz(steps: Array, deg: int, lo: float = 147.0, hi: float = 294.0) -> f
 		b *= 2.0
 	var n: int = steps.size()
 	var o: int = floori(float(deg) / float(n))
-	return b * pow(2.0, (float(steps[posmod(deg, n)]) + 12.0 * float(o)) / 12.0)
+	return b * _ratio_for_semi(float(steps[posmod(deg, n)])) * pow(2.0, float(o))
 
 func _play_chant(hz: float, vel: float, dur: float, pan: float, vowel: int) -> void:
 	var lo: bool = hz < 150.0
@@ -929,6 +944,75 @@ func _tick_train() -> void:
 		_trn.step = int(_trn.step) + 1
 		_trn.next_step = _clock + step_dur * (1.04 if s % 3 == 0 else 0.98)
 
+func _tick_mirror() -> void:
+	const PROG = [0, 3, 5, 2, 4, 1]
+	if _mir.is_empty():
+		_mir = {"c": -1, "next_chord": _clock + 0.2, "next_echo": _clock + 4.4, "deg": 4}
+	if _clock >= float(_mir.next_chord):
+		_mir.c = (int(_mir.c) + 1) % PROG.size()
+		var r: int = int(PROG[int(_mir.c)])
+		play_note(_mode_hz(LYDIAN, r, 98.0, 196.0), _rng.randf_range(0.28, 0.36), Inst.PIANO, -0.22)
+		_defer(_rng.randf_range(0.85, 1.35), play_note.bind(_mode_hz(LYDIAN, r + 4, 196.0, 392.0), _rng.randf_range(0.22, 0.28), Inst.PIANO, 0.08))
+		_defer(_rng.randf_range(2.1, 2.9), play_note.bind(_mode_hz(LYDIAN, r + 8, 240.0, 520.0), _rng.randf_range(0.20, 0.26), Inst.PIANO, 0.26))
+		_defer(_rng.randf_range(3.2, 4.2), play_note.bind(_mode_hz(LYDIAN, r + 6, 310.0, 620.0), _rng.randf_range(0.14, 0.21), Inst.EPIANO, -0.35))
+		_mir.next_chord = _clock + _rng.randf_range(12.0, 16.5)
+	if _clock >= float(_mir.next_echo):
+		var r: int = int(PROG[maxi(int(_mir.c), 0)])
+		var picks = [r + 2, r + 4, r + 6, r + 8]
+		_mir.deg = int(picks[_rng.randi_range(0, 3)])
+		play_note(_mode_hz(LYDIAN, int(_mir.deg), 240.0, 540.0), _rng.randf_range(0.16, 0.25), Inst.HARP, _rng.randf_range(-0.55, 0.55))
+		_mir.next_echo = _clock + _rng.randf_range(6.0, 10.5) / (0.6 + density * 0.7)
+
+func _tick_orbital() -> void:
+	const ORB = [0, 2, 4, 7, 9, 11]
+	const PROG = [0, 3, 4, 1]
+	if _orb.is_empty():
+		_orb = {"c": -1, "next_wave": _clock + 0.2, "next_star": _clock + 7.5}
+	if _clock >= float(_orb.next_wave):
+		_orb.c = (int(_orb.c) + 1) % PROG.size()
+		var r: int = int(PROG[int(_orb.c)])
+		var dur: float = _rng.randf_range(18.0, 24.0)
+		var offs = [0, 3, 4, 6]
+		for k in range(offs.size()):
+			var lo: float = 82.0 if k == 0 else 130.0
+			_defer(float(k) * 0.9, play_note.bind(_mode_hz(ORB, r + int(offs[k]), lo, 260.0), 0.30 - float(k) * 0.04, Inst.PAD, (float(k) - 1.5) * 0.42))
+		_orb.next_wave = _clock + dur * 0.88
+	if _clock >= float(_orb.next_star):
+		var r: int = int(PROG[maxi(int(_orb.c), 0)])
+		play_note(_mode_hz(ORB, r + [3, 4, 5, 6][_rng.randi_range(0, 3)], 320.0, 640.0), _rng.randf_range(0.12, 0.20), Inst.SWELL, _rng.randf_range(-0.6, 0.6))
+		_orb.next_star = _clock + _rng.randf_range(9.5, 16.0)
+
+func _tick_decay() -> void:
+	if _dec.is_empty():
+		_dec = {"cyc": 0, "next_loop": _clock + 0.2, "motif": [0, 4, 3, 2, 0]}
+	if _clock >= float(_dec.next_loop):
+		var age: float = float(int(_dec.cyc) % 12) / 11.0
+		var keep: float = 1.0 - age * 0.48
+		play_note(_mode_hz(DORIAN, 0, 98.0, 196.0), 0.28 * (0.7 + 0.3 * keep), Inst.PAD, -0.22)
+		_defer(0.45, play_note.bind(_mode_hz(DORIAN, 4, 130.0, 260.0), 0.22 * (0.65 + 0.35 * keep), Inst.PAD, 0.24))
+		var mot: Array = _dec.motif
+		for k in range(mot.size()):
+			if _rng.randf() < keep + 0.25:
+				_defer(float(k) * 2.05, play_note.bind(_mode_hz(DORIAN, int(mot[k]), 196.0, 392.0), _rng.randf_range(0.18, 0.26) * (0.68 + 0.32 * keep), Inst.PIANO if k % 2 == 1 else Inst.PAD, (float(k) - 2.0) * 0.18))
+		_dec.cyc = int(_dec.cyc) + 1
+		_dec.next_loop = _clock + 11.4
+
+func _tick_arctic() -> void:
+	const MIN = [0, 2, 3, 7, 10]
+	const ROOTS = [0, 0, 3, 2]
+	if _arc.is_empty():
+		_arc = {"next_drone": _clock + 0.2, "next_ice": _clock + 4.2, "c": 0}
+	if _clock >= float(_arc.next_drone):
+		var r: int = int(ROOTS[int(_arc.c) % ROOTS.size()])
+		play_note(_mode_hz(MIN, r, 82.0, 164.0), 0.28, Inst.SWELL, -0.18)
+		_defer(1.2, play_note.bind(_mode_hz(MIN, r + 3, 110.0, 220.0), 0.20, Inst.PAD, 0.22))
+		_arc.c = int(_arc.c) + 1
+		_arc.next_drone = _clock + _rng.randf_range(15.0, 21.0)
+	if _clock >= float(_arc.next_ice):
+		var ins: int = Inst.CHIME if _rng.randf() < 0.6 else Inst.MUSICBOX
+		play_note(_mode_hz(MIN, [0, 2, 3, 4, 6][_rng.randi_range(0, 4)], 330.0, 660.0), _rng.randf_range(0.12, 0.22), ins, _rng.randf_range(-0.8, 0.8))
+		_arc.next_ice = _clock + _rng.randf_range(5.2, 11.5) / (0.55 + density * 0.8)
+
 # ------------------------------------------------------------------ frame
 func _process(delta: float) -> void:
 	if not ready_flag:
@@ -953,6 +1037,14 @@ func _process(delta: float) -> void:
 				_tick_winter()
 			elif style == 20:
 				_tick_train()
+			elif style == 21:
+				_tick_mirror()
+			elif style == 22:
+				_tick_orbital()
+			elif style == 23:
+				_tick_decay()
+			elif style == 24:
+				_tick_arctic()
 	elif style > 0:
 		if not _transitioning:
 			_accum += delta

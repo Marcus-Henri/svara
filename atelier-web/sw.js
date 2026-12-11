@@ -6,7 +6,7 @@
 importScripts('workbox/workbox-sw.js');
 workbox.setConfig({ modulePathPrefix: 'workbox/', debug: false });
 
-const REV = 'svara-v61';
+const REV = 'svara-v62';
 const PAGE_CACHE = 'svara-pages-' + REV;
 const CODE_CACHE = 'svara-code-' + REV;
 const PAGES = ['index.html', 'legal.html', 'changelog.html'];

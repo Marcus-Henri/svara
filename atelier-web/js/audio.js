@@ -18,12 +18,16 @@ export const SCALES = [
 export const KEYS = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
 export const STYLES = ['Off (drone only)', 'Arpeggio Garden', 'Rain of Notes', 'Chord Pads', 'Melody Drift', 'Euclidean Pulse',
   'Wind Chimes', 'Bowl Swells', 'Tanpura Drone', 'Lullaby Box', 'Gamelan Dream', 'Gregorian Chant', 'Raga Dawn', 'Nile Evening', 'Neon Nocturne',
-  'Piano Nocturne', 'Airports Drift', 'Harbour Nocturne', 'Tears in Rain', 'Winter Hearth', 'Night Train'];
+  'Piano Nocturne', 'Airports Drift', 'Harbour Nocturne', 'Tears in Rain', 'Winter Hearth', 'Night Train',
+  'Mirror Plateaux', 'Orbital Drift', 'Velvet Decay', 'Arctic Stillness'];
 const SOFT_TOP = 4200;     // Hz: the music bus rolls off here, so nothing is thin or piercing
 export const INSTRUMENTS = ['Crystal Bowl', 'Handpan', 'Kalimba', 'Tubular Chime', 'Glass Pad',
   'Music Box', 'Soft Harp', 'Felt Piano', 'Singing Swell', 'Tanpura', 'Gamelan'];
 export const TIMBRES = ['Crystal Singing Bowl', 'Warm Felt Drone', 'Tibetan Bronze Bell', 'Pure Sine'];
+export const INTONATIONS = ['Equal (12-TET)', 'Pure Just (5-Limit)', '22-Shruti Raga'];
 const JUST = [1, 16 / 15, 9 / 8, 6 / 5, 5 / 4, 4 / 3, 45 / 32, 3 / 2, 8 / 5, 5 / 3, 9 / 5, 15 / 8];
+// Classical 22-Shruti Hindustani swara ratios (Sa, komal Re, shuddha Re, komal Ga, shuddha Ga, shuddha Ma, tivra Ma, Pa, komal Dha, shuddha Dha, komal Ni, shuddha Ni)
+const SHRUTI = [1, 256 / 243, 10 / 9, 32 / 27, 5 / 4, 4 / 3, 45 / 32, 3 / 2, 128 / 81, 27 / 16, 16 / 9, 15 / 8];
 
 // partial tables: [ratio, gain, decay seconds]
 const PARTIALS = {
@@ -59,7 +63,8 @@ export class AudioEngine {
     this.onNote = null;       // (hz, vel) => void
     // composer state
     this.scape = 0; this.scapeLevel = 0.6; this._sc = { rain: 0, wind: 0 };
-    this.style = 0; this.instrument = 1; this.scaleIdx = 0; this.keyIdx = 0; this.just = false; this.refA = 440;
+    this.style = 0; this.instrument = 1; this.scaleIdx = 0; this.keyIdx = 0; this.just = false; this.intonation = 0; this.refA = 440;
+    this.horizonFig = 0; this.horizonSfx = true; this._hzAt = {};
     this.bpm = 54; this.density = 0.45; this.swing = 0.1; this.volume = 0.75; this.droneBed = 0.55; this.hushed = false;
     this.wander = true;
     // tone state
@@ -514,7 +519,22 @@ export class AudioEngine {
   }
 
   /* -------------------------------------------------------------- notes */
+  setIntonation(mode) {
+    this.intonation = clamp(Math.round(mode || 0), 0, 2);
+    this.just = this.intonation > 0;
+  }
+  setHorizonFig(fig) {
+    if (this.horizonFig === fig) return;
+    this.horizonFig = fig || 0;
+    this._hzAt = {};
+  }
   rootHz() { return this.refA * Math.pow(2, (60 + this.keyIdx - 69) / 12); }
+  _ratioForSemi(semi) {
+    const mode = this.intonation || (this.just ? 1 : 0);
+    if (mode === 1 && Number.isInteger(semi)) return JUST[((semi % 12) + 12) % 12];
+    if (mode === 2 && Number.isInteger(semi)) return SHRUTI[((semi % 12) + 12) % 12];
+    return Math.pow(2, semi / 12);
+  }
   scaleHz(degree, octave = 0) {
     const sc = SCALES[this.scaleIdx];
     if (sc.hz) {
@@ -524,8 +544,7 @@ export class AudioEngine {
     const n = sc.steps.length; const o = Math.floor(degree / n); const i = ((degree % n) + n) % n;
     const semi = sc.steps[i];
     const root = this.rootHz();
-    if (this.just && Number.isInteger(semi)) return root * JUST[semi] * Math.pow(2, o + octave);
-    return root * Math.pow(2, (semi + 12 * (o + octave)) / 12);
+    return root * this._ratioForSemi(semi) * Math.pow(2, o + octave);
   }
 
   playNote(hz, vel = 0.7, inst = -1, pan = 0, silentVisual = false, when = 0) {
@@ -729,13 +748,12 @@ export class AudioEngine {
     return dec * 1.6 + 0.2;
   }
 
-  // a mode laid on the key's root, kept in a comfortable register for a voice or a flute (respects Just Intonation)
+  // a mode laid on the key's root, kept in a comfortable register for a voice or a flute (respects Just & 22-Shruti intonation)
   _modeHz(steps, deg, oct = 0, lo = 147, hi = 294) {
     let b = this.rootHz(); while (b >= hi) b /= 2; while (b < lo) b *= 2;
     const n = steps.length, o = Math.floor(deg / n), i = ((deg % n) + n) % n;
     const semi = steps[i];
-    if (this.just && Number.isInteger(semi)) return b * JUST[semi] * Math.pow(2, o + oct);
-    return b * Math.pow(2, (semi + 12 * (o + oct)) / 12);
+    return b * this._ratioForSemi(semi) * Math.pow(2, o + oct);
   }
 
   // a singing bowl being rubbed: two sines a hair apart beat slowly, with a long rise and an even longer fall
@@ -999,7 +1017,95 @@ export class AudioEngine {
   setStyle(i) {
     this.style = i; this._step = 0; this._next = 0; this._arp = 0; this._chord = 0; this._motif = []; this._pat = null;
     this._gustAt = 0; this._swAt = 0; this._lull = null; this._gam = null; this._chn = null; this._rag = null; this._nile = null; this._neon = null; this._noc = null; this._air = null; this._harb = null; this._tears = null; this._wint = null; this._trn = null;
+    this._mir = null; this._orb = null; this._dec = null; this._arc = null;
     this._applyDroneLevel();
+  }
+
+  /* -------------------------------------------------------------- Horizon spatial micro-sounds (pure procedural DSP) */
+  _tickHorizonSfx(now) {
+    if (!this.horizonSfx || this.muted || this.hushed || !this.ctx) return;
+    const f = this.horizonFig;
+    if (f === 28) { // Midnight Lighthouse: barely-there distant harmonic low-brass foghorn (~48-72s)
+      if (!this._hzAt.fog) { this._hzAt.fog = now + rnd(12, 22); return; }
+      if (now >= this._hzAt.fog) { this._playFoghorn(); this._hzAt.fog = now + rnd(48, 72); }
+    } else if (f === 31) { // Night Train: soft velvety wooden-sleeper rail cadence (da-dum... da-dum)
+      if (!this._hzAt.rail) { this._hzAt.rail = now + 0.8; return; }
+      if (now >= this._hzAt.rail) { this._playRailClick(); this._hzAt.rail = now + rnd(1.55, 1.72); }
+    } else if (f === 25) { // Airports Lounge: ultra-subtle distant high-altitude jet-wash air swell
+      if (!this._hzAt.jet) { this._hzAt.jet = now + rnd(8, 16); return; }
+      if (now >= this._hzAt.jet) { this._playJetWash(); this._hzAt.jet = now + rnd(34, 54); }
+    } else if (f === 30) { // Penthouse Rain: delicate panned glass-tap raindrop micro-transients
+      if (!this._hzAt.tap) { this._hzAt.tap = now + rnd(0.6, 1.4); return; }
+      if (now >= this._hzAt.tap) { this._playGlassTap(); this._hzAt.tap = now + rnd(0.9, 2.6); }
+    }
+  }
+  _playFoghorn() {
+    const ctx = this.ctx, t = ctx.currentTime + 0.04;
+    let f0 = this.freq || 110; while (f0 > 110) f0 /= 2; while (f0 < 58) f0 *= 2;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.055, t + 1.8);
+    g.gain.setValueAtTime(0.055, t + 3.4); g.gain.exponentialRampToValueAtTime(0.0002, t + 7.2);
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 260; lp.Q.value = 1.4;
+    const p = ctx.createStereoPanner(); p.pan.value = rnd(-0.65, 0.65);
+    [1, 1.003, 2.0].forEach((r, idx) => {
+      const o = ctx.createOscillator(); o.type = idx < 2 ? 'sawtooth' : 'sine'; o.frequency.value = f0 * r;
+      const og = ctx.createGain(); og.gain.value = idx < 2 ? 0.35 : 0.2;
+      o.connect(og); og.connect(lp); o.start(t); o.stop(t + 7.5);
+    });
+    lp.connect(g); g.connect(p); p.connect(this.ambBus); p.connect(this.verbIn);
+  }
+  _playRailClick() {
+    const ctx = this.ctx, t0 = ctx.currentTime + 0.02;
+    [0, 0.24].forEach((off, k) => {
+      const t = t0 + off;
+      const src = ctx.createBufferSource(); src.buffer = this.noiseBuf;
+      const lp = ctx.createBiquadFilter(); lp.type = 'bandpass'; lp.frequency.value = k ? 135 : 165; lp.Q.value = 1.6;
+      const g = ctx.createGain(); g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(k ? 0.036 : 0.048, t + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.0002, t + 0.14);
+      const p = ctx.createStereoPanner(); p.pan.value = k ? 0.14 : -0.14;
+      src.connect(lp); lp.connect(g); g.connect(p); p.connect(this.ambBus);
+      src.start(t, rnd(0, 2)); src.stop(t + 0.18);
+    });
+  }
+  _playJetWash() {
+    const ctx = this.ctx, t = ctx.currentTime + 0.05;
+    const src = ctx.createBufferSource(); src.buffer = this.noiseBuf; src.loop = true;
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 0.9;
+    bp.frequency.setValueAtTime(240, t); bp.frequency.exponentialRampToValueAtTime(520, t + 4.5); bp.frequency.exponentialRampToValueAtTime(180, t + 11.0);
+    const g = ctx.createGain(); g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(0.042, t + 4.2); g.gain.exponentialRampToValueAtTime(0.0002, t + 11.2);
+    const p = ctx.createStereoPanner();
+    const dir = Math.random() < 0.5 ? -1 : 1;
+    p.pan.setValueAtTime(-0.7 * dir, t); p.pan.linearRampToValueAtTime(0.7 * dir, t + 11.0);
+    src.connect(bp); bp.connect(g); g.connect(p); p.connect(this.ambBus); p.connect(this.verbIn);
+    src.start(t, rnd(0, 2)); src.stop(t + 11.6);
+  }
+  _playGlassTap() {
+    const ctx = this.ctx, t = ctx.currentTime + 0.01;
+    const o = ctx.createOscillator(); o.type = 'sine';
+    const f = rnd(1400, 3100);
+    o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * 0.65, t + 0.045);
+    const g = ctx.createGain(); g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(rnd(0.012, 0.026), t + 0.003);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.055);
+    const p = ctx.createStereoPanner(); p.pan.value = rnd(-0.85, 0.85);
+    o.connect(g); g.connect(p); p.connect(this.ambBus); p.connect(this.verbIn);
+    o.start(t); o.stop(t + 0.07);
+  }
+
+  /* Interactive "Play the Sky" touch/click harmonics */
+  playSkyChime(hz, pan = 0) {
+    const f = clamp(hz * 2, 340, 1480);
+    this.playNote(f, 0.34, 3, pan, false); // crystalline tubular chime
+  }
+  playWaterRipple(hz, pan = 0) {
+    const f = clamp(hz * 0.5, 130, 440);
+    this.playNote(f, 0.42, 0, pan, false); // warm resonant bowl
+    this.playDrop(0.32);
+  }
+  playSkySwell(hz, pan = 0) {
+    this.playNote(clamp(hz, 160, 520), 0.24, 4, pan, true); // soft glass pad swell
   }
 
   _schedule() {
@@ -1014,14 +1120,19 @@ export class AudioEngine {
     if (this.scape === 1 && now > (this._thunderAt || 0)) { if (this._thunderAt) this.playThunder(0.5 + this.scapeLevel * 0.7); this._thunderAt = now + rnd(11, 34) / (0.6 + this.scapeLevel); }
     if (this.scape === 6 && now > (this._bubAt || 0)) { if (this._bubAt) this.playBubble(); this._bubAt = now + rnd(0.3, 2.6) / (0.4 + this.scapeLevel); }
     if (this.scape === 3 && now > (this._birdAt || 0)) { if (this._birdAt) this.playBird(); this._birdAt = now + rnd(0.7, 5.5) / (0.5 + this.scapeLevel); }
+    this._tickHorizonSfx(now);
     this.energy *= 0.99;
     if (this.style === 0 || this._transitioning) return;
-    // Continuous non-grid ambient engines: Airports Drift (16), Harbour Nocturne (17), Tears in Rain (18), Winter Hearth (19), Night Train (20)
+    // Continuous non-grid ambient engines (16..24)
     if (this.style === 16) { this._tickAirports(now); return; }
     if (this.style === 17) { this._tickHarbour(now); return; }
     if (this.style === 18) { this._tickTears(now); return; }
     if (this.style === 19) { this._tickWinter(now); return; }
     if (this.style === 20) { this._tickTrain(now); return; }
+    if (this.style === 21) { this._tickMirror(now); return; }
+    if (this.style === 22) { this._tickOrbital(now); return; }
+    if (this.style === 23) { this._tickDecay(now); return; }
+    if (this.style === 24) { this._tickArctic(now); return; }
     if (this._next < now) this._next = now + 0.05;
     const stepLen = 60 / this.bpm / 2;      // eighth notes
     while (this._next < now + 0.18) {
@@ -1457,6 +1568,115 @@ export class AudioEngine {
       }
       T.step++;
       T.nextStep = now + stepDur * (s % 3 === 0 ? 1.04 : 0.98);
+    }
+  }
+
+  // Mirror Plateaux (Style 21): homage to Harold Budd & Brian Eno (The Plateaux of Mirror).
+  // Cavernous soft-pedal felt piano chords suspended in shimmering mirror fifths and slow harp halo echoes.
+  _tickMirror(now) {
+    const LYD = [0, 2, 4, 6, 7, 9, 11];
+    const PROG = [0, 3, 5, 2, 4, 1];
+    const hz = (deg, oct = 0, lo = 110, hi = 560) => this._modeHz(LYD, deg, oct, lo, hi);
+    if (!this._mir) this._mir = { c: -1, nextChord: now + 0.2, nextEcho: now + 4.4, deg: 4 };
+    const M = this._mir;
+    if (now >= M.nextChord) {
+      M.c = (M.c + 1) % PROG.length;
+      const r = PROG[M.c], t0 = now + 0.05;
+      // Sparse luminous chord: deep root + slow rolled 5th, 9th, #11 shimmer
+      this.playNote(hz(r, -1, 98, 196), rnd(0.28, 0.36), 7, -0.22, false, t0);
+      this.playNote(hz(r + 4, 0, 196, 392), rnd(0.22, 0.28), 7, 0.08, true, t0 + rnd(0.85, 1.35));
+      this.playNote(hz(r + 8, 0, 240, 520), rnd(0.20, 0.26), 7, 0.26, true, t0 + rnd(2.1, 2.9));
+      // Mirror reflection: quiet high electric-piano halo answering 3 seconds later
+      this.playNote(hz(r + 6, 1, 310, 620), rnd(0.14, 0.21), 16, -0.35, true, t0 + rnd(3.2, 4.2));
+      if (M.c % 2 === 0) this.playNote(hz(r, -1, 98, 196), 0.18, 8, 0, true, t0 + 0.3);
+      M.nextChord = now + rnd(12.0, 16.5);
+    }
+    if (now >= M.nextEcho) {
+      const r = PROG[Math.max(M.c, 0)];
+      M.deg = Math.random() < 0.6 ? pick([r + 2, r + 4, r + 6, r + 8]) : clamp(M.deg + pick([-1, 1, 2]), 0, 11);
+      this.playNote(hz(M.deg, 0, 240, 540), rnd(0.16, 0.25), 6, rnd(-0.55, 0.55), true, now + 0.05);
+      M.nextEcho = now + rnd(6.0, 10.5) / (0.6 + this.density * 0.7);
+    }
+  }
+
+  // Orbital Drift (Style 22): homage to Steve Roach (Structures from Silence).
+  // Vast, weightless slow-blooming poly-brass and glass-pad stasis unfolding over 18-26 second harmonic cycles.
+  _tickOrbital(now) {
+    const MAJ = [0, 2, 4, 7, 9, 11];
+    const PROG = [0, 3, 4, 1];
+    const hz = (deg, oct = 0, lo = 82, hi = 440) => this._modeHz(MAJ, deg, oct, lo, hi);
+    if (!this._orb) this._orb = { c: -1, nextWave: now + 0.2, nextStar: now + 7.5 };
+    const O = this._orb;
+    if (now >= O.nextWave) {
+      O.c = (O.c + 1) % PROG.length;
+      const r = PROG[O.c], dur = rnd(18.0, 24.0), t0 = now + 0.06;
+      [0, 3, 4, 6].forEach((o, k) => {
+        this._fx = { dur: dur - k * 1.1 };
+        this.playNote(hz(r + o, k === 0 ? -1 : 0, 82, 260), 0.30 - k * 0.04, 15, (k - 1.5) * 0.42, k > 0, t0 + k * 0.9);
+      });
+      this.playNote(hz(r + 3, 0, 174, 349), 0.22, 4, 0, true, t0 + 1.8);
+      O.nextWave = now + dur * 0.88;
+    }
+    if (now >= O.nextStar) {
+      const r = PROG[Math.max(O.c, 0)];
+      this.playNote(hz(r + pick([3, 4, 5, 6]), 1, 320, 640), rnd(0.12, 0.20), 8, rnd(-0.6, 0.6), true, now + 0.05);
+      O.nextStar = now + rnd(9.5, 16.0);
+    }
+  }
+
+  // Velvet Decay (Style 23): homage to William Basinski (The Disintegration Loops).
+  // A warm nostalgic 11.4 s orchestral tape-loop phrase with subtle analog pitch drift and organic generational softening.
+  _tickDecay(now) {
+    const DOR = [0, 2, 3, 5, 7, 9, 10];
+    const wow = 1 + 0.0032 * Math.sin(now * 0.23) + 0.0014 * Math.sin(now * 0.09 + 2.1);
+    const hz = (deg, oct = 0, lo = 98, hi = 420) => this._modeHz(DOR, deg, oct, lo, hi) * wow;
+    if (!this._dec) {
+      this._dec = { cyc: 0, nextLoop: now + 0.2, motif: [0, 4, 3, 2, 0] };
+    }
+    const D = this._dec;
+    if (now >= D.nextLoop) {
+      const t0 = now + 0.05, loopLen = 11.4;
+      // Gentle entropy arc over 12 cycles then quiet rebirth
+      const age = (D.cyc % 12) / 11;
+      const keep = 1.0 - age * 0.48;
+      // Warm analog tape brass bed + melancholic descending phrase
+      this._fx = { dur: loopLen * 0.86 };
+      this.playNote(hz(0, -1, 98, 196), 0.28 * (0.7 + 0.3 * keep), 15, -0.22, false, t0);
+      this._fx = { dur: loopLen * 0.78 };
+      this.playNote(hz(4, -1, 130, 260), 0.22 * (0.65 + 0.35 * keep), 15, 0.24, true, t0 + 0.45);
+      D.motif.forEach((dg, k) => {
+        // Organic tape drop-outs increase softly across cycles, then reset cleanly
+        if (Math.random() < keep + 0.25) {
+          this.playNote(hz(dg, 0, 196, 392), rnd(0.18, 0.26) * (0.68 + 0.32 * keep), k % 2 ? 7 : 4, (k - 2) * 0.18, k > 0, t0 + k * 2.05 + rnd(-0.04, 0.04));
+        }
+      });
+      D.cyc++;
+      if (D.cyc % 12 === 0) D.motif = pick([[0, 4, 3, 2, 0], [0, 5, 4, 2, 0], [2, 4, 6, 4, 0]]);
+      D.nextLoop = now + loopLen * rnd(0.99, 1.01);
+    }
+  }
+
+  // Arctic Stillness (Style 24): homage to Biosphere (Substrata).
+  // Frostbound sub-zero harmonic drone with vast silences and crystalline ice-bell partials drifting across stereo space.
+  _tickArctic(now) {
+    const MIN = [0, 2, 3, 7, 10];
+    const hz = (deg, oct = 0, lo = 82, hi = 560) => this._modeHz(MIN, deg, oct, lo, hi);
+    if (!this._arc) this._arc = { nextDrone: now + 0.2, nextIce: now + 4.2, c: 0 };
+    const A = this._arc;
+    if (now >= A.nextDrone) {
+      const roots = [0, 0, 3, 2];
+      const r = roots[A.c % roots.length], t0 = now + 0.05;
+      this.playNote(hz(r, -1, 82, 164), 0.28, 8, -0.18, false, t0);
+      this.playNote(hz(r + 3, -1, 110, 220), 0.20, 4, 0.22, true, t0 + 1.2);
+      this._fx = { dur: rnd(8.5, 11.5), vowel: 2 };
+      this.playNote(hz(r + 1, 0, 146, 294), 0.16, 12, rnd(-0.35, 0.35), true, t0 + 2.8);
+      A.c++;
+      A.nextDrone = now + rnd(15.0, 21.0);
+    }
+    if (now >= A.nextIce) {
+      const ins = Math.random() < 0.6 ? 3 : 5;
+      this.playNote(hz(pick([0, 2, 3, 4, 6]), 1, 330, 660), rnd(0.12, 0.22), ins, rnd(-0.8, 0.8), true, now + 0.04);
+      A.nextIce = now + rnd(5.2, 11.5) / (0.55 + this.density * 0.8);
     }
   }
 

@@ -38,15 +38,19 @@ var _ll_vp: SubViewport            # the figure's lines, drawn small, so the smo
 var _ll_mat: ShaderMaterial
 var _ll_t: float = 0.0
 const LINE_KEYS := ["glow_color", "veil_color", "edge_color", "energy", "t", "motion", "breath", "petals", "mandala", "day", "centre",
-	"geo", "geo_amt", "stars_amt", "hero", "fig_size", "reson", "modes", "mode_mix", "astro"]
+	"geo", "geo_amt", "stars_amt", "hero", "fig_size", "reson", "modes", "mode_mix", "astro", "astro2"]
 var _astro_t: float = 0.0
 var _astro_vec: Vector4 = Vector4(0.054, 0.25, 0.0, -0.15)
+var _astro2_vec: Vector4 = Vector4(0.94, 0.0, 0.0, 0.0)
+var living_sky: bool = false
 
-static func _compute_astro() -> Vector4:
-	# Exact real astronomical lunar phase from UTC clock (Epoch: 2000-01-06 18:14 UTC, Synodic: 29.530588853 days)
+static func compute_astro_info() -> Dictionary:
+	# Real astronomical lunar phase + seasonal sky + meteor showers from system clock
 	var synodic_sec: float = 29.530588853 * 86400.0
 	var epoch_sec: float = 947182440.0
 	var phase: float = fposmod((Time.get_unix_time_from_system() - epoch_sec) / synodic_sec, 1.0)
+	var age_days: float = phase * 29.530588853
+	var illum: int = int(round((1.0 - cos(phase * TAU)) * 50.0))
 	var elong: float = minf(phase, 1.0 - phase)
 	var day_covis: float = clampf(minf((elong - 0.03) / 0.07, (0.47 - elong) / 0.07), 0.0, 1.0)
 	var dt := Time.get_datetime_dict_from_system(false)
@@ -54,7 +58,63 @@ static func _compute_astro() -> Vector4:
 	var sun_off: float = clampf(((hr - 12.0) / 6.0) * 0.28, -0.32, 0.32)
 	var d_dir: float = 1.0 if phase < 0.5 else -1.0
 	var moon_off: float = clampf(-0.18 * d_dir + 0.14 * sin(phase * TAU), -0.32, 0.32)
-	return Vector4(phase, day_covis, sun_off, moon_off)
+	var m: int = int(dt.get("month", 1))
+	var d: int = int(dt.get("day", 1))
+	var doy: float = float((m - 1) * 30 + d)
+	var year_frac: float = clampf(doy / 365.0, 0.0, 1.0)
+	var meteor_amt: float = 0.0
+	var shower_name: String = ""
+	if m == 12 and d >= 10 and d <= 16:
+		meteor_amt = 1.0; shower_name = "Geminids"
+	elif m == 8 and d >= 9 and d <= 15:
+		meteor_amt = 1.0; shower_name = "Perseids"
+	elif m == 1 and d >= 1 and d <= 5:
+		meteor_amt = 0.8; shower_name = "Quadrantids"
+	elif m == 4 and d >= 20 and d <= 24:
+		meteor_amt = 0.7; shower_name = "Lyrids"
+	elif m == 10 and d >= 19 and d <= 23:
+		meteor_amt = 0.7; shower_name = "Orionids"
+	var full_moon_halo: float = clampf(1.0 - absf(phase - 0.5) / 0.06, 0.0, 1.0)
+	var solstice_tint: float = 0.0
+	var seasonal_event: String = ""
+	if m == 12 and d >= 20 and d <= 22:
+		solstice_tint = 1.0; seasonal_event = "Winter Solstice"
+	elif m == 6 and d >= 20 and d <= 22:
+		solstice_tint = 1.0; seasonal_event = "Summer Solstice"
+	elif m == 3 and d >= 19 and d <= 21:
+		solstice_tint = 0.7; seasonal_event = "Vernal Equinox"
+	elif m == 9 and d >= 21 and d <= 23:
+		solstice_tint = 0.7; seasonal_event = "Autumnal Equinox"
+	var phase_name: String = "New Moon"
+	if phase < 0.03 or phase > 0.97: phase_name = "New Moon"
+	elif phase < 0.22: phase_name = "Waxing Crescent"
+	elif phase < 0.28: phase_name = "First Quarter"
+	elif phase < 0.47: phase_name = "Waxing Gibbous"
+	elif phase < 0.53: phase_name = "Full Moon"
+	elif phase < 0.72: phase_name = "Waning Gibbous"
+	elif phase < 0.78: phase_name = "Last Quarter"
+	else: phase_name = "Waning Crescent"
+	var constellation: String = "Orion & Taurus"
+	if year_frac >= 0.19 and year_frac < 0.44: constellation = "Leo"
+	elif year_frac >= 0.44 and year_frac < 0.69: constellation = "Cygnus"
+	elif year_frac >= 0.69 and year_frac < 0.91: constellation = "Cassiopeia"
+	var living_day: float = 0.0
+	if hr >= 5.5 and hr < 8.5:
+		living_day = clampf((hr - 5.5) / 3.0, 0.0, 1.0)
+	elif hr >= 8.5 and hr < 17.5:
+		living_day = 1.0
+	elif hr >= 17.5 and hr < 20.5:
+		living_day = clampf(1.0 - (hr - 17.5) / 3.0, 0.0, 1.0)
+	return {
+		"v1": Vector4(phase, day_covis, sun_off, moon_off),
+		"v2": Vector4(year_frac, meteor_amt, full_moon_halo, solstice_tint),
+		"phase": phase, "age_days": age_days, "illum": illum, "day_covis": day_covis,
+		"phase_name": phase_name, "constellation": constellation,
+		"shower_name": shower_name, "seasonal_event": seasonal_event, "living_day": living_day,
+	}
+
+static func _compute_astro() -> Vector4:
+	return compute_astro_info().v1
 
 func set_figure(i: int) -> void:
 	if i == _fig_b:
@@ -206,8 +266,13 @@ func _apply(_delta: float) -> void:
 	_astro_t -= _delta
 	if _astro_t <= 0.0:
 		_astro_t = 30.0
-		_astro_vec = _compute_astro()
+		var ai: Dictionary = compute_astro_info()
+		_astro_vec = ai.v1
+		_astro2_vec = ai.v2
+		if living_sky:
+			day = ai.living_day
 	mat.set_shader_parameter("astro", _astro_vec)
+	mat.set_shader_parameter("astro2", _astro2_vec)
 	var gt: Texture2D = gas.current() if gas != null else null
 	mat.set_shader_parameter("gas_amt", gas_amt if gt != null else 0.0)
 	if gt != null:

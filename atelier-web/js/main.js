@@ -1,5 +1,5 @@
-import { SandPlate, FallbackPlate, modeForHz } from './sand.js';
-import { AudioEngine, SCALES, KEYS, STYLES, INSTRUMENTS, TIMBRES } from './audio.js';
+import { SandPlate, FallbackPlate, modeForHz, computeAstroInfo } from './sand.js';
+import { AudioEngine, SCALES, KEYS, STYLES, INSTRUMENTS, TIMBRES, INTONATIONS } from './audio.js';
 import { can, planName, OVERRIDE } from './features.js';
 import { chakraSVG, ORB_FACTS } from './symbols.js';
 import { detectPitch, noteName } from './voice.js';
@@ -60,23 +60,39 @@ const SCENES = [
   { name: 'Penthouse Rain', style: 16, inst: 7, scale: 4, key: 5, bpm: 50, den: 0.28, rain: 0.16, wind: 0.04, sand: 0, drops: 0.18, hush: true, scape: 9, scapevol: 0.62 },
   { name: 'Night Train', style: 20, inst: 1, scale: 5, key: 9, bpm: 54, den: 0.36, rain: 0, wind: 0.08, sand: 0, drops: 0, hush: true, scape: 10, scapevol: 0.26 },
   { name: 'Cloud Sea 35,000 ft', style: 16, inst: 4, scale: 4, key: 0, bpm: 46, den: 0.26, rain: 0, wind: 0.05, sand: 0, drops: 0, hush: true, scape: 7, scapevol: 0.38 },
+  { name: 'Kyoto Rain', style: 21, inst: 7, scale: 2, key: 2, bpm: 42, den: 0.28, rain: 0.14, wind: 0.05, sand: 0, drops: 0.24, hush: true, scape: 9, scapevol: 0.56 },
+  { name: 'Orbital Cupola', style: 22, inst: 4, scale: 4, key: 0, bpm: 38, den: 0.24, rain: 0, wind: 0, sand: 0, drops: 0, hush: true, scape: 7, scapevol: 0.44 },
 ];
 const TINTS = { Gold: [0.95, 0.74, 0.30], Silver: [0.86, 0.88, 0.92], Quartz: [0.97, 0.9, 0.88], Lapis: [0.36, 0.52, 0.98], Ember: [0.98, 0.45, 0.25],
   Jade: [0.50, 0.86, 0.66], Amethyst: [0.72, 0.58, 0.96], 'Rose Quartz': [1.0, 0.70, 0.76], Moonstone: [0.80, 0.88, 1.0] };
 
-/* ================================================================== day and night */
-const THEME_KEY = 'svara.theme';          // 'auto' follows the clock, or 'night', or 'day'
+/* ================================================================== day, night & Living Sky auto-arc */
+const THEME_KEY = 'svara.theme';          // 'auto' (Living Sky continuous real clock), 'night', or 'day'
 let themePref = 'night'; try { themePref = localStorage.getItem(THEME_KEY) || 'night'; } catch (e) { /* private mode */ }
-function isDay() { const h = new Date().getHours(); return themePref === 'day' || (themePref === 'auto' && h >= 7 && h < 19); }
+function isDay() {
+  if (themePref === 'day') return true;
+  if (themePref === 'auto') return computeAstroInfo().livingDay > 0.55;
+  return false;
+}
 function applyTheme() {
-  const d = isDay(); document.body.classList.toggle('day', d);
-  if (plate) plate.day = d ? 1 : 0;
+  const ai = computeAstroInfo();
+  const dayVal = themePref === 'day' ? 1 : themePref === 'auto' ? ai.livingDay : 0;
+  const d = dayVal > 0.55;
+  document.body.classList.toggle('day', d);
+  document.body.classList.toggle('theme-auto', themePref === 'auto');
+  if (plate) plate.day = dayVal;
   const b = document.querySelector('#themebtn');
-  if (b) { const l = d ? 'Switch to night' : 'Switch to day'; b.setAttribute('aria-label', l); b.title = l + (themePref === 'auto' ? ' (now following the clock)' : ''); b.setAttribute('aria-pressed', d ? 'true' : 'false'); }
+  if (b) {
+    const modeName = themePref === 'auto' ? 'Live Sky (follows your clock)' : d ? 'Daylight' : 'Night';
+    const nextName = themePref === 'night' ? 'Daylight' : themePref === 'day' ? 'Live Sky (Auto)' : 'Night';
+    b.setAttribute('aria-label', `${modeName} — switch to ${nextName}`);
+    b.title = `${modeName} · click or press T for ${nextName}`;
+    b.setAttribute('aria-pressed', d || themePref === 'auto' ? 'true' : 'false');
+  }
   const m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute('content', d ? '#f1e9d6' : '#07080b');
 }
 function setTheme(p) { themePref = p; try { localStorage.setItem(THEME_KEY, p); } catch (e) { /* ignore */ } if (ctl.themeauto) ctl.themeauto.set(p === 'auto', true); applyTheme(); }
-setInterval(() => { if (themePref === 'auto') applyTheme(); }, 60000);
+setInterval(() => { if (themePref === 'auto') applyTheme(); }, 15000);
 
 /* ================================================================== plans: what is free, what is pro */
 const GATES = {                 // control id -> the feature it needs, and which values stay free
@@ -410,14 +426,14 @@ const KEY_OF_CHAKRA = [0, 2, 4, 5, 7, 9, 11];            // C D E F G A B
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const rr = (a, b) => a + Math.random() * (b - a);
 const pickAvoid = (arr, recent) => { const c = arr.filter((v) => !recent.includes(v)); return pick(c.length ? c : arr); };
-const DRIFT_POOL = [1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32];      // the figures Drift may wander through
+const DRIFT_POOL = [1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34];      // the figures Drift may wander through
 const REDUCE_EXCLUDE = new Set([4, 22, 24]);                                                                      // high-contrast radial / horizon figures omitted under Reduce motion
 const driftPoolNow = () => (S.reduce ? DRIFT_POOL.filter((id) => !REDUCE_EXCLUDE.has(id)) : DRIFT_POOL);
 const MOODS = {
-  morning: { styles: [1, 4, 6, 9, 2, 10, 12, 16, 17, 19], insts: [2, 5, 6, 1], scapes: [3, 6, 8], bpm: [54, 64], den: [0.42, 0.6], hush: false },
-  day: { styles: [1, 4, 2, 5, 6, 3, 10, 12, 15, 16, 17, 19, 20], insts: [1, 6, 7, 0, 2], scapes: [6, 3, 2, 8], bpm: [48, 58], den: [0.35, 0.5], hush: false },
-  evening: { styles: [3, 7, 4, 2, 9, 10, 11, 13, 14, 15, 16, 17, 18, 19, 20], insts: [0, 4, 7, 5, 6], scapes: [2, 1, 6, 8, 9], bpm: [40, 48], den: [0.25, 0.38], hush: false },
-  night: { styles: [7, 3, 9, 6, 10, 11, 13, 15, 16, 17, 18, 19, 20], insts: [0, 4, 5, 7, 6], scapes: [2, 7, 9], bpm: [34, 42], den: [0.18, 0.3], hush: true },
+  morning: { styles: [1, 4, 6, 9, 2, 10, 12, 16, 17, 19, 21], insts: [2, 5, 6, 1], scapes: [3, 6, 8], bpm: [54, 64], den: [0.42, 0.6], hush: false },
+  day: { styles: [1, 4, 2, 5, 6, 3, 10, 12, 15, 16, 17, 19, 20, 21, 22], insts: [1, 6, 7, 0, 2], scapes: [6, 3, 2, 8], bpm: [48, 58], den: [0.35, 0.5], hush: false },
+  evening: { styles: [3, 7, 4, 2, 9, 10, 11, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24], insts: [0, 4, 7, 5, 6], scapes: [2, 1, 6, 8, 9], bpm: [40, 48], den: [0.25, 0.38], hush: false },
+  night: { styles: [7, 3, 9, 6, 10, 11, 13, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24], insts: [0, 4, 5, 7, 6], scapes: [2, 7, 9], bpm: [34, 42], den: [0.18, 0.3], hush: true },
 };
 const ATMOSPHERES = [
   { name: 'Morning Clarity', sub: 'Raga · stream', style: 12, inst: 6, scale: 0, chakra: 4, bpm: 54, den: 0.42, scape: 6, scapevol: 0.48, fig: 7, hush: false },
@@ -557,7 +573,7 @@ function scapeDriftStart() {       // Drift is on from the start: begin with a s
   const r = el('div', 'row'); f.appendChild(r);
   select(r, 'key', null, KEYS.map((k) => 'Key ' + k), 0, (v) => { audio.keyIdx = v; if (audio.style > 0) applyFrequency(audio.rootHz(), false); });
   select(r, 'refa', null, ['A = 432', 'A = 440', 'A = 444'], 1, (v) => { audio.refA = [432, 440, 444][v]; if (audio.style > 0) applyFrequency(audio.rootHz(), false); });
-  seg(f, 'just', ['Equal temperament', 'Just intonation'], 0, (v) => { audio.just = v === 1; });
+  seg(f, 'just', INTONATIONS, 0, (v) => { audio.setIntonation(v); toast('Intonation: ' + INTONATIONS[v], 1800); });
   slider(f, 'bpm', 'Tempo', 30, 100, 1, 54, (v) => v + ' BPM', (v) => { audio.bpm = v; });
   slider(f, 'den', 'Density', 0, 1, 0.01, 0.45, (v) => v.toFixed(2), (v) => { audio.density = v; });
   slider(f, 'sw', 'Swing', 0, 1, 0.01, 0.1, (v) => v.toFixed(2), (v) => { audio.swing = v; });
@@ -648,8 +664,12 @@ function pourAll() {
   // the figure and the plate shape are picked from the icon rail; this tab shapes how they look
   note(p, 'Pick a sacred figure or the plate shape from the icon rail. Here you shape how they look.');
   button(p, 'Browse all sacred figures', 'gold', () => { if (sheetMQ.matches && sheetState > 0) applySheet(0); toggleGallery(); });
-  select(stash, 'fig', 'Sacred figure', ['Lotus only', 'Flower of Life', 'Metatron\u2019s Cube', 'Infinity streams', 'Golden tunnel', 'Gold filigree', 'Drift: change every few minutes', 'Seed of Life', 'Vesica Piscis', 'Sri Yantra', 'Bagua and Yin Yang', 'Triple Moon', 'Girih star', 'Latin Cross', 'Ichthys (fish)', 'Dove', 'Chi-Rho', 'Triquetra', 'Gothic rose window', 'Event Horizon', 'Spiral Galaxy', 'Rain City', 'Neon Horizon', 'Orbital Station', 'Hyperspace', 'Night Runway', 'Midnight Skyline', '2049 Rain', 'Midnight Lighthouse', 'Alpine Cabin', 'Rain on Glass', 'Night Train', 'Cloud Sea'], 6, (v) => {
-    S.figT = 0; plate.setFigure(v === 6 ? pickAvoid(driftPoolNow(), [plate._figB]) : v); updateStageLabel(); syncLooks();
+  select(stash, 'fig', 'Sacred figure', ['Lotus only', 'Flower of Life', 'Metatron\u2019s Cube', 'Infinity streams', 'Golden tunnel', 'Gold filigree', 'Drift: change every few minutes', 'Seed of Life', 'Vesica Piscis', 'Sri Yantra', 'Bagua and Yin Yang', 'Triple Moon', 'Girih star', 'Latin Cross', 'Ichthys (fish)', 'Dove', 'Chi-Rho', 'Triquetra', 'Gothic rose window', 'Event Horizon', 'Spiral Galaxy', 'Rain City', 'Neon Horizon', 'Orbital Station', 'Hyperspace', 'Night Runway', 'Midnight Skyline', '2049 Rain', 'Midnight Lighthouse', 'Alpine Cabin', 'Rain on Glass', 'Night Train', 'Cloud Sea', 'Kyoto Courtyard', 'Orbital Cupola'], 6, (v) => {
+    S.figT = 0;
+    const nextF = v === 6 ? pickAvoid(driftPoolNow(), [plate._figB]) : v;
+    plate.setFigure(nextF);
+    audio.setHorizonFig(nextF);
+    updateStageLabel(); syncLooks();
   });
   seg(stash, 'platemode', PLATE_MODES, 0, (v) => applyPlateMode(v));
   // older share links and saved scenes carry 'plate' (on/off) and 'shape' (0 square, 1 circle)
@@ -957,9 +977,9 @@ function figTick(dt) {
 function pickQuote() {
   const Q = S.quotes; if (!Q) return null;
   const curFig = plate ? plate._figB : 0;
-  const isFutureMood = (curFig >= 19 && curFig <= 32) || [14, 16, 17, 18, 20].includes(audio.style);
+  const isFutureMood = (curFig >= 19 && curFig <= 32) || curFig === 34 || [14, 16, 17, 18, 20, 22, 23].includes(audio.style);
   let list;
-  if (S.sit) list = Q.rest;
+  if (S.sit || curFig === 33) list = Q.rest;
   else if (Q.future && isFutureMood && Math.random() < 0.52) list = Q.future;                                         // sci-fi / night worlds: public-domain reflections on minds, stars & machines
   else if (Q.stars && ctl.stars && ctl.stars.get() > 0.05 && Math.random() < 0.3) list = Q.stars;                    // the stars are showing: a line about them
   else if (Q.ocean && ctl.scape && /ocean|sea|wave/i.test(SCAPES[ctl.scape.get()] || '') && Math.random() < 0.4) list = Q.ocean;   // the ocean is sounding
@@ -1007,7 +1027,7 @@ function quoteTick(dt) {
 }
 function sleepShift() {          // all-night variety: a gentle change every 7 to 12 minutes, never a jolt
   if (!audio.ready) return;
-  const st = pickAvoid([7, 3, 9, 2, 6, 10, 15, 16, 17, 18, 19, 20], [audio.style]);
+  const st = pickAvoid([7, 3, 9, 2, 6, 10, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24], [audio.style]);
   audio.crossfadeMusic(() => {
     ctl.style.set(st, true); audio.setStyle(st);
     if (Math.random() < 0.6) { const ins = pickAvoid([0, 4, 5, 6, 7], [audio.instrument]); ctl.inst.set(ins, true); audio.instrument = ins; }
@@ -1247,6 +1267,11 @@ function focusTestEars() {
   const fs = el('div', 'small'); fs.id = 'focusstat'; f.appendChild(fs);
   const fd = el('div', 'small', 'Svara is for relaxation and focus. It is not a medical treatment, and these frequencies are not shown to heal the body. Do not use it while driving; if you have epilepsy, ask your doctor first.'); fd.style.opacity = '.7'; f.appendChild(fd);
 
+  f = fold(p, 'Voyage · 45-minute chapter arc', false, 'Dusk → Deep Night → First Light across five worlds', 'voyage-sec');
+  note(f, 'A continuous 45-minute musical and visual arc. Gradually thins density and crossfades worlds using Svara\u2019s 3-second velvet transitions.');
+  const vbt = button(f, 'Begin 45-minute voyage', 'gold', () => { S.voyage ? voyageStop(false) : voyageStart(); }); vbt.id = 'voyagebtn';
+  const vst = el('div', 'small'); vst.id = 'voyagestat'; f.appendChild(vst);
+
   f = fold(p, 'Guided sessions', false, 'Grounding, sleep, and a session for each chakra', 'sess-sec');
   select(f, 'session', null, SESSIONS.map((q) => q.name), 0, (v) => { $('#sessblurb').textContent = SESSIONS[v].blurb; });
   const sbl = note(f, SESSIONS[0].blurb); sbl.id = 'sessblurb';
@@ -1356,6 +1381,134 @@ async function captureVideo() {
   rec.start();
   toast('Recording 6-second postcard…', 6200);
   setTimeout(() => { if (rec.state !== 'inactive') rec.stop(); }, 6000);
+}
+
+/* ---------- 15-second Vertical Reel (9:16) social exporter with minimal gold watermark */
+async function captureReel() {
+  if (!gate('export') || !plate) return;
+  if (!audio.ready) { toast('Tap Enter first so Svara can record sound and light'); return; }
+  if (typeof MediaRecorder === 'undefined') { toast('Video recording is not supported in this browser'); return; }
+  if (S.vidRec) return;
+  const W = 720, H = 1280;
+  const off = el('canvas'); off.width = W; off.height = H;
+  const g = off.getContext('2d');
+  const SERIF = '"Cormorant Garamond","Palatino Linotype",Palatino,Georgia,serif';
+  let alive = true;
+  const drawFrame = () => {
+    if (!alive) return;
+    const sw = canvas.width || 1280, sh = canvas.height || 720;
+    const targetAspect = W / H, srcAspect = sw / sh;
+    let sx = 0, sy = 0, cw = sw, ch = sh;
+    if (srcAspect > targetAspect) { cw = sh * targetAspect; sx = (sw - cw) * 0.5; }
+    else { ch = sw / targetAspect; sy = (sh - ch) * 0.5; }
+    g.drawImage(canvas, sx, sy, cw, ch, 0, 0, W, H);
+    // Subtle dark gradient veil at bottom for crisp minimal Quiet Luxury watermark
+    const grd = g.createLinearGradient(0, H - 150, 0, H);
+    grd.addColorStop(0, 'rgba(7,8,11,0)'); grd.addColorStop(1, 'rgba(7,8,11,0.58)');
+    g.fillStyle = grd; g.fillRect(0, H - 150, W, 150);
+    g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+    g.fillStyle = 'rgba(214,178,94,0.88)'; g.font = `400 22px ${SERIF}`;
+    try { g.letterSpacing = '6px'; } catch (e) { /* ignore */ }
+    g.fillText('SVARA  ·  SOUND YOU CAN SEE', W / 2, H - 42);
+    requestAnimationFrame(drawFrame);
+  };
+  drawFrame();
+  const vStream = off.captureStream(30);
+  const tracks = [...vStream.getVideoTracks(), ...(audio.recDest ? audio.recDest.stream.getAudioTracks() : [])];
+  const combined = new MediaStream(tracks);
+  const mime = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4'].find((m) => MediaRecorder.isTypeSupported(m)) || '';
+  const chunks = [];
+  let rec;
+  try { rec = mime ? new MediaRecorder(combined, { mimeType: mime }) : new MediaRecorder(combined); } catch (e) { alive = false; toast('Reel recording is unavailable here'); return; }
+  S.vidRec = rec;
+  const rb = $('#reelbtn');
+  if (rb) rb.textContent = 'Recording 15s reel…';
+  rec.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
+  rec.onstop = () => {
+    alive = false; S.vidRec = null;
+    if (rb) rb.textContent = '15-second vertical reel (9:16)';
+    vStream.getTracks().forEach((t) => t.stop());
+    const blob = new Blob(chunks, { type: rec.mimeType || mime || 'video/webm' });
+    const ext = blob.type.includes('mp4') ? 'mp4' : 'webm';
+    download(blob, `svara_reel_9x16_${Date.now()}.${ext}`);
+    toast('15-second vertical reel saved (9:16)');
+  };
+  rec.start();
+  toast('Recording 15-second 9:16 vertical reel…', 15200);
+  setTimeout(() => { if (rec.state !== 'inactive') rec.stop(); }, 15000);
+}
+
+/* ---------- Long-Form "Voyage Chapters" Engine (45-min Dusk -> Deep Night -> First Light arc) */
+const VOYAGE_CHAPTERS = [
+  { name: 'I · Dusk Arrival', secs: 540, fig: 26, style: 17, scale: 4, scape: 2, scapevol: 0.34, chakra: 4, den: 0.36, bpm: 48, hush: false },
+  { name: 'II · Departure Lounge', secs: 540, fig: 25, style: 16, scale: 4, scape: 9, scapevol: 0.32, chakra: 3, den: 0.30, bpm: 46, hush: true },
+  { name: 'III · Above the Clouds', secs: 540, fig: 32, style: 22, scale: 4, scape: 7, scapevol: 0.38, chakra: 5, den: 0.24, bpm: 40, hush: true },
+  { name: 'IV · Deep Winter Stillness', secs: 540, fig: 29, style: 24, scale: 5, scape: 9, scapevol: 0.26, chakra: 6, den: 0.20, bpm: 36, hush: true },
+  { name: 'V · First Light in Kyoto', secs: 540, fig: 33, style: 21, scale: 0, scape: 9, scapevol: 0.44, chakra: 3, den: 0.24, bpm: 42, hush: true },
+];
+function voyageApplyChapter(ch) {
+  audio.crossfadeMusic(() => {
+    ctl.mscale.set(ch.scale, true); audio.scaleIdx = ch.scale;
+    ctl.den.set(ch.den, true); audio.density = ch.den;
+    ctl.bpm.set(ch.bpm, true); audio.bpm = ch.bpm;
+    ctl.hush.set(ch.hush, true); audio.setHush(ch.hush);
+    ctl.scape.set(ch.scape, true); audio.setScape(ch.scape, ch.scapevol); ctl.scapevol.set(ch.scapevol, true);
+    ctl.style.set(ch.style, true); audio.setStyle(ch.style);
+    selectChakra(ch.chakra, true);
+    if (plate) { plate.setFigure(ch.fig); audio.setHorizonFig(ch.fig); updateStageLabel(); }
+  }, { fadeOut: 3.0, hold: 0.6, fadeIn: 3.5 });
+  toast(`Voyage · ${ch.name}`, 3600);
+}
+function voyageStart() {
+  if (!audio.ready) { toast('Tap Enter first to begin a voyage'); return; }
+  S.voyage = { i: 0, t: 0, total: VOYAGE_CHAPTERS.reduce((s, c) => s + c.secs, 0) };
+  S.wander = false; if (ctl.wander) ctl.wander.set(false, true);
+  keepAwake(true);
+  const b = $('#voyagebtn'); if (b) b.textContent = 'End voyage';
+  voyageApplyChapter(VOYAGE_CHAPTERS[0]);
+}
+function voyageStop(done) {
+  if (!S.voyage) return;
+  S.voyage = null; keepAwake(false);
+  const b = $('#voyagebtn'); if (b) b.textContent = 'Begin 45-minute voyage';
+  const st = $('#voyagestat'); if (st) st.textContent = '';
+  if (done) toast('45-minute Voyage complete · resting gently', 5000);
+}
+function voyageTick(dt) {
+  const VY = S.voyage; if (!VY) return;
+  VY.t += dt;
+  const ch = VOYAGE_CHAPTERS[VY.i];
+  const st = $('#voyagestat');
+  if (st) {
+    const left = Math.max(0, ch.secs - VY.t);
+    const mm = `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}`;
+    st.textContent = `${ch.name} (${VY.i + 1}/5) · ${mm} until next chapter`;
+  }
+  if (VY.t >= ch.secs) {
+    VY.i++; VY.t = 0;
+    if (VY.i >= VOYAGE_CHAPTERS.length) voyageStop(true);
+    else voyageApplyChapter(VOYAGE_CHAPTERS[VY.i]);
+  }
+}
+
+/* ---------- Gallery / TV Ambient Display Mode (Shift + F): pure museum screen + Wake Lock + 4-min large serif quotes */
+function toggleGalleryMode(force) {
+  const on = force != null ? !!force : !S.galleryMode;
+  S.galleryMode = on;
+  document.body.classList.toggle('gallery', on);
+  if (on) {
+    S._galPrevQuotes = ctl.quotes ? ctl.quotes.get() : 2;
+    if (ctl.quotes) ctl.quotes.set(1, false);   // Slowly: every 4 minutes
+    toggleZen(true);
+    keepAwake(true);
+    if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
+    toast('Gallery / TV mode · press Esc or Shift+F to exit', 2400);
+  } else {
+    if (S._galPrevQuotes != null && ctl.quotes) ctl.quotes.set(S._galPrevQuotes, false);
+    keepAwake(false);
+    toggleZen(false);
+    if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
+  }
 }
 
 /* ---------- share card: a portrait postcard of the sand pattern, with the Sanskrit name, frequency and a line of lore */
@@ -1599,6 +1752,7 @@ function voiceTick(dt) {
   button(f, `Share card ${kb('C')}`, 'gold', shareCard);
   const capb = button(f, `Save 4K still ${kb('P')}`, '', capturePng); capb.dataset.lock = 'export';
   const vidb = button(f, '6-second video postcard', '', captureVideo); vidb.dataset.lock = 'export';
+  const reelb = button(f, '15-second vertical reel (9:16)', 'gold', captureReel); reelb.id = 'reelbtn'; reelb.dataset.lock = 'export';
   const rb = button(f, `Record audio ${kb('R')}`, '', toggleRecord); rb.id = 'recbtn'; rb.dataset.lock = 'export';
   const rs = el('div', 'small'); rs.id = 'recstat'; f.appendChild(rs);
   button(f, 'Copy share link', '', async () => {
@@ -1646,7 +1800,8 @@ function voiceTick(dt) {
   });
   button(xr, 'Import .svara.json', '', () => impInp.click());
 
-  f = fold(p, 'Display and access', false, 'Fullscreen, contrast, larger text, low-power, shortcuts');
+  f = fold(p, 'Display and access', false, 'Fullscreen, Gallery / TV mode, contrast, shortcuts');
+  button(f, `Gallery / TV mode ${kb('Shift+F')}`, 'gold', () => toggleGalleryMode());
   button(f, `Zen fullscreen ${kb('H')}`, '', () => toggleZen());
   button(f, `Browser fullscreen ${kb('F')}`, '', toggleFullscreen);
   toggle(f, 'contrast', 'High contrast interface', false, (v) => document.body.classList.toggle('contrast', v));
@@ -1903,7 +2058,11 @@ CHAKRA_CSS.forEach((c, i) => {
 });
 $('#d-strike').addEventListener('click', () => strike());
 $('#d-capture').addEventListener('click', capturePng);
-$('#themebtn').addEventListener('click', () => { const toDay = !document.body.classList.contains('day'); setTheme(toDay ? 'day' : 'night'); toast(toDay ? 'Day' : 'Night', 1400); });
+$('#themebtn').addEventListener('click', () => {
+  const next = themePref === 'night' ? 'day' : themePref === 'day' ? 'auto' : 'night';
+  setTheme(next);
+  toast(next === 'auto' ? 'Live Sky · follows your real clock' : next === 'day' ? 'Daylight' : 'Night', 1800);
+});
 $('#d-share').addEventListener('click', shareCard);
 $('#d-loop').addEventListener('click', loopRecToggle);
 $('#d-voice').addEventListener('click', toggleVoice);
@@ -1917,9 +2076,10 @@ addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT' && (e.target.type === 'text' || e.target.type === 'email')) return;
   if (e.target.tagName === 'SELECT') return;
   if (e.ctrlKey || e.metaKey || e.altKey) return;
-  if (e.key === 'Escape') { hideLoreCard(); if (npEl && !npEl.hidden) { npOpen(false); npBtn.focus(); } else if (!$('#safety').hidden) binauralDecline(); else if (!$('#pro').hidden) closeModal($('#pro')); else if (!$('#about').hidden) closeAbout(); else if (!$('#join').hidden) closeJoin(); else if (!$('#lore').hidden) closeLore(); else if (!gal.hidden || !$('#mrail').hidden || !$('#scenes').hidden) closeDrawers(); else if (S.zen) toggleZen(false); return; }
+  if (e.key === 'Escape') { hideLoreCard(); if (S.galleryMode) { toggleGalleryMode(false); return; } if (npEl && !npEl.hidden) { npOpen(false); npBtn.focus(); } else if (!$('#safety').hidden) binauralDecline(); else if (!$('#pro').hidden) closeModal($('#pro')); else if (!$('#about').hidden) closeAbout(); else if (!$('#join').hidden) closeJoin(); else if (!$('#lore').hidden) closeLore(); else if (!gal.hidden || !$('#mrail').hidden || !$('#scenes').hidden) closeDrawers(); else if (S.zen) toggleZen(false); return; }
   if (modalStack.length > 0 || S.noKeys) return;
   if (!plate || $('#splash').classList.contains('gone') === false) return;
+  if (e.key === 'F' && e.shiftKey) { toggleGalleryMode(); return; }
   switch (e.key.toLowerCase()) {
     case ' ': if (e.target.tagName !== 'BUTTON') { e.preventDefault(); if (S.paused) togglePause(false); else strike(); } break;
     case 'h': toggleZen(); break;
@@ -2045,15 +2205,29 @@ function pinchMove() {
 function fireStageTap(clientX, clientY, button) {
   if (!plate) return;
   if (button === 0 && plate._plateVis < 0.5) {
-    strike(0, 0); drag = { kind: 'none' };
+    drag = { kind: 'sky', x: clientX, y: clientY, lastSwell: performance.now() };
     if (!S.reduce && navigator.vibrate) try { navigator.vibrate(10); } catch (e) { /* ignore */ }
     const rc = canvas.getBoundingClientRect(), fx = clamp((clientX - rc.left) / rc.width, 0, 0.999), fy = clamp((clientY - rc.top) / rc.height, 0, 0.999);
+    const pan = (fx - 0.5) * 1.5;
     let hue = plate.hue;
-    if (S.playable && audio.ready) {
-      const deg = Math.floor(fx * 10) + Math.floor((1 - fy) * 3), nhz = audio.scaleHz(deg - 3, 0);
-      audio.playNote(nhz, 0.7, -1, (fx - 0.5) * 1.6); loopCapture({ k: 'n', hz: nhz, v: 0.7, pan: (fx - 0.5) * 1.6 });
+    const isHorizon = plate._figB >= 25;
+    if (isHorizon && audio.ready) {
+      // Interactive "Play the Sky": upper sky triggers crystalline star bell; lower water/horizon triggers resonant droplet bowl
+      const deg = Math.floor(fx * 9) - 2;
+      const nhz = audio.scaleHz(deg, fy < 0.52 ? 1 : 0);
+      if (fy < 0.52) audio.playSkyChime(nhz, pan);
+      else audio.playWaterRipple(nhz, pan);
+      loopCapture({ k: 'n', hz: nhz, v: 0.5, pan });
       const pc = ((Math.round(12 * Math.log2(Math.max(20, nhz) / 261.63)) % 12) + 12) % 12;
       hue = ((((pc * 7) % 12) / 12 + 0.35 * plate.hue) % 1 + 1) % 1;
+    } else {
+      strike(0, 0);
+      if (S.playable && audio.ready) {
+        const deg = Math.floor(fx * 10) + Math.floor((1 - fy) * 3), nhz = audio.scaleHz(deg - 3, 0);
+        audio.playNote(nhz, 0.7, -1, (fx - 0.5) * 1.6); loopCapture({ k: 'n', hz: nhz, v: 0.7, pan: (fx - 0.5) * 1.6 });
+        const pc = ((Math.round(12 * Math.log2(Math.max(20, nhz) / 261.63)) % 12) + 12) % 12;
+        hue = ((((pc * 7) % 12) / 12 + 0.35 * plate.hue) % 1 + 1) % 1;
+      }
     }
     plate.gasBurst(fx, 1 - fy, hue, 1);
     return;
@@ -2115,6 +2289,15 @@ function bindCanvas(cv) {
       _ptr = { x: e.clientX, y: e.clientY, t: now };
     }
     if (drag && drag.kind === 'brush') plate.setCursor(plate.pickPlate(e.clientX, e.clientY), true);
+    else if (drag && drag.kind === 'sky' && plate._figB >= 25 && audio.ready) {
+      const nowMs = performance.now();
+      const dist = Math.hypot(e.clientX - drag.x, e.clientY - drag.y);
+      if (dist > 48 && nowMs - drag.lastSwell > 1400) {
+        drag.x = e.clientX; drag.y = e.clientY; drag.lastSwell = nowMs;
+        const rc = cv.getBoundingClientRect(), fx = clamp((e.clientX - rc.left) / rc.width, 0, 0.999);
+        audio.playSkySwell(audio.scaleHz(Math.floor(fx * 7), 0), (fx - 0.5) * 1.4);
+      }
+    }
     else if (drag && drag.kind === 'orbit') {
       plate.yaw -= (e.clientX - drag.x) * 0.006; plate.pitch = clamp(plate.pitch + (e.clientY - drag.y) * 0.005, 0.25, 1.5);
       drag.x = e.clientX; drag.y = e.clientY;
@@ -2201,7 +2384,7 @@ function syncRoom(force) {
   if (!force && bucket === S.roomMinute) return;
   S.roomMinute = bucket;
   const rng = mulberry32(hashStr(S.room + ':' + bucket));
-  const styles = [1, 2, 3, 4, 7, 10, 11, 12, 13, 15, 16, 17, 18, 19, 20];
+  const styles = [1, 2, 3, 4, 7, 10, 11, 12, 13, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24];
   const st = styles[Math.floor(rng() * styles.length)];
   const ch = Math.floor(rng() * 7);
   const figs = driftPoolNow();
@@ -2259,6 +2442,7 @@ function advanceClock() {
 setInterval(advanceClock, 1000);
 function clockTick(dt) {
   if (S.room) syncRoom(false);
+  if (S.voyage) voyageTick(dt);
   if (S.journey) journeyTick(dt);
   if (S.sit) sitTick(dt);
   if (S.focus) focusTick(dt);
@@ -2310,6 +2494,10 @@ function driftTick(dt) {
 }
 function frameTick(dt) {
   railSync();
+  if (plate) {
+    audio.setHorizonFig(plate._figB);
+    document.body.classList.toggle('dark-sky', plate._figB === 34);
+  }
   const breathF = S.breath ? 0.3 + 0.7 * S.breathLevel : 1;
   const music = audio.style > 0 && !S.journey;
   const e = audio.ready ? audio.getEnergy() : 0.2;
@@ -2412,6 +2600,8 @@ const LOOKS = [
   { fig: 30, label: 'Rain on Glass', svg: '' },
   { fig: 31, label: 'Night Train', svg: '' },
   { fig: 32, label: 'Cloud Sea', svg: '' },
+  { fig: 33, label: 'Kyoto Courtyard', svg: '' },
+  { fig: 34, label: 'Orbital Cupola', svg: '' },
   { gallery: true, label: 'All sacred figures', svg: ICON('<rect x="4" y="4" width="6.4" height="6.4" rx="1.3"/><rect x="13.6" y="4" width="6.4" height="6.4" rx="1.3"/><rect x="4" y="13.6" width="6.4" height="6.4" rx="1.3"/><rect x="13.6" y="13.6" width="6.4" height="6.4" rx="1.3"/>') },
   { sep: true },
   { mrail: true, label: 'Music styles', svg: ICON('<path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/>') },
@@ -2548,15 +2738,17 @@ const FIG_INFO = {
   27: { n: '2049 Rain', lore: 'Monumental rain-veiled monoliths, slow sweeping searchlights, gliding spinners, and wet mirror streets in midnight fog.', c: 6, m: 18 },
   28: { n: 'Midnight Lighthouse', lore: 'Rolling coastal swells, breaking surf, ships gliding past with red and green navigation lights, a piercing Fresnel beam, and Earth’s real live lunar phase above.', c: 4, m: 7 },
   29: { n: 'Alpine Cabin', lore: 'A warm glowing A-frame chalet beneath snow-dusted peaks, a distant illuminated night-skiing slope with carving skiers and moving ski-lift chairs, curling woodsmoke, and gentle snowfall.', c: 3, m: 19 },
-  30: { n: 'Rain on Glass', lore: 'Golden and sapphire city bokeh behind a dark penthouse windowpane, with slow raindrops optically bending the light as they glide.', c: 5, m: 16 },
-  31: { n: 'Night Train', lore: 'A quiet sleeper window gliding past moonlit hills, occasional warm village clusters, and undulating telephone wires.', c: 1, m: 20 },
-  32: { n: 'Cloud Sea', lore: 'An endless moonlit blanket of slow-rolling clouds at 35,000 feet, beneath a deep starfield and a faint golden dawn rim.', c: 6, m: 16 },
+  30: { n: 'Rain on Glass', lore: 'Slow parallax gaze through a rain-streaked penthouse pane across bokeh skyscrapers, harbour lights, gliding traffic, and Earth’s real live Moon.', c: 5, m: 16 },
+  31: { n: 'Night Train', lore: 'A quiet sleeper window gliding past moonlit hills, occasional warm village clusters, a distant passing airliner, and softly sagging telegraph wires.', c: 1, m: 20 },
+  32: { n: 'Cloud Sea', lore: 'Midnight window seat at 35,000 feet: a swept wingtip with a calm nav light above an endless moonlit sea of clouds, seasonal constellations, and a distant dawn rim.', c: 6, m: 22 },
+  33: { n: 'Kyoto Courtyard', lore: 'Dark wooden engawa veranda framing a warm stone tōrō lantern, swaying twilight bamboo, and two golden koi gliding beneath rain ripples.', c: 3, m: 21 },
+  34: { n: 'Orbital Cupola', lore: 'The seven-window hexagonal observation cupola looking down at Earth’s glowing sapphire atmosphere, golden night city webs, and emerald aurora bands.', c: 5, m: 22 },
   12: { n: 'Girih star', lore: 'Ten-pointed stars nested and counter-turning, as in the tilework of Islamic architecture, made for contemplation without images.', c: 4 },
   3: { n: 'Infinity streams', lore: 'One unbroken loop, with no start and no end.', c: 3 },
   4: { n: 'Golden tunnel', lore: 'A corridor of light that draws the eye to a still point.', c: 5 },
   5: { n: 'Gold filigree', lore: 'Lace of gold, folded twelve ways, like the screen of a quiet courtyard.', c: 2 },
 };
-const FIG_GROUPS = [['Essentials', [0, 6]], ['Horizons · night worlds', [25, 26, 27, 28, 29, 30, 31, 32]], ['Sacred geometry', [1, 2, 7, 8]], ['Hindu · Tantric', [9]], ['Taoist', [10]], ['Lunar · Pagan', [11]], ['Islamic geometric', [12]], ['Christian · contemplative', [13, 14, 15, 16, 17, 18]], ['Sci-fi · the far future', [19, 20, 21, 22, 23, 24]], ['Light and motion', [3, 4, 5]]];
+const FIG_GROUPS = [['Essentials', [0, 6]], ['Horizons · ten living worlds', [25, 26, 27, 28, 29, 30, 31, 32, 33, 34]], ['Sacred geometry', [1, 2, 7, 8]], ['Hindu · Tantric', [9]], ['Taoist', [10]], ['Lunar · Pagan', [11]], ['Islamic geometric', [12]], ['Christian · contemplative', [13, 14, 15, 16, 17, 18]], ['Sci-fi · the far future', [19, 20, 21, 22, 23, 24]], ['Light and motion', [3, 4, 5]]];
 const gal = el('div', 'figgal'); gal.id = 'figgal'; gal.hidden = true; gal.setAttribute('role', 'dialog'); gal.setAttribute('aria-label', 'Sacred figures');
 document.body.appendChild(gal);
 function renderGallery() {
@@ -2600,8 +2792,8 @@ document.addEventListener('pointerdown', (e) => {
 });
 
 /* ================================================================== scene and music rails: the sounds, always one tap away */
-const SCENE_FIG = [1, 2, 5, 3, 0, 4, 2, 3, 1, 0, 5, 4, 1, 0, 2, 4, 3, 5, 25, 26, 27, 28, 29, 30, 31, 32];     // the sacred figure each scene brings with it
-const SCENE_PART = [[1, 2], [3], [0, 1], [0, 1], [0], [2], [2, 3], [3, 2], [1, 3], [0, 1], [2, 3], [3], [0, 1], [2, 3], [3], [2], [1, 2], [0], [0, 1, 2, 3], [2, 3], [2, 3], [2, 3], [2, 3], [0, 1, 2, 3], [2, 3], [0, 1, 2, 3]];   // dayparts: 0 morning, 1 day, 2 evening, 3 night
+const SCENE_FIG = [1, 2, 5, 3, 0, 4, 2, 3, 1, 0, 5, 4, 1, 0, 2, 4, 3, 5, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34];     // the sacred figure each scene brings with it
+const SCENE_PART = [[1, 2], [3], [0, 1], [0, 1], [0], [2], [2, 3], [3, 2], [1, 3], [0, 1], [2, 3], [3], [0, 1], [2, 3], [3], [2], [1, 2], [0], [0, 1, 2, 3], [2, 3], [2, 3], [2, 3], [2, 3], [0, 1, 2, 3], [2, 3], [0, 1, 2, 3], [0, 1, 2, 3], [2, 3]];   // dayparts: 0 morning, 1 day, 2 evening, 3 night
 function dayPart() { const h = new Date().getHours(); return h >= 5 && h < 10 ? 0 : h >= 10 && h < 17 ? 1 : h >= 17 && h < 21 ? 2 : 3; }
 function partNow() { const a = ctl.arc ? ctl.arc.get() : 1; return a === 2 ? 3 : a === 0 ? null : dayPart(); }
 S.favs = (() => { try { const o = JSON.parse(localStorage.getItem('svara.favs') || '{}'); return { scene: (o.scene || []).filter((i) => SCENES[i] && !SCENES[i].off), style: (o.style || []).filter((i) => !GONE.style.includes(i)) }; } catch (e) { return { scene: [], style: [] }; } })();
@@ -2789,6 +2981,14 @@ function npRender(force) {
   const scene = S.sceneNow != null && SCENES[S.sceneNow] ? `<span class="np-scene">Soundscape: ${escHtml(SCENES[S.sceneNow].name)}</span>` : '';
   const list = npEl.querySelector('.np-list'); list.innerHTML = '';
   list.appendChild(el('div', 'np-tone', `${ico('tone')}<div><span class="np-cat">Tone</span><span class="np-name">${escHtml(hz)}</span>${scene}</div>`));
+  // Quiet astronomical micro-readout (real UTC lunar phase, constellation & active celestial events — never shown in Zen)
+  const ai = computeAstroInfo();
+  const illumPct = Math.round(ai.illum <= 1 ? ai.illum * 100 : ai.illum);
+  const astroBits = [`${ai.phaseName} · ${illumPct}% lit · Day ${Math.max(1, Math.round(ai.ageDays))}`, ai.constellation];
+  if (ai.showerName) astroBits.push(`${ai.showerName} active`);
+  if (ai.dayCoVis > 0.15) astroBits.push('Sun & Moon share the sky');
+  if (ai.seasonalEvent) astroBits.push(ai.seasonalEvent);
+  list.appendChild(el('div', 'np-astro', `${ico('stars')}<div><span class="np-cat">Live Sky${themePref === 'auto' ? ' · Auto' : ''}</span><span class="np-name">${escHtml(astroBits.join(' · '))}</span></div>`));
   rows.forEach((L) => {
     const on = L.active();
     const r = el('div', 'np-row' + (on ? '' : ' off'), `<span class="np-ic">${L.icon()}</span><div><span class="np-cat">${escHtml(L.cat)}</span><span class="np-name">${escHtml(L.name())}</span></div>`);
@@ -2902,12 +3102,23 @@ async function boot() {
   plate.setModeForHz(528);
   applyTheme();
   markLocks();
-  // restore a shared scene or a synchronized room
+  // restore a shared scene ("Postcard Link" arrival card) or a synchronized room
   if (location.hash.startsWith('#s=')) {
     const o = decodeShare(location.hash.slice(3));
-    if (o) S.pendingShare = cleanState(o);
+    if (o) {
+      S.pendingShare = cleanState(o);
+      const figNm = o.fig != null && FIG_INFO[o.fig] ? FIG_INFO[o.fig].n : '';
+      const styNm = o.style > 0 && STYLES[o.style] ? STYLES[o.style] : '';
+      const subParts = [figNm, styNm].filter(Boolean).join(' · ');
+      const scCopy = $('.splash-copy');
+      if (scCopy) {
+        scCopy.innerHTML = `<span class="postcard-badge">Someone shared a quiet room with you</span><br>${escHtml(subParts || 'A custom sound-and-light atmosphere awaits.')}`;
+      }
+    }
   } else if (location.hash.startsWith('#room=')) {
     S.room = decodeURIComponent(location.hash.slice(6)).trim().slice(0, 32);
+    const scCopy = $('.splash-copy');
+    if (scCopy) scCopy.innerHTML = `<span class="postcard-badge">Shared listening room · ${escHtml(S.room)}</span><br>Tap Enter to listen in calm zero-server sync.`;
   }
   // returning from changelog/legal: resume audio on the first gesture
   if (new URLSearchParams(location.search).get('resume') === '1') {

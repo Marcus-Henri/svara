@@ -1306,6 +1306,7 @@ precision highp float;
 uniform vec2 uRes;
 uniform float uTime, uEnergy, uBreath, uMotion, uDay;
 uniform vec4 uAstro; // x=moonPhase[0..1], y=dayCoVis[0..1], z=sunOff, w=moonOff
+uniform vec4 uAstro2; // x=yearFrac[0..1], y=meteorAmt[0..1], z=fullMoonHalo[0..1], w=solsticeTint
 out vec4 o;
 float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float vnoise(vec2 p) {
@@ -1358,6 +1359,77 @@ vec3 celestialSky(vec2 uv, float aspect, float dayAmt, vec2 moonUv, vec2 sunUv, 
   }
   return c;
 }
+
+// Subtle real seasonal night-sky constellation based on current time of year (uAstro2.x = dayOfYear / 365.25)
+// Winter (Dec-Feb): Orion + Taurus; Spring (Mar-May): Leo; Summer (Jun-Aug): Cygnus; Autumn (Sep-Nov): Cassiopeia & Capricorn
+vec3 seasonalConstellation(vec2 uv, float aspect, float dayAmt, float ph, float yearFrac) {
+  if (dayAmt > 0.65 || uv.y > 0.48) return vec3(0.0);
+  vec2 p = vec2((uv.x - 0.56) * aspect, uv.y - 0.21);
+  // Pick 6 star coordinates & 5 subtle connective segments for the active season
+  vec2 S[6];
+  int season = yearFrac < 0.17 || yearFrac >= 0.90 ? 0 : (yearFrac < 0.42 ? 1 : (yearFrac < 0.68 ? 2 : 3));
+  if (season == 0) {
+    // Winter (Dec-Feb): Orion (Betelgeuse, Bellatrix, 3 Belt stars, Rigel)
+    S[0] = vec2(-0.085, -0.072); S[1] = vec2( 0.055, -0.062);
+    S[2] = vec2(-0.032,  0.005); S[3] = vec2( 0.002,  0.000);
+    S[4] = vec2( 0.036, -0.006); S[5] = vec2( 0.088,  0.082);
+  } else if (season == 1) {
+    // Spring (Mar-May): Leo (Regulus, Sickle curve, Denebola)
+    S[0] = vec2(-0.095,  0.045); S[1] = vec2(-0.078, -0.012);
+    S[2] = vec2(-0.045, -0.065); S[3] = vec2( 0.015, -0.042);
+    S[4] = vec2( 0.045,  0.025); S[5] = vec2( 0.115,  0.012);
+  } else if (season == 2) {
+    // Summer (Jun-Aug): Cygnus the Swan (Northern Cross: Deneb, Sadr, Albireo, Gienah, Fawaris)
+    S[0] = vec2(-0.095, -0.065); S[1] = vec2(-0.005, -0.005);
+    S[2] = vec2( 0.095,  0.065); S[3] = vec2(-0.075,  0.058);
+    S[4] = vec2( 0.068, -0.068); S[5] = vec2(-0.042, -0.032);
+  } else {
+    // Autumn (Sep-Nov): Cassiopeia iconic W + Capricornus guide star
+    S[0] = vec2(-0.110, -0.028); S[1] = vec2(-0.055,  0.034);
+    S[2] = vec2( 0.000, -0.016); S[3] = vec2( 0.055,  0.038);
+    S[4] = vec2( 0.110, -0.032); S[5] = vec2( 0.035, -0.072);
+  }
+  float gStar = 0.0, gLine = 0.0;
+  for (int i = 0; i < 6; i++) {
+    vec2 d = p - S[i];
+    float tw = 0.72 + 0.28 * sin(ph * (0.9 + 0.25 * float(i)) + float(i) * 4.1);
+    gStar += (exp(-dot(d, d) / 0.000010) * 1.1 + exp(-dot(d, d) / 0.00009) * 0.22) * tw;
+  }
+  // Hair-thin quiet-luxury constellation lines connecting the main stars
+  for (int i = 0; i < 5; i++) {
+    vec2 a = S[i], b = S[i + 1];
+    vec2 pa = p - a, ba = b - a;
+    float hh = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-5), 0.0, 1.0);
+    float ld = length(pa - ba * hh);
+    gLine += exp(-pow(ld / 0.0014, 2.0));
+  }
+  float vis = (1.0 - smoothstep(0.0, 0.55, dayAmt));
+  return (vec3(0.92, 0.95, 1.0) * gStar * 0.52 + vec3(0.84, 0.76, 0.54) * gLine * 0.085) * vis;
+}
+
+// Rare real-calendar meteor showers (Geminids Dec 10-16, Perseids Aug 9-15, Lyrids, Quadrantids) + calm occasional stray meteor
+vec3 shootingStar(vec2 uv, float aspect, float ph, float dayAmt, float showerAmt) {
+  if (dayAmt > 0.45 || uv.y > 0.52) return vec3(0.0);
+  float period = mix(48.0, 16.0, clamp(showerAmt, 0.0, 1.0));
+  float cyc = floor(ph / period);
+  float loc = fract(ph / period);
+  // Brief 1.4 s serene glide once per cycle
+  float dur = 1.4 / period;
+  if (loc > dur) return vec3(0.0);
+  float u = loc / dur;
+  float h1 = h21(vec2(cyc, 3.7)), h2 = h21(vec2(cyc, 9.1));
+  vec2 startP = vec2(0.18 + 0.64 * h1, 0.06 + 0.14 * h2);
+  vec2 dir = normalize(vec2(h1 > 0.5 ? -0.82 : 0.82, 0.46 + 0.16 * h2));
+  vec2 head = startP + dir * (u * 0.24);
+  vec2 d = (uv - head) * vec2(aspect, 1.0);
+  float along = dot(d, -dir);
+  float perp = abs(d.x * dir.y - d.y * dir.x);
+  float tailLen = 0.065 * sin(u * 3.14159);
+  float streak = exp(-pow(perp / 0.0014, 2.0)) * smoothstep(tailLen, 0.0, along) * step(0.0, along);
+  float tip = exp(-dot(d, d) / 0.000014);
+  float env = sin(u * 3.14159) * (1.0 - dayAmt * 2.0);
+  return mix(vec3(0.90, 0.95, 1.0), vec3(1.0, 0.88, 0.66), 0.35) * (streak * 0.72 + tip * 1.1) * env;
+}
 `;
 const horizonFrag = (body, fn) => HORIZON_HDR + body + `
 void main() {
@@ -1394,6 +1466,7 @@ const HORIZON_SRC = {
     col += cCol * exp(-dot(cf, cf) * 22.0) * clit * ctw * (0.42 - 0.22 * day);
     // Live real-phase Moon (and daytime Sun+Moon co-visibility) visible through the departure lounge window
     col += celestialSky(uv, aspect, day, vec2(clamp(0.34 + uAstro.w * 0.25, 0.24, 0.56), 0.22), vec2(clamp(0.62 + uAstro.z * 0.22, 0.46, 0.78), 0.21), 0.028, 0.92);
+    col += seasonalConstellation(uv, aspect, day, ph, uAstro2.x) + shootingStar(uv, aspect, ph, day, uAstro2.y);
 
     // Distant terminal concourse wing & warm departure-gate ribbon around the ATC tower base
     float termIn = smoothstep(0.16, 0.145, abs(uv.x - (atcX + 0.01))) * step(hz - 0.030, uv.y);
@@ -1925,6 +1998,7 @@ vec3 midnightSkyline(vec2 uv, float aspect, float ph, float en, float br, float 
     float apTrail = exp(-pow(dap.y / 0.0022, 2.0)) * smoothstep(-0.055, 0.0, dap.x) * step(dap.x, 0.0) * 0.18;
     col += (vec3(1.0, 0.92, 0.78) * (apCore + apHalo) + vec3(1.0, 0.30, 0.24) * apNav * 0.8 + vec3(0.75, 0.84, 0.96) * apTrail) * apFade;
     col += celestialSky(uv, aspect, day, vec2(clamp(0.27 + uAstro.w * 0.22, 0.18, 0.45), 0.22), vec2(clamp(0.72 + uAstro.z * 0.22, 0.56, 0.86), 0.20), 0.030, 0.95);
+    col += seasonalConstellation(uv, aspect, day, ph, uAstro2.x) + shootingStar(uv, aspect, ph, day, uAstro2.y);
     vec3 skyBld = skylineSample(uv, aspect, wl, ph, en, day);
     float bMask = smoothstep(0.004, 0.022, max(skyBld.r, max(skyBld.g, skyBld.b)));
     col = mix(col, skyBld, bMask);
@@ -2116,7 +2190,7 @@ vec3 midnightSkyline(vec2 uv, float aspect, float ph, float en, float br, float 
     col += mwCol * mwBand * (0.45 + 0.55 * mwDust) * (0.42 - 0.20 * illum) * (1.0 - day);
 
     // Real astronomical Moon (and Sun+Moon co-visibility in Day mode)
-    col += celestialSky(uv, aspect, day, moonUv, sunUv, 0.036, 1.0);
+    col += celestialSky(uv, aspect, day, moonUv, sunUv, 0.036, 1.0) + seasonalConstellation(uv, aspect, day, ph, uAstro2.x) + shootingStar(uv, aspect, ph, day, uAstro2.y);
 
     // Piercing volumetric lighthouse searchlight beam cutting far across the dark night sky & mist!
     {
@@ -2329,7 +2403,9 @@ vec3 midnightSkyline(vec2 uv, float aspect, float ph, float en, float br, float 
     col += mix(vec3(0.14, 0.58, 0.48), vec3(0.28, 0.36, 0.72), uv.x) * aurBand * aurCurtain * (0.18 + 0.10 * en) * (1.0 - 0.4 * illum) * (1.0 - day);
 
     // Real live astronomical Moon (and Sun+Moon co-visibility in Day mode)
-    col += celestialSky(uv, aspect, day, vec2(clamp(0.28 + uAstro.w * 0.22, 0.16, 0.44), 0.20), vec2(clamp(0.72 + uAstro.z * 0.20, 0.56, 0.86), 0.20), 0.030, 0.96);
+    vec2 aMoonUv = vec2(clamp(0.28 + uAstro.w * 0.22, 0.16, 0.44), 0.20);
+    col += celestialSky(uv, aspect, day, aMoonUv, vec2(clamp(0.72 + uAstro.z * 0.20, 0.56, 0.86), 0.20), 0.030, 0.96) + seasonalConstellation(uv, aspect, day, ph, uAstro2.x) + shootingStar(uv, aspect, ph, day, uAstro2.y);
+    if (uAstro2.z > 0.01 && day < 0.5) { float mdH = length((uv - aMoonUv) * vec2(aspect, 1.0)); col += vec3(0.80, 0.88, 1.0) * exp(-pow((mdH - 0.12) / 0.013, 2.0)) * uAstro2.z * (1.0 - day * 2.0) * 0.16; }
 
     // Snow-dusted Alpine peaks & ski mountain
     float inPeak = smoothstep(skiMtn - 0.0035, skiMtn + 0.0035, uv.y);
@@ -2535,37 +2611,102 @@ vec3 midnightSkyline(vec2 uv, float aspect, float ph, float en, float br, float 
   }
   return col;
 }`, 'alpineCabin'],
-  30: [`// Helpers for 30 Rain on Penthouse Glass: lush soft-focus city bokeh + optically refracting sliding raindrops
-vec3 bokehCity(vec2 uv, float aspect, float ph, float en, float day) {
-  vec3 bgN = mix(vec3(0.016, 0.022, 0.044), vec3(0.048, 0.062, 0.105), smoothstep(0.15, 0.85, uv.y));
-  vec3 bgD = mix(vec3(0.36, 0.41, 0.48), vec3(0.58, 0.56, 0.54), smoothstep(0.15, 0.85, uv.y));
+  30: [`// Helpers for 30 Rain on Penthouse Glass (Unified A+B+C: Tower across street + Harbour/Mountains/Live Moon/Planes + Boulevard + 36-orb bokeh)
+vec3 penthouseBackdrop(vec2 uv, float aspect, float ph, float en, float day, float clarity) {
+  // Ultra-slow non-repeating Lissajous camera pan (freezes cleanly under Reduce Motion because ph = uTime * uMotion)
+  float panX = 0.15 * sin(ph * 0.052);
+  float panY = 0.048 * sin(ph * 0.035);
+  // Distant plane (0.55x parallax): twilight sky, mountains, harbour, live Moon, gliding aircraft lights
+  vec2 dUv = uv + vec2(panX * 0.55, panY * 0.55);
+  float wl = 0.64;
+  vec3 bgN = mix(vec3(0.011, 0.017, 0.038), vec3(0.044, 0.064, 0.115), smoothstep(0.05, 0.78, dUv.y));
+  vec3 bgD = mix(vec3(0.38, 0.45, 0.54), vec3(0.62, 0.58, 0.54), smoothstep(0.05, 0.78, dUv.y));
   vec3 col = mix(bgN, bgD, day);
-  // Soft warm horizon haze of the out-of-focus city below
-  col += mix(vec3(0.16, 0.12, 0.08), vec3(0.24, 0.20, 0.16), day) * exp(-pow((uv.y - 0.66) / 0.22, 2.0)) * 0.6;
-  vec2 p = vec2((uv.x - 0.5) * aspect, uv.y);
-  for (int i = 0; i < 26; i++) {
+  // Warm golden city haze along the misty horizon
+  col += mix(vec3(0.18, 0.13, 0.08), vec3(0.26, 0.22, 0.18), day) * exp(-pow((dUv.y - wl) / 0.20, 2.0)) * 0.65;
+
+  // Live Moon & seasonal constellation softly visible through upper misty windowpane (Concept B)
+  if (dUv.y < wl) {
+    col += celestialSky(dUv, aspect, day, vec2(clamp(0.46 + uAstro.w * 0.22, 0.26, 0.64), 0.20), vec2(clamp(0.66 + uAstro.z * 0.20, 0.44, 0.80), 0.20), 0.034, 0.86);
+    // Softly blurred airplane gliding quietly across the upper night sky
+    float ap = fract(ph * 0.022 + 0.31);
+    float apFade = smoothstep(0.0, 0.10, ap) * smoothstep(1.0, 0.88, ap);
+    vec2 apPos = vec2(mix(0.08, 0.88, ap), mix(0.24, 0.33, ap));
+    vec2 dap = (dUv - apPos) * vec2(aspect, 1.0);
+    float blurR = mix(0.011, 0.0055, clarity);
+    col += (vec3(1.0, 0.90, 0.72) * exp(-dot(dap, dap) / (blurR * blurR)) * 0.65 + vec3(1.0, 0.32, 0.26) * exp(-dot(dap - vec2(-0.010, 0.0), dap - vec2(-0.010, 0.0)) / (blurR * blurR)) * 0.45 * (0.5 + 0.5 * sin(ph * 1.8))) * apFade * (1.0 - 0.5 * day);
+    // Indistinct coastal mountain ridge behind the distant harbour
+    float mtn = wl - (0.095 + 0.048 * sin(dUv.x * 5.2 + 0.4) + 0.026 * cos(dUv.x * 11.4 - 1.0));
+    float inMtn = smoothstep(mtn - 0.025, mtn + 0.025, dUv.y);
+    col = mix(col, mix(vec3(0.015, 0.022, 0.044), vec3(0.32, 0.36, 0.42), day), inMtn * 0.78);
+    // Soft out-of-focus distant harbour skyline silhouettes
+    float sbw = 0.055;
+    float sid = floor(dUv.x / sbw);
+    float sh = h21(vec2(sid, 4.3));
+    float sTop = wl - (0.04 + 0.12 * sh);
+    float inSkyB = smoothstep(sTop - 0.018, sTop + 0.018, dUv.y);
+    col = mix(col, mix(vec3(0.018, 0.028, 0.052), vec3(0.30, 0.34, 0.40), day), inSkyB * 0.65);
+  } else {
+    // Misty harbour water reflections below wl
+    float dy = dUv.y - wl;
+    float rip = sin(dy * 95.0 - ph * 1.1 + dUv.x * 18.0) * 0.012;
+    float refBands = exp(-pow(sin((dUv.x + rip) * 19.0), 2.0) * 5.5) * exp(-dy * 3.8);
+    col += mix(vec3(1.0, 0.78, 0.42), vec3(0.45, 0.76, 1.0), 0.35 + 0.35 * sin(dUv.x * 12.0)) * refBands * 0.24 * (1.0 - 0.5 * day);
+  }
+
+  // Mid plane (1.0x parallax): Soft-focus dark glass skyscraper RIGHT ACROSS THE STREET (Concept A, right side)
+  vec2 mUv = uv + vec2(panX, panY);
+  {
+    float tx = mUv.x - 0.80;
+    float inTow = smoothstep(0.18, 0.145, abs(tx)) * smoothstep(0.04, 0.09, mUv.y);
+    if (inTow > 0.01) {
+      vec3 towCol = mix(vec3(0.016, 0.024, 0.042), vec3(0.28, 0.32, 0.38), day);
+      // Soft sapphire-blue vertical glass architectural ribs
+      float vRib = exp(-pow((abs(tx) - 0.115) / 0.014, 2.0)) + exp(-pow((tx + 0.025) / 0.012, 2.0)) * 0.65;
+      towCol += vec3(0.22, 0.56, 0.94) * vRib * 0.30 * (1.0 - 0.45 * day);
+      // Blurred warm champagne-gold illuminated office floor bands (sharper inside raindrops!)
+      vec2 wg = vec2((tx + 0.16) * 26.0, mUv.y * 24.0);
+      vec2 wi = floor(wg), wf = fract(wg) - 0.5;
+      float wh = h21(wi + 6.7);
+      float softW = mix(7.5, 16.0, clarity);
+      float win = exp(-(wf.x * wf.x * softW + wf.y * wf.y * (softW * 1.4))) * step(0.36, wh) * (0.65 + 0.35 * sin(ph * 0.14 + wh * 28.0));
+      towCol += mix(vec3(1.0, 0.80, 0.46), vec3(0.65, 0.88, 1.0), step(0.80, wh)) * win * (0.55 + 0.18 * en) * (1.0 - 0.48 * day);
+      col = mix(col, towCol, inTow * 0.84);
+    }
+  }
+
+  // Concept C: Gliding blurred long-exposure ivory headlights & muted crimson taillights along the wet boulevard below!
+  {
+    float stY = 0.79;
+    float c1 = exp(-pow((mUv.y - stY) / 0.022, 2.0)) * exp(-pow((fract(mUv.x * 0.85 - ph * 0.036) - 0.5) / 0.11, 2.0));
+    float c2 = exp(-pow((mUv.y - (stY + 0.045)) / 0.024, 2.0)) * exp(-pow((fract(mUv.x * 0.72 + ph * 0.028 + 0.42) - 0.5) / 0.10, 2.0));
+    col += (vec3(1.0, 0.92, 0.74) * c1 * 0.42 + vec3(0.96, 0.32, 0.28) * c2 * 0.34) * (1.0 - 0.5 * day);
+  }
+
+  // Rich 36-orb multi-depth velvety bokeh field (1.35x parallax so panning reveals fresh bokeh clusters continuously!)
+  vec2 bUv = uv + vec2(panX * 1.35, panY * 1.25);
+  vec2 p = vec2((bUv.x - 0.5) * aspect, bUv.y);
+  for (int i = 0; i < 36; i++) {
     float fi = float(i);
     float hx = h21(vec2(fi, 1.37));
     float hy = h21(vec2(fi, 4.91));
     float hr = h21(vec2(fi, 8.23));
     float hc = h21(vec2(fi, 12.7));
-    vec2 ctr = vec2((hx - 0.5) * aspect * 1.06 + 0.015 * sin(ph * 0.08 + fi), 0.34 + hy * 0.58);
-    float rad = 0.038 + hr * 0.075;
+    vec2 ctr = vec2((hx - 0.5) * aspect * 1.48 + 0.016 * sin(ph * 0.09 + fi), 0.30 + hy * 0.66);
+    // Mix of tiny crisp distant city lights, medium discs, and large velvety foreground bokeh orbs
+    float rad = (hr < 0.45 ? (0.016 + hr * 0.032) : (0.036 + (hr - 0.45) * 0.115)) * mix(1.0, 0.84, clarity);
     float d = length(p - ctr);
-    // Authentic camera-lens bokeh disc: velvety center + slightly brighter aperture rim
-    float disc = smoothstep(rad, rad * 0.82, d) * (0.64 + 0.36 * smoothstep(rad * 0.45, rad * 0.88, d));
-    float breath = 0.72 + 0.28 * sin(ph * (0.28 + 0.35 * hr) + fi * 2.4) + 0.22 * en;
-    vec3 bCol = hc < 0.44 ? vec3(1.0, 0.78, 0.40) : (hc < 0.72 ? vec3(0.36, 0.72, 1.0) : (hc < 0.88 ? vec3(1.0, 0.56, 0.34) : vec3(0.95, 0.56, 0.74)));
-    col += bCol * disc * (0.24 + 0.18 * hr) * breath * (1.0 - 0.45 * day);
+    float disc = smoothstep(rad, rad * 0.78, d) * (0.62 + 0.38 * smoothstep(rad * 0.42, rad * 0.86, d));
+    float breath = 0.74 + 0.26 * sin(ph * (0.24 + 0.32 * hr) + fi * 2.4) + 0.20 * en;
+    vec3 bCol = hc < 0.44 ? vec3(1.0, 0.78, 0.40) : (hc < 0.70 ? vec3(0.36, 0.72, 1.0) : (hc < 0.86 ? vec3(1.0, 0.56, 0.34) : vec3(0.95, 0.54, 0.72)));
+    col += bCol * disc * (0.20 + 0.18 * hr) * breath * (1.0 - 0.45 * day);
   }
   return col;
 }
 
 vec3 rainDropLayer(vec2 uv, float aspect, float ph, float cols, float speed, float seed) {
   vec2 g = vec2(uv.x * aspect * cols, uv.y * cols * 0.42);
-  // Column-only hash before vertical scroll so horizontal cell boundaries never shear or clip
   float colH = h21(vec2(floor(g.x), seed));
-  // Natural stick-slip downward motion: pauses briefly, then glides smoothly down the glass
   float t = ph * speed * (0.75 + 0.5 * colH) + colH * 19.0;
   float slip = t + 0.34 * sin(t + 0.5 * sin(t));
   g.y -= slip * 0.45 + colH * 5.0;
@@ -2573,48 +2714,42 @@ vec3 rainDropLayer(vec2 uv, float aspect, float ph, float cols, float speed, flo
   vec2 f = fract(g) - 0.5;
   float hc = h21(id + seed * 3.1);
   float present = step(0.24, hc);
-  // Subtle organic wiggle as the drop runs down the window (clamped inside cell horizontally)
   float wig = 0.18 * sin(uv.y * 12.0 + colH * 30.0) * cos(uv.y * 6.0 + colH * 12.0);
   float dropY = 0.22 * sin(t * 0.65 + hc * 20.0);
   vec2 dp = vec2((f.x - wig * 0.6) * 0.90, (f.y - dropY) * 1.45);
   float r = length(dp);
-  // Soft cell-edge guard guarantees zero clipping at cell borders
   float cellGuard = smoothstep(0.50, 0.40, abs(f.x)) * smoothstep(0.50, 0.40, abs(f.y));
   float mainDrop = smoothstep(0.24, 0.05, r) * present * cellGuard;
   vec2 norm = -dp * mainDrop * 3.8;
-  // Trail of tiny clinging micro-droplets left behind above the sliding head
   vec2 tr = vec2((f.x - wig * 0.6) * 1.05, fract(f.y * 5.0) - 0.5);
   float above = smoothstep(dropY + 0.04, dropY - 0.08, f.y) * smoothstep(-0.46, -0.04, f.y);
   float trailDrop = smoothstep(0.19, 0.04, length(tr)) * above * present * cellGuard * 0.68;
   norm += -tr * trailDrop * 1.9;
-  // Subtle wet streak path cleared above the sliding bead
   float wetStreak = smoothstep(0.09, 0.015, abs(f.x - wig * 0.6)) * above * present * cellGuard * 0.12;
   return vec3(norm, clamp(mainDrop + trailDrop + wetStreak, 0.0, 1.0));
 }
 
-// 30 Rain on Penthouse Glass: lush golden & sapphire out-of-focus city bokeh seen through a dark window,
-// with slow physically-inspired raindrops sliding down and optically refracting the bokeh balls behind them.
+// 30 Rain on Penthouse Glass: slow-panning 3-depth parallax combining a tower across the street, misty harbour/mountains/planes/live Moon,
+// gliding boulevard lights, and 36-orb bokeh, optically magnified & sharpened inside glistening sliding raindrops.
 vec3 penthouseRain(vec2 uv, float aspect, float ph, float en, float br, float day) {
   vec3 d1 = rainDropLayer(uv, aspect, ph, 5.8, 0.50, 1.7);
   vec3 d2 = rainDropLayer(uv + vec2(0.19, 0.07), aspect, ph, 10.8, 0.35, 7.3);
-  // Fine static condensation mist beads across the glass pane (safely inside each cell)
   vec2 mg = vec2(uv.x * aspect, uv.y) * 32.0;
-  vec2 mi = floor(mg), mf = fract(mg) - 0.5;
+  vec2 mi = floor(mg); vec2 mf = fract(mg) - 0.5;
   float mh = h21(mi + 11.4);
   vec2 mOff = (vec2(h21(mi + 3.1), h21(mi + 6.7)) - 0.5) * 0.42;
   vec2 md = mf - mOff;
   float mistDrop = smoothstep(0.19, 0.05, length(md)) * step(0.45, mh) * 0.55;
   vec2 totalNorm = d1.xy * 0.80 + d2.xy * 0.54 - md * mistDrop * 1.15;
   float dropMask = clamp(d1.z + d2.z * 0.78 + mistDrop * 0.60, 0.0, 1.0);
-  // Optical refraction: each raindrop bends and magnifies the golden & sapphire bokeh behind it
-  vec3 col = bokehCity(uv - totalNorm * 0.058, aspect, ph, en, day);
-  // Classic real-glass meniscus: subtle dark upper rim + luminous lower silver-gold specular crescent
+  // True optical lens effect: inside each raindrop the refracted lights & tower windows sharpen subtly!
+  vec3 col = penthouseBackdrop(uv - totalNorm * 0.058, aspect, ph, en, day, dropMask);
   vec3 N = normalize(vec3(totalNorm * 1.35, 0.84));
   float upperShade = clamp(dot(N, normalize(vec3(-0.20, -0.78, 0.55))), 0.0, 1.0);
   float lowerSpec = pow(clamp(dot(N, normalize(vec3(0.24, 0.78, 0.58))), 0.0, 1.0), 10.0);
   float rimGlint = smoothstep(0.12, 0.55, length(totalNorm)) * dropMask;
-  col *= (1.0 - upperShade * dropMask * 0.22) * (1.0 + dropMask * 0.14);
-  col += mix(vec3(0.92, 0.96, 1.0), vec3(1.0, 0.86, 0.62), 0.42) * (lowerSpec * 0.64 + rimGlint * 0.14) * dropMask * (0.78 + 0.22 * en);
+  col *= (1.0 - upperShade * dropMask * 0.22) * (1.0 + dropMask * 0.16);
+  col += mix(vec3(0.92, 0.96, 1.0), vec3(1.0, 0.86, 0.62), 0.42) * (lowerSpec * 0.66 + rimGlint * 0.15) * dropMask * (0.78 + 0.22 * en);
   return col;
 }`, 'penthouseRain'],
   31: [`vec3 nightTrain(vec2 uv, float aspect, float ph, float en, float br, float day) {
@@ -2624,8 +2759,24 @@ vec3 penthouseRain(vec2 uv, float aspect, float ph, float en, float br, float da
   vec3 skyN = mix(vec3(0.012, 0.019, 0.042), vec3(0.055, 0.085, 0.145), pow(clamp(uv.y / hz, 0.0, 1.0), 1.6));
   vec3 skyD = mix(vec3(0.54, 0.65, 0.78), vec3(0.92, 0.86, 0.76), pow(clamp(uv.y / hz, 0.0, 1.0), 1.4));
   vec3 col = mix(skyN, skyD, day);
-  // Live astronomical Moon (and Sun+Moon co-visibility in Day mode) drifting quietly above the hills
+  // Live astronomical Moon + Sun/Moon co-visibility + seasonal constellation + rare shooting star
   col += celestialSky(uv, aspect, day, vec2(clamp(0.30 + uAstro.w * 0.22, 0.18, 0.46), 0.21), vec2(clamp(0.72 + uAstro.z * 0.22, 0.56, 0.84), 0.22), 0.031, 0.96);
+  col += seasonalConstellation(uv, aspect, day, ph, uAstro2.x);
+  col += shootingStar(uv, aspect, ph, day, uAstro2.y);
+
+  // Distant airplane gliding silently high across the starry night sky (43 s cycle)
+  if (uv.y < hz - 0.10) {
+    float ap = fract(ph * 0.023 + 0.22);
+    float apFade = smoothstep(0.0, 0.08, ap) * smoothstep(1.0, 0.90, ap);
+    vec2 apPos = vec2(mix(0.92, 0.08, ap), mix(0.16, 0.25, ap));
+    vec2 dap = (uv - apPos) * vec2(aspect, 1.0);
+    float apCore = exp(-dot(dap, dap) / 0.000018);
+    float apHalo = exp(-dot(dap, dap) / 0.00018) * 0.35;
+    float apNav = exp(-dot(dap - vec2(0.007, 0.001), dap - vec2(0.007, 0.001)) / 0.000008) * (0.5 + 0.5 * sin(ph * 1.9));
+    float apTrail = exp(-pow(dap.y / 0.0020, 2.0)) * smoothstep(0.055, 0.0, dap.x) * step(0.0, dap.x) * 0.16;
+    col += (vec3(1.0, 0.92, 0.78) * (apCore + apHalo) + vec3(1.0, 0.30, 0.24) * apNav * 0.8 + vec3(0.75, 0.84, 0.96) * apTrail) * apFade;
+  }
+
   // Distant rolling moonlit hills (slow parallax)
   float hx = cx + scroll * 0.18;
   float hill1 = hz - (0.095 + 0.055 * sin(hx * 2.1 + 0.4) + 0.028 * cos(hx * 4.7 + 1.5));
@@ -2641,7 +2792,7 @@ vec3 penthouseRain(vec2 uv, float aspect, float ph, float en, float br, float da
   float hasVil = step(0.55, h21(vec2(sec, 3.7)));
   if (hasVil > 0.5 && uv.y > hill2 - 0.01 && uv.y < hz + 0.16) {
     vec2 vg = vec2(vx * 52.0, (uv.y - hill2) * 95.0);
-    vec2 vi = floor(vg), vf = fract(vg) - 0.5;
+    vec2 vi = floor(vg); vec2 vf = fract(vg) - 0.5;
     float vh = h21(vi + vec2(sec * 11.0, 6.2));
     float vCluster = smoothstep(0.45, 0.12, abs(fract(vx * 1.4) - 0.5));
     float vWin = exp(-dot(vf, vf) * 26.0) * step(0.62, vh) * vCluster * smoothstep(0.14, 0.02, uv.y - hill2);
@@ -2650,19 +2801,26 @@ vec3 penthouseRain(vec2 uv, float aspect, float ph, float en, float br, float da
   // Near foreground dark embankment
   float emb = 0.80 + 0.02 * sin((cx + scroll * 1.6) * 5.0);
   col = mix(col, mix(vec3(0.008, 0.011, 0.018), vec3(0.12, 0.14, 0.17), day), smoothstep(emb - 0.006, emb + 0.006, uv.y));
-  // Passing railway telegraph poles & two undulating catenary telephone wires
+
+  // Passing railway telegraph poles (at poleCell = 0 / 1) with crossarms & TRUE gravity-sagging catenary wires between poles!
   float px = cx + scroll * 1.85;
-  float poleCell = fract(px * 0.75);
-  float poleD = abs(poleCell - 0.5) / 0.75;
-  float inPole = smoothstep(0.012, 0.005, poleD) * step(0.32, uv.y);
-  col = mix(col, vec3(0.010, 0.012, 0.020), inPole * 0.92);
-  // Graceful catenary droop between consecutive poles
-  float cat = (poleCell - 0.5) * (poleCell - 0.5) * 4.0;
-  float wire1Y = 0.44 - 0.065 * cat;
-  float wire2Y = 0.50 - 0.075 * cat;
+  float poleFreq = 0.72;
+  float poleCell = fract(px * poleFreq);
+  float distToPole = min(poleCell, 1.0 - poleCell) / poleFreq;
+  float poleTopY = 0.365;
+  float inPole = smoothstep(0.012, 0.005, distToPole) * step(poleTopY, uv.y);
+  // Wooden horizontal crossarms at wire attachment heights (0.395 & 0.455)
+  float arm1 = smoothstep(0.044, 0.036, distToPole) * smoothstep(0.0055, 0.0025, abs(uv.y - 0.395));
+  float arm2 = smoothstep(0.038, 0.030, distToPole) * smoothstep(0.0055, 0.0025, abs(uv.y - 0.455));
+  col = mix(col, vec3(0.010, 0.012, 0.020), clamp(max(inPole, max(arm1, arm2)), 0.0, 1.0) * 0.94);
+  // True parabolic gravity droop: pinned at 0.395 / 0.455 on every pole (poleCell = 0 or 1), sagging smoothly DOWN at mid-span (poleCell = 0.5)!
+  float droop = 4.0 * poleCell * (1.0 - poleCell);
+  float wire1Y = 0.395 + 0.068 * droop;
+  float wire2Y = 0.455 + 0.078 * droop;
   float w1 = exp(-pow((uv.y - wire1Y) / 0.0022, 2.0));
   float w2 = exp(-pow((uv.y - wire2Y) / 0.0022, 2.0));
-  col = mix(col, mix(vec3(0.14, 0.18, 0.26), vec3(0.20, 0.22, 0.26), day), clamp(w1 + w2 * 0.8, 0.0, 1.0) * 0.65);
+  col = mix(col, mix(vec3(0.16, 0.21, 0.30), vec3(0.20, 0.22, 0.26), day), clamp(w1 + w2 * 0.85, 0.0, 1.0) * 0.68);
+
   // Subtle diagonal cabin glass sheen + soft window-edge vignette
   float sheen = exp(-pow((uv.x * 0.7 - uv.y + 0.28) / 0.16, 2.0)) * 0.035;
   col += vec3(0.75, 0.82, 0.95) * sheen;
@@ -2673,9 +2831,9 @@ vec3 penthouseRain(vec2 uv, float aspect, float ph, float en, float br, float da
 }`, 'nightTrain'],
   32: [`vec3 cloudSea(vec2 uv, float aspect, float ph, float en, float br, float day) {
   float cx = (uv.x - 0.5) * aspect;
+  float illum = 0.5 - 0.5 * cos(uAstro.x * 6.2831853);
   // Gently curved high-altitude planetary horizon
   float hz = 0.54 + 0.048 * cx * cx;
-  // Deep stratosphere gradient with glowing golden dawn/sunset rim right on the curve
   vec3 stratN = mix(vec3(0.008, 0.012, 0.030), vec3(0.048, 0.078, 0.165), pow(clamp(uv.y / hz, 0.0, 1.0), 1.8));
   vec3 stratD = mix(vec3(0.24, 0.44, 0.74), vec3(0.82, 0.86, 0.92), pow(clamp(uv.y / hz, 0.0, 1.0), 1.5));
   vec3 col = mix(stratN, stratD, day);
@@ -2684,31 +2842,275 @@ vec3 penthouseRain(vec2 uv, float aspect, float ph, float en, float br, float da
   col += mix(vec3(1.0, 0.72, 0.34), vec3(1.0, 0.88, 0.68), day) * rim * (0.72 + 0.28 * en);
   col += mix(vec3(0.32, 0.18, 0.26), vec3(0.42, 0.36, 0.30), day) * wideRim * 0.42;
 
+  if (uv.y < hz) {
+    vec2 mUv = vec2(clamp(0.32 + uAstro.w * 0.26, 0.18, 0.52), 0.21);
+    col += celestialSky(uv, aspect, day, mUv, vec2(clamp(0.72 + uAstro.z * 0.22, 0.56, 0.86), 0.22), 0.032, 0.95);
+    col += seasonalConstellation(uv, aspect, day, ph, uAstro2.x);
+    col += shootingStar(uv, aspect, ph, day, uAstro2.y);
+    // Soft luminous 22-degree lunar ice halo on near-Full Moon nights (cirrus ice crystals at 35,000 ft)
+    if (uAstro2.z > 0.01 && day < 0.5) {
+      float mDist = length((uv - mUv) * vec2(aspect, 1.0));
+      float iceRing = exp(-pow((mDist - 0.125) / 0.014, 2.0)) * uAstro2.z * (1.0 - day * 2.0);
+      col += vec3(0.78, 0.86, 1.0) * iceRing * 0.16;
+    }
+    // Distant high-altitude cruising aircraft passing silently over the cloud deck (39 s cycle)
+    float ap = fract(ph * 0.0256 + 0.48);
+    float apFade = smoothstep(0.0, 0.10, ap) * smoothstep(1.0, 0.88, ap);
+    vec2 apPos = vec2(mix(0.10, 0.90, ap), mix(0.36, 0.30, ap));
+    vec2 dap = (uv - apPos) * vec2(aspect, 1.0);
+    float apCore = exp(-dot(dap, dap) / 0.000016);
+    float apNav = exp(-dot(dap - vec2(-0.006, 0.0), dap - vec2(-0.006, 0.0)) / 0.000008) * (0.5 + 0.5 * sin(ph * 2.0));
+    float contrail = exp(-pow(dap.y / 0.0026, 2.0)) * smoothstep(-0.14, 0.0, dap.x) * step(dap.x, 0.0) * 0.22;
+    col += (vec3(1.0, 0.94, 0.82) * apCore * 1.1 + vec3(1.0, 0.30, 0.24) * apNav * 0.8 + vec3(0.84, 0.88, 0.96) * contrail) * apFade;
+  }
   if (uv.y >= hz) {
-    // Perspective-projected endless cumulus cloud deck rolling slowly beneath the aircraft
     float dy = max(uv.y - hz, 0.004);
     float z = 0.26 / dy;
     vec2 cp = vec2(cx * z * 0.65, z * 0.45 + ph * 0.18);
     float c1 = fbm2(cp * 0.75);
     float c2 = fbm2(cp * 1.55 + vec2(3.4, -ph * 0.05));
     float height = clamp(c1 * 0.68 + c2 * 0.32, 0.0, 1.0);
-    // Directional rim lighting from the golden horizon behind the billows
     float cBack = fbm2((cp + vec2(0.0, 0.18)) * 0.75);
     float lit = clamp((height - cBack) * 3.2 + 0.45, 0.0, 1.0);
     float nearHoriz = exp(-dy * 4.8);
     vec3 valleyN = vec3(0.018, 0.028, 0.064);
-    vec3 crestN = mix(vec3(0.32, 0.42, 0.62), vec3(1.0, 0.78, 0.48), nearHoriz * 0.85);
+    vec3 crestN = mix(vec3(0.32, 0.42, 0.62) * (0.65 + 0.35 * illum), vec3(1.0, 0.78, 0.48), nearHoriz * 0.85);
     vec3 valleyD = vec3(0.56, 0.64, 0.76);
     vec3 crestD = vec3(0.98, 0.96, 0.92);
     vec3 cloudN = mix(valleyN, crestN, smoothstep(0.24, 0.82, height) * (0.55 + 0.45 * lit));
     vec3 cloudD = mix(valleyD, crestD, smoothstep(0.22, 0.82, height) * (0.60 + 0.40 * lit));
     vec3 cloudCol = mix(cloudN, cloudD, day);
-    // Warm golden horizon haze kissing the distant cloud tops + subtle audio breathing
     cloudCol += mix(vec3(0.95, 0.68, 0.34), vec3(0.98, 0.90, 0.76), day) * nearHoriz * (0.35 + 0.22 * en) * smoothstep(0.35, 0.75, height);
     col = mix(col, cloudCol, smoothstep(0.004, 0.032, dy));
   }
+
+  // Subtle swept aircraft wing & upturned sharklet wingtip in lower-right foreground (true 35,000 ft window-seat magic!)
+  {
+    float wx = uv.x - 0.72;
+    if (wx > -0.02 && uv.y > 0.62) {
+      float leadY  = 0.89 - wx * 0.48;
+      float trailY = 0.98 - wx * 0.26;
+      float inWing = smoothstep(leadY - 0.004, leadY + 0.004, uv.y) * smoothstep(trailY + 0.006, trailY - 0.004, uv.y) * smoothstep(-0.01, 0.02, wx);
+      // Graceful upturned winglet tip near uv.x = 0.72..0.755
+      float tipY = 0.89 - max(0.028 - abs(wx - 0.008), 0.0) * 3.1;
+      float inTip = smoothstep(0.024, 0.018, abs(wx - 0.008)) * smoothstep(tipY - 0.004, tipY + 0.004, uv.y) * smoothstep(0.91, 0.88, uv.y);
+      float wingM = clamp(max(inWing, inTip), 0.0, 1.0);
+      if (wingM > 0.01) {
+        vec3 wCol = mix(vec3(0.024, 0.032, 0.052), vec3(0.76, 0.78, 0.82), day);
+        float leadHighlight = exp(-pow((uv.y - leadY) / 0.008, 2.0)) * 0.32;
+        wCol += mix(vec3(0.55, 0.70, 0.92), vec3(1.0, 0.95, 0.85), day) * leadHighlight;
+        col = mix(col, wCol, wingM * 0.96);
+      }
+      // Calm breathing starboard emerald-green wingtip navigation lamp + gentle white pulse
+      vec2 navP = (uv - vec2(0.722, 0.805)) * vec2(aspect, 1.0);
+      float navBreath = 0.58 + 0.42 * sin(ph * 1.45);
+      float navG = exp(-dot(navP, navP) / 0.000038) * 1.4 + exp(-dot(navP, navP) / 0.00075) * 0.36;
+      col += vec3(0.22, 0.98, 0.56) * navG * navBreath * (1.0 - 0.55 * day);
+    }
+  }
   return col;
 }`, 'cloudSea'],
+  33: [`vec3 kyotoCourtyard(vec2 uv, float aspect, float ph, float en, float br, float day) {
+  float pd = 0.63;
+  float cx = (uv.x - 0.5) * aspect;
+  // Deep mossy Kyoto twilight mist warming softly toward paper-lantern amber
+  vec3 skyN = mix(vec3(0.012, 0.022, 0.030), vec3(0.048, 0.072, 0.078), pow(clamp(uv.y / pd, 0.0, 1.0), 1.5));
+  vec3 skyD = mix(vec3(0.52, 0.60, 0.58), vec3(0.86, 0.84, 0.76), pow(clamp(uv.y / pd, 0.0, 1.0), 1.3));
+  vec3 col = mix(skyN, skyD, day);
+  // Warm amber courtyard mist hugging the bamboo grove
+  col += mix(vec3(0.24, 0.16, 0.07), vec3(0.32, 0.28, 0.20), day) * exp(-pow((uv.y - pd + 0.04) / 0.20, 2.0)) * (0.58 + 0.20 * en);
+
+  if (uv.y < pd) {
+    col += celestialSky(uv, aspect, day, vec2(clamp(0.34 + uAstro.w * 0.20, 0.22, 0.48), 0.20), vec2(clamp(0.68 + uAstro.z * 0.20, 0.54, 0.80), 0.20), 0.030, 0.85);
+    // Distant misty Kyoto garden wall / cedar temple eaves
+    float gardenH = pd - (0.08 + 0.035 * sin(uv.x * 4.2 + 0.9) + 0.015 * vnoise(vec2(uv.x * 16.0, 1.4)));
+    float inGarden = smoothstep(gardenH - 0.008, gardenH + 0.006, uv.y);
+    col = mix(col, mix(vec3(0.016, 0.028, 0.026), vec3(0.26, 0.32, 0.28), day), inGarden * 0.90);
+
+    // Swaying Bamboo Grove silhouettes in 2 parallax depths (left & right framing the stone lantern)
+    for (int l = 0; l < 2; l++) {
+      float fl = float(l);
+      float cols = 9.0 + fl * 7.0;
+      float bx = uv.x * aspect * cols;
+      float bid = floor(bx);
+      float bh = h21(vec2(bid, 3.1 + fl * 5.7));
+      // Keep an open quiet window right around center-right for the stone lantern & moon
+      float openView = smoothstep(0.08, 0.22, abs(uv.x - 0.54));
+      if (bh > 0.34 && openView > 0.1) {
+        float sway = (0.04 + 0.05 * fl) * sin(ph * (0.42 + 0.22 * bh) + bid * 1.9) * pow(clamp(pd - uv.y, 0.0, 1.0), 1.4);
+        float stalkPos = 0.5 + (bh - 0.5) * 0.48 + sway;
+        float distS = abs(fract(bx) - stalkPos) / cols;
+        float thick = (0.0075 - 0.0025 * fl) * (0.75 + 0.5 * bh);
+        float inStalk = smoothstep(thick, thick * 0.45, distS);
+        // Subtle bamboo segment rings (nodes)
+        float node = smoothstep(0.08, 0.02, abs(fract(uv.y * (11.0 + fl * 4.0) + bh * 5.0) - 0.5)) * inStalk;
+        vec3 bCol = mix(vec3(0.012, 0.024, 0.020), vec3(0.18, 0.28, 0.20), day) * (0.75 + 0.25 * fl);
+        bCol += vec3(0.28, 0.38, 0.24) * node * 0.35;
+        col = mix(col, bCol, inStalk * openView * (0.90 - 0.28 * fl));
+      }
+    }
+
+    // Traditional carved stone Toro garden lantern on a mossy stone island (x = 0.67, near pond shore)
+    {
+      vec2 lp = (uv - vec2(0.67, pd - 0.082)) * vec2(aspect, 1.0);
+      float ped  = smoothstep(0.014, 0.011, abs(lp.x)) * step(0.012, lp.y) * step(lp.y, 0.085);
+      float base = smoothstep(0.028, 0.024, abs(lp.x)) * step(0.068, lp.y) * step(lp.y, 0.085);
+      float box  = smoothstep(0.022, 0.019, abs(lp.x)) * step(-0.022, lp.y) * step(lp.y, 0.014);
+      float roof = smoothstep(0.044 - max(-0.022 - lp.y, 0.0) * 1.15, 0.039 - max(-0.022 - lp.y, 0.0) * 1.15, abs(lp.x)) * step(-0.048, lp.y) * step(lp.y, -0.020);
+      float finial = smoothstep(0.008, 0.005, length(lp - vec2(0.0, -0.054)));
+      float toroM = clamp(max(max(ped, base), max(box, max(roof, finial))), 0.0, 1.0);
+      if (toroM > 0.01) {
+        vec3 stone = mix(vec3(0.032, 0.036, 0.034), vec3(0.46, 0.45, 0.42), day);
+        col = mix(col, stone, toroM * 0.95);
+      }
+      // Warm breathing candlelight glow inside the stone firebox window
+      float flame = 0.84 + 0.16 * sin(ph * 2.1 + sin(ph * 4.3)) + 0.20 * en;
+      float fWin = smoothstep(0.012, 0.008, abs(lp.x)) * smoothstep(0.012, 0.008, abs(lp.y + 0.004));
+      col += vec3(1.0, 0.72, 0.30) * (fWin * 1.45 + exp(-dot(lp + vec2(0.0, 0.004), lp + vec2(0.0, 0.004)) / 0.0038) * 0.42) * flame * (1.0 - 0.45 * day);
+    }
+  } else {
+    // Black mirror koi pond reflecting the warm stone lantern, bamboo, and expanding raindrop ripple rings!
+    float dy = uv.y - pd;
+    vec3 pondN = mix(vec3(0.008, 0.016, 0.018), vec3(0.018, 0.032, 0.034), exp(-dy * 3.0));
+    vec3 pondD = mix(vec3(0.24, 0.32, 0.30), vec3(0.42, 0.48, 0.44), exp(-dy * 2.5));
+    col = mix(pondN, pondD, day);
+    // Warm vertical lantern flame reflection rippling on the dark pond water
+    float lRefX = (uv.x - 0.67) * aspect;
+    float ripWave = sin(dy * 95.0 - ph * 1.3 + lRefX * 14.0) * 0.008;
+    float lRef = exp(-pow((lRefX + ripWave) / (0.032 + dy * 0.14), 2.0)) * exp(-dy * 3.4);
+    float flame = 0.84 + 0.16 * sin(ph * 2.1) + 0.20 * en;
+    col += vec3(1.0, 0.70, 0.28) * lRef * 0.62 * flame * (1.0 - 0.45 * day);
+
+    // Two luminous golden-orange Koi fish gliding serenely beneath the dark pond surface
+    for (int k = 0; k < 2; k++) {
+      float fk = float(k);
+      float ka = ph * (fk < 0.5 ? 0.16 : -0.12) + fk * 3.1;
+      vec2 kp = vec2((fk < 0.5 ? 0.46 : 0.60) + 0.14 * cos(ka), pd + 0.12 + 0.055 * sin(ka * 1.3));
+      vec2 kDir = normalize(vec2(-0.14 * sin(ka), 0.055 * 1.3 * cos(ka * 1.3)) * (fk < 0.5 ? 1.0 : -1.0));
+      vec2 dk = (uv - kp) * vec2(aspect, 1.0);
+      float along = dot(dk, kDir);
+      float side = dk.x * (-kDir.y) + dk.y * kDir.x + 0.004 * sin(along * 85.0 - ph * 4.5) * smoothstep(0.01, -0.04, along);
+      float koiBody = exp(-(pow(along / 0.036, 2.0) + pow(side / (0.009 * smoothstep(-0.045, 0.015, along)), 2.0)));
+      vec3 koiCol = fk < 0.5 ? vec3(0.95, 0.48, 0.18) : vec3(0.96, 0.78, 0.42);
+      col += koiCol * koiBody * 0.42;
+    }
+
+    // Concentric expanding raindrop ripple rings across the dark pond mirror!
+    for (int r = 0; r < 6; r++) {
+      float fr = float(r);
+      float cyc = floor(ph * 0.52 + fr * 1.7);
+      float age = fract(ph * 0.52 + fr * 1.7);
+      vec2 rp = vec2(0.16 + 0.68 * h21(vec2(cyc, fr + 1.3)), pd + 0.04 + 0.26 * h21(vec2(cyc, fr + 5.9)));
+      vec2 dr = (uv - rp) * vec2(aspect, 2.6); // perspective-foreshortened ellipses on the water surface
+      float dist = length(dr);
+      float rad = age * 0.14;
+      float ring = exp(-pow((dist - rad) / 0.0038, 2.0)) * (1.0 - age) * smoothstep(0.0, 0.08, age);
+      col += mix(vec3(0.62, 0.76, 0.80), vec3(1.0, 0.82, 0.52), exp(-length(rp.x - 0.67) * 4.0)) * ring * (0.48 + 0.22 * en);
+    }
+  }
+
+  // Fine gentle evening rain threads falling across the Kyoto courtyard
+  vec2 rp = rot2(-0.07) * vec2(cx, uv.y);
+  float rcol = floor(rp.x * 88.0);
+  float rh = h21(vec2(rcol, 7.3));
+  float fy = fract(rp.y * 2.6 - ph * 0.44 * (0.7 + 0.5 * rh) + rh * 19.0);
+  float xd = (fract(rp.x * 88.0) - 0.5) / 88.0;
+  float streak = glw(xd, 0.0009) * smoothstep(0.84, 1.0, fy) * step(0.60, rh);
+  col += vec3(0.76, 0.84, 0.86) * streak * 0.22 * (1.0 - 0.4 * day);
+
+  // Dark wooden Engawa veranda framing (overhead eave + slender left/right cedar pillars + quiet deck sill)
+  float eave = smoothstep(0.085, 0.068, uv.y);
+  float sill = smoothstep(0.928, 0.942, uv.y);
+  float postL = smoothstep(0.048, 0.036, uv.x);
+  float postR = smoothstep(0.952, 0.964, uv.x);
+  float woodM = clamp(max(max(eave, sill), max(postL, postR)), 0.0, 1.0);
+  vec3 woodCol = mix(vec3(0.018, 0.014, 0.012), vec3(0.14, 0.10, 0.08), day);
+  col = mix(col, woodCol, woodM * 0.95);
+  col += vec3(0.95, 0.74, 0.42) * exp(-pow((uv.y - 0.930) / 0.003, 2.0)) * 0.16 * (1.0 - 0.4 * day);
+  return col;
+}`, 'kyotoCourtyard'],
+  34: [`vec3 orbitalCupola(vec2 uv, float aspect, float ph, float en, float br, float day) {
+  vec2 p = (uv - vec2(0.5, 0.50)) * vec2(aspect, 1.0);
+  // Deep orbital space black-indigo
+  vec3 col = vec3(0.005, 0.008, 0.018);
+
+  // Live real-phase Moon floating silently in deep space above Earth's curved limb + seasonal constellations
+  col += celestialSky(uv, aspect, 0.0, vec2(clamp(0.28 + uAstro.w * 0.20, 0.18, 0.44), 0.21), vec2(0.72, 0.20), 0.028, 0.95);
+  col += seasonalConstellation(uv, aspect, 0.0, ph, uAstro2.x);
+  col += shootingStar(uv, aspect, ph, 0.0, uAstro2.y);
+
+  // Curved planetary Earth sphere filling the lower half of the viewport
+  vec2 earthC = vec2(0.0, 1.24);
+  float earthR = 1.14;
+  float ed = length(p - earthC);
+  float hLimb = ed - earthR;
+
+  // Radiant thin sapphire-cyan atmospheric limb glow curving across space
+  float atmo = exp(-max(hLimb, 0.0) * 34.0) * 0.95 + exp(-max(hLimb, 0.0) * 11.0) * 0.34;
+  vec3 atmoCol = mix(vec3(0.18, 0.62, 1.0), vec3(0.56, 0.88, 1.0), exp(-max(hLimb, 0.0) * 55.0));
+  col += atmoCol * atmo * (0.85 + 0.25 * en) * smoothstep(-0.02, 0.005, hLimb);
+
+  // Shimmering emerald-violet Aurora curtain arching gracefully above the dark planetary horizon!
+  if (hLimb > 0.002 && hLimb < 0.18) {
+    float angE = atan(p.x, -(p.y - earthC.y));
+    float aurWave = 0.026 + 0.016 * sin(angE * 9.0 + ph * 0.22) + 0.008 * cos(angE * 17.0 - ph * 0.16);
+    float aurVert = exp(-pow((hLimb - aurWave) / 0.024, 2.0));
+    float aurRays = 0.55 + 0.45 * sin(angE * 52.0 + ph * 0.45 + vnoise(vec2(angE * 18.0, hLimb * 30.0)) * 4.0);
+    float aurZone = exp(-pow((angE - 0.12) / 0.42, 2.0));
+    vec3 aurCol = mix(vec3(0.14, 0.92, 0.58), vec3(0.52, 0.26, 0.88), smoothstep(0.018, 0.065, hLimb));
+    col += aurCol * aurVert * aurRays * aurZone * (0.48 + 0.24 * en) * (1.0 - 0.65 * day);
+  }
+
+  // Earth surface below the limb: slow orbital rotation, night oceans, continents & golden city light webs!
+  if (hLimb <= 0.006) {
+    float inEarth = smoothstep(0.006, -0.004, hLimb);
+    float angE = atan(p.x, -(p.y - earthC.y));
+    // Slow majestic orbital drift (90-minute ISS orbit vibe!)
+    vec2 gCoord = vec2(angE * 4.5 + ph * 0.028, (earthR - ed) * 6.5 + ph * 0.008);
+    float cont = fbm2(gCoord * 0.85);
+    float land = smoothstep(0.46, 0.56, cont);
+    float clouds = smoothstep(0.52, 0.82, fbm2(gCoord * 1.65 + vec2(4.2, -ph * 0.005)));
+    // Night side (deep sapphire ocean + charcoal continents) vs Day side (orbital turquoise ocean + white cloud swirls)
+    vec3 surfN = mix(vec3(0.010, 0.022, 0.052), vec3(0.022, 0.030, 0.044), land);
+    surfN += vec3(0.06, 0.10, 0.16) * clouds * 0.42;
+    vec3 surfD = mix(vec3(0.08, 0.28, 0.56), vec3(0.26, 0.38, 0.28), land);
+    surfD = mix(surfD, vec3(0.92, 0.94, 0.97), clouds * 0.78);
+    vec3 eCol = mix(surfN, surfD, day);
+    // Warm golden metropolitan city light webs glowing across the night continents!
+    float cityHub = pow(clamp(fbm2(gCoord * 4.2 + 2.1), 0.0, 1.0), 3.6) * land;
+    vec2 cg = gCoord * 28.0;
+    vec2 ci = floor(cg); vec2 cf = fract(cg) - 0.5;
+    float ch = h21(ci + 3.4);
+    float cDot = exp(-dot(cf, cf) * 20.0) * step(0.44, ch) * smoothstep(0.10, 0.34, cityHub);
+    eCol += vec3(1.0, 0.78, 0.38) * (cDot * 1.15 + cityHub * 0.55) * (1.0 - clouds * 0.55) * (1.0 - 0.78 * day);
+    // Atmospheric Fresnel rim scatter along the planet edge
+    float limbFresnel = exp(-max(-hLimb, 0.0) * 22.0);
+    eCol += atmoCol * limbFresnel * 0.65;
+    col = mix(col, eCol, inEarth);
+  }
+
+  // Iconic ISS 7-Window Hexagonal Observation Cupola interior frame (6 radial struts + central hexagonal ring)
+  {
+    float rC = length(p);
+    float angC = atan(p.y, p.x);
+    // Hexagonal central window ring (radius ~0.275) + outer circular hull frame (radius ~0.74)
+    float hexAngle = mod(angC + 0.5235988, 1.0471976) - 0.5235988;
+    float hexR = rC * cos(hexAngle);
+    float innerRing = smoothstep(0.017, 0.010, abs(hexR - 0.265));
+    // 6 radial metallic trapezoidal struts radiating outward from the hexagon vertices to the outer hull
+    float spokeAng = abs(mod(angC + 0.5235988, 1.0471976) - 0.5235988);
+    float spokeDist = rC * sin(spokeAng);
+    float radialStrut = smoothstep(0.020, 0.011, spokeDist) * smoothstep(0.255, 0.275, hexR);
+    float outerHull = smoothstep(0.68, 0.74, hexR);
+    float cupolaM = clamp(max(max(innerRing, radialStrut), outerHull), 0.0, 1.0);
+    // Subtle dark brushed titanium cupola interior catching soft blue Earthshine on its beveled edges
+    vec3 hullCol = vec3(0.018, 0.022, 0.030);
+    float edgeBevel = smoothstep(0.024, 0.015, abs(hexR - 0.265)) * (1.0 - innerRing * 0.85);
+    col = mix(col, hullCol, cupolaM * 0.96);
+    col += vec3(0.28, 0.58, 0.88) * edgeBevel * 0.24;
+  }
+  return col;
+}`, 'orbitalCupola'],
 };
 
 const VS_FLAT = `#version 300 es
@@ -2754,20 +3156,54 @@ export function modeForHz(hz, shape) {
 
 /* ------------------------------------------------------------------ main class */
 
-// Real-time astronomical lunar phase & Sun/Moon co-visibility from the device UTC clock (zero network or GPS)
-function computeAstro(now = new Date()) {
+// Real-time astronomical sky model from the device UTC/local clock (zero network, zero GPS, 100% privacy-first)
+export function computeAstroInfo(now = new Date()) {
   const SYNODIC_MS = 29.530588853 * 86400000;
-  const EPOCH_MS = Date.UTC(2000, 0, 6, 18, 14, 0); // Known astronomical New Moon epoch
+  const EPOCH_MS = Date.UTC(2000, 0, 6, 18, 14, 0);
   const phase = ((((now.getTime() - EPOCH_MS) / SYNODIC_MS) % 1) + 1) % 1; // 0=New, 0.25=1st Qtr, 0.5=Full, 0.75=Last Qtr
-  const elong = Math.min(phase, 1 - phase); // 0..0.5
-  // On Earth, Moon & Sun share the sky during crescent/quarter/gibbous elongations (~15 deg..165 deg)
+  const ageDays = phase * 29.530588853;
+  const illum = 0.5 - 0.5 * Math.cos(phase * Math.PI * 2);
+  const elong = Math.min(phase, 1 - phase);
   const dayCoVis = Math.max(0, Math.min(1, Math.min((elong - 0.03) / 0.07, (0.47 - elong) / 0.07)));
   const hr = now.getHours() + now.getMinutes() / 60;
   const sunOff = Math.max(-0.32, Math.min(0.32, ((hr - 12) / 6) * 0.28));
-  const dir = phase < 0.5 ? 1 : -1; // waxing sits east of Sun, waning sits west of Sun
+  const dir = phase < 0.5 ? 1 : -1;
   const moonOff = Math.max(-0.32, Math.min(0.32, -0.18 * dir + 0.14 * Math.sin(phase * Math.PI * 2)));
-  return [phase, dayCoVis, sunOff, moonOff];
+  // Day of year for seasonal constellations, real-calendar meteor showers & solstices/equinoxes
+  const y0 = new Date(now.getFullYear(), 0, 1);
+  const doy = Math.floor((now - y0) / 86400000) + 1;
+  const yearFrac = doy / 365.25;
+  const m = now.getMonth() + 1, d = now.getDate();
+  // Real annual meteor showers: Geminids (Dec 10-16), Perseids (Aug 9-15), Quadrantids (Jan 1-5), Lyrids (Apr 19-25), Orionids (Oct 18-25)
+  let showerName = '', meteorAmt = 0.0;
+  if (m === 12 && d >= 10 && d <= 16) { showerName = 'Geminids'; meteorAmt = 1.0; }
+  else if (m === 8 && d >= 9 && d <= 15) { showerName = 'Perseids'; meteorAmt = 1.0; }
+  else if (m === 1 && d >= 1 && d <= 5) { showerName = 'Quadrantids'; meteorAmt = 0.9; }
+  else if (m === 4 && d >= 19 && d <= 25) { showerName = 'Lyrids'; meteorAmt = 0.8; }
+  else if (m === 10 && d >= 18 && d <= 25) { showerName = 'Orionids'; meteorAmt = 0.8; }
+  const fullMoonHalo = Math.max(0, Math.min(1, (illum - 0.84) / 0.14));
+  let seasonalEvent = '';
+  if (m === 12 && d >= 20 && d <= 22) seasonalEvent = 'Winter Solstice';
+  else if (m === 6 && d >= 20 && d <= 22) seasonalEvent = 'Summer Solstice';
+  else if (m === 3 && d >= 19 && d <= 21) seasonalEvent = 'Vernal Equinox';
+  else if (m === 9 && d >= 21 && d <= 23) seasonalEvent = 'Autumnal Equinox';
+  const phaseName = phase < 0.03 || phase >= 0.97 ? 'New Moon'
+    : phase < 0.22 ? 'Waxing Crescent' : phase < 0.28 ? 'First Quarter'
+    : phase < 0.47 ? 'Waxing Gibbous' : phase < 0.53 ? 'Full Moon'
+    : phase < 0.72 ? 'Waning Gibbous' : phase < 0.78 ? 'Last Quarter' : 'Waning Crescent';
+  const constellation = yearFrac < 0.17 || yearFrac >= 0.90 ? 'Orion & Taurus'
+    : yearFrac < 0.42 ? 'Leo' : yearFrac < 0.68 ? 'Cygnus' : 'Cassiopeia';
+  // Living Sky smooth solar arc (0 = midnight, 1 = midday, smooth dawn 5:30-8:00 & dusk 17:00-20:00)
+  const dawn = Math.max(0, Math.min(1, (hr - 5.5) / 2.5));
+  const dusk = Math.max(0, Math.min(1, (20.0 - hr) / 3.0));
+  const livingDay = Math.min(dawn, dusk);
+  return {
+    v1: [phase, dayCoVis, sunOff, moonOff],
+    v2: [yearFrac, meteorAmt, fullMoonHalo, seasonalEvent ? 1.0 : 0.0],
+    phase, ageDays, illum, dayCoVis, phaseName, constellation, showerName, seasonalEvent, livingDay,
+  };
 }
+function computeAstro(now = new Date()) { return computeAstroInfo(now); }
 
 export class SandPlate {
   constructor(canvas) {
@@ -3184,7 +3620,9 @@ export class SandPlate {
         gl.uniform1f(HU.uDay, this._day);
         if (!this.astroOverride && Date.now() - this._astroAt > 30000) { this._astro = computeAstro(); this._astroAt = Date.now(); }
         const ast = this.astroOverride || this._astro;
-        if (HU.uAstro) gl.uniform4f(HU.uAstro, ast[0], ast[1], ast[2], ast[3]);
+        const a1 = ast.v1 || ast, a2 = ast.v2 || [0.95, 0.0, 0.0, 0.0];
+        if (HU.uAstro) gl.uniform4f(HU.uAstro, a1[0], a1[1], a1[2], a1[3]);
+        if (HU.uAstro2) gl.uniform4f(HU.uAstro2, a2[0], a2[1], a2[2], a2[3]);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
       };
       if (hzA && hzB) {

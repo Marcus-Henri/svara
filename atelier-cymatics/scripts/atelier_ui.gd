@@ -959,7 +959,7 @@ func _build_page_medium() -> void:
 	# the figure and the plate shape are picked from the icon rail on the right; this tab shapes how they look
 	_note(p, "Pick a sacred figure or the plate shape from the icon rail on the right. Here you shape how they look.")
 	_button(p, "Browse All Sacred Figures", "Gold", toggle_gallery)
-	fig_opt = _option(_stash, ["Lotus only", "Flower of Life", "Metatron's Cube", "Infinity streams", "Golden tunnel", "Gold filigree", "Drift: change every few minutes", "Seed of Life", "Vesica Piscis", "Sri Yantra", "Bagua and Yin Yang", "Triple Moon", "Girih star", "Latin Cross", "Ichthys (fish)", "Dove", "Chi-Rho", "Triquetra", "Gothic rose window", "Event Horizon", "Spiral Galaxy", "Rain City", "Neon Horizon", "Orbital Station", "Hyperspace", "Night Runway", "Midnight Skyline", "2049 Rain", "Midnight Lighthouse", "Alpine Cabin", "Rain on Glass", "Night Train", "Cloud Sea"], 6, main.on_figure)
+	fig_opt = _option(_stash, ["Lotus only", "Flower of Life", "Metatron's Cube", "Infinity streams", "Golden tunnel", "Gold filigree", "Drift: change every few minutes", "Seed of Life", "Vesica Piscis", "Sri Yantra", "Bagua and Yin Yang", "Triple Moon", "Girih star", "Latin Cross", "Ichthys (fish)", "Dove", "Chi-Rho", "Triquetra", "Gothic rose window", "Event Horizon", "Spiral Galaxy", "Rain City", "Neon Horizon", "Orbital Station", "Hyperspace", "Night Runway", "Midnight Skyline", "2049 Rain", "Midnight Lighthouse", "Alpine Cabin", "Rain on Glass", "Night Train", "Cloud Sea", "Kyoto Courtyard", "Orbital Cupola"], 6, main.on_figure)
 	plate_mode_seg = _segmented(_stash, ["Off", "Square", "Round"], 2, main.set_plate_mode)
 	_caption(p, "Figure")
 	figamt_slider = _slider(p, "Figure Strength", 0.0, 1.5, 0.01, 1.0, "%.2f", main.on_figamt)
@@ -1069,7 +1069,7 @@ func _build_page_sound() -> void:
 	ref_opt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	ref_opt.item_selected.connect(main.on_music_ref)
 	key_row.add_child(ref_opt)
-	tuning_seg = _segmented(f, ["Equal Temperament", "Just Intonation"], 0, main.on_tuning)
+	tuning_seg = _segmented(f, ["Equal (12-TET)", "Pure Just (5-Limit)", "22-Shruti Raga"], 0, main.on_tuning)
 	bpm_slider = _slider(f, "Tempo", 30.0, 140.0, 1.0, 60.0, "%d BPM", main.on_bpm)
 	dens_slider = _slider(f, "Density", 0.0, 1.0, 0.01, 0.5, "%.2f", main.on_density)
 	swing_slider = _slider(f, "Swing", 0.0, 0.6, 0.01, 0.0, "%.2f", main.on_swing)

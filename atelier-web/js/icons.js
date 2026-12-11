@@ -250,6 +250,15 @@ fig[31] = R(3.2, 4.4, 17.6, 15.2, 2.4) + P('M3.2 14.8c4-3.2 8.2-3 12-.4 2 1.4 3.
 fig[32] = P('M3 13.2Q12 10.4 21 13.2') + P('M3.6 17.4c2.4-2.2 4.8-2.2 7.2 0s4.8 2.2 9.6-.4', O(0.75))
   + P('M6 20c2.4-1.4 4.8-1.4 7.2 0s3.4 1.2 5.2 0', O(0.55)) + DOT(7.2, 6.2, 0.75) + DOT(12, 4.8, 0.85) + DOT(17.4, 6.8, 0.7);
 
+// 33 Kyoto Courtyard: stone toro lantern beside bamboo stalks and widening koi-pond ripples
+fig[33] = P('M5.4 3.6v16.8M8.2 4.8v15.6', O(0.7)) + P('M5.4 9.2h2.8M5.4 14.4h2.8', O(0.55))
+  + P('M13.6 8.2 16.4 5.8 19.2 8.2Z') + R(14.8, 8.2, 3.2, 3.2, 0.4) + P('M16.4 11.4v5.2M14.2 16.6h4.4')
+  + P(ellP(14.4, 19.2, 5.4, 1.5, 0), O(0.6)) + DOT(16.4, 9.8, 0.75);
+
+// 34 Orbital Cupola: hexagonal ISS observation frame looking out at curved Earth limb and stars
+fig[34] = P(ngon(6, 9, -90)) + P(ngon(6, 4.6, -90), O(0.65))
+  + P('M4.6 15.8Q12 11.8 19.4 15.8', O(0.8)) + DOT(12, 6.4, 0.7) + DOT(17.8, 6.8, 0.65);
+
 /* ---------- rail ---------- */
 const gallery = R(4, 4, 6.8, 6.8, 1.6) + R(13.2, 4, 6.8, 6.8, 1.6) + R(4, 13.2, 6.8, 6.8, 1.6) + R(13.2, 13.2, 6.8, 6.8, 1.6, O(0.6))
   + DOT(16.6, 16.6, 0.8);
@@ -341,6 +350,13 @@ const scene = [
   // Cloud Sea 35,000 ft: curved twilight horizon above rolling moonlit clouds
   P('M3 13.2Q12 10.4 21 13.2') + P('M3.6 17.4c2.4-2.2 4.8-2.2 7.2 0s4.8 2.2 9.6-.4', O(0.75))
     + DOT(7.2, 6.2, 0.75) + DOT(12, 4.8, 0.85) + DOT(17.4, 6.8, 0.7),
+  // Kyoto Rain: bamboo stalks, glowing stone lantern, and widening pond ripples
+  P('M5.4 3.6v16.8M8.2 4.8v15.6', O(0.7)) + P('M13.6 8.2 16.4 5.8 19.2 8.2Z')
+    + R(14.8, 8.2, 3.2, 3.2, 0.4) + P('M16.4 11.4v5.2')
+    + P(ellP(14.4, 19.2, 5.4, 1.5, 0), O(0.6)) + DOT(16.4, 9.8, 0.75),
+  // Orbital Cupola: hexagonal cupola frame gazing down at Earth's curved sapphire limb
+  P(ngon(6, 9, -90)) + P(ngon(6, 4.6, -90), O(0.65))
+    + P('M4.6 15.8Q12 11.8 19.4 15.8', O(0.8)) + DOT(12, 6.4, 0.7) + DOT(17.8, 6.8, 0.65),
 ];
 
 /* ---------- music styles (order of STYLES) ---------- */
@@ -428,6 +444,17 @@ style[19] = R(4.2, 11.4, 15.6, 8.2, 1.3) + P('M8.1 11.4v8.2M12 11.4v8.2M15.9 11.
 // 20 Night Train: two parallel rails gliding toward a distant moonlit horizon
 style[20] = P('M3 10h18', O(0.55)) + P('M9.2 10 4.2 20.2M14.8 10 19.8 20.2')
   + P('M7.4 13.6h9.2M6 16.6h12M4.8 19.4h14.4', O(0.6)) + P(moon(12, 5.6, 2.2, 1.1, 1.9, -140), O(0.8));
+// 21 Mirror Plateaux: still piano keys mirrored in a glass horizon
+style[21] = P('M3 12h18') + P('M6 12V6.4h3V12M10.5 12V5h3V12M15 12V7.4h3V12')
+  + P('M6 12v4.6h3V12M10.5 12v6h3V12M15 12v3.6h3V12', O(0.55));
+// 22 Orbital Drift: vast harmonic orbital rings around a luminous planet core
+style[22] = C(12, 12, 3.2) + P(ellP(12, 12, 9.2, 3.2, -24), O(0.8)) + P(ellP(12, 12, 7.2, 2.4, 26), O(0.55)) + DOT(18.6, 7.6, 0.75);
+// 23 Velvet Decay: warm analog tape reel softening into luminous dust
+style[23] = C(12, 12, 8.2) + C(12, 12, 2.6, O(0.75)) + P('M12 4.4v3M12 16.6v3M4.4 12h3M16.6 12h3', O(0.6))
+  + DOT(18.8, 5.2, 0.7) + DOT(20.2, 8.2, 0.55) + DOT(5.2, 18.8, 0.65);
+// 24 Arctic Stillness: frostbound crystalline horizon with aurora ribbon above
+style[24] = P('M3 16.4 8.2 10.6l3.8 4.4 3.4-3.8L21 16.4') + P('M4 7.4c3-2.6 5.6-2.4 8 0s5 2.4 8-.4', O(0.7))
+  + P('M4.6 19.6h14.8', O(0.55)) + DOT(12, 4.4, 0.75);
 
 // Soundscapes, for the Now Playing window (0 off, 4 and 5 retired)
 const cloud = 'M7.2 15.6h9.6a3.4 3.4 0 0 0 .4-6.8 5 5 0 0 0-9.6 1A2.9 2.9 0 0 0 7.2 15.6Z';
