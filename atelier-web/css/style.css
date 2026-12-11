@@ -661,6 +661,8 @@ body.day .look::after { background: rgba(255,250,238,.96); color: var(--ivory); 
 .fg-pin.on { color: var(--gold-bright); text-shadow: 0 0 8px rgba(214,178,94,.5); }
 .fg-tune { display: block; margin: 2px 4px 2px 54px; padding: 5px 0; background: transparent; border: 0; color: var(--gold); font-size: 12px; letter-spacing: .02em; text-align: left; cursor: pointer; }
 .fg-tune:hover { color: var(--gold-bright); text-decoration: underline; text-underline-offset: 3px; }
+.fg-meta { margin: 2px 4px 3px 54px; font-size: 11px; letter-spacing: .02em; color: var(--gold-dim); }
+body.on-splash .figgal { display: none; }
 body.zen .figgal { display: none; }
 body.day .figgal { background: rgba(255,250,238,.97); }
 body.day .fg-t i { color: rgba(60,50,30,.7); }

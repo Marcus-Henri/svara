@@ -5,6 +5,7 @@ import { chakraSVG, ORB_FACTS } from './symbols.js';
 import { detectPitch, noteName } from './voice.js';
 import { countEvent } from './insights.js';
 import { ICONS } from './icons.js';
+import { STYLE_INFO, STYLE_GROUPS, SCENE_INFO, SCENE_GROUPS } from './sound-info.js';
 
 /* ================================================================== data */
 const PETALS = [4, 6, 10, 12, 16, 2, 24];
@@ -447,10 +448,10 @@ const MOODS = {
   night: { styles: [7, 3, 9, 6, 10, 11, 13, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 32, 33, 34, 35], insts: [0, 4, 5, 7, 6], scapes: [2, 7, 9], bpm: [34, 42], den: [0.18, 0.3], hush: true },
 };
 const ATMOSPHERES = [
-  { name: 'Morning Clarity', sub: 'Raga · stream', style: 12, inst: 6, scale: 0, chakra: 4, bpm: 54, den: 0.42, scape: 6, scapevol: 0.48, fig: 7, hush: false },
-  { name: 'Deep Work', sub: 'Chords · rain', style: 3, inst: 4, scale: 2, chakra: 5, bpm: 44, den: 0.3, scape: 9, scapevol: 0.5, fig: 2, hush: false },
-  { name: 'Quiet Rain', sub: 'Piano · storm', style: 15, inst: 7, scale: 4, chakra: 3, bpm: 40, den: 0.25, scape: 1, scapevol: 0.55, fig: 1, hush: true },
-  { name: 'Evening Unwind', sub: 'Bowls · ocean', style: 7, inst: 0, scale: 0, chakra: 0, bpm: 36, den: 0.22, scape: 2, scapevol: 0.6, fig: 0, hush: true },
+  { name: 'Morning Clarity', sub: 'A flute raga beside a stream', style: 12, inst: 6, scale: 0, chakra: 4, bpm: 54, den: 0.42, scape: 6, scapevol: 0.48, fig: 7, hush: false },
+  { name: 'Deep Work', sub: 'Slow chords and soft rain', style: 3, inst: 4, scale: 2, chakra: 5, bpm: 44, den: 0.3, scape: 9, scapevol: 0.5, fig: 2, hush: false },
+  { name: 'Quiet Rain', sub: 'Felt piano while a storm passes', style: 15, inst: 7, scale: 4, chakra: 3, bpm: 40, den: 0.25, scape: 1, scapevol: 0.55, fig: 1, hush: true },
+  { name: 'Evening Unwind', sub: 'Singing bowls by the ocean', style: 7, inst: 0, scale: 0, chakra: 0, bpm: 36, den: 0.22, scape: 2, scapevol: 0.6, fig: 0, hush: true },
 ];
 const atmoBtns = [];
 function syncAtmos() {
@@ -545,6 +546,7 @@ function scapeDriftStart() {       // Drift is on from the start: begin with a s
     if (audio.ready) audio.crossfadeMusic(apply, { fadeOut: 1.5, hold: 0.35, fadeIn: 1.5 });
     else apply();
   });
+  button(p, 'Browse all music', 'gold', () => { if (sheetMQ.matches && sheetState > 0) applySheet(0); toggleDrawer(mrailEl); });
   select(p, 'inst', null, shown('inst', INSTRUMENTS), 1, (v) => { audio.instrument = v; if (v >= 0 && audio.ready) audio.playNote(audio.scaleHz(0, 0), 0.6, v); });
   slider(p, 'vol', 'Music volume', 0, 1, 0.01, 0.75, (v) => v.toFixed(2), (v) => audio.setVolume(v));
   toggle(p, 'wander', 'Drift: the music changes on its own', true, (v) => { S.wander = v; S.wanderT = 0; });
@@ -3523,36 +3525,68 @@ const MUSIC_ICONS = [
 // icon set v2 (js/icons.js, shared with the desktop app) replaces the drawings above; they stay as the fallback
 SCENES.forEach((_, i) => { const b = ICONS['scene' + i]; if (b) SCENE_ICONS[i] = ICON(b); });
 STYLES.forEach((_, i) => { const b = ICONS['style' + i]; if (b) MUSIC_ICONS[i] = ICON(b); });
-function makeRail(root, cfg) {
-  const grid = el('div', 'scenes-grid'), cap = el('div', 'scenes-cap'), btns = [];
+// Music and soundscapes use the same card panel as the sacred figures: a name, a plain description and a star
+function makeSoundPanel(root, cfg) {
+  const cards = [];                                     // [item index, card, pin]
   let now = -1, drift = false;
-  const paint = () => {
-    btns.forEach((b, i) => { if (!b) return; b.setAttribute('aria-pressed', i === now ? 'true' : 'false'); b.classList.toggle('pro', !!cfg.items[i].pro()); b.classList.toggle('fav', cfg.favs().includes(i)); });
-    dr.setAttribute('aria-pressed', drift ? 'true' : 'false');
-    cap.textContent = now >= 0 ? cfg.items[now].label : cfg.title;
+  const head = el('div', 'fg-head', `<b>${cfg.title}</b><span>Tap to play · ★ adds to Drift</span>`);
+  const x = el('button', 'fg-x', '×'); x.type = 'button'; x.setAttribute('aria-label', 'Close'); x.addEventListener('click', () => closeDrawers());
+  head.appendChild(x); root.appendChild(head);
+  const makeCard = (svg, name, desc) => {
+    const card = el('div', 'fg-card');
+    const main = el('button', 'fg-main', `<span class="fg-ic">${svg}</span><span class="fg-t"><b>${name}</b><i>${desc}</i></span>`); main.type = 'button';
+    card.appendChild(main); root.appendChild(card);
+    return [card, main];
   };
-  cfg.items.forEach((it, i) => {
-    if (it.hide) { btns.push(null); return; }          // a retired item keeps its number, but has no button
-    const b = el('button', 'scene', it.svg); b.type = 'button'; b.title = it.label; b.setAttribute('aria-label', it.label);
-    let lp = 0, fired = false;
-    b.addEventListener('click', () => { if (fired) { fired = false; return; } cfg.onPick(i); });
-    b.addEventListener('contextmenu', (e) => { e.preventDefault(); cfg.onFav(i); });
-    b.addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse') return; fired = false; lp = setTimeout(() => { fired = true; cfg.onFav(i); }, 600); });
-    ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => b.addEventListener(ev, () => clearTimeout(lp)));
-    b.addEventListener('mouseenter', () => { cap.textContent = it.label; }); b.addEventListener('focus', () => { cap.textContent = it.label; });
-    b.addEventListener('mouseleave', paint); b.addEventListener('blur', paint);
-    grid.appendChild(b); btns.push(b);
-  });
-  const dr = el('button', 'rail-drift', LOOKS.find((L) => L.fig === 6).svg + '<span>Drift</span>'); dr.type = 'button'; dr.title = cfg.driftTip; dr.setAttribute('aria-label', cfg.driftTip);
-  dr.addEventListener('click', cfg.onDrift);
-  dr.addEventListener('mouseenter', () => { cap.textContent = cfg.driftShort; }); dr.addEventListener('focus', () => { cap.textContent = cfg.driftShort; });
-  dr.addEventListener('mouseleave', paint); dr.addEventListener('blur', paint);
-  root.append(grid, dr, cap);
+  const [driftCard, driftBtn] = makeCard(LOOKS.find((L) => L.fig === 6).svg, 'Drift', cfg.driftDesc);
+  driftBtn.addEventListener('click', cfg.onDrift);
+  const placed = new Set();
+  const addGroup = (title, ids) => {
+    if (!ids.length) return;
+    root.appendChild(el('div', 'fg-group', title));
+    ids.forEach((i) => {
+      const it = cfg.items[i]; placed.add(i);
+      const [card, main] = makeCard(it.svg, it.label, it.desc);
+      main.addEventListener('click', () => cfg.onPick(i));
+      let pin = null;
+      if (it.canFav) {
+        pin = el('button', 'fg-pin', '★'); pin.type = 'button';
+        pin.addEventListener('click', () => cfg.onFav(i));
+        card.appendChild(pin);
+      }
+      if (it.meta) card.appendChild(el('div', 'fg-meta', it.meta));
+      if (it.link) {
+        const b = el('button', 'fg-tune', it.link.text); b.type = 'button'; b.addEventListener('click', it.link.go);
+        card.appendChild(b);
+      }
+      cards.push([i, card, pin]);
+    });
+  };
+  cfg.groups.forEach(([title, keys]) => addGroup(title, keys.map((k) => cfg.items.findIndex((it) => it.key === k)).filter((i) => i >= 0 && !cfg.items[i].hide)));
+  addGroup('More', cfg.items.map((_, i) => i).filter((i) => !placed.has(i) && !cfg.items[i].hide));
+  const paint = () => {
+    cards.forEach(([i, card, pin]) => {
+      card.classList.toggle('on', i === now);
+      card.querySelector('.fg-main').setAttribute('aria-pressed', i === now ? 'true' : 'false');
+      card.classList.toggle('pro', !!cfg.items[i].pro());
+      if (!pin) return;
+      const fav = cfg.favs().includes(i);
+      pin.classList.toggle('on', fav);
+      pin.title = fav ? 'Remove from Drift favourites' : 'Add to Drift favourites';
+      pin.setAttribute('aria-label', pin.title); pin.setAttribute('aria-pressed', fav ? 'true' : 'false');
+    });
+    driftCard.classList.toggle('on', drift); driftBtn.setAttribute('aria-pressed', drift ? 'true' : 'false');
+  };
   return { sync(n, d) { now = n; drift = !!d; paint(); } };
 }
-const sceneRail = makeRail($('#scenes'), {
-  title: 'Soundscapes',
-  items: SCENES.map((sc, i) => ({ label: sc.name, hide: !!sc.off, svg: SCENE_ICONS[i] || SCENE_ICONS[0], pro: () => !can('asmr') || (sc.pack && !can('packs')) })),
+// the line under a soundscape: which music it plays, over what
+const sceneMix = (sc) => {
+  const bed = sc.scape ? [SCAPES[sc.scape]] : [['rain', 'Soft rain'], ['wind', 'Distant wind'], ['sand', 'Sand whisper'], ['drops', 'Water drops']].filter(([k]) => sc[k] >= 0.2).map(([, n]) => n);
+  return ['♪ ' + STYLES[sc.style], ...bed].join(' · ');
+};
+const sceneRail = makeSoundPanel($('#scenes'), {
+  title: 'Soundscapes', groups: SCENE_GROUPS,
+  items: SCENES.map((sc, i) => ({ key: sc.name, label: sc.name, desc: SCENE_INFO[sc.name] || '', meta: sceneMix(sc), canFav: true, hide: !!sc.off, svg: SCENE_ICONS[i] || SCENE_ICONS[0], pro: () => !can('asmr') || (sc.pack && !can('packs')) })),
   onPick: (i) => {
     const sc = SCENES[i];
     if (!gate('asmr')) return;
@@ -3560,23 +3594,29 @@ const sceneRail = makeRail($('#scenes'), {
     ctl.scene.set(i, true); applyScene(sc);
   },
   favs: () => S.favs.scene, onFav: (i) => toggleFav('scene', i, SCENES[i].name),
-  driftTip: 'Drift: move from soundscape to soundscape on its own. Right-click or long-press an icon to favourite it; Drift then rotates only through your favourites.', driftShort: 'Drift between soundscapes',
+  driftDesc: 'Move from soundscape to soundscape on its own. Star your favourites and Drift keeps to them.',
   onDrift: () => {
     const nv = !S.sceneDrift;
     if (nv && !gate('asmr')) return;
     ctl.scenedrift.set(nv, false);
   },
 });
-const musicRail = makeRail($('#mrail'), {
-  title: 'Music',
-  items: STYLES.map((name, i) => ({ label: name.replace(' (drone only)', ': pure tone'), hide: GONE.style.includes(i), svg: MUSIC_ICONS[i] || MUSIC_ICONS[0], pro: () => i > 1 && !can('music') })),
+const musicRail = makeSoundPanel($('#mrail'), {
+  title: 'Music', groups: STYLE_GROUPS,
+  items: STYLES.map((name, i) => {
+    const world = i > 0 ? Object.keys(FIG_INFO).map(Number).find((id) => FIG_INFO[id].m === i) : undefined;      // the scene this music was written for
+    return {
+      key: name, label: name.replace(' (drone only)', ': pure tone'), desc: STYLE_INFO[name] || '', canFav: i > 0, hide: GONE.style.includes(i), svg: MUSIC_ICONS[i] || MUSIC_ICONS[0], pro: () => i > 1 && !can('music'),
+      link: world === undefined ? null : { text: `Pairs with ${FIG_INFO[world].n} — show it`, go: () => { if (!can('music')) { gate('music'); return; } chooseFigure(world); ctl.style.set(i, false); closeDrawers(); } },
+    };
+  }),
   onPick: (i) => {
     const g = GATES.style;
     if (!can(g.f) && !g.ok(i)) { gate(g.f); return; }
     ctl.style.set(i, false);
   },
-  favs: () => S.favs.style, onFav: (i) => { if (i === 0) { toast('Choose a style to favourite'); return; } toggleFav('style', i, STYLES[i]); },
-  driftTip: 'Drift: let the music change by itself, style, key and instrument. Right-click or long-press an icon to favourite it; Drift then rotates only through your favourites.', driftShort: 'Drift the music',
+  favs: () => S.favs.style, onFav: (i) => toggleFav('style', i, STYLES[i]),
+  driftDesc: 'Let the music change by itself: style, key and instrument. Star your favourites and Drift keeps to them.',
   onDrift: () => {
     const nv = !S.wander;
     if (nv && !can('wander')) { gate('wander'); return; }
