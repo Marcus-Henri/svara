@@ -2886,13 +2886,15 @@ vec3 cloudSea(vec2 uv, float aspect, float ph, float en, float br, float d_day) 
 		if (openEnv > 0.01 && uv.y > hz + 0.03) {
 			vec2 winC = vec2(mix(0.46, 0.34, winT), mix(0.71, 0.80, winT));
 			vec2 wd = (uv - winC) * vec2(aspect, 1.0);
-			float wNoise = (c1 - 0.5) * 0.095 + (c2 - 0.5) * 0.048;
-			float ellip = length(vec2(wd.x / 0.275, wd.y / 0.148)) + wNoise;
-			float openRad = mix(0.35, 1.02, openEnv);
-			float hole = smoothstep(openRad, openRad - 0.34, ellip) * openEnv * smoothstep(hz + 0.03, hz + 0.11, uv.y);
-			float silverRim = smoothstep(openRad + 0.12, openRad - 0.04, ellip) * smoothstep(openRad - 0.32, openRad - 0.06, ellip) * openEnv * smoothstep(hz + 0.03, hz + 0.11, uv.y);
+			float wWarp = (fbm2(cp * 0.48 + vec2(1.7, 3.1)) - 0.5) * 0.72 + (c1 - 0.5) * 0.46 + (c2 - 0.5) * 0.28;
+			float ellip = length(vec2(wd.x / 0.32, wd.y / 0.175)) + wWarp;
+			float openRad = mix(0.28, 1.08, openEnv);
+			float hole = smoothstep(openRad, openRad - 0.48, ellip) * openEnv * smoothstep(hz + 0.03, hz + 0.12, uv.y);
+			float wisp = smoothstep(0.48, 0.84, c2) * 0.34;
+			float holeVis = clamp(hole * (1.0 - wisp), 0.0, 1.0);
+			float crestRim = smoothstep(openRad + 0.16, openRad - 0.08, ellip) * smoothstep(openRad - 0.46, openRad - 0.12, ellip) * smoothstep(0.42, 0.78, height) * openEnv * smoothstep(hz + 0.03, hz + 0.12, uv.y);
 
-			if (hole > 0.005) {
+			if (holeVis > 0.005) {
 				vec2 gp = vec2(wd.x - (winT - 0.5) * 0.08, wd.y + (winT - 0.5) * 0.045);
 				vec3 gCol = mix(vec3(0.012, 0.018, 0.032), vec3(0.26, 0.32, 0.38), d_day);
 
@@ -3001,9 +3003,9 @@ vec3 cloudSea(vec2 uv, float aspect, float ph, float en, float br, float d_day) 
 
 				vec3 aerialHaze = mix(vec3(0.032, 0.052, 0.095), vec3(0.62, 0.70, 0.80), d_day);
 				gCol = mix(gCol, aerialHaze, 0.16);
-				cloudCol = mix(cloudCol, gCol, hole);
+				cloudCol = mix(cloudCol, gCol, holeVis);
 			}
-			cloudCol += mix(vec3(0.62, 0.76, 0.96), vec3(1.0, 0.92, 0.80), d_day) * silverRim * (0.28 + 0.22 * illum);
+			cloudCol += mix(vec3(0.58, 0.72, 0.92), vec3(1.0, 0.92, 0.80), d_day) * crestRim * (0.24 + 0.20 * illum);
 		}
 
 		col = mix(col, cloudCol, smoothstep(0.004, 0.032, dy));
