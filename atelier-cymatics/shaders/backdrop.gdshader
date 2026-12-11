@@ -3709,20 +3709,24 @@ vec3 desertHighway(vec2 uv, float aspect, float ph, float en, float br, float d_
 			float aScale = mix(0.62, 1.14, sin(aP * 3.14159));
 			float lasal = hz - (0.048 + 0.032 * abs(sin(cx * 3.4 + 0.8)) + 0.015 * abs(sin(cx * 8.2))) * wArch;
 			col = mix(col, mix(vec3(0.018, 0.020, 0.040), vec3(0.38, 0.36, 0.44), d_day), smoothstep(lasal - 0.004, lasal + 0.004, uv.y) * wArch * 0.85);
-			vec2 archC = vec2(mix(0.28, 0.44, aP), hz - 0.01);
+			vec2 archC = vec2(mix(0.28, 0.44, aP), hz + 0.005);
 			vec2 apA = (vec2(cx, uv.y) - archC) / max(aScale, 0.2);
-			float slick = smoothstep(-0.025 + abs(apA.x) * 0.22, -0.020 + abs(apA.x) * 0.22, apA.y) * smoothstep(0.28, 0.16, abs(apA.x));
-			vec2 ringP = apA - vec2(0.0, -0.105);
-			float outerD = length(vec2(ringP.x / 0.095, ringP.y / 0.118));
-			float innerD = length(vec2((ringP.x + 0.006) / 0.056, (ringP.y - 0.008) / 0.078));
-			float rockVar = 0.06 * sin(atan(ringP.y, ringP.x) * 7.0 + 1.2) + 0.03 * cos(ringP.y * 85.0);
-			float inArch = smoothstep(1.04 + rockVar, 0.94 + rockVar, outerD) * smoothstep(0.92 + rockVar * 0.5, 1.04 + rockVar * 0.5, innerD) * step(ringP.y, 0.095);
+			float slick = smoothstep(-0.022 + abs(apA.x) * 0.18, -0.016 + abs(apA.x) * 0.18, apA.y) * smoothstep(0.30, 0.18, abs(apA.x));
+			vec2 rpA = apA - vec2(0.0, -0.068);
+			float strataW = 0.0045 * sin(apA.y * 120.0) + 0.003 * cos(apA.y * 55.0 + apA.x * 18.0);
+			float outerU = length(vec2(rpA.x / (0.098 + strataW), rpA.y / 0.112));
+			float innerU = length(vec2((rpA.x + 0.008) / (0.052 - strataW * 0.5), (rpA.y - 0.005) / 0.072));
+			float archTop = smoothstep(1.03, 0.94, outerU) * smoothstep(0.92, 1.03, innerU) * step(rpA.y, 0.006);
+			float legFlare = max(rpA.y, 0.0) * 0.42;
+			float legL = smoothstep(0.026 + legFlare + strataW, 0.018 + legFlare + strataW, abs(rpA.x + 0.074 + legFlare * 0.35)) * step(0.0, rpA.y) * step(rpA.y, 0.075);
+			float legR = smoothstep(0.020 + legFlare + strataW, 0.014 + legFlare + strataW, abs(rpA.x - 0.068 - legFlare * 0.30)) * step(0.0, rpA.y) * step(rpA.y, 0.075);
+			float inArch = clamp(max(archTop, max(legL, legR)), 0.0, 1.0);
 			float archM = clamp(max(slick, inArch), 0.0, 1.0);
 			if (archM > 0.02) {
-				float strata = 0.85 + 0.15 * sin(apA.y * 140.0 + apA.x * 12.0);
-				vec3 redRock = mix(vec3(0.048, 0.022, 0.026), vec3(0.68, 0.30, 0.19), d_day) * strata;
-				float rimG = smoothstep(0.90, 1.02, outerD) * inArch;
-				redRock += vec3(0.95, 0.56, 0.32) * rimG * 0.32 * nightMul;
+				float strata = 0.84 + 0.16 * sin(apA.y * 165.0 + apA.x * 8.0);
+				vec3 redRock = mix(vec3(0.058, 0.024, 0.026), vec3(0.70, 0.31, 0.19), d_day) * strata;
+				float topRim = smoothstep(0.86, 1.02, outerU) * step(rpA.y, -0.02) * archTop;
+				redRock += vec3(0.95, 0.58, 0.34) * topRim * 0.34 * nightMul;
 				col = mix(col, redRock, archM * wArch);
 			}
 			vec2 brP = (vec2(cx, uv.y) - vec2(mix(-0.28, -0.46, aP), hz)) / max(aScale, 0.2);
@@ -3842,7 +3846,7 @@ vec3 desertHighway(vec2 uv, float aspect, float ph, float en, float br, float d_
 			float inSag = saguaro(vec2(cx - baseX, uv.y - baseY), sagH);
 			if (inSag > 0.02) {
 				float fadeS = smoothstep(0.02, 0.14, uS) * smoothstep(0.99, 0.92, uS) * (sc >= 2 ? wSag : sagAmt);
-				vec3 sagCol = mix(vec3(0.010, 0.018, 0.016), vec3(0.16, 0.26, 0.16), d_day);
+				vec3 sagCol = mix(vec3(0.026, 0.044, 0.042) + vec3(0.10, 0.08, 0.05) * depthS, vec3(0.16, 0.28, 0.16), d_day);
 				col = mix(col, sagCol, inSag * fadeS * 0.96);
 			}
 		}
