@@ -182,6 +182,7 @@ var _zen_timer: float = 0.0
 var _zen: bool = false
 var _stash: VBoxContainer            # controls that still hold state but are chosen elsewhere now (the rails, the top bar)
 var auto_theme_btn: Button
+var skyevent_opt: OptionButton
 var focus_fold: VBoxContainer
 var theme_btn: Button
 var top_bar: HBoxContainer
@@ -975,6 +976,7 @@ func _build_page_medium() -> void:
 	bg_btn.set_pressed_no_signal(true)
 	auto_theme_btn = _toggle_button(f, "Day and Night Follow the Clock", func(on: bool): main.on_theme(2 if on else (1 if main._is_day() else 0)))
 	theme_opt = _option(_stash, ["Night", "Daylight", "Auto: by the clock"], 0, main.on_theme)
+	skyevent_opt = _option(f, ["Special sky: Auto (Seasonal + orbital)", "Special sky: Christmas Eve (Santa & Rudolph)", "Special sky: New Year's Eve (Gold Hanabi)", "Special sky: SpaceX Sky (Starlink & Starship)", "Special sky: All Celebrations", "Special sky: Off (Pure natural sky)"], 0, main.on_sky_event)
 	orbit_btn = _toggle_button(f, "Slow Camera Orbit", main.on_orbit)
 	orbit_slider = _slider(f, "Orbit Speed", 0.02, 0.5, 0.01, 0.10, "%.2f", main.on_orbit_speed)
 	blueprint_btn = _toggle_button(f, "Sacred Geometry Blueprint", main.on_blueprint)

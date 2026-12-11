@@ -1311,6 +1311,7 @@ uniform sampler2D uGeisha;
 uniform float uGeishaReady;
 uniform vec4 uWeather; // x=rain[0..1], y=wind[0..1], z=ocean[0..1], w=scenePulse[0..1]
 uniform float uStarHover;
+uniform vec4 uEvent; // x=xmas, y=newYear, z=starlink, w=starship
 out vec4 o;
 float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float vnoise(vec2 p) {
@@ -1346,6 +1347,152 @@ vec3 realMoon(vec2 d, float rad, float phase, float dayAmt) {
   }
   return outCol;
 }
+// Holiday Pack (Christmas Santa & Rudolph, New Year's slow golden Hanabi fireworks)
+// + SpaceX Sky (Starlink "String of Pearls" satellite train & Starship twilight gravity-turn launch)
+vec3 specialSkyEvents(vec2 uv, float aspect, float ph, float dayAmt, vec4 ev) {
+  vec3 outCol = vec3(0.0);
+  float nightVis = 1.0 - smoothstep(0.30, 0.72, dayAmt);
+  if (nightVis < 0.01) return outCol;
+
+  // 1) CHRISTMAS PACK: Silhouetted Santa sleigh & 8 reindeer led by Rudolph's warm ruby nose across the moonlit sky!
+  if (ev.x > 0.01 && uv.y < 0.56) {
+    float cyc = fract(ph * 0.026 + 0.32); // calm 38 s glide across the sky
+    float fade = smoothstep(0.0, 0.07, cyc) * smoothstep(1.0, 0.90, cyc);
+    float sx = mix(1.06, -0.14, cyc);     // flying right-to-left across the upper sky
+    float sy = 0.21 + 0.030 * sin(cyc * 6.28318) - 0.022 * cyc;
+    vec2 dp = (uv - vec2(sx, sy)) * vec2(aspect, 1.0) * 0.78;
+    // Warm golden stardust ribbon trailing gently behind the sleigh runners
+    if (dp.x > 0.0 && dp.x < 0.26) {
+      float trailY = dp.y - 0.008 * sin(dp.x * 38.0 - ph * 3.0);
+      float dust = exp(-pow(trailY / (0.0045 + dp.x * 0.028), 2.0)) * exp(-dp.x * 9.5);
+      float sparkle = smoothstep(0.52, 0.95, h21(floor(vec2(dp.x * 180.0 - ph * 12.0, trailY * 220.0))));
+      outCol += vec3(1.0, 0.86, 0.48) * dust * (0.38 + 0.72 * sparkle) * fade * ev.x * nightVis;
+    }
+    // Delicate illuminated sleigh hull + curved runners (at dp.x ~ +0.025..+0.068)
+    float sleighBody = exp(-pow((dp.x - 0.044) / 0.019, 2.0)) * exp(-pow((dp.y + 0.002) / 0.0072, 2.0));
+    float santaCap = exp(-dot(dp - vec2(0.046, -0.012), dp - vec2(0.046, -0.012)) / 0.000034);
+    float runner = exp(-pow((dp.x - 0.044) / 0.025, 2.0)) * exp(-pow((dp.y - 0.0065) / 0.0020, 2.0));
+    outCol += (vec3(1.0, 0.84, 0.50) * (sleighBody * 0.95 + runner * 1.2) + vec3(0.98, 0.24, 0.20) * santaCap * 1.3) * fade * ev.x * nightVis;
+    // 5 pairs of tiny leaping reindeer silhouettes + faint golden harness line
+    float reinLine = exp(-pow((dp.y + 0.001) / 0.0014, 2.0)) * smoothstep(-0.080, -0.068, dp.x) * smoothstep(0.034, 0.022, dp.x);
+    outCol += vec3(1.0, 0.86, 0.54) * reinLine * 0.42 * fade * ev.x * nightVis;
+    for (int r = 0; r < 5; r++) {
+      float fr = float(r);
+      float rx = 0.010 - fr * 0.020;
+      float gallop = 0.0032 * sin(ph * 4.5 + fr * 1.25);
+      vec2 dr = dp - vec2(rx, -0.002 + gallop);
+      float deer = exp(-pow(dr.x / 0.0068, 2.0)) * exp(-pow(dr.y / 0.0036, 2.0));
+      float head = exp(-dot(dr - vec2(-0.0052, -0.0044), dr - vec2(-0.0052, -0.0044)) / 0.000013);
+      outCol += vec3(0.96, 0.88, 0.72) * (deer * 0.95 + head * 1.0) * fade * ev.x * nightVis;
+    }
+    // RUDOLPH'S LUMINOUS RUBY-RED NOSE leading the team at (-0.079, -0.006)
+    float rGal = 0.0032 * sin(ph * 4.5 + 5.0);
+    vec2 dRud = dp - vec2(-0.079, -0.006 + rGal);
+    float rudCore = exp(-dot(dRud, dRud) / 0.000018) * 2.1;
+    float rudHalo = exp(-dot(dRud, dRud) / 0.00032) * 0.82 * (0.82 + 0.18 * sin(ph * 2.2));
+    outCol += vec3(1.0, 0.20, 0.16) * (rudCore + rudHalo) * fade * ev.x * nightVis;
+  }
+
+  // 2) NEW YEAR'S PACK: Quiet Luxury slow-motion Japanese Hanabi weeping-willow golden fireworks!
+  if (ev.y > 0.01 && uv.y < 0.62) {
+    for (int b = 0; b < 3; b++) {
+      float fb = float(b);
+      float period = 7.4 + fb * 2.3;
+      float slot = floor(ph / period + fb * 0.37);
+      float lt = fract(ph / period + fb * 0.37); // 0..1 life of one calm weeping-willow burst
+      if (lt < 0.88) {
+        float hx = h21(vec2(slot, 13.7 + fb * 5.1));
+        float hy = h21(vec2(slot, 27.3 + fb * 3.7));
+        vec2 ctr = vec2(0.18 + hx * 0.64, 0.14 + hy * 0.24);
+        vec2 dp = (uv - ctr) * vec2(aspect, 1.0);
+        // Gentle slow-motion gravity droop on the weeping golden filaments
+        float grow = 1.0 - exp(-lt * 4.2);
+        float droop = lt * lt * 0.048;
+        dp.y -= droop;
+        float r = length(dp);
+        float maxR = (0.075 + 0.045 * h21(vec2(slot, 41.2))) * grow;
+        float ang = atan(dp.y, dp.x);
+        float rays = 18.0 + floor(h21(vec2(slot, 55.1)) * 8.0);
+        float spoke = pow(0.5 + 0.5 * cos(ang * rays), 16.0);
+        float ring = exp(-pow((r - maxR) / (0.008 + lt * 0.012), 2.0));
+        float tail = smoothstep(maxR, maxR * 0.25, r) * exp(-(maxR - r) * 26.0) * step(r, maxR + 0.006);
+        float env = smoothstep(0.0, 0.08, lt) * pow(max(0.0, 1.0 - lt / 0.88), 1.75);
+        float flashCore = exp(-r * r / 0.0005) * exp(-lt * 8.5) * 0.85;
+        vec3 fwCol = fb < 0.5 ? vec3(1.0, 0.84, 0.48) : (fb < 1.5 ? vec3(1.0, 0.70, 0.62) : vec3(0.68, 0.86, 1.0));
+        outCol += fwCol * ((ring * 1.15 + tail * 0.65) * spoke + flashCore) * env * 0.92 * ev.y * nightVis;
+      }
+    }
+  }
+
+  // 3) STARLINK "STRING OF PEARLS" SATELLITE TRAIN (14 evenly spaced tiny luminous satellites gliding silently in orbit!)
+  if (ev.z > 0.01 && uv.y < 0.58) {
+    float cyc = fract(ph * 0.0185 + 0.42); // smooth 54 s orbital pass
+    float passFade = smoothstep(0.0, 0.08, cyc) * smoothstep(1.0, 0.86, cyc);
+    // Crisp diagonal orbital inclination rising gently from lower-left toward upper-right
+    vec2 p0 = vec2(-0.18, 0.42);
+    vec2 p1 = vec2(1.18, 0.08);
+    vec2 dir = normalize(p1 - p0);
+    float trainHead = mix(-0.12, 1.35, cyc);
+    for (int s = 0; s < 14; s++) {
+      float fs = float(s);
+      float along = trainHead - fs * 0.024;
+      if (along > 0.0 && along < 1.35) {
+        vec2 satPos = p0 + dir * along;
+        // Fade gently into Earth's shadow near the upper-right sky edge (just like real Starlink!)
+        float shadow = smoothstep(1.12, 0.78, satPos.x) * smoothstep(-0.04, 0.12, satPos.x);
+        vec2 ds = (uv - satPos) * vec2(aspect, 1.0);
+        float core = exp(-dot(ds, ds) / 0.0000075);
+        float halo = exp(-dot(ds, ds) / 0.000060) * 0.38;
+        float glint = 0.82 + 0.18 * sin(ph * 1.6 + fs * 0.9);
+        outCol += vec3(0.95, 0.97, 1.0) * (core * 1.45 + halo) * shadow * glint * passFade * ev.z * nightVis;
+      }
+    }
+  }
+
+  // 4) SPACEX STARSHIP ORBITAL ASCENT & TWILIGHT EXHAUST "JELLYFISH" PLUME!
+  if (ev.w > 0.01 && uv.y < 0.72) {
+    float cyc = fract(ph * 0.0155 + 0.28); // majestic 64 s gravity-turn climb
+    if (cyc < 0.86) {
+      float u = cyc / 0.86;
+      float fade = smoothstep(0.0, 0.05, u) * smoothstep(1.0, 0.85, u);
+      // Graceful coastal launch pad curving smoothly eastward along a true orbital gravity-turn trajectory
+      float rx = 0.22 + pow(u, 1.72) * 0.56;
+      float ry = 0.62 - pow(u, 0.78) * 0.46;
+      // Tangent along ascent curve
+      float rx2 = 0.22 + pow(min(u + 0.02, 1.0), 1.72) * 0.56;
+      float ry2 = 0.62 - pow(min(u + 0.02, 1.0), 0.78) * 0.46;
+      vec2 vel = normalize(vec2((rx2 - rx) * aspect, ry2 - ry));
+      vec2 dp = (uv - vec2(rx, ry)) * vec2(aspect, 1.0);
+      float along = dot(dp, -vel); // positive behind the rocket nozzle
+      float perp = abs(dp.x * vel.y - dp.y * vel.x);
+
+      // Luminous stainless-steel Starship hull & warm methalox Raptor engine core
+      float engine = exp(-dot(dp, dp) / 0.000030) * 2.0 + exp(-dot(dp, dp) / 0.00028) * 0.65;
+      outCol += vec3(1.0, 0.86, 0.54) * engine * fade * ev.w * nightVis;
+
+      // Golden-white exhaust contrail & smooth upper-atmosphere "twilight jellyfish" nebula (zero hard cutoff!)
+      if (along > 0.0 && along < 0.58) {
+        float aFade = smoothstep(0.0, 0.016, along) * smoothstep(0.58, 0.18, along);
+        float plumeW = 0.0028 + along * (0.042 + 0.14 * smoothstep(0.26, 0.88, u));
+        float plume = exp(-pow(perp / plumeW, 2.0)) * exp(-along * (9.2 - 3.8 * u)) * aFade;
+        // Iconic upper-atmosphere expanding sapphire-pearl "twilight jellyfish" exhaust nebula (soft teardrop taper)
+        float jellyAmt = smoothstep(0.22, 0.74, u);
+        float jW = 0.014 + pow(along, 0.82) * 0.26;
+        float jelly = exp(-pow(perp / jW, 2.0)) * exp(-along * 5.6) * smoothstep(0.0, 0.04, along) * smoothstep(0.56, 0.16, along) * jellyAmt;
+        vec3 pCol = mix(vec3(1.0, 0.74, 0.36), vec3(0.76, 0.88, 1.0), clamp(along * 4.2 + jellyAmt * 0.45, 0.0, 1.0));
+        outCol += (pCol * plume * 0.95 + vec3(0.56, 0.80, 1.0) * jelly * 0.48) * fade * ev.w * nightVis;
+      }
+      // Subtle horizon coastal launchpad liftoff glow during first 24% of ascent
+      if (u < 0.26) {
+        vec2 padD = (uv - vec2(0.22, 0.63)) * vec2(aspect, 1.0);
+        float padGlow = exp(-dot(padD, padD) / 0.0050) * (1.0 - u / 0.26);
+        outCol += vec3(1.0, 0.66, 0.28) * padGlow * 0.72 * ev.w * nightVis;
+      }
+    }
+  }
+  return outCol;
+}
+
 // Renders Earth's real live Moon at night, and BOTH the warm Sun + pale translucent Moon in daylight whenever astronomically co-visible
 vec3 celestialSky(vec2 uv, float aspect, float dayAmt, vec2 moonUv, vec2 sunUv, float moonRad, float strength) {
   float phase = uAstro.x;
@@ -1361,6 +1508,7 @@ vec3 celestialSky(vec2 uv, float aspect, float dayAmt, vec2 moonUv, vec2 sunUv, 
     float sunHalo = exp(-sd * 6.5) * 0.42 + exp(-sd * 2.0) * 0.18;
     c += (vec3(1.0, 0.97, 0.88) * sunDisk * 0.92 + vec3(1.0, 0.86, 0.62) * sunHalo) * dayAmt * strength;
   }
+  c += specialSkyEvents(uv, aspect, uTime * uMotion, dayAmt, uEvent) * strength;
   return c;
 }
 
@@ -3677,6 +3825,7 @@ export class SandPlate {
     this.scenePulse = 0;
     this.starHover = 0;
     this._starHover = 0;
+    this.skyEvent = [0, 0, 0, 0];
     this._astro = computeAstro();
     this._astroAt = Date.now();
 
@@ -4077,6 +4226,7 @@ export class SandPlate {
         if (HU.uAstro2) gl.uniform4f(HU.uAstro2, a2[0], a2[1], a2[2], a2[3]);
         if (HU.uWeather) gl.uniform4f(HU.uWeather, this._weather[0], this._weather[1], this._weather[2], this.scenePulse);
         if (HU.uStarHover) gl.uniform1f(HU.uStarHover, this._starHover);
+        if (HU.uEvent) gl.uniform4f(HU.uEvent, this.skyEvent[0], this.skyEvent[1], this.skyEvent[2], this.skyEvent[3]);
         if (HU.uGeisha) {
           this._ensureGeishaTex();
           gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, this._geishaTex);

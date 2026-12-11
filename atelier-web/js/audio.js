@@ -67,7 +67,7 @@ export class AudioEngine {
     // composer state
     this.scape = 0; this.scapeLevel = 0.6; this._sc = { rain: 0, wind: 0 };
     this.style = 0; this.instrument = 1; this.scaleIdx = 0; this.keyIdx = 0; this.just = false; this.intonation = 0; this.refA = 440;
-    this.horizonFig = 0; this.horizonSfx = true; this._hzAt = {};
+    this.horizonFig = 0; this.horizonSfx = true; this._hzAt = {}; this.skyEvent = [0, 0, 0, 0];
     this.bpm = 54; this.density = 0.45; this.swing = 0.1; this.volume = 0.75; this.droneBed = 0.55; this.hushed = false;
     this.wander = true;
     // tone state
@@ -1058,6 +1058,55 @@ export class AudioEngine {
       if (!this._hzAt.tap) { this._hzAt.tap = now + rnd(0.6, 1.4); return; }
       if (now >= this._hzAt.tap) { this._playGlassTap(); this._hzAt.tap = now + rnd(0.9, 2.6); }
     }
+    // Holiday Pack & SpaceX ultra-quiet spatial accents (calm, low-passed, zero startle)
+    const ev = this.skyEvent;
+    if (f >= 25 && ev) {
+      if (ev[0] > 0.5) {
+        if (!this._hzAt.xmas) this._hzAt.xmas = now + rnd(6, 12);
+        else if (now >= this._hzAt.xmas) { this._playSleighShimmer(); this._hzAt.xmas = now + rnd(34, 42); }
+      }
+      if (ev[1] > 0.5) {
+        if (!this._hzAt.hanabi) this._hzAt.hanabi = now + rnd(4, 8);
+        else if (now >= this._hzAt.hanabi) { this._playHanabiBloom(); this._hzAt.hanabi = now + rnd(8, 13); }
+      }
+      if (ev[3] > 0.5) {
+        if (!this._hzAt.starship) this._hzAt.starship = now + rnd(10, 18);
+        else if (now >= this._hzAt.starship) { this._playStarshipRumble(); this._hzAt.starship = now + rnd(58, 68); }
+      }
+    }
+  }
+  setSkyEvent(ev) { this.skyEvent = ev || [0, 0, 0, 0]; }
+  _playSleighShimmer() {
+    const ctx = this.ctx, t = ctx.currentTime + 0.04;
+    const p = ctx.createStereoPanner(); p.pan.setValueAtTime(0.65, t); p.pan.linearRampToValueAtTime(-0.65, t + 4.5);
+    p.connect(this.ambBus); p.connect(this.verbIn);
+    [2093, 2637, 3136, 4186].forEach((hz, k) => {
+      const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = hz;
+      const g = ctx.createGain(); const ts = t + k * 0.22;
+      g.gain.setValueAtTime(0, ts); g.gain.linearRampToValueAtTime(0.0085, ts + 0.04);
+      g.gain.exponentialRampToValueAtTime(0.0001, ts + 1.4);
+      o.connect(g); g.connect(p); o.start(ts); o.stop(ts + 1.5);
+    });
+  }
+  _playHanabiBloom() {
+    const ctx = this.ctx, t = ctx.currentTime + 0.03;
+    const src = ctx.createBufferSource(); src.buffer = this.noiseBuf;
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 195; lp.Q.value = 0.8;
+    const g = ctx.createGain(); g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(0.042, t + 0.08); g.gain.exponentialRampToValueAtTime(0.0002, t + 1.8);
+    const p = ctx.createStereoPanner(); p.pan.value = rnd(-0.6, 0.6);
+    src.connect(lp); lp.connect(g); g.connect(p); p.connect(this.ambBus); p.connect(this.verbIn);
+    src.start(t, rnd(0, 2)); src.stop(t + 2.0);
+  }
+  _playStarshipRumble() {
+    const ctx = this.ctx, t = ctx.currentTime + 0.05;
+    const src = ctx.createBufferSource(); src.buffer = this.noiseBuf; src.loop = true;
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 108; lp.Q.value = 1.2;
+    const g = ctx.createGain(); g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(0.045, t + 3.2); g.gain.exponentialRampToValueAtTime(0.0002, t + 10.5);
+    const p = ctx.createStereoPanner(); p.pan.setValueAtTime(-0.45, t); p.pan.linearRampToValueAtTime(0.35, t + 10.0);
+    src.connect(lp); lp.connect(g); g.connect(p); p.connect(this.ambBus); p.connect(this.verbIn);
+    src.start(t, rnd(0, 2)); src.stop(t + 10.8);
   }
   _playFoghorn() {
     const ctx = this.ctx, t = ctx.currentTime + 0.04;

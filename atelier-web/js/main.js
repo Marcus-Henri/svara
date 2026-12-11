@@ -709,6 +709,10 @@ function pourAll() {
   slider(f, 'reson', 'Resonance in the figure', 0, 1, 0.01, 0.6, (v) => v.toFixed(2), (v) => { plate.resonance = v; });
   toggle(f, 'bg', 'Backdrop colour follows the frequency', true, (v) => { plate.reactive = v; });
   toggle(f, 'themeauto', 'Day and night follow the clock', themePref === 'auto', (v) => setTheme(v ? 'auto' : (isDay() ? 'day' : 'night')));
+  select(f, 'skyevent', 'Special sky events', ['Auto (Seasonal + rare orbital)', 'Christmas Eve (Santa & Rudolph)', 'New Year\u2019s Eve (Gold Hanabi)', 'SpaceX Sky (Starlink & Starship)', 'All Celebrations (Holiday + SpaceX)', 'Off (Pure natural sky)'], 0, (v) => {
+    const labels = ['Seasonal + orbital sky active', 'Christmas Eve · Santa & Rudolph across the night sky', 'New Year\u2019s Eve · slow golden Hanabi fireworks', 'SpaceX Sky · Starlink train & Starship orbital launch', 'All sky celebrations active', 'Pure natural sky'];
+    toast(labels[v] || labels[0], 2800);
+  });
   toggle(f, 'orbit', 'Slow camera orbit', false, (v) => { plate.orbit = v && !S.reduce; });
   toggle(f, 'reduce', 'Reduce motion', false, (v) => {
     S.reduce = v; document.body.classList.toggle('reduce', v);
@@ -2767,11 +2771,28 @@ function driftTick(dt) {
     if (S.sdT >= [180, 300, 600, 1200][ctl.scenemin.get()]) { S.sdT = 0; sceneDriftNext(); }
   }
 }
+function computeSkyEventVec() {
+  if (S.reduce) return [0, 0, 0, 0];
+  const m = ctl.skyevent ? ctl.skyevent.get() : 0;
+  if (m === 1) return [1, 0, 0, 0];
+  if (m === 2) return [0, 1, 0, 0];
+  if (m === 3) return [0, 0, 1, 1];
+  if (m === 4) return [1, 1, 1, 1];
+  if (m === 5) return [0, 0, 0, 0];
+  // Auto: real calendar seasonal magic (Dec 12-26 Christmas, Dec 31-Jan 2 New Year) + gentle orbital SpaceX sky
+  const d = new Date(), mo = d.getMonth() + 1, dy = d.getDate();
+  const xmas = (mo === 12 && dy >= 12 && dy <= 26) ? 1.0 : 0.0;
+  const ny = ((mo === 12 && dy === 31) || (mo === 1 && dy <= 2)) ? 1.0 : 0.0;
+  return [xmas, ny, 0.85, 0.85];
+}
 function frameTick(dt) {
   railSync();
   if (plate) {
     audio.setHorizonFig(plate._figB);
     plate.weather = audio.getWeatherLevels();
+    const skyEv = computeSkyEventVec();
+    plate.skyEvent = skyEv;
+    audio.setSkyEvent(skyEv);
     document.body.classList.toggle('dark-sky', plate._figB === 34);
     if (S.lightSync) pushRoomLight(false, false);
   }
@@ -3269,6 +3290,10 @@ function npRender(force) {
   if (ai.showerName) astroBits.push(`${ai.showerName} active`);
   if (ai.dayCoVis > 0.15) astroBits.push('Sun & Moon share the sky');
   if (ai.seasonalEvent) astroBits.push(ai.seasonalEvent);
+  const sev = computeSkyEventVec();
+  if (sev[0] > 0.5) astroBits.push('Santa & Rudolph');
+  if (sev[1] > 0.5) astroBits.push('Gold Hanabi');
+  if (sev[2] > 0.5 || sev[3] > 0.5) astroBits.push('Starlink & Starship');
   list.appendChild(el('div', 'np-astro', `${ico('stars')}<div><span class="np-cat">Live Sky${themePref === 'auto' ? ' · Auto' : ''}</span><span class="np-name">${escHtml(astroBits.join(' · '))}</span></div>`));
   rows.forEach((L) => {
     const on = L.active();

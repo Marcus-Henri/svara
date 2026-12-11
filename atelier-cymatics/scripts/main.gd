@@ -300,6 +300,7 @@ const DRIFT_SECS = [30.0, 60.0, 90.0]
 const DRIFT_PEAK = [0.5, 0.5, 0.45]                    # rain, wind, sand
 var autostart_music: bool = true
 var paused: bool = false
+var sky_event_mode: int = 0
 const SIGNUP_URL: String = "https://svara-sound.vercel.app/#join"
 # X and Telegram are not open yet: these show the preview page until the real addresses are known
 const X_URL: String = "https://svara-sound.vercel.app/social/mockups.html#x"
@@ -467,6 +468,31 @@ func _setup_studio_3d() -> void:
 	circle_base.material_override = base_mat
 	circle_base.visible = false
 	add_child(circle_base)
+
+func on_sky_event(idx: int) -> void:
+	sky_event_mode = idx
+	if backdrop != null:
+		backdrop.sky_event = _compute_sky_event()
+
+func _compute_sky_event() -> Vector4:
+	if backdrop != null and backdrop.motion < 0.01:
+		return Vector4.ZERO
+	if sky_event_mode == 1:
+		return Vector4(1.0, 0.0, 0.0, 0.0)
+	if sky_event_mode == 2:
+		return Vector4(0.0, 1.0, 0.0, 0.0)
+	if sky_event_mode == 3:
+		return Vector4(0.0, 0.0, 1.0, 1.0)
+	if sky_event_mode == 4:
+		return Vector4(1.0, 1.0, 1.0, 1.0)
+	if sky_event_mode == 5:
+		return Vector4.ZERO
+	var dt := Time.get_datetime_dict_from_system()
+	var mo: int = int(dt.get("month", 12))
+	var dy: int = int(dt.get("day", 11))
+	var xmas: float = 1.0 if (mo == 12 and dy >= 12 and dy <= 26) else 0.0
+	var ny: float = 1.0 if ((mo == 12 and dy == 31) or (mo == 1 and dy <= 2)) else 0.0
+	return Vector4(xmas, ny, 0.85, 0.85)
 
 func _setup_engines() -> void:
 	engine = load("res://scripts/cymatics_engine.gd").new()
@@ -3347,6 +3373,7 @@ func _process(delta: float) -> void:
 	var w_wind: float = clampf(maxf(music.wind_level, music.scape_level * 0.45 if (music.scape == 1 or music.scape == 3) else 0.0), 0.0, 1.0)
 	var w_ocean: float = clampf(music.scape_level if music.scape == 2 else 0.0, 0.0, 1.0)
 	backdrop.weather = Vector4(w_rain, w_wind, w_ocean, backdrop.weather.w)
+	backdrop.sky_event = _compute_sky_event()
 	var kinetic: float = synth.get_kinetic_energy()
 	if music_on:
 		kinetic = maxf(kinetic, music.energy * 0.9)
