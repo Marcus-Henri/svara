@@ -74,6 +74,7 @@ export class AudioEngine {
     // tone state
     this.freq = 528; this.amp = 0.6; this.timbre = 0; this.beat = 0; this.reverbMix = 0.35; this.muted = false;
     this.rainLevel = 0; this.windLevel = 0; this.sandLevel = 0; this.flow = 0; this.drops = 0;
+    this._wantSpatial = false;                                    // the 3D headphone effect is opt-in: it is the heaviest part of the ambient sound
     this.energy = 0; this._activeVoices = 0; this._circadianTop = SOFT_TOP; this._breathBoost = 0;
     this.omLevel = 0; this.fIso = false; this._lastFlow = -1; this._lastDroneTarget = -1;
     this._next = 0; this._step = 0; this._arp = 0; this._deg = 2; this._chord = 0; this._motif = [];

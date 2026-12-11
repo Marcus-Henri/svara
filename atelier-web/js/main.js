@@ -656,7 +656,7 @@ function scapeDriftStart() {       // Drift is on from the start: begin with a s
   });
   slider(f, 'rev', 'Room', 0, 0.9, 0.01, 0.35, (v) => v.toFixed(2), (v) => audio.setReverb(v));
   select(f, 'revkind', 'Room sound', ['Classic', 'Plate (smooth and long)'], 1, (v) => audio.setReverbKind(v));
-  select(f, 'space', 'Ambience around you (headphones)', ['Off', 'On'], 1, (v) => audio.setSpatial(!!v));
+  select(f, 'space', 'Ambience around you (headphones)', ['Off', 'On'], 0, (v) => audio.setSpatial(!!v));
   toggle(f, 'mute', 'Mute audio', false, (v) => audio.setMuted(v));
 
   f = fold(p, 'Scale, key and feel', false, 'Scale, key, tempo, density');
@@ -3058,9 +3058,26 @@ function backdropHue() {
   return chakraHue(S.journey ? pos : S.chakra);
 }
 let _lastDraw = 0;
+/* Sound protection: crackle in the sound usually means the computer is too busy. If the screen stays slow for a
+   while, ease the load once: the 30 fps saver on, and the 3D headphone ambience off. The listener can switch either back. */
+let _wsLast = 0, _wsAvg = 0.016, _wsSlow = 0, _wsDone = false;
+function watchSmoothness(now) {
+  if (_wsDone || !audio.ready || S.paused) { _wsLast = now; return; }
+  const dt = (now - _wsLast) / 1000; _wsLast = now;
+  if (dt <= 0 || dt > 0.5) return;                       // a hidden tab or a stall is not slow drawing
+  _wsAvg = _wsAvg * 0.95 + dt * 0.05;
+  _wsSlow = _wsAvg > 0.045 ? _wsSlow + dt : Math.max(0, _wsSlow - dt * 2);   // under about 22 fps
+  if (_wsSlow < 15) return;
+  _wsDone = true;
+  let changed = false;
+  if (ctl.lowpower && !ctl.lowpower.get()) { ctl.lowpower.set(true); changed = true; }
+  if (ctl.space && ctl.space.get() === 1) { ctl.space.set(0); changed = true; }
+  if (changed) toast('Svara eased its visuals to keep the sound smooth. You can change this in the settings panel.', 6500);
+}
 function loop(now) {
   requestAnimationFrame(loop);
   if (S.capturing || document.hidden || document.body.classList.contains('on-splash')) return;
+  watchSmoothness(now);
   const minInterval = (plate && plate.lowPower) ? 33 : 0;
   if (minInterval && (now - _lastDraw) < minInterval) return;
   const dt = Math.min(0.1, (now - last) / 1000); last = now; _lastDraw = now;
