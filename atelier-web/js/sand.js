@@ -4299,7 +4299,7 @@ vec3 orbitalCupola(vec2 uv, float aspect, float ph, float en, float br, float da
 
       // SPACEX NASCENT MARS COLONY ("MARS BASE ALPHA") framed right in the sunlit central plain!
       // Drifts gently across the central hexagonal cupola window on each Mars pass
-      vec2 baseC = vec2(mix(0.18, -0.14, clamp(cyc, 0.0, 1.0)), 0.26);
+      vec2 baseC = vec2(mix(0.14, -0.14, clamp(cyc, 0.0, 1.0)), 0.185);
       vec2 bp = p - baseC;
       if (length(bp) < 0.22) {
         // Neat dark-sapphire photovoltaic solar-array farm to the left of the colony

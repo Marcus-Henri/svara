@@ -3452,7 +3452,7 @@ vec3 orbitalCupola(vec2 uv, float aspect, float ph, float en, float br, float d_
 			float term = smoothstep(-0.42, 0.48, angE + 0.24) * (0.68 + 0.32 * d_day) + 0.24;
 			vec3 mCol = marsBase * sunSlope * term;
 
-			vec2 baseC = vec2(mix(0.18, -0.14, clamp(cyc, 0.0, 1.0)), 0.26);
+			vec2 baseC = vec2(mix(0.14, -0.14, clamp(cyc, 0.0, 1.0)), 0.185);
 			vec2 bp = p - baseC;
 			if (length(bp) < 0.22) {
 				vec2 solP = bp - vec2(-0.078, 0.026);
