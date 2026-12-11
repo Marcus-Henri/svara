@@ -3131,7 +3131,8 @@ function frameTick(dt) {
     } else {
       S.cloudAutoSlot = null;
     }
-    audio.setSkyEvent(skyEv);
+    const sky = plate.skyShow;                       // sleigh bells and rocket rumble only while that one is in the sky
+    audio.setSkyEvent(sky ? [sky.santa >= 0 ? skyEv[0] : 0, skyEv[1], skyEv[2], sky.starship >= 0 ? skyEv[3] : 0] : skyEv);
     if (S.hg) {
       const hg = S.hg;
       hg.op = Math.min(1, (hg.op || 0) + dt * 1.6);

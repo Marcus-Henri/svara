@@ -1423,6 +1423,33 @@ float triquetra(vec2 d, float ph, float en, float br) {
 };
 
 /* ------------------------------------------------------------------ lazy per-world Horizon shaders (25..32) */
+/* Sky traffic: the sky holds one traveller at a time. Santa, the satellite train, the Starship and the scene's own craft
+   take turns, with a quiet stretch between them. Now and then a shooting star joins one, so two is the most that ever move.
+   ph is the animation clock in seconds; ev is [christmas, newYear, satellites, starship]; shower is the meteor shower strength. */
+const SKY_GAP = 14;                                   // seconds of empty sky between travellers
+const SKY_SECS = { local: 46, santa: 38, starlink: 52, starship: 66 };
+const SKY_ROUND = ['santa', 'local', 'starlink', 'santa', 'local', 'starship', 'local'];
+export function skyTurn(ph, ev, shower = 0) {
+  const on = { local: true, santa: ev[0] > 0.01, starlink: ev[2] > 0.01, starship: ev[3] > 0.01 };
+  const round = SKY_ROUND.filter((a) => on[a]);
+  const roundSecs = round.reduce((n, a) => n + SKY_SECS[a] + SKY_GAP, 0);
+  const t = Math.max(0, ph), rounds = Math.floor(t / roundSecs);
+  let rest = t - rounds * roundSecs, i = 0, localsBefore = 0;
+  while (i < round.length - 1 && rest >= SKY_SECS[round[i]] + SKY_GAP) {
+    rest -= SKY_SECS[round[i]] + SKY_GAP; if (round[i] === 'local') localsBefore++; i++;
+  }
+  const act = round[i], secs = SKY_SECS[act], turn = rounds * round.length + i;
+  const localN = rounds * round.filter((a) => a === 'local').length + localsBefore;
+  const out = { local: -1, santa: -1, starlink: -1, starship: -1, star: -1, starSeed: 0, localN };
+  const quiet = rest >= secs;
+  if (!quiet) out[act] = rest / secs;
+  // a shooting star: in every other quiet stretch, and alongside one traveller in three (more often during a meteor shower)
+  const meteor = shower > 0.3;
+  const starAt = quiet ? (meteor || turn % 2 === 0 ? secs + SKY_GAP * 0.45 : -1) : (turn % (meteor ? 2 : 3) === 1 ? secs * 0.55 : -1);
+  if (starAt >= 0 && rest >= starAt && rest < starAt + 1.4) { out.star = (rest - starAt) / 1.4; out.starSeed = turn * 2 + (quiet ? 1 : 0); }
+  return out;
+}
+
 const HORIZON_HDR = `#version 300 es
 precision highp float;
 uniform vec2 uRes;
@@ -1440,6 +1467,11 @@ uniform float uAtelierBReady;
 uniform vec4 uWeather; // x=rain[0..1], y=wind[0..1], z=ocean[0..1], w=scenePulse[0..1]
 uniform float uStarHover;
 uniform vec4 uEvent; // x=xmas, y=newYear (2.0 = Midnight Finale), z=starlink, w=starship
+// Sky traffic (see skyTurn): one traveller at a time. Progress 0..1 while it is that one's turn, -1 otherwise.
+uniform vec4 uSky;  // x=the scene's own craft, y=Santa, z=satellite train, w=Starship
+uniform vec4 uSky2; // x=shooting star progress, y=its seed, z=which of the scene's craft is next
+// Progress of the scene's craft number k of n; 0 (so, faded out) when it is not its turn
+float localTurn(float k, float n) { return (uSky.x >= 0.0 && abs(mod(uSky2.z, n) - k) < 0.5) ? uSky.x : 0.0; }
 uniform vec4 uWishTap; // x,y=tap uv, z=age sec, w=1 custom Hanabi / 2 chimney ember puff
 out vec4 o;
 float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -1523,8 +1555,8 @@ vec3 specialSkyEvents(vec2 uv, float aspect, float ph, float dayAmt, vec4 ev) {
   if (nightVis < 0.01) return outCol;
 
   // 1) CHRISTMAS PACK: Silhouetted Santa sleigh & 8 reindeer led by Rudolph's warm ruby nose across the moonlit sky!
-  if (ev.x > 0.01 && uv.y < 0.56) {
-    float cyc = fract(ph * 0.026 + 0.32); // calm 38 s glide across the sky
+  if (ev.x > 0.01 && uSky.y >= 0.0 && uv.y < 0.56) {
+    float cyc = uSky.y; // calm 38 s glide across the sky
     float fade = smoothstep(0.0, 0.07, cyc) * smoothstep(1.0, 0.90, cyc);
     float sx = mix(1.06, -0.14, cyc);     // flying right-to-left across the upper sky
     float sy = 0.21 + 0.030 * sin(cyc * 6.28318) - 0.022 * cyc;
@@ -1613,8 +1645,8 @@ vec3 specialSkyEvents(vec2 uv, float aspect, float ph, float dayAmt, vec4 ev) {
   }
 
   // 3) STARLINK "STRING OF PEARLS" SATELLITE TRAIN (14 evenly spaced tiny luminous satellites gliding silently in orbit!)
-  if (ev.z > 0.01 && uv.y < 0.58) {
-    float cyc = fract(ph * 0.0185 + 0.42); // smooth 54 s orbital pass
+  if (ev.z > 0.01 && uSky.z >= 0.0 && uv.y < 0.58) {
+    float cyc = uSky.z; // smooth 52 s orbital pass
     float passFade = smoothstep(0.0, 0.08, cyc) * smoothstep(1.0, 0.86, cyc);
     // Crisp diagonal orbital inclination rising gently from lower-left toward upper-right
     vec2 p0 = vec2(-0.18, 0.42);
@@ -1638,8 +1670,8 @@ vec3 specialSkyEvents(vec2 uv, float aspect, float ph, float dayAmt, vec4 ev) {
   }
 
   // 4) SPACEX STARSHIP ORBITAL ASCENT & TWILIGHT EXHAUST "JELLYFISH" PLUME!
-  if (ev.w > 0.01 && uv.y < 0.72) {
-    float cyc = fract(ph * 0.0155 + 0.28); // majestic 64 s gravity-turn climb
+  if (ev.w > 0.01 && uSky.w >= 0.0 && uv.y < 0.72) {
+    float cyc = uSky.w; // majestic 66 s gravity-turn climb
     if (cyc < 0.86) {
       float u = cyc / 0.86;
       float fade = smoothstep(0.0, 0.05, u) * smoothstep(1.0, 0.85, u);
@@ -1780,14 +1812,9 @@ vec3 seasonalConstellation(vec2 uv, float aspect, float dayAmt, float ph, float 
 
 // Rare real-calendar meteor showers (Geminids Dec 10-16, Perseids Aug 9-15, Lyrids, Quadrantids) + calm occasional stray meteor
 vec3 shootingStar(vec2 uv, float aspect, float ph, float dayAmt, float showerAmt) {
-  if (dayAmt > 0.45 || uv.y > 0.52) return vec3(0.0);
-  float period = mix(48.0, 16.0, clamp(showerAmt, 0.0, 1.0));
-  float cyc = floor(ph / period);
-  float loc = fract(ph / period);
-  // Brief 1.4 s serene glide once per cycle
-  float dur = 1.4 / period;
-  if (loc > dur) return vec3(0.0);
-  float u = loc / dur;
+  if (dayAmt > 0.45 || uv.y > 0.52 || uSky2.x < 0.0) return vec3(0.0);
+  float u = uSky2.x;       // brief 1.4 s serene glide, timed by the sky traffic
+  float cyc = uSky2.y;
   float h1 = h21(vec2(cyc, 3.7)), h2 = h21(vec2(cyc, 9.1));
   vec2 startP = vec2(0.18 + 0.64 * h1, 0.06 + 0.14 * h2);
   vec2 dir = normalize(vec2(h1 > 0.5 ? -0.82 : 0.82, 0.46 + 0.16 * h2));
@@ -1957,7 +1984,7 @@ const HORIZON_SRC = {
 
   // Aircraft A: Slow Landing on Left/Center Runway (28 s cycle)
   {
-    float u = fract(ph * 0.036);
+    float u = localTurn(0.0, 2.0);
     float rx1 = -0.22;
     float fadeA = smoothstep(0.0, 0.10, u) * smoothstep(1.0, 0.84, u);
     float zA = mix(12.5, 0.58, pow(u, 1.35));
@@ -1986,7 +2013,7 @@ const HORIZON_SRC = {
   }
   // Aircraft B: Slow Takeoff on Right Parallel Runway climbing gracefully past the ATC tower (37 s prime cycle)
   {
-    float v = fract(ph * 0.027 + 0.37);
+    float v = localTurn(1.0, 2.0);
     float rx2 = 0.56;
     float fadeB = smoothstep(0.0, 0.08, v) * smoothstep(1.0, 0.82, v);
     float zB = mix(0.95, 11.5, pow(v, 1.4));
@@ -2359,7 +2386,7 @@ vec3 midnightSkyline(vec2 uv, float aspect, float ph, float en, float br, float 
 
   if (uv.y < wl) {
     // Distant airplane gliding silently across the upper starry sky (41 s cycle)
-    float ap = fract(ph * 0.024 + 0.14);
+    float ap = localTurn(0.0, 1.0);
     float apFade = smoothstep(0.0, 0.08, ap) * smoothstep(1.0, 0.90, ap);
     vec2 apPos = vec2(mix(0.06, 0.94, ap), mix(0.14, 0.24, ap));
     vec2 dap = (uv - apPos) * vec2(aspect, 1.0);
@@ -2413,7 +2440,7 @@ vec3 midnightSkyline(vec2 uv, float aspect, float ph, float en, float br, float 
   // Casts a sweeping pale-gold volumetric spotlight cone down through the rain toward the Tyrell Pyramid
   float blimpBeamMask = 0.0;
   {
-    float bu90 = fract(ph * 0.0108 + 0.14);
+    float bu90 = localTurn(0.0, 3.0);
     float bFade = smoothstep(0.0, 0.10, bu90) * smoothstep(1.0, 0.88, bu90);
     float blX = mix(-0.74, 0.18, bu90);
     float blY = 0.138 + 0.011 * sin(ph * 0.13);
@@ -2699,9 +2726,9 @@ vec3 midnightSkyline(vec2 uv, float aspect, float ph, float en, float br, float 
     col += mix(vec3(0.30, 0.72, 0.92), vec3(1.0, 0.82, 0.48), 0.55) * exp(-dot(hSpill, hSpill) / 0.042) * (0.14 + 0.10 * en + 0.16 * uWeather.w) * (1.0 - 0.55 * day);
 
   // Compute Hero Spinner #1 path first so on alternating passes it flies STRAIGHT THROUGH the translucent Geisha hologram!
-  float u1 = fract(ph * 0.0345 + 0.18);
+  float u1 = localTurn(1.0, 3.0);
   float spFade1 = smoothstep(0.0, 0.09, u1) * smoothstep(1.0, 0.90, u1);
-  float passThru = mod(floor(ph * 0.0345 + 0.18), 2.0) < 0.5 ? 1.0 : 0.0;
+  float passThru = mod(floor(uSky2.z / 3.0), 2.0) < 0.5 ? 1.0 : 0.0;
   float sx1 = mix(-0.54, 0.74, u1);
   float sy1 = mix(0.38, 0.43, u1) + 0.008 * sin(ph * 0.65);
   float spDist1 = length(vec2(cx - sx1, uv.y - sy1));
@@ -2772,7 +2799,7 @@ vec3 midnightSkyline(vec2 uv, float aspect, float ph, float en, float br, float 
       col += (vec3(0.95, 0.97, 1.0) * (belly + (podL + podR) * 0.85) + vec3(0.32, 0.82, 1.0) * cone * 0.40 + vec3(1.0, 0.30, 0.24) * beacon * 1.65) * spFade1 * step(uv.y, st);
     }
 
-    float u2 = fract(ph * 0.024 + 0.62);
+    float u2 = localTurn(2.0, 3.0);
     float spFade2 = smoothstep(0.0, 0.12, u2) * smoothstep(1.0, 0.88, u2);
     float sx2 = mix(0.24, -0.54, u2);
     float sy2 = mix(0.22, 0.27, u2);
@@ -3342,7 +3369,7 @@ vec3 penthouseBackdrop(vec2 uv, float aspect, float ph, float en, float day, flo
     // Two soft blurred aircraft gliding across the distant twilight sky (sharper inside raindrops!)
     for (int a = 0; a < 2; a++) {
       float fa = float(a);
-      float ap = fract(ph * (fa < 0.5 ? 0.022 : 0.017) + (fa < 0.5 ? 0.31 : 0.74));
+      float ap = localTurn(fa, 2.0);
       float apFade = smoothstep(0.0, 0.10, ap) * smoothstep(1.0, 0.88, ap);
       vec2 apPos = fa < 0.5 ? vec2(mix(0.06, 0.88, ap), mix(0.24, 0.33, ap)) : vec2(mix(0.90, 0.10, ap), mix(0.18, 0.26, ap));
       vec2 dap = (dUv - apPos) * vec2(aspect, 1.0);
@@ -3558,7 +3585,7 @@ vec3 nightTrain(vec2 uv, float aspect, float ph, float en, float br, float day) 
   if (uv.y < hz - 0.08) {
     for (int ai = 0; ai < 2; ai++) {
       float fa = float(ai);
-      float ap = fract(ph * (fa < 0.5 ? 0.017 : 0.013) + (fa < 0.5 ? 0.18 : 0.64));
+      float ap = localTurn(fa, 3.0);
       float apFade = smoothstep(0.0, 0.08, ap) * smoothstep(1.0, 0.90, ap);
       vec2 apPos = fa < 0.5
         ? vec2(mix(0.95, 0.05, ap), mix(0.15, 0.24, ap))
@@ -3771,8 +3798,8 @@ vec3 nightTrain(vec2 uv, float aspect, float ph, float en, float br, float day) 
       col += mix(vec3(0.32, 0.78, 1.0), vec3(1.0, 0.84, 0.48), 0.38) * cone * 0.26 * (1.0 - mistAmt * 0.6) * wCity * nightMul;
     }
     // Futuristic Spinner craft gliding straight THROUGH the floating SVARA Geisha sky hologram!
-    float spU = fract(ph * 0.042 + 0.15);
-    float spX = mix(0.76, -0.76, spU);
+    float spU = localTurn(2.0, 3.0);
+    float spX = spU > 0.0 ? mix(0.76, -0.76, spU) : 9.0; // far off screen when it is not its turn
     float spY = gTop + gH * 0.52 + 0.018 * sin(spU * 6.283);
     vec2 dSp = vec2(cx - spX, uv.y - spY);
     float spDistT = length(dSp);
@@ -3977,7 +4004,7 @@ vec3 cloudSea(vec2 uv, float aspect, float ph, float en, float br, float day) {
     // Two distant high-altitude cruising airliners gliding silently above the cloud deck (with crisp sunlit white daytime contrails 5 miles off!)
     for (int ai = 0; ai < 2; ai++) {
       float fa = float(ai);
-      float ap = fract(ph * (fa < 0.5 ? 0.024 : 0.017) + (fa < 0.5 ? 0.48 : 0.12));
+      float ap = localTurn(fa, 2.0);
       float apFade = smoothstep(0.0, 0.10, ap) * smoothstep(1.0, 0.88, ap);
       vec2 apPos = fa < 0.5
         ? vec2(mix(0.10, 0.90, ap), mix(0.36, 0.30, ap))
@@ -4733,13 +4760,13 @@ vec3 kyotoCourtyard(vec2 uv, float aspect, float ph, float en, float br, float d
     vec3 pondN = mix(vec3(0.008, 0.016, 0.018), vec3(0.018, 0.032, 0.034), exp(-dy * 3.0));
     vec3 pondD = mix(vec3(0.24, 0.32, 0.30), vec3(0.42, 0.48, 0.44), exp(-dy * 2.5));
     col = mix(pondN, pondD, day);
-    float ripWave = sin(dy * 95.0 - ph * 1.3 + cx * 14.0) * 0.0085 + cos(dy * 165.0 + ph * 0.9 - cx * 22.0) * 0.0032;
-    float flame = 0.84 + 0.16 * sin(ph * 2.1) + 0.20 * en + 0.55 * uWeather.w;
+    float ripWave = sin(dy * 95.0 - ph * 0.26 + cx * 14.0) * 0.0050 + cos(dy * 165.0 + ph * 0.18 - cx * 22.0) * 0.0016; // very slow, still water
+    float flame = 0.84 + 0.05 * sin(ph * 0.5) + 0.20 * en + 0.55 * uWeather.w;
     if (uAtelierAReady > 0.5) {
       // True live rippling black-lacquer mirror reflection of the actual Kinkaku-ji Atelier plate!
       vec2 refUv = vec2(clamp(uv.x + ripWave * (1.1 + dy * 2.4), 0.002, 0.998), clamp(pd - dy * 1.15 + ripWave * 0.55, 0.04, pd - 0.006));
       vec3 refTex = texture(uAtelierA, refUv).rgb * mix(vec3(0.72, 0.70, 0.64), vec3(0.95, 0.92, 0.86), day);
-      float refFade = exp(-dy * 2.8) * (0.68 + 0.16 * sin(dy * 120.0 - ph * 1.5));
+      float refFade = exp(-dy * 2.8) * (0.68 + 0.06 * sin(dy * 120.0 - ph * 0.30));
       col = mix(col, col * 0.35 + refTex * 0.85, clamp(refFade, 0.0, 0.88));
       // Extra warm gold-leaf shimmer & lantern reflection column rippling across the mirror water
       float lRefA = exp(-pow(((uv.x - 0.905) * aspect + ripWave) / (0.026 + dy * 0.12), 2.0)) * exp(-dy * 3.2);
@@ -4747,7 +4774,7 @@ vec3 kyotoCourtyard(vec2 uv, float aspect, float ph, float en, float br, float d
     } else {
       float pRefX = (uv.x - 0.525) * aspect + ripWave * 1.2;
       float pavWidth = mix(0.115, 0.042, clamp(dy / 0.24, 0.0, 1.0));
-      float pavRef = exp(-pow(pRefX / max(pavWidth, 0.01), 2.0)) * exp(-dy * 4.2) * (0.72 + 0.28 * sin(dy * 130.0 - ph * 1.6));
+      float pavRef = exp(-pow(pRefX / max(pavWidth, 0.01), 2.0)) * exp(-dy * 4.2) * (0.76 + 0.10 * sin(dy * 130.0 - ph * 0.30));
       col += vec3(0.98, 0.76, 0.30) * pavRef * 0.58 * (0.85 + 0.20 * en) * (1.0 - 0.38 * day);
       float pgRefX = (uv.x - 0.25) * aspect + ripWave;
       float pgRef = exp(-pow(pgRefX / (0.045 + dy * 0.08), 2.0)) * exp(-dy * 5.0);
@@ -4771,17 +4798,17 @@ vec3 kyotoCourtyard(vec2 uv, float aspect, float ph, float en, float br, float d
       col += koiCol * koiBody * 0.46;
     }
 
-    // Concentric expanding raindrop ripple rings across the dark pond mirror!
-    for (int r = 0; r < 6; r++) {
+    // Two slow, faint raindrop rings on the pond, one fading as the next begins (about 16 s each). No glints: keep it subtle.
+    for (int r = 0; r < 2; r++) {
       float fr = float(r);
-      float cyc = floor(ph * (0.48 + 0.32 * uWeather.x) + fr * 1.7);
-      float age = fract(ph * (0.48 + 0.32 * uWeather.x) + fr * 1.7);
-      vec2 rp = vec2(0.16 + 0.68 * h21(vec2(cyc, fr + 1.3)), pd + 0.04 + 0.26 * h21(vec2(cyc, fr + 5.9)));
+      float t = ph * 0.062 + fr * 0.5;
+      float cyc = floor(t);
+      float age = fract(t);
+      vec2 rp = vec2(0.20 + 0.60 * h21(vec2(cyc, fr + 1.3)), pd + 0.05 + 0.22 * h21(vec2(cyc, fr + 5.9)));
       vec2 dr = (uv - rp) * vec2(aspect, 2.6);
-      float dist = length(dr);
-      float rad = age * 0.14;
-      float ring = exp(-pow((dist - rad) / 0.0038, 2.0)) * (1.0 - age) * smoothstep(0.0, 0.08, age);
-      col += mix(vec3(0.62, 0.76, 0.80), vec3(1.0, 0.82, 0.52), max(exp(-abs(rp.x - 0.525) * 4.5), exp(-abs(rp.x - 0.775) * 5.0))) * ring * (0.48 + 0.22 * en + 0.25 * uWeather.x);
+      float rad = 0.012 + age * 0.10;
+      float ring = exp(-pow((length(dr) - rad) / 0.0050, 2.0)) * smoothstep(0.0, 0.18, age) * pow(1.0 - age, 1.5);
+      col += mix(vec3(0.30, 0.40, 0.42), vec3(0.12, 0.14, 0.14), day) * ring * 0.34;
     }
   }
 
@@ -4872,10 +4899,10 @@ vec3 orbitalCupola(vec2 uv, float aspect, float ph, float en, float br, float da
     float mCross = (exp(-pow(marsP.x / 0.0011, 2.0)) * exp(-pow(marsP.y / 0.012, 2.0)) + exp(-pow(marsP.y / 0.0011, 2.0)) * exp(-pow(marsP.x / 0.012, 2.0))) * 0.35;
     col += vec3(1.0, 0.54, 0.30) * (mCore + mHalo + mCross) * wEarth;
     // 2) Starlink orbital shell arc (12 tiny pearl-silver satellites sweeping cleanly along Earth's curved limb!)
-    if (uEvent.z > 0.01) {
+    if (uEvent.z > 0.01 && uSky.z >= 0.0) {
       vec2 limbC = vec2(0.0, 1.24);
       float shellR = 1.192;
-      float arcHead = mix(-0.46, 0.56, fract(ph * 0.018 + 0.15));
+      float arcHead = mix(-0.46, 0.76, uSky.z);
       for (int sl = 0; sl < 12; sl++) {
         float fsl = float(sl);
         float aS = arcHead - fsl * 0.026;
@@ -4920,7 +4947,7 @@ vec3 orbitalCupola(vec2 uv, float aspect, float ph, float en, float br, float da
     // 2) Orbiting Lunar Relay Satellites + Starlink-style 6-Satellite Pearl Train curving above the Moon!
     for (int sat = 0; sat < 6; sat++) {
       float fs = float(sat);
-      float su = fract(ph * 0.026 + 0.12 - fs * 0.032);
+      float su = localTurn(0.0, 4.0) * 1.18 - fs * 0.032;
       float sFade = smoothstep(0.03, 0.14, su) * smoothstep(0.97, 0.84, su);
       vec2 sPos = vec2(mix(-0.46, 0.46, su), -0.08 - 0.10 * sin(su * 3.14159));
       vec2 ds = p - sPos;
@@ -4932,7 +4959,7 @@ vec3 orbitalCupola(vec2 uv, float aspect, float ph, float en, float br, float da
     }
     // Closer Lunar Communications Relay Satellite with twin distinct sapphire solar arrays gliding past Earth!
     {
-      float ru = fract(ph * 0.018 + 0.38);
+      float ru = localTurn(1.0, 4.0);
       float rFade = smoothstep(0.04, 0.16, ru) * smoothstep(0.96, 0.84, ru);
       vec2 rPos = vec2(mix(0.36, -0.34, ru), -0.22 + 0.04 * sin(ru * 6.28318));
       vec2 dr = rot2(0.24) * (p - rPos);
@@ -4950,7 +4977,7 @@ vec3 orbitalCupola(vec2 uv, float aspect, float ph, float en, float br, float da
 
     // 3) Gleaming SpaceX Starship HLS (Lunar Human Landing System) gliding calmly across Lunar Orbit!
     {
-      float shU = fract(ph * 0.022 + 0.24);
+      float shU = localTurn(2.0, 4.0);
       float shFade = smoothstep(0.04, 0.16, shU) * smoothstep(0.96, 0.82, shU);
       vec2 shPos = vec2(mix(-0.24, 0.16, shU), 0.015 - 0.025 * sin(shU * 3.14159));
       // Slight sleek orbital pitch angle (-0.42 rad) over the cratered lunar limb
@@ -4994,9 +5021,8 @@ vec3 orbitalCupola(vec2 uv, float aspect, float ph, float en, float br, float da
   // CLASSIC BRUSHED-SILVER SAUCER UFO gliding silently outside the cupola windows!
   // =========================================================================
   {
-    float ufoCyc = fract(ph / 28.0 + 0.14);
-    if (ufoCyc < 0.44) {
-      float uu = ufoCyc / 0.44;
+    float uu = wMoon > 0.5 ? localTurn(3.0, 4.0) : localTurn(0.0, 1.0);
+    if (uu > 0.0) {
       float uFade = smoothstep(0.0, 0.14, uu) * smoothstep(1.0, 0.82, uu);
       vec2 uPos = vec2(mix(-0.56, 0.58, uu), mix(-0.18, -0.05, uu) + 0.038 * sin(uu * 6.28318));
       vec2 du = p - uPos;
@@ -5409,7 +5435,7 @@ vec3 desertHighway(vec2 uv, float aspect, float ph, float en, float br, float da
     col += shootingStar(uv, aspect, ph, day, uAstro2.y);
 
     // Distant lonely high-altitude airliner crossing the desert sky (52 s cycle)
-    float ap = fract(ph * 0.019 + 0.48);
+    float ap = localTurn(0.0, 1.0);
     float apFade = smoothstep(0.0, 0.10, ap) * smoothstep(1.0, 0.88, ap);
     vec2 apPos = vec2(mix(0.12, 0.88, ap), mix(0.25, 0.17, ap));
     vec2 dap = (uv - apPos) * vec2(aspect, 1.0);
@@ -7191,6 +7217,9 @@ export class SandPlate {
         if (HU.uWeather) gl.uniform4f(HU.uWeather, this._weather[0], this._weather[1], this._weather[2], this.scenePulse);
         if (HU.uStarHover) gl.uniform1f(HU.uStarHover, this._starHover);
         if (HU.uEvent) gl.uniform4f(HU.uEvent, this.skyEvent[0], this.skyEvent[1], this.skyEvent[2], this.skyEvent[3]);
+        const sky = this.skyShow = skyTurn(this.time * this.motion, this.skyEvent, a2[1]);
+        if (HU.uSky) gl.uniform4f(HU.uSky, sky.local, sky.santa, sky.starlink, sky.starship);
+        if (HU.uSky2) gl.uniform4f(HU.uSky2, sky.star, sky.starSeed, sky.localN, 0);
         if (HU.uWishTap) gl.uniform4f(HU.uWishTap, this.wishTap[0], this.wishTap[1], this.wishTap[2], this.wishTap[3]);
         if (HU.uGeisha) {
           this._ensureGeishaTex();

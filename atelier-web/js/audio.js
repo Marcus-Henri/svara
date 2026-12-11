@@ -1122,15 +1122,15 @@ export class AudioEngine {
       if (ev[0] > 0.5) {
         if (!this._hzAt.xmas) this._hzAt.xmas = now + rnd(6, 12);
         else if (now >= this._hzAt.xmas) { this._playSleighShimmer(); this._hzAt.xmas = now + rnd(34, 42); }
-      }
+      } else this._hzAt.xmas = 0;
       if (ev[1] > 0.5) {
         if (!this._hzAt.hanabi) this._hzAt.hanabi = now + rnd(4, 8);
         else if (now >= this._hzAt.hanabi) { this._playHanabiBloom(); this._hzAt.hanabi = now + rnd(8, 13); }
       }
       if (ev[3] > 0.5) {
         if (!this._hzAt.starship) this._hzAt.starship = now + rnd(10, 18);
-        else if (now >= this._hzAt.starship) { this._playStarshipRumble(); this._hzAt.starship = now + rnd(58, 68); }
-      }
+        else if (now >= this._hzAt.starship) { this._playStarshipRumble(); this._hzAt.starship = now + rnd(68, 80); }
+      } else this._hzAt.starship = 0;
     }
   }
   setSkyEvent(ev) { this.skyEvent = ev || [0, 0, 0, 0]; }
