@@ -2543,7 +2543,7 @@ const FIG_INFO = {
   22: { n: 'Neon Horizon', lore: 'A banded sun going down behind the hills, and a grid of light running out to meet it.', c: 2, m: 14 },
   23: { n: 'Orbital Station', lore: 'A great wheel turning above the curve of a world, its windows lit, the night all round it.', c: 3, m: 14 },
   24: { n: 'Hyperspace', lore: 'Stars drawn out into lines as you drift towards a single point of light.', c: 4, m: 14 },
-  25: { n: 'Night Runway', lore: 'Parallel wet-tarmac runways stretching into twilight mist, warm amber lamps, and slow silent departures and arrivals.', c: 3, m: 16 },
+  25: { n: 'Night Runway', lore: 'Seen from a quiet departure lounge window: wet-tarmac runways, a distant glowing ATC tower, and slow silent departures and arrivals.', c: 3, m: 16 },
   26: { n: 'Midnight Skyline', lore: 'Glass towers reflected in dark harbour water, warm apartment windows waking and sleeping, and a distant plane crossing the stars.', c: 5, m: 17 },
   27: { n: '2049 Rain', lore: 'Monumental rain-veiled monoliths, slow sweeping searchlights, gliding spinners, and wet mirror streets in midnight fog.', c: 6, m: 18 },
   28: { n: 'Midnight Lighthouse', lore: 'Dark glassy sea stretching edge-to-edge, one ultra-slow golden beam parting the mist, and a moonlit path that widens with the sound.', c: 4, m: 7 },

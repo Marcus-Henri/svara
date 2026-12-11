@@ -35,7 +35,7 @@ const INFO = {
 	22: {"n": "Neon Horizon", "kind": "synthsun", "c": 2, "m": 14, "lore": "A banded sun going down behind the hills, and a grid of light running out to meet it."},
 	23: {"n": "Orbital Station", "kind": "station", "c": 3, "m": 14, "lore": "A great wheel turning above the curve of a world, its windows lit, the night all round it."},
 	24: {"n": "Hyperspace", "kind": "warp", "c": 4, "m": 14, "lore": "Stars drawn out into lines as you drift towards a single point of light."},
-	25: {"n": "Night Runway", "kind": "runway", "c": 3, "m": 16, "lore": "Parallel wet-tarmac runways stretching into twilight mist, warm amber lamps, and slow silent departures and arrivals."},
+	25: {"n": "Night Runway", "kind": "runway", "c": 3, "m": 16, "lore": "Seen from a quiet departure lounge window: wet-tarmac runways, a distant glowing ATC tower, and slow silent departures and arrivals."},
 	26: {"n": "Midnight Skyline", "kind": "skyline", "c": 5, "m": 17, "lore": "Glass towers reflected in dark harbour water, warm apartment windows waking and sleeping, and a distant plane crossing the stars."},
 	27: {"n": "2049 Rain", "kind": "neorain", "c": 6, "m": 18, "lore": "Monumental rain-veiled monoliths, slow sweeping searchlights, gliding spinners, and wet mirror streets in midnight fog."},
 	28: {"n": "Midnight Lighthouse", "kind": "lighthouse", "c": 4, "m": 7, "lore": "Dark glassy sea stretching edge-to-edge, one ultra-slow golden beam parting the mist, and a moonlit path that widens with the sound."},

@@ -783,13 +783,15 @@ bool isHorizonFig(float f) { return f > 24.5; }
 
 // ---------- Full-bleed Horizon Worlds (25 Night Runway, 26 Midnight Skyline, 27 2049 Rain) ----------
 vec3 nightRunway(vec2 uv, float aspect, float ph, float en, float br, float d_day) {
-	float hz = 0.43;
-	vec3 skyNight = mix(vec3(0.015, 0.022, 0.048), vec3(0.055, 0.082, 0.145), pow(clamp(uv.y / hz, 0.0, 1.0), 1.7));
+	float hz = 0.48;
+	float vpX = 0.44;
+	vec3 skyNight = mix(vec3(0.014, 0.021, 0.046), vec3(0.052, 0.080, 0.142), pow(clamp(uv.y / hz, 0.0, 1.0), 1.65));
 	vec3 skyDay = mix(vec3(0.56, 0.62, 0.72), vec3(0.88, 0.79, 0.70), pow(clamp(uv.y / hz, 0.0, 1.0), 1.4));
 	vec3 col = mix(skyNight, skyDay, d_day);
-	float hBand = exp(-abs(uv.y - hz) * 16.0);
+	float hBand = exp(-abs(uv.y - hz) * 15.0);
 	col += mix(vec3(0.24, 0.17, 0.10), vec3(0.42, 0.34, 0.25), d_day) * hBand * (0.55 + 0.25 * en);
-	float ridge = hz - (0.028 * abs(sin(uv.x * 7.2 + 0.9)) + 0.015 * abs(sin(uv.x * 19.0 + 2.1)) + 0.008 * vnoise(vec2(uv.x * 26.0, 1.4)));
+	float ridge = hz - (0.026 * abs(sin(uv.x * 7.2 + 0.9)) + 0.014 * abs(sin(uv.x * 19.0 + 2.1)) + 0.007 * vnoise(vec2(uv.x * 26.0, 1.4)));
+	float atcX = 0.74;
 	if (uv.y < hz) {
 		float mtn = smoothstep(ridge - 0.004, ridge + 0.003, uv.y);
 		col = mix(col, mix(vec3(0.018, 0.024, 0.042), vec3(0.32, 0.34, 0.40), d_day), mtn * 0.92);
@@ -797,22 +799,73 @@ vec3 nightRunway(vec2 uv, float aspect, float ph, float en, float br, float d_da
 		vec2 ci = floor(cg);
 		vec2 cf = fract(cg) - 0.5;
 		float ch = h21(ci + 4.2);
-		float clit = step(0.68, ch) * smoothstep(0.032, 0.003, hz - uv.y);
+		float clit = step(0.68, ch) * smoothstep(0.030, 0.003, hz - uv.y);
 		float ctw = 0.72 + 0.28 * sin(ph * (0.4 + ch) + ch * 25.0);
 		vec3 cCol = mix(vec3(1.0, 0.76, 0.40), vec3(0.60, 0.84, 1.0), step(0.88, ch));
-		col += cCol * exp(-dot(cf, cf) * 22.0) * clit * ctw * (0.45 - 0.25 * d_day);
+		col += cCol * exp(-dot(cf, cf) * 22.0) * clit * ctw * (0.42 - 0.22 * d_day);
+		float termIn = smoothstep(0.16, 0.145, abs(uv.x - (atcX + 0.01))) * step(hz - 0.030, uv.y);
+		if (termIn > 0.01) {
+			col = mix(col, mix(vec3(0.020, 0.028, 0.046), vec3(0.34, 0.37, 0.43), d_day), termIn * 0.95);
+			float gateStrip = exp(-pow((uv.y - (hz - 0.013)) / 0.0042, 2.0)) * (0.55 + 0.45 * smoothstep(0.15, 0.45, abs(fract(uv.x * 58.0) - 0.5)));
+			col += vec3(1.0, 0.80, 0.44) * gateStrip * termIn * (0.72 + 0.18 * en) * (1.0 - 0.42 * d_day);
+			float flood = pow(0.5 + 0.5 * sin(uv.x * 65.0), 10.0) * exp(-pow((uv.y - (hz - 0.030)) / 0.006, 2.0));
+			col += vec3(0.82, 0.92, 1.0) * flood * termIn * 0.42 * (1.0 - 0.5 * d_day);
+		}
+		float tx = (uv.x - atcX) * aspect;
+		float th = hz - uv.y;
+		float shaftHW = mix(0.0155, 0.0098, clamp(th / 0.142, 0.0, 1.0));
+		float inShaft = smoothstep(shaftHW + 0.0018, shaftHW - 0.0012, abs(tx)) * step(0.0, th) * step(th, 0.144);
+		if (inShaft > 0.01) {
+			vec3 shCol = mix(vec3(0.024, 0.034, 0.056), vec3(0.52, 0.55, 0.60), d_day);
+			float rimL = exp(-pow((tx + shaftHW * 0.85) / 0.0032, 2.0));
+			shCol += mix(vec3(0.38, 0.56, 0.80), vec3(0.95, 0.92, 0.86), d_day) * rimL * 0.35;
+			float stair = exp(-pow((tx - 0.0015) / 0.0018, 2.0)) * smoothstep(0.025, 0.035, th) * smoothstep(0.132, 0.122, th);
+			float band = exp(-pow((th - 0.122) / 0.004, 2.0));
+			shCol += vec3(1.0, 0.78, 0.42) * (stair * 0.28 + band * 0.45) * (1.0 - 0.45 * d_day);
+			col = mix(col, shCol, inShaft);
+		}
+		float cabU = clamp((th - 0.142) / 0.044, 0.0, 1.0);
+		float cabHW = mix(0.014, 0.032, pow(cabU, 0.82));
+		float inCabBody = smoothstep(cabHW + 0.0018, cabHW - 0.0012, abs(tx)) * step(0.140, th) * step(th, 0.188);
+		if (inCabBody > 0.01) {
+			vec3 cabCol = mix(vec3(0.022, 0.030, 0.048), vec3(0.46, 0.49, 0.54), d_day);
+			float inGlass = smoothstep(0.153, 0.157, th) * smoothstep(0.185, 0.181, th) * smoothstep(cabHW - 0.002, cabHW - 0.0045, abs(tx));
+			float cabMullion = exp(-pow(abs(tx) / 0.0016, 2.0)) + exp(-pow((abs(tx) - cabHW * 0.48) / 0.0015, 2.0));
+			vec3 glassGlow = mix(vec3(1.0, 0.80, 0.44), vec3(0.48, 0.88, 0.96), 0.28 + 0.14 * sin(ph * 0.18 + tx * 25.0));
+			cabCol = mix(cabCol, glassGlow * (0.92 + 0.22 * en), inGlass * (1.0 - clamp(cabMullion, 0.0, 0.82)));
+			col = mix(col, cabCol, inCabBody);
+		}
+		float inRoof = smoothstep(0.0365, 0.0335, abs(tx)) * step(0.186, th) * step(th, 0.197);
+		col = mix(col, mix(vec3(0.018, 0.024, 0.038), vec3(0.42, 0.45, 0.50), d_day), inRoof);
+		float domeD = length(vec2(tx - 0.012, (th - 0.200) * 1.15));
+		float inDome = smoothstep(0.0085, 0.0065, domeD) * step(0.196, th);
+		col = mix(col, mix(vec3(0.08, 0.10, 0.15), vec3(0.84, 0.84, 0.86), d_day), inDome);
+		float inMast = exp(-pow((tx + 0.004) / 0.0013, 2.0)) * step(0.196, th) * step(th, 0.242);
+		col = mix(col, mix(vec3(0.24, 0.30, 0.42), vec3(0.32, 0.35, 0.40), d_day), inMast * 0.85);
+		vec2 dCab = vec2(tx, th - 0.170);
+		col += vec3(1.0, 0.78, 0.42) * exp(-dot(dCab * vec2(0.8, 1.4), dCab * vec2(0.8, 1.4)) / 0.0022) * (0.24 + 0.10 * en) * (1.0 - 0.55 * d_day);
+		vec2 dBcn = vec2(tx + 0.004, th - 0.208);
+		float bPhase = ph * 0.70;
+		float bWhite = pow(max(0.0, sin(bPhase)), 4.0);
+		float bGreen = pow(max(0.0, -sin(bPhase)), 4.0);
+		float bCore = exp(-dot(dBcn, dBcn) / 0.000018);
+		float bHalo = exp(-dot(dBcn, dBcn) / 0.00028) * 0.38;
+		col += (vec3(1.0, 0.94, 0.78) * bWhite + vec3(0.30, 0.95, 0.68) * bGreen) * (bCore * 1.4 + bHalo) * (1.0 - 0.55 * d_day);
+		vec2 dTip = vec2(tx + 0.004, th - 0.242);
+		float tipGlow = exp(-dot(dTip, dTip) / 0.000014) * (0.55 + 0.45 * sin(ph * 1.3));
+		col += vec3(1.0, 0.30, 0.24) * tipGlow * (1.0 - 0.5 * d_day);
 	} else {
 		float dy = max(uv.y - hz, 0.0025);
 		float z = 0.14 / dy;
-		float wx = (uv.x - 0.5) * aspect * z;
+		float wx = (uv.x - vpX) * aspect * z;
 		float distFade = smoothstep(0.002, 0.045, dy) * exp(-z * 0.042);
-		vec3 tarmacN = mix(vec3(0.018, 0.024, 0.038), vec3(0.032, 0.045, 0.068), exp(-abs(wx + 0.24) * 1.4) * 0.65);
-		vec3 tarmacD = mix(vec3(0.28, 0.31, 0.37), vec3(0.40, 0.44, 0.50), exp(-abs(wx + 0.24) * 1.2) * 0.55);
+		vec3 tarmacN = mix(vec3(0.018, 0.024, 0.038), vec3(0.032, 0.045, 0.068), exp(-abs(wx + 0.18) * 1.3) * 0.65);
+		vec3 tarmacD = mix(vec3(0.28, 0.31, 0.37), vec3(0.40, 0.44, 0.50), exp(-abs(wx + 0.18) * 1.1) * 0.55);
 		col = mix(tarmacN, tarmacD, d_day);
 		float wetN = vnoise(vec2(wx * 5.0, z * 0.65));
 		col += mix(vec3(0.05, 0.07, 0.11), vec3(0.14, 0.13, 0.12), d_day) * wetN * 0.35 * distFade;
-		float rx1 = -0.24; float rw1 = 0.27;
-		float rx2 =  0.58; float rw2 = 0.21;
+		float rx1 = -0.22; float rw1 = 0.26;
+		float rx2 =  0.56; float rw2 = 0.20;
 		float on1 = smoothstep(rw1 + 0.05, rw1 - 0.02, abs(wx - rx1));
 		float on2 = smoothstep(rw2 + 0.05, rw2 - 0.02, abs(wx - rx2));
 		col = mix(col, mix(vec3(0.026, 0.036, 0.056), vec3(0.24, 0.27, 0.32), d_day), max(on1, on2) * 0.55 * distFade);
@@ -838,15 +891,18 @@ vec3 nightRunway(vec2 uv, float aspect, float ph, float en, float br, float d_da
 		float tpz = fract(z * 0.95 + 0.3) - 0.5;
 		float tLamp = exp(-tpz * tpz * 32.0);
 		col += vec3(0.24, 0.62, 1.0) * (txL + txR + txM * 0.7) * (tLamp * 0.95 + 0.16) * distFade * (1.0 - 0.4 * d_day);
+		float atcRefX = (uv.x - atcX) * aspect;
+		float atcRef = exp(-pow(atcRefX / (0.028 + dy * 0.12), 2.0)) * exp(-dy * 4.2) * (0.65 + 0.35 * wetN);
+		col += vec3(1.0, 0.78, 0.42) * atcRef * (0.28 + 0.12 * en) * (1.0 - 0.5 * d_day);
 	}
 	{
 		float u = fract(ph * 0.036);
-		float rx1 = -0.24;
+		float rx1 = -0.22;
 		float fadeA = smoothstep(0.0, 0.10, u) * smoothstep(1.0, 0.84, u);
 		float zA = mix(12.5, 0.58, pow(u, 1.35));
 		float altA = u < 0.54 ? 0.155 * pow(1.0 - u / 0.54, 1.45) : 0.0;
 		float dyA = 0.14 / zA;
-		vec2 pA = vec2(0.5 + rx1 / (aspect * zA), hz + dyA - altA);
+		vec2 pA = vec2(vpX + rx1 / (aspect * zA), hz + dyA - altA);
 		vec2 da = (uv - pA) * vec2(aspect, 1.0);
 		float sc = clamp(0.014 / (0.35 + zA * 0.18), 0.003, 0.045);
 		float nose = exp(-dot(da, da) / (sc * sc * 0.55)) * 1.45;
@@ -866,13 +922,13 @@ vec3 nightRunway(vec2 uv, float aspect, float ph, float en, float br, float d_da
 	}
 	{
 		float v = fract(ph * 0.027 + 0.37);
-		float rx2 = 0.58;
+		float rx2 = 0.56;
 		float fadeB = smoothstep(0.0, 0.08, v) * smoothstep(1.0, 0.82, v);
 		float zB = mix(0.95, 11.5, pow(v, 1.4));
 		float climb = v > 0.38 ? 0.28 * pow((v - 0.38) / 0.62, 1.55) : 0.0;
 		float driftX = v > 0.38 ? 0.08 * pow((v - 0.38) / 0.62, 1.3) : 0.0;
 		float dyB = 0.14 / zB;
-		vec2 pB = vec2(0.5 + rx2 / (aspect * zB) + driftX, hz + dyB - climb);
+		vec2 pB = vec2(vpX + rx2 / (aspect * zB) + driftX, hz + dyB - climb);
 		vec2 db = (uv - pB) * vec2(aspect, 1.0);
 		float scB = clamp(0.012 / (0.4 + zB * 0.20), 0.0028, 0.036);
 		float coreB = exp(-dot(db, db) / (scB * scB * 0.50)) * 1.25;
@@ -888,6 +944,23 @@ vec3 nightRunway(vec2 uv, float aspect, float ph, float en, float br, float d_da
 			col += vec3(1.0, 0.80, 0.48) * poolB * fadeB * 0.45;
 		}
 	}
+	float glassSheen = exp(-pow((uv.x * 0.65 - uv.y + 0.22) / 0.18, 2.0)) * 0.024 + exp(-pow((uv.x * 0.65 - uv.y - 0.18) / 0.11, 2.0)) * 0.015;
+	col += mix(vec3(0.76, 0.84, 0.96), vec3(1.0, 0.95, 0.88), 0.35) * glassSheen;
+	for (int l = 0; l < 3; l++) {
+		vec2 lp = vec2(0.32 + float(l) * 0.23, 0.068);
+		vec2 dl = (uv - lp) * vec2(aspect, 1.8);
+		col += vec3(1.0, 0.84, 0.56) * exp(-dot(dl, dl) / 0.0014) * 0.095 * (1.0 - 0.65 * d_day);
+	}
+	float m1 = smoothstep(0.0075, 0.0042, abs(uv.x - 0.19));
+	float m2 = smoothstep(0.0075, 0.0042, abs(uv.x - 0.85));
+	float mEdge = exp(-pow((uv.x - 0.196) / 0.0016, 2.0)) + exp(-pow((uv.x - 0.844) / 0.0016, 2.0));
+	float transom = smoothstep(0.0065, 0.0032, abs(uv.y - 0.115));
+	float sill = smoothstep(0.932, 0.942, uv.y);
+	float sillRim = exp(-pow((uv.y - 0.935) / 0.0026, 2.0));
+	vec3 frameCol = mix(vec3(0.016, 0.019, 0.026), vec3(0.14, 0.15, 0.18), d_day);
+	float frameMask = clamp(max(max(m1, m2), max(transom * 0.88, sill)), 0.0, 1.0);
+	col = mix(col, frameCol, frameMask * 0.94);
+	col += vec3(0.95, 0.80, 0.54) * (mEdge * 0.14 + sillRim * 0.20) * (1.0 - 0.4 * d_day);
 	return col;
 }
 

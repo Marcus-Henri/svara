@@ -1327,14 +1327,17 @@ void main() {
 }`;
 const HORIZON_SRC = {
   25: [`vec3 nightRunway(vec2 uv, float aspect, float ph, float en, float br, float day) {
-  float hz = 0.43;
-  vec3 skyNight = mix(vec3(0.015, 0.022, 0.048), vec3(0.055, 0.082, 0.145), pow(clamp(uv.y / hz, 0.0, 1.0), 1.7));
+  float hz = 0.48;
+  float vpX = 0.44;
+  vec3 skyNight = mix(vec3(0.014, 0.021, 0.046), vec3(0.052, 0.080, 0.142), pow(clamp(uv.y / hz, 0.0, 1.0), 1.65));
   vec3 skyDay = mix(vec3(0.56, 0.62, 0.72), vec3(0.88, 0.79, 0.70), pow(clamp(uv.y / hz, 0.0, 1.0), 1.4));
   vec3 col = mix(skyNight, skyDay, day);
   // Subtle horizon atmospheric mist & distant mountain/city skyline
-  float hBand = exp(-abs(uv.y - hz) * 16.0);
+  float hBand = exp(-abs(uv.y - hz) * 15.0);
   col += mix(vec3(0.24, 0.17, 0.10), vec3(0.42, 0.34, 0.25), day) * hBand * (0.55 + 0.25 * en);
-  float ridge = hz - (0.028 * abs(sin(uv.x * 7.2 + 0.9)) + 0.015 * abs(sin(uv.x * 19.0 + 2.1)) + 0.008 * vnoise(vec2(uv.x * 26.0, 1.4)));
+  float ridge = hz - (0.026 * abs(sin(uv.x * 7.2 + 0.9)) + 0.014 * abs(sin(uv.x * 19.0 + 2.1)) + 0.007 * vnoise(vec2(uv.x * 26.0, 1.4)));
+  float atcX = 0.74;
+
   if (uv.y < hz) {
     float mtn = smoothstep(ridge - 0.004, ridge + 0.003, uv.y);
     col = mix(col, mix(vec3(0.018, 0.024, 0.042), vec3(0.32, 0.34, 0.40), day), mtn * 0.92);
@@ -1342,25 +1345,91 @@ const HORIZON_SRC = {
     vec2 cg = vec2(uv.x * aspect * 95.0, (hz - uv.y) * 260.0);
     vec2 ci = floor(cg), cf = fract(cg) - 0.5;
     float ch = h21(ci + 4.2);
-    float clit = step(0.68, ch) * smoothstep(0.032, 0.003, hz - uv.y);
+    float clit = step(0.68, ch) * smoothstep(0.030, 0.003, hz - uv.y);
     float ctw = 0.72 + 0.28 * sin(ph * (0.4 + ch) + ch * 25.0);
     vec3 cCol = mix(vec3(1.0, 0.76, 0.40), vec3(0.60, 0.84, 1.0), step(0.88, ch));
-    col += cCol * exp(-dot(cf, cf) * 22.0) * clit * ctw * (0.45 - 0.25 * day);
+    col += cCol * exp(-dot(cf, cf) * 22.0) * clit * ctw * (0.42 - 0.22 * day);
+
+    // Distant terminal concourse wing & warm departure-gate ribbon around the ATC tower base
+    float termIn = smoothstep(0.16, 0.145, abs(uv.x - (atcX + 0.01))) * step(hz - 0.030, uv.y);
+    if (termIn > 0.01) {
+      col = mix(col, mix(vec3(0.020, 0.028, 0.046), vec3(0.34, 0.37, 0.43), day), termIn * 0.95);
+      float gateStrip = exp(-pow((uv.y - (hz - 0.013)) / 0.0042, 2.0)) * (0.55 + 0.45 * smoothstep(0.15, 0.45, abs(fract(uv.x * 58.0) - 0.5)));
+      col += vec3(1.0, 0.80, 0.44) * gateStrip * termIn * (0.72 + 0.18 * en) * (1.0 - 0.42 * day);
+      // Warm apron floodlight glow pools along the terminal roofline
+      float flood = pow(0.5 + 0.5 * sin(uv.x * 65.0), 10.0) * exp(-pow((uv.y - (hz - 0.030)) / 0.006, 2.0));
+      col += vec3(0.82, 0.92, 1.0) * flood * termIn * 0.42 * (1.0 - 0.5 * day);
+    }
+
+    // Iconic Air Traffic Control (ATC) tower rising cleanly in the background (right-of-center)
+    float tx = (uv.x - atcX) * aspect;
+    float th = hz - uv.y; // height above horizon
+    // Tapered concrete/steel shaft (0.0 .. 0.142) with subtle lit stairwell slit
+    float shaftHW = mix(0.0155, 0.0098, clamp(th / 0.142, 0.0, 1.0));
+    float inShaft = smoothstep(shaftHW + 0.0018, shaftHW - 0.0012, abs(tx)) * step(0.0, th) * step(th, 0.144);
+    if (inShaft > 0.01) {
+      vec3 shCol = mix(vec3(0.024, 0.034, 0.056), vec3(0.52, 0.55, 0.60), day);
+      float rimL = exp(-pow((tx + shaftHW * 0.85) / 0.0032, 2.0));
+      shCol += mix(vec3(0.38, 0.56, 0.80), vec3(0.95, 0.92, 0.86), day) * rimL * 0.35;
+      // Warm vertical stairwell strip & subtle mid-level service band
+      float stair = exp(-pow((tx - 0.0015) / 0.0018, 2.0)) * smoothstep(0.025, 0.035, th) * smoothstep(0.132, 0.122, th);
+      float band = exp(-pow((th - 0.122) / 0.004, 2.0));
+      shCol += vec3(1.0, 0.78, 0.42) * (stair * 0.28 + band * 0.45) * (1.0 - 0.45 * day);
+      col = mix(col, shCol, inShaft);
+    }
+    // Flared octagonal ATC control cab (0.142 .. 0.194) with sloped panoramic glass
+    float cabU = clamp((th - 0.142) / 0.044, 0.0, 1.0);
+    float cabHW = mix(0.014, 0.032, pow(cabU, 0.82));
+    float inCabBody = smoothstep(cabHW + 0.0018, cabHW - 0.0012, abs(tx)) * step(0.140, th) * step(th, 0.188);
+    if (inCabBody > 0.01) {
+      vec3 cabCol = mix(vec3(0.022, 0.030, 0.048), vec3(0.46, 0.49, 0.54), day);
+      // Warm amber-teal illuminated control-room glass band (0.155 .. 0.183)
+      float inGlass = smoothstep(0.153, 0.157, th) * smoothstep(0.185, 0.181, th) * smoothstep(cabHW - 0.002, cabHW - 0.0045, abs(tx));
+      // Vertical angled window mullions inside the ATC cab
+      float cabMullion = exp(-pow(abs(tx) / 0.0016, 2.0)) + exp(-pow((abs(tx) - cabHW * 0.48) / 0.0015, 2.0));
+      vec3 glassGlow = mix(vec3(1.0, 0.80, 0.44), vec3(0.48, 0.88, 0.96), 0.28 + 0.14 * sin(ph * 0.18 + tx * 25.0));
+      cabCol = mix(cabCol, glassGlow * (0.92 + 0.22 * en), inGlass * (1.0 - clamp(cabMullion, 0.0, 0.82)));
+      col = mix(col, cabCol, inCabBody);
+    }
+    // Sleek overhanging roof deck (0.186 .. 0.196) & small radar dome
+    float inRoof = smoothstep(0.0365, 0.0335, abs(tx)) * step(0.186, th) * step(th, 0.197);
+    col = mix(col, mix(vec3(0.018, 0.024, 0.038), vec3(0.42, 0.45, 0.50), day), inRoof);
+    float domeD = length(vec2(tx - 0.012, (th - 0.200) * 1.15));
+    float inDome = smoothstep(0.0085, 0.0065, domeD) * step(0.196, th);
+    col = mix(col, mix(vec3(0.08, 0.10, 0.15), vec3(0.84, 0.84, 0.86), day), inDome);
+    // Slender comms/radar antenna mast + calm alternating aviation beacon (warm-white / soft emerald)
+    float inMast = exp(-pow((tx + 0.004) / 0.0013, 2.0)) * step(0.196, th) * step(th, 0.242);
+    col = mix(col, mix(vec3(0.24, 0.30, 0.42), vec3(0.32, 0.35, 0.40), day), inMast * 0.85);
+    // Soft ambient glow halo around the illuminated ATC cab
+    vec2 dCab = vec2(tx, th - 0.170);
+    col += vec3(1.0, 0.78, 0.42) * exp(-dot(dCab * vec2(0.8, 1.4), dCab * vec2(0.8, 1.4)) / 0.0022) * (0.24 + 0.10 * en) * (1.0 - 0.55 * day);
+    // Calm rotating airport beacon right above the roof (gentle 9 s alternating warm-white / soft-emerald sweep)
+    vec2 dBcn = vec2(tx + 0.004, th - 0.208);
+    float bPhase = ph * 0.70;
+    float bWhite = pow(max(0.0, sin(bPhase)), 4.0);
+    float bGreen = pow(max(0.0, -sin(bPhase)), 4.0);
+    float bCore = exp(-dot(dBcn, dBcn) / 0.000018);
+    float bHalo = exp(-dot(dBcn, dBcn) / 0.00028) * 0.38;
+    col += (vec3(1.0, 0.94, 0.78) * bWhite + vec3(0.30, 0.95, 0.68) * bGreen) * (bCore * 1.4 + bHalo) * (1.0 - 0.55 * day);
+    // Quiet crimson obstruction dot at the antenna mast tip
+    vec2 dTip = vec2(tx + 0.004, th - 0.242);
+    float tipGlow = exp(-dot(dTip, dTip) / 0.000014) * (0.55 + 0.45 * sin(ph * 1.3));
+    col += vec3(1.0, 0.30, 0.24) * tipGlow * (1.0 - 0.5 * day);
   } else {
-    // Wet tarmac perspective plane with dual parallel runways
+    // Wet tarmac & apron perspective plane viewed obliquely from an elevated airport lounge
     float dy = max(uv.y - hz, 0.0025);
     float z = 0.14 / dy;
-    float wx = (uv.x - 0.5) * aspect * z;
+    float wx = (uv.x - vpX) * aspect * z;
     float distFade = smoothstep(0.002, 0.045, dy) * exp(-z * 0.042);
-    vec3 tarmacN = mix(vec3(0.018, 0.024, 0.038), vec3(0.032, 0.045, 0.068), exp(-abs(wx + 0.24) * 1.4) * 0.65);
-    vec3 tarmacD = mix(vec3(0.28, 0.31, 0.37), vec3(0.40, 0.44, 0.50), exp(-abs(wx + 0.24) * 1.2) * 0.55);
+    vec3 tarmacN = mix(vec3(0.018, 0.024, 0.038), vec3(0.032, 0.045, 0.068), exp(-abs(wx + 0.18) * 1.3) * 0.65);
+    vec3 tarmacD = mix(vec3(0.28, 0.31, 0.37), vec3(0.40, 0.44, 0.50), exp(-abs(wx + 0.18) * 1.1) * 0.55);
     col = mix(tarmacN, tarmacD, day);
     // Slight wet micro-sheen texture
     float wetN = vnoise(vec2(wx * 5.0, z * 0.65));
     col += mix(vec3(0.05, 0.07, 0.11), vec3(0.14, 0.13, 0.12), day) * wetN * 0.35 * distFade;
-    // Runway centers and half-widths
-    float rx1 = -0.24, rw1 = 0.27;
-    float rx2 =  0.58, rw2 = 0.21;
+    // Runway centers and half-widths (shifted subtly for elevated lounge window view)
+    float rx1 = -0.22, rw1 = 0.26;
+    float rx2 =  0.56, rw2 = 0.20;
     // Paved strips & subtle shoulders
     float on1 = smoothstep(rw1 + 0.05, rw1 - 0.02, abs(wx - rx1));
     float on2 = smoothstep(rw2 + 0.05, rw2 - 0.02, abs(wx - rx2));
@@ -1384,27 +1453,30 @@ const HORIZON_SRC = {
     // Soft emerald threshold bars near approach end
     float thZ = exp(-pow((z - 1.55) / 0.09, 2.0));
     col += vec3(0.24, 0.92, 0.68) * thZ * (on1 * 0.95 + on2 * 0.65) * (0.55 + 0.35 * en) * distFade;
-    // Sapphire-blue taxiway lamps flanking the outer apron
+    // Sapphire-blue taxiway lamps flanking the foreground apron & outer strips
     float txL = exp(-pow((wx - (rx1 - rw1 - 0.28)) / 0.028, 2.0));
     float txR = exp(-pow((wx - (rx2 + rw2 + 0.26)) / 0.028, 2.0));
     float txM = exp(-pow((wx - 0.18) / 0.028, 2.0));
     float tpz = fract(z * 0.95 + 0.3) - 0.5;
     float tLamp = exp(-tpz * tpz * 32.0);
     col += vec3(0.24, 0.62, 1.0) * (txL + txR + txM * 0.7) * (tLamp * 0.95 + 0.16) * distFade * (1.0 - 0.4 * day);
+    // Wet-apron vertical shimmer reflection of the distant ATC tower cab & terminal gates
+    float atcRefX = (uv.x - atcX) * aspect;
+    float atcRef = exp(-pow(atcRefX / (0.028 + dy * 0.12), 2.0)) * exp(-dy * 4.2) * (0.65 + 0.35 * wetN);
+    col += vec3(1.0, 0.78, 0.42) * atcRef * (0.28 + 0.12 * en) * (1.0 - 0.5 * day);
   }
+
   // Aircraft A: Slow Landing on Left/Center Runway (28 s cycle)
   {
     float u = fract(ph * 0.036);
-    float rx1 = -0.24;
+    float rx1 = -0.22;
     float fadeA = smoothstep(0.0, 0.10, u) * smoothstep(1.0, 0.84, u);
-    // z moves smoothly from far approach (14.0) to foreground rollout (0.52)
     float zA = mix(12.5, 0.58, pow(u, 1.35));
     float altA = u < 0.54 ? 0.155 * pow(1.0 - u / 0.54, 1.45) : 0.0;
     float dyA = 0.14 / zA;
-    vec2 pA = vec2(0.5 + rx1 / (aspect * zA), hz + dyA - altA);
+    vec2 pA = vec2(vpX + rx1 / (aspect * zA), hz + dyA - altA);
     vec2 da = (uv - pA) * vec2(aspect, 1.0);
     float sc = clamp(0.014 / (0.35 + zA * 0.18), 0.003, 0.045);
-    // Warm twin landing lights + fuselage core + calm breathing wingtip nav lights
     float nose = exp(-dot(da, da) / (sc * sc * 0.55)) * 1.45;
     float haloA = exp(-dot(da, da) / (sc * sc * 9.0)) * 0.42;
     float wing = exp(-pow(da.y / (sc * 0.18), 2.0)) * smoothstep(sc * 2.2, sc * 0.4, abs(da.x)) * 0.55;
@@ -1412,7 +1484,6 @@ const HORIZON_SRC = {
     float navL = exp(-dot(da - vec2(-sc * 1.9, 0.0), da - vec2(-sc * 1.9, 0.0)) / (sc * sc * 0.14)) * navBreath;
     float navR = exp(-dot(da - vec2(sc * 1.9, 0.0), da - vec2(sc * 1.9, 0.0)) / (sc * sc * 0.14)) * navBreath;
     col += (vec3(1.0, 0.94, 0.82) * (nose + wing * 0.45) + vec3(0.75, 0.88, 1.0) * haloA + vec3(1.0, 0.30, 0.25) * navL * 0.85 + vec3(0.28, 0.95, 0.55) * navR * 0.85) * fadeA;
-    // Wet tarmac reflection & conical landing beam pool as it nears and touches down
     if (uv.y >= hz) {
       float touch = smoothstep(0.32, 0.56, u);
       vec2 grA = vec2(pA.x, hz + dyA);
@@ -1421,16 +1492,16 @@ const HORIZON_SRC = {
       col += vec3(0.88, 0.92, 1.0) * cone * touch * fadeA * 0.52;
     }
   }
-  // Aircraft B: Slow Takeoff on Right Parallel Runway (37 s prime cycle)
+  // Aircraft B: Slow Takeoff on Right Parallel Runway climbing gracefully past the ATC tower (37 s prime cycle)
   {
     float v = fract(ph * 0.027 + 0.37);
-    float rx2 = 0.58;
+    float rx2 = 0.56;
     float fadeB = smoothstep(0.0, 0.08, v) * smoothstep(1.0, 0.82, v);
     float zB = mix(0.95, 11.5, pow(v, 1.4));
     float climb = v > 0.38 ? 0.28 * pow((v - 0.38) / 0.62, 1.55) : 0.0;
     float driftX = v > 0.38 ? 0.08 * pow((v - 0.38) / 0.62, 1.3) : 0.0;
     float dyB = 0.14 / zB;
-    vec2 pB = vec2(0.5 + rx2 / (aspect * zB) + driftX, hz + dyB - climb);
+    vec2 pB = vec2(vpX + rx2 / (aspect * zB) + driftX, hz + dyB - climb);
     vec2 db = (uv - pB) * vec2(aspect, 1.0);
     float scB = clamp(0.012 / (0.4 + zB * 0.20), 0.0028, 0.036);
     float coreB = exp(-dot(db, db) / (scB * scB * 0.50)) * 1.25;
@@ -1446,6 +1517,29 @@ const HORIZON_SRC = {
       col += vec3(1.0, 0.80, 0.48) * poolB * fadeB * 0.45;
     }
   }
+
+  // ---- Airport Departure Lounge floor-to-ceiling glass window POV ----
+  // Soft diagonal lounge-glass reflection sheen & subtle interior warm ceiling downlights reflected in the upper glass
+  float glassSheen = exp(-pow((uv.x * 0.65 - uv.y + 0.22) / 0.18, 2.0)) * 0.024 + exp(-pow((uv.x * 0.65 - uv.y - 0.18) / 0.11, 2.0)) * 0.015;
+  col += mix(vec3(0.76, 0.84, 0.96), vec3(1.0, 0.95, 0.88), 0.35) * glassSheen;
+  for (int l = 0; l < 3; l++) {
+    vec2 lp = vec2(0.32 + float(l) * 0.23, 0.068);
+    vec2 dl = (uv - lp) * vec2(aspect, 1.8);
+    col += vec3(1.0, 0.84, 0.56) * exp(-dot(dl, dl) / 0.0014) * 0.095 * (1.0 - 0.65 * day);
+  }
+  // Two sleek dark anodized architectural vertical mullions framing the panoramic departure lounge window
+  float m1 = smoothstep(0.0075, 0.0042, abs(uv.x - 0.19));
+  float m2 = smoothstep(0.0075, 0.0042, abs(uv.x - 0.85));
+  float mEdge = exp(-pow((uv.x - 0.196) / 0.0016, 2.0)) + exp(-pow((uv.x - 0.844) / 0.0016, 2.0));
+  // Subtle upper horizontal transom bar & low dark lounge window sill
+  float transom = smoothstep(0.0065, 0.0032, abs(uv.y - 0.115));
+  float sill = smoothstep(0.932, 0.942, uv.y);
+  float sillRim = exp(-pow((uv.y - 0.935) / 0.0026, 2.0));
+  vec3 frameCol = mix(vec3(0.016, 0.019, 0.026), vec3(0.14, 0.15, 0.18), day);
+  float frameMask = clamp(max(max(m1, m2), max(transom * 0.88, sill)), 0.0, 1.0);
+  col = mix(col, frameCol, frameMask * 0.94);
+  // Warm interior champagne light grazing the inner mullion edges & brushed sill ledge
+  col += vec3(0.95, 0.80, 0.54) * (mEdge * 0.14 + sillRim * 0.20) * (1.0 - 0.4 * day);
   return col;
 }`, 'nightRunway'],
   26: [`// Helper for 26 Midnight Skyline: draws the layered skyline above wl (also called mirrored for harbour reflection)
