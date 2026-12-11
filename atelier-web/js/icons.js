@@ -259,6 +259,14 @@ fig[33] = P('M5.4 3.6v16.8M8.2 4.8v15.6', O(0.7)) + P('M5.4 9.2h2.8M5.4 14.4h2.8
 fig[34] = P(ngon(6, 9, -90)) + P(ngon(6, 4.6, -90), O(0.65))
   + P('M4.6 15.8Q12 11.8 19.4 15.8', O(0.8)) + DOT(12, 6.4, 0.7) + DOT(17.8, 6.8, 0.65);
 
+// 35 Mist Forest: tall pine silhouettes rising out of drifting woodland mist under a crescent moon
+fig[35] = P('M8.2 4.6 4.4 12.2h2.2L3.6 18h9.2l-3-5.8h2.2Z') + P('M15.8 7.6 12.8 14h1.8l-2 4h6.4l-2-4h1.8Z', O(0.7))
+  + P('M3 18h18M4.6 20.6c4.2-1.2 10.6 1.2 14.8 0', O(0.55)) + P(moon(17.8, 5.8, 2.2, 1.1, 1.9, -140), O(0.8));
+
+// 36 Desert Highway: endless nocturnal highway converging to a distant mesa horizon under stars
+fig[36] = P('M3 11.4h4.4l1.4-2.2h3.4l1.4 2.2H21', O(0.65)) + P('M10.4 11.4 3.6 20.4M13.6 11.4 20.4 20.4')
+  + P('M12 12.8v1.6M12 15.6v1.8M12 18.8v1.6', O(0.8)) + DOT(6.2, 5.4, 0.7) + DOT(17.4, 5.2, 0.85) + DOT(12.2, 4.4, 0.65);
+
 /* ---------- rail ---------- */
 const gallery = R(4, 4, 6.8, 6.8, 1.6) + R(13.2, 4, 6.8, 6.8, 1.6) + R(4, 13.2, 6.8, 6.8, 1.6) + R(13.2, 13.2, 6.8, 6.8, 1.6, O(0.6))
   + DOT(16.6, 16.6, 0.8);
@@ -357,6 +365,18 @@ const scene = [
   // Orbital Cupola: hexagonal cupola frame gazing down at Earth's curved sapphire limb
   P(ngon(6, 9, -90)) + P(ngon(6, 4.6, -90), O(0.65))
     + P('M4.6 15.8Q12 11.8 19.4 15.8', O(0.8)) + DOT(12, 6.4, 0.7) + DOT(17.8, 6.8, 0.65),
+  // Lucid Stillness: overlapping quiet dream rings drifting in dark still water
+  C(9.8, 12, 5.4) + C(14.4, 12, 5.4, O(0.65)) + DOT(12, 12, 0.85) + DOT(18.6, 5.8, 0.65),
+  // Chamber of Dusk: tall arched chamber nave with slow harmonic strings
+  P('M5.2 20V10.4a6.8 6.8 0 0 1 13.6 0V20M3.4 20h17.2') + P('M9.4 7.4v12.6M12 5.6v14.4M14.6 7.4v12.6', O(0.6)),
+  // Nine Quiet Rooms: minimalist 3x3 architectural postcard window grid
+  R(4, 4, 16, 16, 2) + P('M9.3 4v16M14.7 4v16M4 9.3h16M4 14.7h16', O(0.6)) + DOT(12, 12, 0.85),
+  // Black Forest Mist: layered pine silhouettes rising from silver woodland mist
+  P('M8.2 4.6 4.4 12.2h2.2L3.6 18h9.2l-3-5.8h2.2Z') + P('M15.8 7.6 12.8 14h1.8l-2 4h6.4l-2-4h1.8Z', O(0.7))
+    + P('M3 20.2c4.8-1.4 13.2 1.4 18 0', O(0.6)),
+  // Midnight Highway: open desert road converging to mesas beneath stars
+  P('M3 11.4h4.4l1.4-2.2h3.4l1.4 2.2H21', O(0.65)) + P('M10.4 11.4 3.6 20.4M13.6 11.4 20.4 20.4')
+    + P('M12 13v1.6M12 16v2', O(0.8)) + DOT(17.4, 5.4, 0.8),
 ];
 
 /* ---------- music styles (order of STYLES) ---------- */
@@ -455,6 +475,16 @@ style[23] = C(12, 12, 8.2) + C(12, 12, 2.6, O(0.75)) + P('M12 4.4v3M12 16.6v3M4.
 // 24 Arctic Stillness: frostbound crystalline horizon with aurora ribbon above
 style[24] = P('M3 16.4 8.2 10.6l3.8 4.4 3.4-3.8L21 16.4') + P('M4 7.4c3-2.6 5.6-2.4 8 0s5 2.4 8-.4', O(0.7))
   + P('M4.6 19.6h14.8', O(0.55)) + DOT(12, 4.4, 0.75);
+// 25 Lucid Stillness: overlapping slow harmonic breath circles
+style[25] = C(9.6, 12, 5.2) + C(14.4, 12, 5.2, O(0.65)) + DOT(12, 12, 0.85) + DOT(12, 5.2, 0.65);
+// 26 Chamber of Dusk: arched chamber dome with sustained strings
+style[26] = P('M5.2 20V10.4a6.8 6.8 0 0 1 13.6 0V20M3.4 20h17.2') + P('M9.4 7.4v12.6M12 5.6v14.4M14.6 7.4v12.6', O(0.6));
+// 27 Nine Quiet Rooms: delicate nine-pane Japanese postcard frame
+style[27] = R(4, 4, 16, 16, 2) + P('M9.3 4v16M14.7 4v16M4 9.3h16M4 14.7h16', O(0.6)) + DOT(12, 12, 0.85);
+// 28 Black Forest Mist: pine silhouette above a quiet woodland pulse
+style[28] = P('M12 3.8 6.6 13.4h2.8L5.4 18.6h13.2l-4-5.2h2.8Z') + P('M4 20.6c4.5-1.2 11.5 1.2 16 0', O(0.65)) + DOT(18.2, 6.2, 0.65);
+// 29 Midnight Highway: desert road vanishing into a starlit horizon
+style[29] = P('M3 10.6h18', O(0.55)) + P('M10.2 10.6 3.8 20.4M13.8 10.6 20.2 20.4') + P('M12 12.6v1.8M12 16v2.2', O(0.75)) + DOT(17.2, 5.6, 0.75);
 
 // Soundscapes, for the Now Playing window (0 off, 4 and 5 retired)
 const cloud = 'M7.2 15.6h9.6a3.4 3.4 0 0 0 .4-6.8 5 5 0 0 0-9.6 1A2.9 2.9 0 0 0 7.2 15.6Z';

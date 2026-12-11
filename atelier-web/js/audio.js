@@ -19,7 +19,8 @@ export const KEYS = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A
 export const STYLES = ['Off (drone only)', 'Arpeggio Garden', 'Rain of Notes', 'Chord Pads', 'Melody Drift', 'Euclidean Pulse',
   'Wind Chimes', 'Bowl Swells', 'Tanpura Drone', 'Lullaby Box', 'Gamelan Dream', 'Gregorian Chant', 'Raga Dawn', 'Nile Evening', 'Neon Nocturne',
   'Piano Nocturne', 'Airports Drift', 'Harbour Nocturne', 'Tears in Rain', 'Winter Hearth', 'Night Train',
-  'Mirror Plateaux', 'Orbital Drift', 'Velvet Decay', 'Arctic Stillness'];
+  'Mirror Plateaux', 'Orbital Drift', 'Velvet Decay', 'Arctic Stillness',
+  'Lucid Stillness', 'Chamber of Dusk', 'Nine Quiet Rooms', 'Black Forest Mist', 'Midnight Highway'];
 const SOFT_TOP = 4200;     // Hz: the music bus rolls off here, so nothing is thin or piercing
 export const INSTRUMENTS = ['Crystal Bowl', 'Handpan', 'Kalimba', 'Tubular Chime', 'Glass Pad',
   'Music Box', 'Soft Harp', 'Felt Piano', 'Singing Swell', 'Tanpura', 'Gamelan'];
@@ -1018,6 +1019,7 @@ export class AudioEngine {
     this.style = i; this._step = 0; this._next = 0; this._arp = 0; this._chord = 0; this._motif = []; this._pat = null;
     this._gustAt = 0; this._swAt = 0; this._lull = null; this._gam = null; this._chn = null; this._rag = null; this._nile = null; this._neon = null; this._noc = null; this._air = null; this._harb = null; this._tears = null; this._wint = null; this._trn = null;
     this._mir = null; this._orb = null; this._dec = null; this._arc = null;
+    this._luc = null; this._chm = null; this._nin = null; this._gas = null; this._hwy = null;
     this._applyDroneLevel();
   }
 
@@ -1152,6 +1154,11 @@ export class AudioEngine {
     if (this.style === 22) { this._tickOrbital(now); return; }
     if (this.style === 23) { this._tickDecay(now); return; }
     if (this.style === 24) { this._tickArctic(now); return; }
+    if (this.style === 25) { this._tickLucid(now); return; }
+    if (this.style === 26) { this._tickChamber(now); return; }
+    if (this.style === 27) { this._tickNineRooms(now); return; }
+    if (this.style === 28) { this._tickForestMist(now); return; }
+    if (this.style === 29) { this._tickHighway(now); return; }
     if (this._next < now) this._next = now + 0.05;
     const stepLen = 60 / this.bpm / 2;      // eighth notes
     while (this._next < now + 0.18) {
@@ -1696,6 +1703,185 @@ export class AudioEngine {
       const ins = Math.random() < 0.6 ? 3 : 5;
       this.playNote(hz(pick([0, 2, 3, 4, 6]), 1, 330, 660), rnd(0.12, 0.22), ins, rnd(-0.8, 0.8), true, now + 0.04);
       A.nextIce = now + rnd(5.2, 11.5) / (0.55 + this.density * 0.8);
+    }
+  }
+
+  // Lucid Stillness (Style 25): homage to Aphex Twin – Selected Ambient Works Volume II.
+  // Beatless nocturnal drift in pure 5-limit Just Intonation (Dorian): three ultra-slow detuned pad/swell arcs
+  // overlapping at prime periods (19.1 s, 29.3 s, 37.7 s) plus distant warm fog-like harmonic swells.
+  _tickLucid(now) {
+    const DOR = [0, 2, 3, 5, 7, 9, 10];
+    const justHz = (deg, oct = 0, lo = 98, hi = 392) => {
+      let b = this.rootHz(); while (b >= hi) b /= 2; while (b < lo) b *= 2;
+      const n = DOR.length, o = Math.floor(deg / n), i = ((deg % n) + n) % n;
+      return b * JUST[DOR[i]] * Math.pow(2, o + oct);
+    };
+    if (!this._luc) {
+      this._luc = {
+        a: { len: 19.1, next: now + 0.25, cyc: 0 },
+        b: { len: 29.3, next: now + 6.4, cyc: 0 },
+        c: { len: 37.7, next: now + 13.8, cyc: 0 },
+        fog: now + 22.0,
+      };
+    }
+    const L = this._luc;
+    const det = 1 + 0.0018 * Math.sin(now * 0.11);
+    if (now >= L.a.next) {
+      L.a.next = now + L.a.len * rnd(0.96, 1.04); L.a.cyc++;
+      const d0 = pick([0, 2, 4, 6]);
+      this.playNote(justHz(d0, -1, 82, 180) * det, rnd(0.24, 0.32), 4, -0.34, false, now + 0.05);
+      this.playNote(justHz(d0 + 4, 0, 165, 340) / det, rnd(0.16, 0.24), 4, 0.28, true, now + 0.7);
+    }
+    if (now >= L.b.next) {
+      L.b.next = now + L.b.len * rnd(0.96, 1.04); L.b.cyc++;
+      const d1 = pick([0, 3, 5, 7]);
+      this.playNote(justHz(d1, 0, 146, 320), rnd(0.22, 0.30), 8, 0.38, true, now + 0.06);
+    }
+    if (now >= L.c.next) {
+      L.c.next = now + L.c.len * rnd(0.96, 1.04); L.c.cyc++;
+      this._fx = { dur: rnd(10.5, 14.0), vowel: 2 };
+      this.playNote(justHz(pick([0, 2, 4]), 0, 130, 260), rnd(0.16, 0.23), 12, rnd(-0.4, 0.4), true, now + 0.06);
+    }
+    if (now >= L.fog) {
+      L.fog = now + rnd(26.0, 42.0);
+      this._fx = { dur: rnd(11.0, 15.0) };
+      this.playNote(justHz(pick([0, 4]), -1, 73, 146), rnd(0.20, 0.28), 15, rnd(-0.25, 0.25), true, now + 0.08);
+    }
+  }
+
+  // Chamber of Dusk (Style 26): homage to Stars of the Lid – And Their Refinement of the Decline.
+  // Glacial F Lydian chamber drone: bowed low cello harmonics, muted French horn fifths, and warm choral 'oo'
+  // formants shifting imperceptibly once every 24-38 seconds with zero percussion.
+  _tickChamber(now) {
+    const LYD = [0, 2, 4, 6, 7, 9, 11];
+    const PROG = [0, 4, 3, 5, 2, 1];
+    const hz = (deg, oct = 0, lo = 82, hi = 392) => this._modeHz(LYD, deg, oct, lo, hi);
+    if (!this._chm) this._chm = { c: -1, nextChord: now + 0.2, nextChoir: now + 8.5 };
+    const C = this._chm;
+    if (now >= C.nextChord) {
+      C.c = (C.c + 1) % PROG.length;
+      const r = PROG[C.c], dur = rnd(24.0, 36.0), t0 = now + 0.08;
+      // Bowed cello root + muted French-horn fifth + warm upper third blooming slowly
+      this._fx = { dur: dur * 0.96, sub: true };
+      this.playNote(hz(r, -1, 65, 130), 0.34, 15, -0.22, false, t0);
+      this._fx = { dur: dur * 0.88 };
+      this.playNote(hz(r + 4, -1, 110, 220), 0.28, 15, 0.24, true, t0 + 1.8);
+      this._fx = { dur: dur * 0.80 };
+      this.playNote(hz(r + 2, 0, 174, 349), 0.22, 15, -0.35, true, t0 + 4.2);
+      this.playNote(hz(r + 6, 0, 220, 440), 0.18, 4, 0.35, true, t0 + 6.5);
+      C.nextChord = now + dur * 0.84; // deep overlap so chord boundaries vanish
+    }
+    if (now >= C.nextChoir) {
+      const r = PROG[Math.max(C.c, 0)];
+      this._fx = { dur: rnd(12.0, 16.5), vowel: 2 }; // warm 'oo' choral veil
+      this.playNote(hz(r + pick([0, 2, 4, 6]), 0, 146, 294), rnd(0.20, 0.27), 12, rnd(-0.45, 0.45), true, now + 0.06);
+      C.nextChoir = now + rnd(16.0, 25.0);
+    }
+  }
+
+  // Nine Quiet Rooms (Style 27): homage to Hiroshi Yoshimura – Music for Nine Post Cards (kankyō ongaku).
+  // Intimate electric bell piano, delicate glass marimba/kalimba & soft harp leaving ~60% open air for quiet stillness.
+  _tickNineRooms(now) {
+    const HIRA = [0, 2, 4, 7, 9];
+    const wow = 1 + 0.0018 * Math.sin(now * 0.15);
+    const hz = (deg, oct = 0, lo = 165, hi = 580) => this._modeHz(HIRA, deg, oct, lo, hi) * wow;
+    if (!this._nin) this._nin = { nextMotif: now + 0.35, nextPad: now + 1.2, deg: 2 };
+    const N = this._nin;
+    if (now >= N.nextPad) {
+      const root = pick([0, 3, 2, 4]);
+      this.playNote(hz(root, -1, 130, 260), 0.16, 4, rnd(-0.25, 0.25), true, now + 0.05);
+      N.nextPad = now + rnd(16.0, 24.0);
+    }
+    if (now >= N.nextMotif) {
+      // Sparse 2-3 note poetic vignette on Rhodes-like epiano + glass kalimba, then generous open air
+      const len = Math.random() < 0.55 ? 2 : 3;
+      let t0 = now + 0.04;
+      for (let k = 0; k < len; k++) {
+        N.deg = clamp(N.deg + pick([-2, -1, 1, 2]), 0, 8);
+        const ins = k === 0 ? 16 : (Math.random() < 0.55 ? 2 : 16);
+        this.playNote(hz(N.deg, 0, 220, 560), rnd(0.18, 0.28), ins, rnd(-0.48, 0.48), k > 0, t0);
+        t0 += rnd(0.95, 2.1);
+      }
+      if (Math.random() < 0.35) this.playNote(hz(N.deg + 2, 1, 349, 640), rnd(0.11, 0.18), 6, rnd(-0.6, 0.6), true, t0 + rnd(0.8, 1.8));
+      N.nextMotif = t0 + rnd(5.5, 11.5) / (0.65 + this.density * 0.7);
+    }
+  }
+
+  // Ultra-soft muffled sub-pulse (<95 Hz) like distant footsteps on damp Black Forest moss (for Black Forest Mist)
+  _playMossPulse(t) {
+    const ctx = this.ctx; if (!ctx || this.muted) return;
+    const o = ctx.createOscillator(); o.type = 'sine';
+    o.frequency.setValueAtTime(64, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.18);
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 92; lp.Q.value = 0.5;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.11, t + 0.025);
+    g.gain.exponentialRampToValueAtTime(0.0002, t + 0.34);
+    o.connect(lp); lp.connect(g); g.connect(this.musicGain);
+    o.start(t); o.stop(t + 0.38);
+  }
+
+  // Black Forest Mist (Style 28): homage to Gas – Pop.
+  // Blurred, deeply reverberated warm string-cloud chords in A minor floating above a barely audible 58 BPM moss sub-pulse.
+  _tickForestMist(now) {
+    const AE = [0, 2, 3, 5, 7, 8, 10];
+    const PROG = [0, 5, 3, 4];
+    const hz = (deg, oct = 0, lo = 98, hi = 420) => this._modeHz(AE, deg, oct, lo, hi);
+    if (!this._gas) this._gas = { c: -1, nextCloud: now + 0.2, nextPulse: now + 0.3, beat: 0 };
+    const G = this._gas;
+    if (now >= G.nextCloud) {
+      G.c = (G.c + 1) % PROG.length;
+      const r = PROG[G.c], dur = rnd(14.5, 19.5), t0 = now + 0.06;
+      [0, 2, 4, 6].forEach((o, k) => {
+        this._fx = { dur: dur - k * 0.6 };
+        this.playNote(hz(r + o, k === 0 ? -1 : 0, 98, 320), 0.24 - k * 0.03, 15, (k - 1.5) * 0.42, k > 0, t0 + k * 0.45);
+      });
+      this.playNote(hz(r + 2, 0, 196, 392), 0.18, 4, rnd(-0.3, 0.3), true, t0 + 1.4);
+      G.nextCloud = now + dur * 0.82;
+    }
+    // Gentle 58 BPM muffled heartbeat sub-pulse (<95 Hz), ebbing smoothly in and out across 40 s misty waves
+    const pulseLen = 60 / 58;
+    if (now >= G.nextPulse) {
+      const wave = 0.5 + 0.5 * Math.sin(now * 0.15);
+      if (wave > 0.28) this._playMossPulse(now + 0.03);
+      G.beat++;
+      G.nextPulse = now + pulseLen;
+    }
+  }
+
+  // Midnight Highway (Style 29): homage to The KLF – Chill Out.
+  // 2 AM desert road-trip drift: gliding pedal-steel-like harmonic sixths, warm analog pad horizons,
+  // quiet overtone choir breath, and distant velvety nocturnal rail/road cadence.
+  _tickHighway(now) {
+    const MIXO = [0, 2, 4, 5, 7, 9, 10];
+    const PROG = [0, 6, 3, 0, 4, 3];
+    const hz = (deg, oct = 0, lo = 98, hi = 460) => this._modeHz(MIXO, deg, oct, lo, hi);
+    if (!this._hwy) this._hwy = { c: -1, nextHorizon: now + 0.2, nextSteel: now + 2.6, nextChoir: now + 9.0, deg: 4 };
+    const H = this._hwy;
+    if (now >= H.nextHorizon) {
+      H.c = (H.c + 1) % PROG.length;
+      const r = PROG[H.c], dur = rnd(14.0, 19.0), t0 = now + 0.05;
+      this.playNote(hz(r, -1, 82, 164), 0.28, 4, -0.25, false, t0);
+      this.playNote(hz(r + 4, 0, 165, 330), 0.20, 4, 0.25, true, t0 + 0.6);
+      H.nextHorizon = now + dur * 0.88;
+    }
+    const r = PROG[Math.max(H.c, 0)];
+    // Swelling pedal-steel-like gliding sixths (using smooth pitch-gliding flute/lead harmonics)
+    if (now >= H.nextSteel) {
+      const prev = H.deg;
+      H.deg = pick([r, r + 2, r + 4, r + 5, r + 7]);
+      const dur = rnd(4.2, 6.8), t0 = now + 0.05, pan = rnd(-0.42, 0.42);
+      this._fx = { dur, from: hz(prev, 0, 196, 392) };
+      this.playNote(hz(H.deg, 0, 196, 392), rnd(0.28, 0.38), 13, pan, false, t0);
+      // Warm harmonic 6th/3rd shadow gliding alongside
+      this._fx = { dur: dur * 0.92, from: hz(prev + 2, 0, 240, 460) };
+      this.playNote(hz(H.deg + 2, 0, 240, 460), rnd(0.18, 0.25), 13, -pan * 0.7, true, t0 + 0.14);
+      H.nextSteel = now + dur + rnd(4.5, 9.5);
+    }
+    // Whisper-quiet harmonic overtone choir fading softly in the desert night wind
+    if (now >= H.nextChoir) {
+      this._fx = { dur: rnd(8.5, 12.5), vowel: pick([0, 1, 2]) };
+      this.playNote(hz(r + pick([0, 4]), 0, 130, 260), rnd(0.15, 0.22), 12, rnd(-0.5, 0.5), true, now + 0.06);
+      H.nextChoir = now + rnd(17.0, 28.0);
     }
   }
 

@@ -283,8 +283,8 @@ var fav_scenes: Array = []
 var fav_styles: Array = []
 var _favs_loaded: bool = false
 var _np_key: String = ""
-const SCENE_FIG = [1, 2, 5, 3, 0, 4, 2, 3, 1, 0, 5, 4, 1, 0, 2, 4, 3, 5, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34]     # the sacred figure each scene brings with it
-const SCENE_PART = [[1, 2], [3], [0, 1], [0, 1], [0], [2], [2, 3], [3, 2], [1, 3], [0, 1], [2, 3], [3], [0, 1], [2, 3], [3], [2], [1, 2], [0], [0, 1, 2, 3], [2, 3], [2, 3], [2, 3], [2, 3], [0, 1, 2, 3], [2, 3], [0, 1, 2, 3], [0, 1, 2, 3], [2, 3]]   # dayparts: 0 morning, 1 day, 2 evening, 3 night
+const SCENE_FIG = [1, 2, 5, 3, 0, 4, 2, 3, 1, 0, 5, 4, 1, 0, 2, 4, 3, 5, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 28, 30, 33, 35, 36]     # the sacred figure each scene brings with it
+const SCENE_PART = [[1, 2], [3], [0, 1], [0, 1], [0], [2], [2, 3], [3, 2], [1, 3], [0, 1], [2, 3], [3], [0, 1], [2, 3], [3], [2], [1, 2], [0], [0, 1, 2, 3], [2, 3], [2, 3], [2, 3], [2, 3], [0, 1, 2, 3], [2, 3], [0, 1, 2, 3], [0, 1, 2, 3], [2, 3], [2, 3], [2, 3], [0, 1, 2, 3], [0, 1, 2, 3], [2, 3]]   # dayparts: 0 morning, 1 day, 2 evening, 3 night
 var _rail_key: String = ""
 var quotes_data: Dictionary = {}
 var quote_t: float = 0.0
@@ -1537,6 +1537,16 @@ const SCENES = [
 		"sand": 0.0, "rain": 0.14, "wind": 0.05, "soft": 0.55, "drone": 0.16, "mvol": 0.65, "room": 2, "drops": 0.24, "scape": 9, "scapevol": 0.56},
 	{"name": "Orbital Cupola", "style": 22, "inst": 4, "mscale": 3, "key": 0, "bpm": 38, "dens": 0.24, "swing": 0.0,
 		"sand": 0.0, "rain": 0.0, "wind": 0.0, "soft": 0.55, "drone": 0.20, "mvol": 0.65, "room": 2, "scape": 7, "scapevol": 0.44},
+	{"name": "Lucid Stillness", "style": 25, "inst": 4, "mscale": 4, "key": 2, "bpm": 36, "dens": 0.22, "swing": 0.0,
+		"sand": 0.0, "rain": 0.0, "wind": 0.06, "soft": 0.58, "drone": 0.18, "mvol": 0.65, "room": 2, "scape": 7, "scapevol": 0.36},
+	{"name": "Chamber of Dusk", "style": 26, "inst": 4, "mscale": 3, "key": 5, "bpm": 36, "dens": 0.24, "swing": 0.0,
+		"sand": 0.0, "rain": 0.12, "wind": 0.0, "soft": 0.58, "drone": 0.18, "mvol": 0.65, "room": 2, "scape": 9, "scapevol": 0.34},
+	{"name": "Nine Quiet Rooms", "style": 27, "inst": 2, "mscale": 0, "key": 0, "bpm": 44, "dens": 0.28, "swing": 0.0,
+		"sand": 0.0, "rain": 0.10, "wind": 0.0, "soft": 0.55, "drone": 0.16, "mvol": 0.65, "room": 2, "drops": 0.22, "scape": 9, "scapevol": 0.40},
+	{"name": "Black Forest Mist", "style": 28, "inst": 4, "mscale": 1, "key": 9, "bpm": 58, "dens": 0.30, "swing": 0.0,
+		"sand": 0.0, "rain": 0.0, "wind": 0.14, "soft": 0.60, "drone": 0.18, "mvol": 0.65, "room": 2, "scape": 3, "scapevol": 0.52},
+	{"name": "Midnight Highway", "style": 29, "inst": 4, "mscale": 0, "key": 7, "bpm": 46, "dens": 0.28, "swing": 0.0,
+		"sand": 0.0, "rain": 0.0, "wind": 0.16, "soft": 0.55, "drone": 0.18, "mvol": 0.65, "room": 2, "scape": 10, "scapevol": 0.30},
 ]
 
 var music: Node
@@ -2562,7 +2572,7 @@ func _load_quotes() -> void:
 			quotes_data = parsed
 
 const LookRailS = preload("res://scripts/look_rail.gd")
-const FIG_DRIFT: Array = [1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34]
+const FIG_DRIFT: Array = [1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36]
 var fig_music_on: bool = false      # the figures Drift may wander through
 
 func chakra_label(c: int) -> String:

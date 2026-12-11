@@ -62,6 +62,11 @@ const SCENES = [
   { name: 'Cloud Sea 35,000 ft', style: 16, inst: 4, scale: 4, key: 0, bpm: 46, den: 0.26, rain: 0, wind: 0.05, sand: 0, drops: 0, hush: true, scape: 7, scapevol: 0.38 },
   { name: 'Kyoto Rain', style: 21, inst: 7, scale: 2, key: 2, bpm: 42, den: 0.28, rain: 0.14, wind: 0.05, sand: 0, drops: 0.24, hush: true, scape: 9, scapevol: 0.56 },
   { name: 'Orbital Cupola', style: 22, inst: 4, scale: 4, key: 0, bpm: 38, den: 0.24, rain: 0, wind: 0, sand: 0, drops: 0, hush: true, scape: 7, scapevol: 0.44 },
+  { name: 'Lucid Stillness', style: 25, inst: 4, scale: 5, key: 2, bpm: 36, den: 0.22, rain: 0, wind: 0.06, sand: 0, drops: 0, hush: true, scape: 7, scapevol: 0.36 },
+  { name: 'Chamber of Dusk', style: 26, inst: 4, scale: 4, key: 5, bpm: 36, den: 0.24, rain: 0.12, wind: 0, sand: 0, drops: 0, hush: true, scape: 9, scapevol: 0.34 },
+  { name: 'Nine Quiet Rooms', style: 27, inst: 2, scale: 0, key: 0, bpm: 44, den: 0.28, rain: 0.10, wind: 0, sand: 0, drops: 0.22, hush: true, scape: 9, scapevol: 0.40 },
+  { name: 'Black Forest Mist', style: 28, inst: 4, scale: 1, key: 9, bpm: 58, den: 0.30, rain: 0, wind: 0.14, sand: 0, drops: 0, hush: true, scape: 3, scapevol: 0.52 },
+  { name: 'Midnight Highway', style: 29, inst: 4, scale: 0, key: 7, bpm: 46, den: 0.28, rain: 0, wind: 0.16, sand: 0, drops: 0, hush: true, scape: 10, scapevol: 0.30 },
 ];
 const TINTS = { Gold: [0.95, 0.74, 0.30], Silver: [0.86, 0.88, 0.92], Quartz: [0.97, 0.9, 0.88], Lapis: [0.36, 0.52, 0.98], Ember: [0.98, 0.45, 0.25],
   Jade: [0.50, 0.86, 0.66], Amethyst: [0.72, 0.58, 0.96], 'Rose Quartz': [1.0, 0.70, 0.76], Moonstone: [0.80, 0.88, 1.0] };
@@ -426,14 +431,14 @@ const KEY_OF_CHAKRA = [0, 2, 4, 5, 7, 9, 11];            // C D E F G A B
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const rr = (a, b) => a + Math.random() * (b - a);
 const pickAvoid = (arr, recent) => { const c = arr.filter((v) => !recent.includes(v)); return pick(c.length ? c : arr); };
-const DRIFT_POOL = [1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34];      // the figures Drift may wander through
+const DRIFT_POOL = [1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36];      // the figures Drift may wander through
 const REDUCE_EXCLUDE = new Set([4, 22, 24]);                                                                      // high-contrast radial / horizon figures omitted under Reduce motion
 const driftPoolNow = () => (S.reduce ? DRIFT_POOL.filter((id) => !REDUCE_EXCLUDE.has(id)) : DRIFT_POOL);
 const MOODS = {
-  morning: { styles: [1, 4, 6, 9, 2, 10, 12, 16, 17, 19, 21], insts: [2, 5, 6, 1], scapes: [3, 6, 8], bpm: [54, 64], den: [0.42, 0.6], hush: false },
-  day: { styles: [1, 4, 2, 5, 6, 3, 10, 12, 15, 16, 17, 19, 20, 21, 22], insts: [1, 6, 7, 0, 2], scapes: [6, 3, 2, 8], bpm: [48, 58], den: [0.35, 0.5], hush: false },
-  evening: { styles: [3, 7, 4, 2, 9, 10, 11, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24], insts: [0, 4, 7, 5, 6], scapes: [2, 1, 6, 8, 9], bpm: [40, 48], den: [0.25, 0.38], hush: false },
-  night: { styles: [7, 3, 9, 6, 10, 11, 13, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24], insts: [0, 4, 5, 7, 6], scapes: [2, 7, 9], bpm: [34, 42], den: [0.18, 0.3], hush: true },
+  morning: { styles: [1, 4, 6, 9, 2, 10, 12, 16, 17, 19, 21, 27], insts: [2, 5, 6, 1], scapes: [3, 6, 8], bpm: [54, 64], den: [0.42, 0.6], hush: false },
+  day: { styles: [1, 4, 2, 5, 6, 3, 10, 12, 15, 16, 17, 19, 20, 21, 22, 26, 27], insts: [1, 6, 7, 0, 2], scapes: [6, 3, 2, 8], bpm: [48, 58], den: [0.35, 0.5], hush: false },
+  evening: { styles: [3, 7, 4, 2, 9, 10, 11, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29], insts: [0, 4, 7, 5, 6], scapes: [2, 1, 6, 8, 9], bpm: [40, 48], den: [0.25, 0.38], hush: false },
+  night: { styles: [7, 3, 9, 6, 10, 11, 13, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29], insts: [0, 4, 5, 7, 6], scapes: [2, 7, 9], bpm: [34, 42], den: [0.18, 0.3], hush: true },
 };
 const ATMOSPHERES = [
   { name: 'Morning Clarity', sub: 'Raga · stream', style: 12, inst: 6, scale: 0, chakra: 4, bpm: 54, den: 0.42, scape: 6, scapevol: 0.48, fig: 7, hush: false },
@@ -664,7 +669,7 @@ function pourAll() {
   // the figure and the plate shape are picked from the icon rail; this tab shapes how they look
   note(p, 'Pick a sacred figure or the plate shape from the icon rail. Here you shape how they look.');
   button(p, 'Browse all sacred figures', 'gold', () => { if (sheetMQ.matches && sheetState > 0) applySheet(0); toggleGallery(); });
-  select(stash, 'fig', 'Sacred figure', ['Lotus only', 'Flower of Life', 'Metatron\u2019s Cube', 'Infinity streams', 'Golden tunnel', 'Gold filigree', 'Drift: change every few minutes', 'Seed of Life', 'Vesica Piscis', 'Sri Yantra', 'Bagua and Yin Yang', 'Triple Moon', 'Girih star', 'Latin Cross', 'Ichthys (fish)', 'Dove', 'Chi-Rho', 'Triquetra', 'Gothic rose window', 'Event Horizon', 'Spiral Galaxy', 'Rain City', 'Neon Horizon', 'Orbital Station', 'Hyperspace', 'Night Runway', 'Midnight Skyline', '2049 Rain', 'Midnight Lighthouse', 'Alpine Cabin', 'Rain on Glass', 'Night Train', 'Cloud Sea', 'Kyoto Courtyard', 'Orbital Cupola'], 6, (v) => {
+  select(stash, 'fig', 'Sacred figure', ['Lotus only', 'Flower of Life', 'Metatron\u2019s Cube', 'Infinity streams', 'Golden tunnel', 'Gold filigree', 'Drift: change every few minutes', 'Seed of Life', 'Vesica Piscis', 'Sri Yantra', 'Bagua and Yin Yang', 'Triple Moon', 'Girih star', 'Latin Cross', 'Ichthys (fish)', 'Dove', 'Chi-Rho', 'Triquetra', 'Gothic rose window', 'Event Horizon', 'Spiral Galaxy', 'Rain City', 'Neon Horizon', 'Orbital Station', 'Hyperspace', 'Night Runway', 'Midnight Skyline', '2049 Rain', 'Midnight Lighthouse', 'Alpine Cabin', 'Rain on Glass', 'Night Train', 'Cloud Sea', 'Kyoto Courtyard', 'Orbital Cupola', 'Mist Forest', 'Desert Highway'], 6, (v) => {
     S.figT = 0;
     const nextF = v === 6 ? pickAvoid(driftPoolNow(), [plate._figB]) : v;
     plate.setFigure(nextF);
@@ -1027,7 +1032,7 @@ function quoteTick(dt) {
 }
 function sleepShift() {          // all-night variety: a gentle change every 7 to 12 minutes, never a jolt
   if (!audio.ready) return;
-  const st = pickAvoid([7, 3, 9, 2, 6, 10, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24], [audio.style]);
+  const st = pickAvoid([7, 3, 9, 2, 6, 10, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29], [audio.style]);
   audio.crossfadeMusic(() => {
     ctl.style.set(st, true); audio.setStyle(st);
     if (Math.random() < 0.6) { const ins = pickAvoid([0, 4, 5, 6, 7], [audio.instrument]); ctl.inst.set(ins, true); audio.instrument = ins; }
@@ -2384,7 +2389,7 @@ function syncRoom(force) {
   if (!force && bucket === S.roomMinute) return;
   S.roomMinute = bucket;
   const rng = mulberry32(hashStr(S.room + ':' + bucket));
-  const styles = [1, 2, 3, 4, 7, 10, 11, 12, 13, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24];
+  const styles = [1, 2, 3, 4, 7, 10, 11, 12, 13, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29];
   const st = styles[Math.floor(rng() * styles.length)];
   const ch = Math.floor(rng() * 7);
   const figs = driftPoolNow();
@@ -2602,6 +2607,8 @@ const LOOKS = [
   { fig: 32, label: 'Cloud Sea', svg: '' },
   { fig: 33, label: 'Kyoto Courtyard', svg: '' },
   { fig: 34, label: 'Orbital Cupola', svg: '' },
+  { fig: 35, label: 'Mist Forest', svg: '' },
+  { fig: 36, label: 'Desert Highway', svg: '' },
   { gallery: true, label: 'All sacred figures', svg: ICON('<rect x="4" y="4" width="6.4" height="6.4" rx="1.3"/><rect x="13.6" y="4" width="6.4" height="6.4" rx="1.3"/><rect x="4" y="13.6" width="6.4" height="6.4" rx="1.3"/><rect x="13.6" y="13.6" width="6.4" height="6.4" rx="1.3"/>') },
   { sep: true },
   { mrail: true, label: 'Music styles', svg: ICON('<path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/>') },
@@ -2741,14 +2748,16 @@ const FIG_INFO = {
   30: { n: 'Rain on Glass', lore: 'Slow parallax gaze through a rain-streaked penthouse pane across bokeh skyscrapers, harbour lights, gliding traffic, and Earth’s real live Moon.', c: 5, m: 16 },
   31: { n: 'Night Train', lore: 'A quiet sleeper window gliding past moonlit hills, occasional warm village clusters, a distant passing airliner, and softly sagging telegraph wires.', c: 1, m: 20 },
   32: { n: 'Cloud Sea', lore: 'Midnight window seat at 35,000 feet: a swept wingtip with a calm nav light above an endless moonlit sea of clouds, seasonal constellations, and a distant dawn rim.', c: 6, m: 22 },
-  33: { n: 'Kyoto Courtyard', lore: 'Dark wooden engawa veranda framing a warm stone tōrō lantern, swaying twilight bamboo, and two golden koi gliding beneath rain ripples.', c: 3, m: 21 },
+  33: { n: 'Kyoto Courtyard', lore: 'Dark wooden engawa veranda framing a warm stone tōrō lantern, swaying twilight bamboo, and two golden koi gliding beneath rain ripples.', c: 3, m: 27 },
   34: { n: 'Orbital Cupola', lore: 'The seven-window hexagonal observation cupola looking down at Earth’s glowing sapphire atmosphere, golden night city webs, and emerald aurora bands.', c: 5, m: 22 },
+  35: { n: 'Mist Forest', lore: 'Four layered depths of Black Forest pines rising through drifting silver mist, moonbeam shafts, and quiet golden fireflies beneath Earth’s live Moon.', c: 3, m: 28 },
+  36: { n: 'Desert Highway', lore: 'An endless 2 AM Southwestern desert highway stretching toward moonlit mesas under the Milky Way, warm horizon glow, and distant receding taillights.', c: 1, m: 29 },
   12: { n: 'Girih star', lore: 'Ten-pointed stars nested and counter-turning, as in the tilework of Islamic architecture, made for contemplation without images.', c: 4 },
   3: { n: 'Infinity streams', lore: 'One unbroken loop, with no start and no end.', c: 3 },
   4: { n: 'Golden tunnel', lore: 'A corridor of light that draws the eye to a still point.', c: 5 },
   5: { n: 'Gold filigree', lore: 'Lace of gold, folded twelve ways, like the screen of a quiet courtyard.', c: 2 },
 };
-const FIG_GROUPS = [['Essentials', [0, 6]], ['Horizons · ten living worlds', [25, 26, 27, 28, 29, 30, 31, 32, 33, 34]], ['Sacred geometry', [1, 2, 7, 8]], ['Hindu · Tantric', [9]], ['Taoist', [10]], ['Lunar · Pagan', [11]], ['Islamic geometric', [12]], ['Christian · contemplative', [13, 14, 15, 16, 17, 18]], ['Sci-fi · the far future', [19, 20, 21, 22, 23, 24]], ['Light and motion', [3, 4, 5]]];
+const FIG_GROUPS = [['Essentials', [0, 6]], ['Horizons · twelve living worlds', [25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36]], ['Sacred geometry', [1, 2, 7, 8]], ['Hindu · Tantric', [9]], ['Taoist', [10]], ['Lunar · Pagan', [11]], ['Islamic geometric', [12]], ['Christian · contemplative', [13, 14, 15, 16, 17, 18]], ['Sci-fi · the far future', [19, 20, 21, 22, 23, 24]], ['Light and motion', [3, 4, 5]]];
 const gal = el('div', 'figgal'); gal.id = 'figgal'; gal.hidden = true; gal.setAttribute('role', 'dialog'); gal.setAttribute('aria-label', 'Sacred figures');
 document.body.appendChild(gal);
 function renderGallery() {
@@ -2792,8 +2801,8 @@ document.addEventListener('pointerdown', (e) => {
 });
 
 /* ================================================================== scene and music rails: the sounds, always one tap away */
-const SCENE_FIG = [1, 2, 5, 3, 0, 4, 2, 3, 1, 0, 5, 4, 1, 0, 2, 4, 3, 5, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34];     // the sacred figure each scene brings with it
-const SCENE_PART = [[1, 2], [3], [0, 1], [0, 1], [0], [2], [2, 3], [3, 2], [1, 3], [0, 1], [2, 3], [3], [0, 1], [2, 3], [3], [2], [1, 2], [0], [0, 1, 2, 3], [2, 3], [2, 3], [2, 3], [2, 3], [0, 1, 2, 3], [2, 3], [0, 1, 2, 3], [0, 1, 2, 3], [2, 3]];   // dayparts: 0 morning, 1 day, 2 evening, 3 night
+const SCENE_FIG = [1, 2, 5, 3, 0, 4, 2, 3, 1, 0, 5, 4, 1, 0, 2, 4, 3, 5, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 28, 30, 33, 35, 36];     // the sacred figure each scene brings with it
+const SCENE_PART = [[1, 2], [3], [0, 1], [0, 1], [0], [2], [2, 3], [3, 2], [1, 3], [0, 1], [2, 3], [3], [0, 1], [2, 3], [3], [2], [1, 2], [0], [0, 1, 2, 3], [2, 3], [2, 3], [2, 3], [2, 3], [0, 1, 2, 3], [2, 3], [0, 1, 2, 3], [0, 1, 2, 3], [2, 3], [2, 3], [2, 3], [0, 1, 2, 3], [0, 1, 2, 3], [2, 3]];   // dayparts: 0 morning, 1 day, 2 evening, 3 night
 function dayPart() { const h = new Date().getHours(); return h >= 5 && h < 10 ? 0 : h >= 10 && h < 17 ? 1 : h >= 17 && h < 21 ? 2 : 3; }
 function partNow() { const a = ctl.arc ? ctl.arc.get() : 1; return a === 2 ? 3 : a === 0 ? null : dayPart(); }
 S.favs = (() => { try { const o = JSON.parse(localStorage.getItem('svara.favs') || '{}'); return { scene: (o.scene || []).filter((i) => SCENES[i] && !SCENES[i].off), style: (o.style || []).filter((i) => !GONE.style.includes(i)) }; } catch (e) { return { scene: [], style: [] }; } })();

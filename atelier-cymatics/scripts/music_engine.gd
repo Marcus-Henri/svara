@@ -15,7 +15,8 @@ const INST_GAIN = [0.85, 0.95, 0.9, 0.55, 0.60, 0.9, 0.9, 0.85, 0.55, 0.7, 0.8, 
 const STYLES = ["Off  (drone only)", "Arpeggio Garden", "Rain of Notes", "Chord Pads", "Melody Drift", "Euclidean Pulse",
 	"Wind Chimes", "Bowl Swells", "Tanpura Drone", "Lullaby Box", "Gamelan Dream", "Gregorian Chant", "Raga Dawn", "Nile Evening", "Neon Nocturne",
 	"Piano Nocturne", "Airports Drift", "Harbour Nocturne", "Tears in Rain", "Winter Hearth", "Night Train",
-	"Mirror Plateaux", "Orbital Drift", "Velvet Decay", "Arctic Stillness"]
+	"Mirror Plateaux", "Orbital Drift", "Velvet Decay", "Arctic Stillness",
+	"Lucid Stillness", "Chamber of Dusk", "Nine Quiet Rooms", "Black Forest Mist", "Midnight Highway"]
 
 const SCALE_DEFS = [
 	{"name": "Major Pentatonic", "st": [0, 2, 4, 7, 9]},
@@ -102,6 +103,11 @@ var _mir: Dictionary = {}
 var _orb: Dictionary = {}
 var _dec: Dictionary = {}
 var _arc: Dictionary = {}
+var _luc: Dictionary = {}
+var _chm: Dictionary = {}
+var _nin: Dictionary = {}
+var _gas: Dictionary = {}
+var _hwy: Dictionary = {}
 
 var _accum: float = 0.0
 var _step: int = 0
@@ -1013,6 +1019,90 @@ func _tick_arctic() -> void:
 		play_note(_mode_hz(MIN, [0, 2, 3, 4, 6][_rng.randi_range(0, 4)], 330.0, 660.0), _rng.randf_range(0.12, 0.22), ins, _rng.randf_range(-0.8, 0.8))
 		_arc.next_ice = _clock + _rng.randf_range(5.2, 11.5) / (0.55 + density * 0.8)
 
+func _tick_lucid() -> void:
+	if _luc.is_empty():
+		_luc = {"a": _clock + 0.25, "b": _clock + 6.4, "c": _clock + 13.8}
+	if _clock >= float(_luc.a):
+		var d0: int = [0, 2, 4, 6][_rng.randi_range(0, 3)]
+		play_note(_mode_hz(DORIAN, d0, 82.0, 180.0), _rng.randf_range(0.24, 0.32), Inst.PAD, -0.34)
+		_defer(0.7, play_note.bind(_mode_hz(DORIAN, d0 + 4, 165.0, 340.0), _rng.randf_range(0.16, 0.24), Inst.PAD, 0.28))
+		_luc.a = _clock + 19.1 * _rng.randf_range(0.96, 1.04)
+	if _clock >= float(_luc.b):
+		play_note(_mode_hz(DORIAN, [0, 3, 5, 7][_rng.randi_range(0, 3)], 146.0, 320.0), _rng.randf_range(0.22, 0.30), Inst.SWELL, 0.38)
+		_luc.b = _clock + 29.3 * _rng.randf_range(0.96, 1.04)
+	if _clock >= float(_luc.c):
+		play_note(_mode_hz(DORIAN, [0, 2, 4][_rng.randi_range(0, 2)], 130.0, 260.0), _rng.randf_range(0.16, 0.23), Inst.BOWL, _rng.randf_range(-0.4, 0.4))
+		_luc.c = _clock + 37.7 * _rng.randf_range(0.96, 1.04)
+
+func _tick_chamber() -> void:
+	const PROG = [0, 4, 3, 5, 2, 1]
+	if _chm.is_empty():
+		_chm = {"c": -1, "next_chord": _clock + 0.2, "next_choir": _clock + 8.5}
+	if _clock >= float(_chm.next_chord):
+		_chm.c = (int(_chm.c) + 1) % PROG.size()
+		var r: int = int(PROG[int(_chm.c)])
+		var dur: float = _rng.randf_range(24.0, 36.0)
+		play_note(_mode_hz(LYDIAN, r, 65.0, 130.0), 0.32, Inst.PAD, -0.22)
+		_defer(1.8, play_note.bind(_mode_hz(LYDIAN, r + 4, 110.0, 220.0), 0.26, Inst.PAD, 0.24))
+		_defer(4.2, play_note.bind(_mode_hz(LYDIAN, r + 2, 174.0, 349.0), 0.20, Inst.SWELL, -0.35))
+		_chm.next_chord = _clock + dur * 0.84
+	if _clock >= float(_chm.next_choir):
+		var r: int = int(PROG[maxi(int(_chm.c), 0)])
+		_play_chant(_mode_hz(LYDIAN, r + [0, 2, 4, 6][_rng.randi_range(0, 3)], 146.0, 294.0), _rng.randf_range(0.18, 0.25), _rng.randf_range(10.0, 14.0), _rng.randf_range(-0.45, 0.45), 1)
+		_chm.next_choir = _clock + _rng.randf_range(16.0, 25.0)
+
+func _tick_nine_rooms() -> void:
+	const HIRA = [0, 2, 4, 7, 9]
+	if _nin.is_empty():
+		_nin = {"next_motif": _clock + 0.35, "next_pad": _clock + 1.2, "deg": 2}
+	if _clock >= float(_nin.next_pad):
+		play_note(_mode_hz(HIRA, [0, 3, 2, 4][_rng.randi_range(0, 3)], 130.0, 260.0), 0.16, Inst.PAD, _rng.randf_range(-0.25, 0.25))
+		_nin.next_pad = _clock + _rng.randf_range(16.0, 24.0)
+	if _clock >= float(_nin.next_motif):
+		var cnt: int = 2 if _rng.randf() < 0.55 else 3
+		var dly: float = 0.0
+		for k in range(cnt):
+			_nin.deg = clampi(int(_nin.deg) + [-2, -1, 1, 2][_rng.randi_range(0, 3)], 0, 8)
+			var ins: int = Inst.EPIANO if k == 0 else (Inst.KALIMBA if _rng.randf() < 0.55 else Inst.EPIANO)
+			_defer(dly, play_note.bind(_mode_hz(HIRA, int(_nin.deg), 220.0, 560.0), _rng.randf_range(0.18, 0.28), ins, _rng.randf_range(-0.48, 0.48)))
+			dly += _rng.randf_range(0.95, 2.1)
+		_nin.next_motif = _clock + dly + _rng.randf_range(5.5, 11.5) / (0.65 + density * 0.7)
+
+func _tick_forest_mist() -> void:
+	const PROG = [0, 5, 3, 4]
+	if _gas.is_empty():
+		_gas = {"c": -1, "next_cloud": _clock + 0.2, "next_pulse": _clock + 0.3}
+	if _clock >= float(_gas.next_cloud):
+		_gas.c = (int(_gas.c) + 1) % PROG.size()
+		var r: int = int(PROG[int(_gas.c)])
+		var dur: float = _rng.randf_range(14.5, 19.5)
+		for k in range(4):
+			_defer(float(k) * 0.45, play_note.bind(_mode_hz(AEOLIAN, r + k * 2, 98.0 if k == 0 else 160.0, 320.0), 0.24 - float(k) * 0.03, Inst.PAD, (float(k) - 1.5) * 0.42))
+		_gas.next_cloud = _clock + dur * 0.82
+	if _clock >= float(_gas.next_pulse):
+		if 0.5 + 0.5 * sin(_clock * 0.15) > 0.28:
+			play_note(_mode_hz(AEOLIAN, 0, 55.0, 85.0), 0.16, Inst.BOWL, 0.0)
+		_gas.next_pulse = _clock + (60.0 / 58.0)
+
+func _tick_highway() -> void:
+	const MIXO = [0, 2, 4, 5, 7, 9, 10]
+	const PROG = [0, 6, 3, 0, 4, 3]
+	if _hwy.is_empty():
+		_hwy = {"c": -1, "next_hor": _clock + 0.2, "next_steel": _clock + 2.6, "deg": 4}
+	if _clock >= float(_hwy.next_hor):
+		_hwy.c = (int(_hwy.c) + 1) % PROG.size()
+		var r: int = int(PROG[int(_hwy.c)])
+		play_note(_mode_hz(MIXO, r, 82.0, 164.0), 0.28, Inst.PAD, -0.25)
+		_defer(0.6, play_note.bind(_mode_hz(MIXO, r + 4, 165.0, 330.0), 0.20, Inst.PAD, 0.25))
+		_hwy.next_hor = _clock + _rng.randf_range(14.0, 19.0) * 0.88
+	if _clock >= float(_hwy.next_steel):
+		var r: int = int(PROG[maxi(int(_hwy.c), 0)])
+		_hwy.deg = [r, r + 2, r + 4, r + 5, r + 7][_rng.randi_range(0, 4)]
+		var pn: float = _rng.randf_range(-0.42, 0.42)
+		play_note(_mode_hz(MIXO, int(_hwy.deg), 196.0, 392.0), _rng.randf_range(0.24, 0.34), Inst.SWELL, pn)
+		_defer(0.14, play_note.bind(_mode_hz(MIXO, int(_hwy.deg) + 2, 240.0, 460.0), _rng.randf_range(0.16, 0.22), Inst.SWELL, -pn * 0.7))
+		_hwy.next_steel = _clock + _rng.randf_range(8.5, 15.0)
+
 # ------------------------------------------------------------------ frame
 func _process(delta: float) -> void:
 	if not ready_flag:
@@ -1045,6 +1135,16 @@ func _process(delta: float) -> void:
 				_tick_decay()
 			elif style == 24:
 				_tick_arctic()
+			elif style == 25:
+				_tick_lucid()
+			elif style == 26:
+				_tick_chamber()
+			elif style == 27:
+				_tick_nine_rooms()
+			elif style == 28:
+				_tick_forest_mist()
+			elif style == 29:
+				_tick_highway()
 	elif style > 0:
 		if not _transitioning:
 			_accum += delta
