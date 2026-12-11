@@ -4705,8 +4705,8 @@ vec3 desertHighway(vec2 uv, float aspect, float ph, float en, float br, float da
     float roadHalf = 0.020 + dy * 1.12;
     vec3 sandN = mix(vec3(0.024, 0.018, 0.032), vec3(0.010, 0.009, 0.018), smoothstep(0.0, 0.44, dy));
     vec3 sandD = mix(vec3(0.58, 0.39, 0.27), vec3(0.42, 0.28, 0.19), smoothstep(0.0, 0.44, dy));
-    // Slow ~3.3x calmer desert floor scroll!
-    float scrub = vnoise(vec2(rcx * z * 1.3, z * 0.85 - ph * 0.34));
+    // Slow ~3.3x calmer desert floor scroll moving forward toward the driver!
+    float scrub = vnoise(vec2(rcx * z * 1.3, z * 0.85 + ph * 0.34));
     col = mix(sandN, sandD, day) * (0.86 + 0.24 * scrub);
 
     // Asphalt highway deck + warm headlight pool glowing gently ahead on the dark road
@@ -4718,7 +4718,7 @@ vec3 desertHighway(vec2 uv, float aspect, float ph, float en, float br, float da
 
     // Slow, mesmerizing dashed warm-gold centerline & crisp white shoulders
     float edgeLine = exp(-pow((abs(rcx) - roadHalf * 0.90) / (0.0022 + dy * 0.014), 2.0));
-    float dashPhase = fract(z * 0.52 - ph * 0.22);
+    float dashPhase = fract(z * 0.52 + ph * 0.22);
     float dash = smoothstep(0.42, 0.46, dashPhase) * smoothstep(0.88, 0.84, dashPhase);
     float centerLine = exp(-pow(rcx / (0.0024 + dy * 0.016), 2.0)) * dash;
     float roadFade = smoothstep(0.002, 0.035, dy);
@@ -4726,7 +4726,7 @@ vec3 desertHighway(vec2 uv, float aspect, float ph, float en, float br, float da
     col += vec3(1.0, 0.82, 0.42) * centerLine * (0.85 + 0.20 * en) * roadFade;
 
     // Calm roadside amber reflector posts passing gently along left & right shoulders
-    float postPhase = fract(z * 0.26 - ph * 0.11);
+    float postPhase = fract(z * 0.26 + ph * 0.11);
     float nearPost = smoothstep(0.055, 0.0, abs(postPhase - 0.5));
     float postX = abs(rcx) - roadHalf * 1.07;
     float postGlow = exp(-pow(postX / (0.004 + dy * 0.024), 2.0)) * nearPost * roadFade;
