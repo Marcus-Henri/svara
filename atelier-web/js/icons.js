@@ -409,6 +409,21 @@ const scene = [
   // Midnight Highway: open desert road converging to mesas beneath stars
   P('M3 11.4h4.4l1.4-2.2h3.4l1.4 2.2H21', O(0.65)) + P('M10.4 11.4 3.6 20.4M13.6 11.4 20.4 20.4')
     + P('M12 13v1.6M12 16v2', O(0.8)) + DOT(17.4, 5.4, 0.8),
+  // Danny Boy · Emerald Glen: Celtic harp & misty valley glen
+  P('M6 19.6V5.6c3.4-1.8 6.8 2 11.8-.4L8.8 19.6Z') + P('M8.8 6v13.2M11.4 6.6v9M14 6.6v5', O(0.6)) + P('M3 20.4h18', O(0.5)),
+  // Winter Carillon · Silent Night: winter star over delicate hanging carillon bells
+  P(star(4, 3.2, 1.0, -90, 12, 6.2)) + P('M6 12.4h12M8.4 12.4v4.2M12 12.4v5.6M15.6 12.4v4.2', O(0.75)) + DOT(8.4, 17.6, 0.9) + DOT(12, 19, 1.0) + DOT(15.6, 17.6, 0.9),
+  // Gymnopédie · Soft Rain: quiet Paris felt piano keys beneath gentle rain droplets
+  R(3.6, 12.2, 16.8, 7.8, 1.4) + P('M7.8 12.2v7.8M12 12.2v7.8M16.2 12.2v7.8', O(0.55)) + P('M6.3 12.2v4.2M10.5 12.2v4.2M14.7 12.2v4.2')
+    + P(drop(8.4, 7.4, 1.1, 2.5)) + P(drop(15.6, 6.4, 1.1, 2.5), O(0.65)),
+  // Clair de Lune · Moonlight: luminous crescent moon over harp ripples
+  P(moon(12, 7.2, 3.4, 1.7, 3.0, -145)) + P('M4.4 16.2c3.2-1.8 6.4-1.8 9.6 0s4.2 1.4 5.6 0', O(0.7))
+    + P('M6.6 19.6c2.6-1.2 5.4-1.2 10.8 0', O(0.55)) + DOT(18.2, 6.4, 0.7),
+  // Shenandoah · Open Sky: wide winding river beneath distant open hills & cello bow arc
+  P('M3 10.8c4-3.4 8-3.4 12-.4 2 1.4 4 1.2 6 0', O(0.65)) + P('M5.4 20.4c2.8-3.4 8.6-3.4 13.2-6.8')
+    + P('M9.6 20.4c2.4-2.2 6.8-2.4 10.4-5', O(0.55)) + DOT(16.6, 5.2, 0.75),
+  // Sakura · Kyoto Courtyard: five-petal cherry blossom over serene water ripples
+  Array.from({ length: 5 }, (_, k) => { const a = -90 + k * 72; const [x, y] = pt(4.4, a, 12, 11.2); return P(ellP(x, y, 2.7, 1.85, a)); }).join('') + C(12, 11.2, 1.35, O(0.75)) + P('M4.6 20.4h14.8', O(0.55)),
 ];
 
 /* ---------- music styles (order of STYLES) ---------- */
@@ -517,6 +532,20 @@ style[27] = R(4, 4, 16, 16, 2) + P('M9.3 4v16M14.7 4v16M4 9.3h16M4 14.7h16', O(0
 style[28] = P('M12 3.8 6.6 13.4h2.8L5.4 18.6h13.2l-4-5.2h2.8Z') + P('M4 20.6c4.5-1.2 11.5 1.2 16 0', O(0.65)) + DOT(18.2, 6.2, 0.65);
 // 29 Midnight Highway: desert road vanishing into a starlit horizon
 style[29] = P('M3 10.6h18', O(0.55)) + P('M10.2 10.6 3.8 20.4M13.8 10.6 20.2 20.4') + P('M12 12.6v1.8M12 16v2.2', O(0.75)) + DOT(17.2, 5.6, 0.75);
+// 30 Danny Boy: Irish harp arch over emerald valley
+style[30] = P('M6 19.6V5.6c3.4-1.8 6.8 2 11.8-.4L8.8 19.6Z') + P('M8.8 6v13.2M11.4 6.6v9M14 6.6v5', O(0.6));
+// 31 Winter Carillon: star over three hanging winter bells
+style[31] = P(star(4, 3.0, 0.9, -90, 12, 6.2)) + P('M6 12.4h12M8.4 12.4v4.2M12 12.4v5.6M15.6 12.4v4.2', O(0.75)) + DOT(8.4, 17.6, 0.85) + DOT(12, 19, 0.95) + DOT(15.6, 17.6, 0.85);
+// 32 Gymnopédie No. 1: slow 3/4 pendulum arc over quiet piano keys
+style[32] = R(3.8, 12.2, 16.4, 7.6, 1.3) + P('M8 12.2v7.6M12 12.2v7.6M16 12.2v7.6', O(0.55)) + P('M6.5 12.2v4M10.5 12.2v4M14.5 12.2v4')
+  + P('M6.8 8.6Q12 3.8 17.2 8.6', O(0.7)) + DOT(12, 6.2, 0.85);
+// 33 Clair de Lune: crescent moon shining over luminous water ripples
+style[33] = P(moon(12, 7.6, 3.6, 1.8, 3.1, -145)) + P(wave(3.6, 15.8, 16.8, 0.95, 4), O(0.75)) + P(wave(6.2, 19.4, 11.6, 0.8, 3), O(0.55));
+// 34 Shenandoah: winding wide river & open fifths horizon
+style[34] = P('M3 10.6c4.2-3.4 8.2-3.4 12.4-.4 2 1.4 3.8 1.2 5.6 0', O(0.65)) + P('M5.2 20.2c2.8-3.4 8.8-3.4 13.6-6.8')
+  + P('M9.8 20.2c2.2-2.2 6.6-2.4 10.2-4.8', O(0.55)) + DOT(16.8, 5.4, 0.75);
+// 35 Sakura Sakura: five-petal Japanese cherry blossom
+style[35] = Array.from({ length: 5 }, (_, k) => { const a = -90 + k * 72; const [x, y] = pt(4.8, a, 12, 12); return P(ellP(x, y, 3.0, 2.0, a)); }).join('') + C(12, 12, 1.5, O(0.75));
 
 // Soundscapes, for the Now Playing window (0 off, 4 and 5 retired)
 const cloud = 'M7.2 15.6h9.6a3.4 3.4 0 0 0 .4-6.8 5 5 0 0 0-9.6 1A2.9 2.9 0 0 0 7.2 15.6Z';

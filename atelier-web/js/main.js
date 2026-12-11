@@ -69,6 +69,10 @@ const SCENES = [
   { name: 'Midnight Highway', style: 29, inst: 4, scale: 0, key: 7, bpm: 46, den: 0.28, rain: 0, wind: 0.16, sand: 0, drops: 0, hush: true, scape: 10, scapevol: 0.30 },
   { name: 'Danny Boy · Emerald Glen', style: 30, inst: 7, scale: 0, key: 5, bpm: 52, den: 0.30, rain: 0, wind: 0.10, sand: 0, drops: 0, hush: true, scape: 6, scapevol: 0.38 },
   { name: 'Winter Carillon · Silent Night', style: 31, inst: 5, scale: 0, key: 0, bpm: 42, den: 0.28, rain: 0, wind: 0.12, sand: 0, drops: 0, hush: true, scape: 9, scapevol: 0.24 },
+  { name: 'Gymnopédie · Soft Rain', style: 32, inst: 7, scale: 0, key: 2, bpm: 46, den: 0.28, rain: 0.18, wind: 0.04, sand: 0, drops: 0.12, hush: true, scape: 9, scapevol: 0.48 },
+  { name: 'Clair de Lune · Moonlight', style: 33, inst: 6, scale: 0, key: 1, bpm: 44, den: 0.26, rain: 0, wind: 0.08, sand: 0, drops: 0, hush: true, scape: 2, scapevol: 0.36 },
+  { name: 'Shenandoah · Open Sky', style: 34, inst: 17, scale: 0, key: 7, bpm: 48, den: 0.28, rain: 0, wind: 0.14, sand: 0, drops: 0, hush: true, scape: 6, scapevol: 0.34 },
+  { name: 'Sakura · Kyoto Courtyard', style: 35, inst: 6, scale: 2, key: 4, bpm: 46, den: 0.26, rain: 0.10, wind: 0.04, sand: 0, drops: 0.16, hush: true, scape: 9, scapevol: 0.36 },
 ];
 const TINTS = { Gold: [0.95, 0.74, 0.30], Silver: [0.86, 0.88, 0.92], Quartz: [0.97, 0.9, 0.88], Lapis: [0.36, 0.52, 0.98], Ember: [0.98, 0.45, 0.25],
   Jade: [0.50, 0.86, 0.66], Amethyst: [0.72, 0.58, 0.96], 'Rose Quartz': [1.0, 0.70, 0.76], Moonstone: [0.80, 0.88, 1.0] };
@@ -437,10 +441,10 @@ const DRIFT_POOL = [1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 
 const REDUCE_EXCLUDE = new Set([4, 22, 24]);                                                                      // high-contrast radial / horizon figures omitted under Reduce motion
 const driftPoolNow = () => (S.reduce ? DRIFT_POOL.filter((id) => !REDUCE_EXCLUDE.has(id)) : DRIFT_POOL);
 const MOODS = {
-  morning: { styles: [1, 4, 6, 9, 2, 10, 12, 16, 17, 19, 21, 27], insts: [2, 5, 6, 1], scapes: [3, 6, 8], bpm: [54, 64], den: [0.42, 0.6], hush: false },
-  day: { styles: [1, 4, 2, 5, 6, 3, 10, 12, 15, 16, 17, 19, 20, 21, 22, 26, 27], insts: [1, 6, 7, 0, 2], scapes: [6, 3, 2, 8], bpm: [48, 58], den: [0.35, 0.5], hush: false },
-  evening: { styles: [3, 7, 4, 2, 9, 10, 11, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29], insts: [0, 4, 7, 5, 6], scapes: [2, 1, 6, 8, 9], bpm: [40, 48], den: [0.25, 0.38], hush: false },
-  night: { styles: [7, 3, 9, 6, 10, 11, 13, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29], insts: [0, 4, 5, 7, 6], scapes: [2, 7, 9], bpm: [34, 42], den: [0.18, 0.3], hush: true },
+  morning: { styles: [1, 4, 6, 9, 2, 10, 12, 16, 17, 19, 21, 27, 34, 35], insts: [2, 5, 6, 1], scapes: [3, 6, 8], bpm: [54, 64], den: [0.42, 0.6], hush: false },
+  day: { styles: [1, 4, 2, 5, 6, 3, 10, 12, 15, 16, 17, 19, 20, 21, 22, 26, 27, 32, 34, 35], insts: [1, 6, 7, 0, 2], scapes: [6, 3, 2, 8], bpm: [48, 58], den: [0.35, 0.5], hush: false },
+  evening: { styles: [3, 7, 4, 2, 9, 10, 11, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 32, 33, 34, 35], insts: [0, 4, 7, 5, 6], scapes: [2, 1, 6, 8, 9], bpm: [40, 48], den: [0.25, 0.38], hush: false },
+  night: { styles: [7, 3, 9, 6, 10, 11, 13, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 32, 33, 34, 35], insts: [0, 4, 5, 7, 6], scapes: [2, 7, 9], bpm: [34, 42], den: [0.18, 0.3], hush: true },
 };
 const ATMOSPHERES = [
   { name: 'Morning Clarity', sub: 'Raga · stream', style: 12, inst: 6, scale: 0, chakra: 4, bpm: 54, den: 0.42, scape: 6, scapevol: 0.48, fig: 7, hush: false },
@@ -3333,11 +3337,11 @@ const FIG_INFO = {
   34: { n: 'Orbital Cupola', lore: 'The seven-window hexagonal observation cupola orbiting seamlessly across three worlds — Mars with 3D craters, Valles Marineris and a nascent SpaceX colony (glowing geodesic biodomes, solar farms & twin stainless-steel Starships), the cratered Moon with Earthrise, and Earth’s glowing sapphire atmosphere & aurora — with a classic brushed-silver saucer UFO gliding quietly past the glass.', c: 5, m: 22 },
   35: { n: 'Mist Forest', lore: 'Four layered depths of Black Forest pines rising through drifting silver mist, moonbeam shafts, and quiet golden fireflies beneath Earth’s live Moon.', c: 3, m: 28 },
   36: { n: 'Desert Highway', lore: 'An unhurried 4.5-minute 2 AM road journey down a gently winding American Southwest highway beneath the Milky Way — gliding past Arches National Park’s Delicate Arch & Balanced Rock, Monument Valley’s East & West Mittens, Sedona’s Cathedral Rock spires, Grand Canyon’s layered Vishnu Temple rims, and moonlit Sonoran Saguaro cacti.', c: 1, m: 29 },
-  37: { n: 'Library in the Rain', lore: 'A quiet Oxford & Kyoto deep-work study framing mahogany floor-to-ceiling bookshelves, a polished walnut desk, and a glowing emerald-brass banker’s lamp looking out tall leaded glass onto live falling raindrops, refracted city bokeh, and Earth’s real live Moon — pairs naturally with the Sandglass Timer and Quiet Work Cycle.', c: 4, m: 27 },
-  38: { n: 'Venetian Canal', lore: 'Dark glassy lagoon canal between shadowy Gothic palazzos, stretching amber lantern reflections across gentle ripples, an arched stone footbridge, and one silent dark gondola gliding beneath Earth’s real live Moon.', c: 1, m: 17 },
+  37: { n: 'Library in the Rain', lore: 'A quiet Oxford & Kyoto deep-work study framing mahogany floor-to-ceiling bookshelves, a polished walnut desk, and a glowing emerald-brass banker’s lamp looking out tall leaded glass onto live falling raindrops, refracted city bokeh, and Earth’s real live Moon — pairs naturally with the Sandglass Timer and Quiet Work Cycle.', c: 4, m: 32 },
+  38: { n: 'Venetian Canal', lore: 'Dark glassy lagoon canal between shadowy Gothic palazzos, stretching amber lantern reflections across gentle ripples, an arched stone footbridge, and one silent dark gondola gliding beneath Earth’s real live Moon.', c: 1, m: 33 },
   39: { n: 'Abyssal Observatory', lore: 'A warm riveted brushed-brass bathysphere porthole looking into deep midnight-indigo pelagic water where bioluminescent jellyfish, drifting marine snow, and a gliding manta ray breathe to low chakra sub-harmonics.', c: 5, m: 25 },
   40: { n: 'Sahara Nomad', lore: 'Four wind-sculpted twilight erg dune ridges stretching edge-to-edge beneath the blazing real-date Milky Way arch, seasonal constellations, live Moon, and a lone glowing brass camp lantern by a nomad tent.', c: 2, m: 13 },
-  41: { n: 'Shinkansen Sakura', lore: 'Misty Japanese mountain valley at twilight with distant Mount Fuji, an arched viaduct carrying a quiet glowing bullet train over river reflections, silhouette sakura branches, and weightless falling cherry-blossom petals.', c: 3, m: 27 },
+  41: { n: 'Shinkansen Sakura', lore: 'Misty Japanese mountain valley at twilight with distant Mount Fuji, an arched viaduct carrying a quiet glowing bullet train over river reflections, silhouette sakura branches, and weightless falling cherry-blossom petals.', c: 3, m: 35 },
   42: { n: 'Mediterranean Superyacht', lore: 'Serene aft-deck vantage from a varnished teak & glass motor superyacht cruising effortlessly past Santorini’s whitewashed caldera & cobalt domes, Capri’s Faraglioni sea-arch, Côte d’Azur pines, and Sardinia’s emerald white-sand coves.', c: 4, m: 21 },
   43: { n: 'Aegean Grand Schooner', lore: 'Varnished teak foredeck & bowsprit of a grand two-masted luxury sailing schooner under two towering billowing mainsails and a sweeping jib, gliding across turquoise Aegean swells past sunlit island coves and a turning Cycladic windmill.', c: 4, m: 17 },
   12: { n: 'Girih star', lore: 'Ten-pointed stars nested and counter-turning, as in the tilework of Islamic architecture, made for contemplation without images.', c: 4 },
@@ -3389,8 +3393,8 @@ document.addEventListener('pointerdown', (e) => {
 });
 
 /* ================================================================== scene and music rails: the sounds, always one tap away */
-const SCENE_FIG = [1, 2, 5, 3, 0, 4, 2, 3, 1, 0, 5, 4, 1, 0, 2, 4, 3, 5, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 28, 30, 33, 35, 36, 35, 29];     // the sacred figure each scene brings with it
-const SCENE_PART = [[1, 2], [3], [0, 1], [0, 1], [0], [2], [2, 3], [3, 2], [1, 3], [0, 1], [2, 3], [3], [0, 1], [2, 3], [3], [2], [1, 2], [0], [0, 1, 2, 3], [2, 3], [2, 3], [2, 3], [2, 3], [0, 1, 2, 3], [2, 3], [0, 1, 2, 3], [0, 1, 2, 3], [2, 3], [2, 3], [2, 3], [0, 1, 2, 3], [0, 1, 2, 3], [2, 3], [0, 1, 2, 3], [2, 3]];   // dayparts: 0 morning, 1 day, 2 evening, 3 night
+const SCENE_FIG = [1, 2, 5, 3, 0, 4, 2, 3, 1, 0, 5, 4, 1, 0, 2, 4, 3, 5, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 28, 30, 33, 35, 36, 35, 29, 37, 28, 36, 33];     // the sacred figure each scene brings with it
+const SCENE_PART = [[1, 2], [3], [0, 1], [0, 1], [0], [2], [2, 3], [3, 2], [1, 3], [0, 1], [2, 3], [3], [0, 1], [2, 3], [3], [2], [1, 2], [0], [0, 1, 2, 3], [2, 3], [2, 3], [2, 3], [2, 3], [0, 1, 2, 3], [2, 3], [0, 1, 2, 3], [0, 1, 2, 3], [2, 3], [2, 3], [2, 3], [0, 1, 2, 3], [0, 1, 2, 3], [2, 3], [0, 1, 2, 3], [2, 3], [0, 1, 2, 3], [2, 3], [0, 1, 2, 3], [0, 1, 2, 3]];   // dayparts: 0 morning, 1 day, 2 evening, 3 night
 function dayPart() { const h = new Date().getHours(); return h >= 5 && h < 10 ? 0 : h >= 10 && h < 17 ? 1 : h >= 17 && h < 21 ? 2 : 3; }
 function partNow() { const a = ctl.arc ? ctl.arc.get() : 1; return a === 2 ? 3 : a === 0 ? null : dayPart(); }
 S.favs = (() => { try { const o = JSON.parse(localStorage.getItem('svara.favs') || '{}'); return { scene: (o.scene || []).filter((i) => SCENES[i] && !SCENES[i].off), style: (o.style || []).filter((i) => !GONE.style.includes(i)) }; } catch (e) { return { scene: [], style: [] }; } })();

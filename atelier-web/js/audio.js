@@ -20,7 +20,8 @@ export const STYLES = ['Off (drone only)', 'Arpeggio Garden', 'Rain of Notes', '
   'Wind Chimes', 'Bowl Swells', 'Tanpura Drone', 'Lullaby Box', 'Gamelan Dream', 'Gregorian Chant', 'Raga Dawn', 'Nile Evening', 'Neon Nocturne',
   'Piano Nocturne', 'Airports Drift', 'Harbour Nocturne', 'Tears in Rain', 'Winter Hearth', 'Night Train',
   'Mirror Plateaux', 'Orbital Drift', 'Velvet Decay', 'Arctic Stillness',
-  'Lucid Stillness', 'Chamber of Dusk', 'Nine Quiet Rooms', 'Black Forest Mist', 'Midnight Highway', 'Danny Boy', 'Winter Carillon'];
+  'Lucid Stillness', 'Chamber of Dusk', 'Nine Quiet Rooms', 'Black Forest Mist', 'Midnight Highway', 'Danny Boy', 'Winter Carillon',
+  'Gymnopédie No. 1', 'Clair de Lune', 'Shenandoah', 'Sakura Sakura'];
 const SOFT_TOP = 4200;     // Hz: the music bus rolls off here, so nothing is thin or piercing
 export const INSTRUMENTS = ['Crystal Bowl', 'Handpan', 'Kalimba', 'Tubular Chime', 'Glass Pad',
   'Music Box', 'Soft Harp', 'Felt Piano', 'Singing Swell', 'Tanpura', 'Gamelan',
@@ -1035,6 +1036,7 @@ export class AudioEngine {
     this._gustAt = 0; this._swAt = 0; this._lull = null; this._gam = null; this._chn = null; this._rag = null; this._nile = null; this._neon = null; this._noc = null; this._air = null; this._harb = null; this._tears = null; this._wint = null; this._trn = null;
     this._mir = null; this._orb = null; this._dec = null; this._arc = null;
     this._luc = null; this._chm = null; this._nin = null; this._gas = null; this._hwy = null; this._dan = null; this.dannyLyricIdx = 0; this._wcar = null;
+    this._gym = null; this._clair = null; this._shen = null; this._sak = null;
     this._applyDroneLevel();
   }
 
@@ -1283,6 +1285,10 @@ export class AudioEngine {
     if (this.style === 29) { this._tickHighway(now); return; }
     if (this.style === 30) { this._tickDannyBoy(now); return; }
     if (this.style === 31) { this._tickWinterCarillon(now); return; }
+    if (this.style === 32) { this._tickGymnopedie(now); return; }
+    if (this.style === 33) { this._tickClairDeLune(now); return; }
+    if (this.style === 34) { this._tickShenandoah(now); return; }
+    if (this.style === 35) { this._tickSakura(now); return; }
     if (this._next < now) this._next = now + 0.05;
     const stepLen = 60 / this.bpm / 2;      // eighth notes
     while (this._next < now + 0.18) {
@@ -2144,6 +2150,242 @@ export class AudioEngine {
         W.nextNote = now + dur;
       }
     }
+  }
+
+  // Helper: tuned pitch by semitone offset from tonic (respects 12-TET, Pure 5-Limit Just Intonation, and 22-Shruti)
+  _semiHz(semi, lo = 210, hi = 360) {
+    let tonic = this.rootHz();
+    while (tonic > hi) tonic *= 0.5;
+    while (tonic < lo) tonic *= 2.0;
+    const oct = Math.floor(semi / 12);
+    const s = ((semi % 12) + 12) % 12;
+    const ratio = this.intonation === 1 ? JUST[s] : this.intonation === 2 ? SHRUTI[s] : Math.pow(2, s / 12);
+    return tonic * Math.pow(2, oct) * ratio;
+  }
+
+  // Gymnopédie No. 1 (Style 32): Erik Satie (1888, public domain) — Lent et douloureux.
+  // Ultra-slow rubato 3/4 Felt Piano waltz: iconic pendular Gmaj7 <-> Dmaj7 left-hand cradle beneath Satie's luminous floating melody.
+  _tickGymnopedie(now) {
+    // Semitones from tonic D (0=D, 2=E, 4=F#, 5=G, 7=A, 9=B, 11=C#, 12=D5, 14=E5, 16=F#5)
+    // Each bar: [bassSemi, chordSemis, melodyBeats ([beat0..2] -> semi or null)]
+    const GM7 = [-19, [-3, 0, 4]];       // G2 bass, B3-D4-F#4 chord
+    const DM7 = [-12, [-5, -1, 4]];      // D3 bass, A3-C#4-F#4 chord
+    const FSM = [-20, [-3, 0, 4]];       // F#2 bass, B3/A3-C#4-F#4 colour
+    const BM7 = [-15, [-3, 0, 4]];       // B2 bass, B3-D4-F#4
+    const EM7 = [-10, [-5, -3, 2]];      // E3 bass, A3-B3-E4
+    const A13 = [-17, [-5, -1, 4]];      // A2 bass, A3-C#4-F#4
+    const BARS = [
+      // 4 quiet bars of iconic pendular Gmaj7 - Dmaj7 introduction
+      [GM7, [null, null, null]], [DM7, [null, null, null]],
+      [GM7, [null, null, null]], [DM7, [null, null, null]],
+      // First phrase: F# - A - G - F# - C# - B - C# - D - A (held)
+      [GM7, [null, 16, 19]], [DM7, [17, 16, 11]],
+      [GM7, [9, 11, 12]],    [DM7, [7, null, null]],
+      // Gentle answer floating through F#m7 -> Bm7 -> Em7 -> Dmaj7
+      [FSM, [16, null, null]], [BM7, [null, 16, 19]],
+      [EM7, [17, 16, 11]],     [A13, [9, 11, 12]],
+      [DM7, [7, null, null]],  [GM7, [null, 12, 16]],
+      [DM7, [14, 12, 7]],      [GM7, [4, null, null]],
+      [DM7, [null, null, null]], [GM7, [null, null, null]],
+    ];
+    if (!this._gym) this._gym = { bar: 0, beat: 0, nextAt: now + 0.3 };
+    const G = this._gym;
+    if (now < G.nextAt) return;
+    const [harm, mel] = BARS[G.bar];
+    const [bass, chord] = harm;
+    const beatSec = 60 / clamp(this.bpm || 46, 30, 64) * 1.18; // unhurried Lent et douloureux 3/4 pulse
+    const t0 = now + 0.04;
+    if (G.beat === 0) {
+      // Beat 1: deep warm Felt Piano bass note + whisper-soft harmonic pad on bar 1 of every pair
+      this.playNote(this._semiHz(bass, 240, 340), rnd(0.30, 0.37), 7, -0.26, false, t0);
+      if (G.bar % 2 === 0) {
+        this._fx = { dur: beatSec * 5.8 };
+        this.playNote(this._semiHz(bass, 240, 340), 0.12, 4, -0.18, true, t0 + 0.06);
+      }
+    } else if (G.beat === 1) {
+      // Beat 2: gently rolled Satie left-hand triad
+      chord.forEach((cs, k) => {
+        this.playNote(this._semiHz(cs, 240, 340), rnd(0.17, 0.22) - k * 0.015, 7, -0.12 + k * 0.14, true, t0 + k * 0.032);
+      });
+    }
+    // Right-hand floating melody
+    const ms = mel[G.beat];
+    if (ms != null) {
+      const held = (G.beat === 0 && mel[1] == null && mel[2] == null);
+      this.playNote(this._semiHz(ms, 240, 340), held ? rnd(0.32, 0.39) : rnd(0.25, 0.33), 7, rnd(0.06, 0.28), false, t0 + 0.012);
+      if (held) {
+        this._fx = { dur: beatSec * 3.1 };
+        this.playNote(this._semiHz(ms, 240, 340), 0.11, 4, 0.22, true, t0 + 0.05);
+      }
+    }
+    G.beat++;
+    let extra = 0;
+    if (G.beat >= 3) {
+      G.beat = 0;
+      G.bar = (G.bar + 1) % BARS.length;
+      if (G.bar === 0) extra = beatSec * 1.4; // serene breath before the waltz returns
+    }
+    G.nextAt = now + beatSec * rnd(0.96, 1.07) + extra;
+  }
+
+  // Clair de Lune — Opening Nocturne (Style 33): Claude Debussy (1890, public domain) — Andante très expressif.
+  // Luminous moonlit Harp & Felt Piano drifting in floating parallel thirds and impressionist arpeggiated stillness.
+  _tickClairDeLune(now) {
+    // Semitones from tonic Db (0=Db, 2=Eb, 4=F, 5=Gb, 7=Ab, 9=Bb, 11=C, 12=Db5, 14=Eb5, 16=F5)
+    // Each event: [upperSemi, lowerSemiOrNull, beats, arpBassOrNull]
+    const SCORE = [
+      // Iconic moonlit opening sigh (F5/Db5 -> Db5/Bb4 -> Eb5/C5 -> Db5/Bb4 -> C5/Ab4)
+      [16, 12, 3.2, -12], [12, 9, 2.2, null],
+      [14, 11, 1.1, null], [12, 9, 1.1, null], [11, 7, 3.0, -7],
+      // Descending silvery thirds
+      [12, 9, 1.2, null], [11, 7, 1.2, null], [9, 5, 2.8, -10],
+      [11, 7, 1.1, null], [9, 5, 1.1, null], [7, 4, 3.2, -8],
+      // Warm inner-voice suspension
+      [5, 2, 1.3, null], [7, 4, 1.2, null], [5, 2, 1.2, null], [4, 0, 3.0, -12],
+      [2, -1, 1.2, null], [4, 0, 1.2, null], [2, -1, 1.2, null], [0, -3, 3.4, -15],
+      // Luminous rising moonlight harp wave back up to F5/Db5
+      [-5, -12, 1.0, null], [0, -8, 1.0, null], [4, -5, 1.2, null], [7, 0, 1.4, null],
+      [12, 4, 2.8, -12], [16, 12, 4.4, null],
+    ];
+    if (!this._clair) this._clair = { i: 0, nextAt: now + 0.3 };
+    const C = this._clair;
+    if (now < C.nextAt) return;
+    const [hi, lo, beats, bass] = SCORE[C.i];
+    const beatSec = 60 / clamp(this.bpm || 44, 30, 62);
+    const dur = beats * beatSec * rnd(0.95, 1.09); // Debussy impressionist rubato
+    const t0 = now + 0.04;
+    const vel = beats >= 2.6 ? rnd(0.32, 0.39) : rnd(0.22, 0.29);
+    const pan = rnd(-0.24, 0.34);
+    // Felt Piano melody + delicate Soft Harp double on parallel third
+    this.playNote(this._semiHz(hi, 230, 320), vel, 7, pan, false, t0);
+    if (lo != null) {
+      this.playNote(this._semiHz(lo, 230, 320), vel * 0.78, 7, pan - 0.12, true, t0 + 0.025);
+      this.playNote(this._semiHz(hi, 230, 320), vel * 0.56, 6, -pan * 0.6, true, t0 + 0.06);
+    }
+    // Sweeping moonlight harp arpeggio & velvety pad under harmonic anchors
+    if (bass != null) {
+      const arp = [bass, bass + 7, bass + 12, bass + 16];
+      arp.forEach((as, k) => {
+        this.playNote(this._semiHz(as, 230, 320), 0.16 - k * 0.018, 6, -0.45 + k * 0.28, true, t0 + k * 0.14);
+      });
+      this._fx = { dur: Math.max(5.5, dur * 2.2) };
+      this.playNote(this._semiHz(bass, 230, 320), 0.15, 4, -0.25, true, t0 + 0.1);
+    }
+    C.i++;
+    let pause = 0;
+    if (C.i >= SCORE.length) { C.i = 0; pause = beatSec * 2.8; }
+    C.nextAt = now + dur + pause;
+  }
+
+  // Shenandoah (Style 34): Traditional 19th-century American river air (public domain).
+  // Wide open fifths, expressive physical Bowed Cello lead, and warm rolling Harp/Piano currents.
+  _tickShenandoah(now) {
+    const MAJ = [0, 2, 4, 5, 7, 9, 11];
+    // [scaleDegree, beats, chordRootOrNull] (0=I, 3=IV, 4=V, 5=vi)
+    const SCORE = [
+      // "Oh Shenandoah, I long to see you..."
+      [-3, 1.1, null], [0, 1.8, 0], [0, 0.78, null], [0, 0.78, null],
+      [1, 0.85, null], [2, 0.92, null], [3, 1.05, 3], [5, 1.45, null], [4, 2.95, 0],
+      // "Away, you rolling river..."
+      [7, 1.05, 5], [6, 1.25, null], [5, 1.15, 3], [4, 1.85, 0],
+      [5, 0.92, null], [4, 0.92, null], [2, 0.98, null], [4, 2.75, 4],
+      // "Oh Shenandoah, I long to hear you..."
+      [2, 0.95, null], [4, 1.55, 0], [4, 0.82, null], [4, 0.82, null],
+      [2, 0.95, 5], [0, 1.15, null], [1, 0.95, 3], [2, 2.35, 0],
+      // "Away, I'm bound away, 'cross the wide Missouri."
+      [0, 1.05, null], [2, 1.65, 3], [4, 2.15, 0], [2, 1.05, null],
+      [0, 1.45, 4], [-1, 1.05, null], [1, 1.05, 4], [0, 4.40, 0],
+    ];
+    if (!this._shen) this._shen = { i: 0, nextAt: now + 0.3 };
+    const S = this._shen;
+    if (now < S.nextAt) return;
+    const degHz = (deg) => {
+      const oct = Math.floor(deg / 7);
+      const idx = ((deg % 7) + 7) % 7;
+      return this._semiHz(MAJ[idx] + oct * 12, 195, 310);
+    };
+    const [deg, beats, ch] = SCORE[S.i];
+    const beatSec = 60 / clamp(this.bpm || 48, 32, 66);
+    const dur = beats * beatSec * rnd(0.97, 1.05);
+    const t0 = now + 0.04;
+    const leadHz = degHz(deg);
+    const vel = beats >= 1.8 ? 0.42 : beats >= 1.15 ? 0.34 : 0.27;
+    // Physical Bowed Cello (17) singing the river melody + gentle Felt Piano harmonic anchor
+    this._fx = { dur: Math.min(dur * 1.12, 5.4) };
+    this.playNote(leadHz * 0.5, vel * 0.82, 17, rnd(-0.18, 0.18), false, t0);
+    this.playNote(leadHz, vel * 0.62, 7, rnd(-0.12, 0.16), true, t0 + 0.02);
+    // Wide open American fifths (root + fifth + ninth) on Soft Harp & warm Glass Pad
+    if (ch != null) {
+      const open5 = [ch - 7, ch - 3, ch, ch + 4];
+      open5.forEach((od, k) => {
+        this.playNote(degHz(od), 0.18 - k * 0.02, 6, -0.44 + k * 0.29, true, t0 + k * 0.12);
+      });
+      this._fx = { dur: Math.max(5.0, dur * 2.4) };
+      this.playNote(degHz(ch - 7), 0.18, 4, -0.22, true, t0 + 0.06);
+      this.playNote(degHz(ch - 3), 0.13, 4, 0.22, true, t0 + 0.24);
+    }
+    S.i++;
+    let pause = 0;
+    if (S.i >= SCORE.length) { S.i = 0; pause = beatSec * 3.0; }
+    S.nextAt = now + dur + pause;
+  }
+
+  // Sakura Sakura (Style 35): Traditional Edo-period Japanese Hirajoshi / In-sen air (public domain).
+  // Sparse contemplative Koto/Harp plucks over quiet open fifths and occasional Shakuhachi breath.
+  _tickSakura(now) {
+    // Authentic Japanese In-scale semitones from tonic E (0=E, 1=F, 5=A, 7=B, 8=C; -4=C, -5=B)
+    // [semi, beats, droneRootOrNull]
+    const SCORE = [
+      // Sa-ku-ra, sa-ku-ra
+      [5, 1.45, 0], [5, 1.45, null], [7, 2.75, 0],
+      [5, 1.45, null], [5, 1.45, null], [7, 2.75, 0],
+      // Ya-yo-i no so-ra wa
+      [5, 1.25, 5], [7, 1.25, null], [8, 1.25, null], [7, 1.25, null],
+      [5, 1.25, null], [7, 0.85, null], [5, 0.90, null], [1, 2.75, 0],
+      // Mi-wa-ta-su ka-gi-ri
+      [0, 1.35, 0], [-4, 1.35, null], [0, 1.35, null], [1, 1.45, null],
+      [0, 1.35, null], [0, 0.85, null], [-4, 0.90, null], [-5, 2.75, -5],
+      // Ka-su-mi ka ku-mo ka
+      [5, 1.25, 5], [7, 1.25, null], [8, 1.25, null], [7, 1.25, null],
+      [5, 1.25, null], [7, 0.85, null], [5, 0.90, null], [1, 2.75, 0],
+      // Ni-o-i zo i-zu-ru
+      [0, 1.35, 0], [-4, 1.35, null], [0, 1.35, null], [1, 1.45, null],
+      [0, 1.35, null], [0, 0.85, null], [-4, 0.90, null], [-5, 2.75, -5],
+      // I-za ya, i-za ya, mi ni yu-kan
+      [5, 1.50, 0], [5, 1.50, null], [7, 2.75, null],
+      [5, 1.50, 5], [5, 1.50, null], [7, 2.75, null],
+      [0, 1.60, 0], [1, 1.60, null], [7, 1.45, null], [5, 1.45, null],
+      [1, 1.85, null], [0, 4.50, 0],
+    ];
+    if (!this._sak) this._sak = { i: 0, nextAt: now + 0.35 };
+    const K = this._sak;
+    if (now < K.nextAt) return;
+    const [semi, beats, dr] = SCORE[K.i];
+    const beatSec = 60 / clamp(this.bpm || 46, 30, 64);
+    const dur = beats * beatSec * rnd(0.95, 1.08);
+    const t0 = now + 0.04;
+    const hz = this._semiHz(semi, 240, 355);
+    const vel = beats >= 2.4 ? rnd(0.32, 0.40) : rnd(0.24, 0.32);
+    const pan = rnd(-0.34, 0.34);
+    // Crisp Koto / Soft Harp pluck (6) + subtle octave harmonic shimmer on phrase rests
+    this.playNote(hz, vel, 6, pan, false, t0);
+    if (beats >= 2.5) {
+      this.playNote(hz * 2.0, vel * 0.34, 6, -pan * 0.65, true, t0 + 0.14);
+      // Occasional airy Ceramic Tube / Shakuhachi breath on held Hirajoshi notes
+      if (Math.random() < 0.55) {
+        this._fx = { dur: Math.min(dur * 1.05, 4.4) };
+        this.playNote(hz, vel * 0.48, 19, -pan * 0.5, true, t0 + 0.08);
+      }
+    }
+    // Sparse low temple koto fifths (root & fifth below)
+    if (dr != null) {
+      this.playNote(this._semiHz(dr - 12, 240, 355), 0.21, 6, -0.35, true, t0 + 0.03);
+      this.playNote(this._semiHz(dr - 5, 240, 355), 0.14, 6, 0.32, true, t0 + 0.26);
+    }
+    K.i++;
+    let pause = 0;
+    if (K.i >= SCORE.length) { K.i = 0; pause = beatSec * 3.4; }
+    K.nextAt = now + dur + pause;
   }
 
   /* -------------------------------------------------------------- metering */

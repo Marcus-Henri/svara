@@ -16,7 +16,8 @@ const STYLES = ["Off  (drone only)", "Arpeggio Garden", "Rain of Notes", "Chord 
 	"Wind Chimes", "Bowl Swells", "Tanpura Drone", "Lullaby Box", "Gamelan Dream", "Gregorian Chant", "Raga Dawn", "Nile Evening", "Neon Nocturne",
 	"Piano Nocturne", "Airports Drift", "Harbour Nocturne", "Tears in Rain", "Winter Hearth", "Night Train",
 	"Mirror Plateaux", "Orbital Drift", "Velvet Decay", "Arctic Stillness",
-	"Lucid Stillness", "Chamber of Dusk", "Nine Quiet Rooms", "Black Forest Mist", "Midnight Highway", "Danny Boy", "Winter Carillon"]
+	"Lucid Stillness", "Chamber of Dusk", "Nine Quiet Rooms", "Black Forest Mist", "Midnight Highway", "Danny Boy", "Winter Carillon",
+	"Gymnopédie No. 1", "Clair de Lune", "Shenandoah", "Sakura Sakura"]
 
 const SCALE_DEFS = [
 	{"name": "Major Pentatonic", "st": [0, 2, 4, 7, 9]},
@@ -111,6 +112,10 @@ var _hwy: Dictionary = {}
 var _dan: Dictionary = {}
 var danny_lyric_idx: int = 0
 var _wcar: Dictionary = {}
+var _gym: Dictionary = {}
+var _clair: Dictionary = {}
+var _shen: Dictionary = {}
+var _sak: Dictionary = {}
 
 var _accum: float = 0.0
 var _step: int = 0
@@ -1219,6 +1224,195 @@ func _tick_winter_carillon() -> void:
 		else:
 			_wcar.next_note = _clock + dur
 
+func _semi_hz(semi: int, lo: float = 210.0, hi: float = 360.0) -> float:
+	var tonic: float = root_hz()
+	while tonic > hi:
+		tonic *= 0.5
+	while tonic < lo:
+		tonic *= 2.0
+	var oct: int = floori(float(semi) / 12.0)
+	var s: int = posmod(semi, 12)
+	return tonic * pow(2.0, float(oct)) * _ratio_for_semi(float(s))
+
+func _tick_gymnopedie() -> void:
+	const GM7 = [-19, [-3, 0, 4]]
+	const DM7 = [-12, [-5, -1, 4]]
+	const FSM = [-20, [-3, 0, 4]]
+	const BM7 = [-15, [-3, 0, 4]]
+	const EM7 = [-10, [-5, -3, 2]]
+	const A13 = [-17, [-5, -1, 4]]
+	const BARS = [
+		[GM7, [-999, -999, -999]], [DM7, [-999, -999, -999]],
+		[GM7, [-999, -999, -999]], [DM7, [-999, -999, -999]],
+		[GM7, [-999, 16, 19]], [DM7, [17, 16, 11]],
+		[GM7, [9, 11, 12]],    [DM7, [7, -999, -999]],
+		[FSM, [16, -999, -999]], [BM7, [-999, 16, 19]],
+		[EM7, [17, 16, 11]],     [A13, [9, 11, 12]],
+		[DM7, [7, -999, -999]],  [GM7, [-999, 12, 16]],
+		[DM7, [14, 12, 7]],      [GM7, [4, -999, -999]],
+		[DM7, [-999, -999, -999]], [GM7, [-999, -999, -999]],
+	]
+	if _gym.is_empty():
+		_gym = {"bar": 0, "beat": 0, "next_at": _clock + 0.3}
+	if _clock < float(_gym.next_at):
+		return
+	var row: Array = BARS[int(_gym.bar)]
+	var harm: Array = row[0]
+	var mel: Array = row[1]
+	var bass: int = int(harm[0])
+	var chord: Array = harm[1]
+	var beat_sec: float = 60.0 / clampf(bpm if bpm > 1.0 else 46.0, 30.0, 64.0) * 1.18
+	var b: int = int(_gym.beat)
+	if b == 0:
+		play_note(_semi_hz(bass, 240.0, 340.0), _rng.randf_range(0.30, 0.37), Inst.PIANO, -0.26)
+		if int(_gym.bar) % 2 == 0:
+			_defer(0.06, play_note.bind(_semi_hz(bass, 240.0, 340.0), 0.12, Inst.PAD, -0.18))
+	elif b == 1:
+		for k in range(chord.size()):
+			_defer(float(k) * 0.032, play_note.bind(_semi_hz(int(chord[k]), 240.0, 340.0), _rng.randf_range(0.17, 0.22) - float(k) * 0.015, Inst.PIANO, -0.12 + float(k) * 0.14))
+	var ms: int = int(mel[b])
+	if ms != -999:
+		var held: bool = (b == 0 and int(mel[1]) == -999 and int(mel[2]) == -999)
+		_defer(0.012, play_note.bind(_semi_hz(ms, 240.0, 340.0), _rng.randf_range(0.32, 0.39) if held else _rng.randf_range(0.25, 0.33), Inst.PIANO, _rng.randf_range(0.06, 0.28)))
+		if held:
+			_defer(0.05, play_note.bind(_semi_hz(ms, 240.0, 340.0), 0.11, Inst.PAD, 0.22))
+	_gym.beat = b + 1
+	var extra: float = 0.0
+	if int(_gym.beat) >= 3:
+		_gym.beat = 0
+		_gym.bar = (int(_gym.bar) + 1) % BARS.size()
+		if int(_gym.bar) == 0:
+			extra = beat_sec * 1.4
+	_gym.next_at = _clock + beat_sec * _rng.randf_range(0.96, 1.07) + extra
+
+func _tick_clair_de_lune() -> void:
+	const SCORE = [
+		[16, 12, 3.2, -12], [12, 9, 2.2, -999],
+		[14, 11, 1.1, -999], [12, 9, 1.1, -999], [11, 7, 3.0, -7],
+		[12, 9, 1.2, -999], [11, 7, 1.2, -999], [9, 5, 2.8, -10],
+		[11, 7, 1.1, -999], [9, 5, 1.1, -999], [7, 4, 3.2, -8],
+		[5, 2, 1.3, -999], [7, 4, 1.2, -999], [5, 2, 1.2, -999], [4, 0, 3.0, -12],
+		[2, -1, 1.2, -999], [4, 0, 1.2, -999], [2, -1, 1.2, -999], [0, -3, 3.4, -15],
+		[-5, -12, 1.0, -999], [0, -8, 1.0, -999], [4, -5, 1.2, -999], [7, 0, 1.4, -999],
+		[12, 4, 2.8, -12], [16, 12, 4.4, -999],
+	]
+	if _clair.is_empty():
+		_clair = {"i": 0, "next_at": _clock + 0.3}
+	if _clock < float(_clair.next_at):
+		return
+	var row: Array = SCORE[int(_clair.i)]
+	var hi: int = int(row[0])
+	var lo: int = int(row[1])
+	var beats: float = float(row[2])
+	var bass: int = int(row[3])
+	var beat_sec: float = 60.0 / clampf(bpm if bpm > 1.0 else 44.0, 30.0, 62.0)
+	var dur: float = beats * beat_sec * _rng.randf_range(0.95, 1.09)
+	var vel: float = _rng.randf_range(0.32, 0.39) if beats >= 2.6 else _rng.randf_range(0.22, 0.29)
+	var pn: float = _rng.randf_range(-0.24, 0.34)
+	play_note(_semi_hz(hi, 230.0, 320.0), vel, Inst.PIANO, pn)
+	if lo != -999:
+		_defer(0.025, play_note.bind(_semi_hz(lo, 230.0, 320.0), vel * 0.78, Inst.PIANO, pn - 0.12))
+		_defer(0.06, play_note.bind(_semi_hz(hi, 230.0, 320.0), vel * 0.56, Inst.HARP, -pn * 0.6))
+	if bass != -999:
+		var arp: Array = [bass, bass + 7, bass + 12, bass + 16]
+		for k in range(arp.size()):
+			_defer(float(k) * 0.14, play_note.bind(_semi_hz(int(arp[k]), 230.0, 320.0), 0.16 - float(k) * 0.018, Inst.HARP, -0.45 + float(k) * 0.28))
+		_defer(0.10, play_note.bind(_semi_hz(bass, 230.0, 320.0), 0.15, Inst.PAD, -0.25))
+	_clair.i = int(_clair.i) + 1
+	var pause: float = 0.0
+	if int(_clair.i) >= SCORE.size():
+		_clair.i = 0
+		pause = beat_sec * 2.8
+	_clair.next_at = _clock + dur + pause
+
+func _tick_shenandoah() -> void:
+	const SCORE = [
+		[-3, 1.1, -1], [0, 1.8, 0], [0, 0.78, -1], [0, 0.78, -1],
+		[1, 0.85, -1], [2, 0.92, -1], [3, 1.05, 3], [5, 1.45, -1], [4, 2.95, 0],
+		[7, 1.05, 5], [6, 1.25, -1], [5, 1.15, 3], [4, 1.85, 0],
+		[5, 0.92, -1], [4, 0.92, -1], [2, 0.98, -1], [4, 2.75, 4],
+		[2, 0.95, -1], [4, 1.55, 0], [4, 0.82, -1], [4, 0.82, -1],
+		[2, 0.95, 5], [0, 1.15, -1], [1, 0.95, 3], [2, 2.35, 0],
+		[0, 1.05, -1], [2, 1.65, 3], [4, 2.15, 0], [2, 1.05, -1],
+		[0, 1.45, 4], [-1, 1.05, -1], [1, 1.05, 4], [0, 4.40, 0],
+	]
+	if _shen.is_empty():
+		_shen = {"i": 0, "next_at": _clock + 0.3}
+	if _clock < float(_shen.next_at):
+		return
+	var row: Array = SCORE[int(_shen.i)]
+	var deg: int = int(row[0])
+	var beats: float = float(row[1])
+	var ch: int = int(row[2])
+	var beat_sec: float = 60.0 / clampf(bpm if bpm > 1.0 else 48.0, 32.0, 66.0)
+	var dur: float = beats * beat_sec * _rng.randf_range(0.97, 1.05)
+	var oct: int = floori(float(deg) / 7.0)
+	var lead_hz: float = _semi_hz(int(MAJOR_S[posmod(deg, 7)]) + oct * 12, 195.0, 310.0)
+	var vel: float = 0.42 if beats >= 1.8 else (0.34 if beats >= 1.15 else 0.27)
+	play_note(lead_hz * 0.5, vel * 0.78, Inst.SWELL, _rng.randf_range(-0.18, 0.18))
+	_defer(0.02, play_note.bind(lead_hz, vel * 0.62, Inst.PIANO, _rng.randf_range(-0.12, 0.16)))
+	if ch >= 0:
+		var open5: Array = [ch - 7, ch - 3, ch, ch + 4]
+		for k in range(open5.size()):
+			var od: int = int(open5[k])
+			var o2: int = floori(float(od) / 7.0)
+			_defer(float(k) * 0.12, play_note.bind(_semi_hz(int(MAJOR_S[posmod(od, 7)]) + o2 * 12, 195.0, 310.0), 0.18 - float(k) * 0.02, Inst.HARP, -0.44 + float(k) * 0.29))
+		var r1: int = ch - 7
+		var r2: int = ch - 3
+		_defer(0.06, play_note.bind(_semi_hz(int(MAJOR_S[posmod(r1, 7)]) + floori(float(r1) / 7.0) * 12, 195.0, 310.0), 0.18, Inst.PAD, -0.22))
+		_defer(0.24, play_note.bind(_semi_hz(int(MAJOR_S[posmod(r2, 7)]) + floori(float(r2) / 7.0) * 12, 195.0, 310.0), 0.13, Inst.PAD, 0.22))
+	_shen.i = int(_shen.i) + 1
+	var pause: float = 0.0
+	if int(_shen.i) >= SCORE.size():
+		_shen.i = 0
+		pause = beat_sec * 3.0
+	_shen.next_at = _clock + dur + pause
+
+func _tick_sakura() -> void:
+	const SCORE = [
+		[5, 1.45, 0], [5, 1.45, -999], [7, 2.75, 0],
+		[5, 1.45, -999], [5, 1.45, -999], [7, 2.75, 0],
+		[5, 1.25, 5], [7, 1.25, -999], [8, 1.25, -999], [7, 1.25, -999],
+		[5, 1.25, -999], [7, 0.85, -999], [5, 0.90, -999], [1, 2.75, 0],
+		[0, 1.35, 0], [-4, 1.35, -999], [0, 1.35, -999], [1, 1.45, -999],
+		[0, 1.35, -999], [0, 0.85, -999], [-4, 0.90, -999], [-5, 2.75, -5],
+		[5, 1.25, 5], [7, 1.25, -999], [8, 1.25, -999], [7, 1.25, -999],
+		[5, 1.25, -999], [7, 0.85, -999], [5, 0.90, -999], [1, 2.75, 0],
+		[0, 1.35, 0], [-4, 1.35, -999], [0, 1.35, -999], [1, 1.45, -999],
+		[0, 1.35, -999], [0, 0.85, -999], [-4, 0.90, -999], [-5, 2.75, -5],
+		[5, 1.50, 0], [5, 1.50, -999], [7, 2.75, -999],
+		[5, 1.50, 5], [5, 1.50, -999], [7, 2.75, -999],
+		[0, 1.60, 0], [1, 1.60, -999], [7, 1.45, -999], [5, 1.45, -999],
+		[1, 1.85, -999], [0, 4.50, 0],
+	]
+	if _sak.is_empty():
+		_sak = {"i": 0, "next_at": _clock + 0.35}
+	if _clock < float(_sak.next_at):
+		return
+	var row: Array = SCORE[int(_sak.i)]
+	var semi: int = int(row[0])
+	var beats: float = float(row[1])
+	var dr: int = int(row[2])
+	var beat_sec: float = 60.0 / clampf(bpm if bpm > 1.0 else 46.0, 30.0, 64.0)
+	var dur: float = beats * beat_sec * _rng.randf_range(0.95, 1.08)
+	var hz: float = _semi_hz(semi, 240.0, 355.0)
+	var vel: float = _rng.randf_range(0.32, 0.40) if beats >= 2.4 else _rng.randf_range(0.24, 0.32)
+	var pn: float = _rng.randf_range(-0.34, 0.34)
+	play_note(hz, vel, Inst.HARP, pn)
+	if beats >= 2.5:
+		_defer(0.14, play_note.bind(hz * 2.0, vel * 0.34, Inst.HARP, -pn * 0.65))
+		if _rng.randf() < 0.55:
+			_defer(0.08, play_note.bind(hz, vel * 0.44, Inst.SWELL, -pn * 0.5))
+	if dr != -999:
+		_defer(0.03, play_note.bind(_semi_hz(dr - 12, 240.0, 355.0), 0.21, Inst.HARP, -0.35))
+		_defer(0.26, play_note.bind(_semi_hz(dr - 5, 240.0, 355.0), 0.14, Inst.HARP, 0.32))
+	_sak.i = int(_sak.i) + 1
+	var pause: float = 0.0
+	if int(_sak.i) >= SCORE.size():
+		_sak.i = 0
+		pause = beat_sec * 3.4
+	_sak.next_at = _clock + dur + pause
+
 # ------------------------------------------------------------------ frame
 func _process(delta: float) -> void:
 	if not ready_flag:
@@ -1265,6 +1459,14 @@ func _process(delta: float) -> void:
 				_tick_danny_boy()
 			elif style == 31:
 				_tick_winter_carillon()
+			elif style == 32:
+				_tick_gymnopedie()
+			elif style == 33:
+				_tick_clair_de_lune()
+			elif style == 34:
+				_tick_shenandoah()
+			elif style == 35:
+				_tick_sakura()
 	elif style > 0:
 		if not _transitioning:
 			_accum += delta
