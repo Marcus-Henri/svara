@@ -38,7 +38,9 @@ var _ll_vp: SubViewport            # the figure's lines, drawn small, so the smo
 var _ll_mat: ShaderMaterial
 var _ll_t: float = 0.0
 const LINE_KEYS := ["glow_color", "veil_color", "edge_color", "energy", "t", "motion", "breath", "petals", "mandala", "day", "centre",
-	"geo", "geo_amt", "stars_amt", "hero", "fig_size", "reson", "modes", "mode_mix", "astro", "astro2"]
+	"geo", "geo_amt", "stars_amt", "hero", "fig_size", "reson", "modes", "mode_mix", "astro", "astro2", "weather", "star_hover"]
+var weather: Vector4 = Vector4(0.35, 0.25, 0.35, 0.0)
+var star_hover: float = 0.0
 var _astro_t: float = 0.0
 var _astro_vec: Vector4 = Vector4(0.054, 0.25, 0.0, -0.15)
 var _astro2_vec: Vector4 = Vector4(0.94, 0.0, 0.0, 0.0)
@@ -276,6 +278,9 @@ func _apply(_delta: float) -> void:
 			day = ai.living_day
 	mat.set_shader_parameter("astro", _astro_vec)
 	mat.set_shader_parameter("astro2", _astro2_vec)
+	weather.w = maxf(0.0, weather.w - _delta * 0.55)
+	mat.set_shader_parameter("weather", weather)
+	mat.set_shader_parameter("star_hover", star_hover)
 	var gt: Texture2D = gas.current() if gas != null else null
 	mat.set_shader_parameter("gas_amt", gas_amt if gt != null else 0.0)
 	if gt != null:

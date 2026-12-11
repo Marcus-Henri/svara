@@ -1309,6 +1309,8 @@ uniform vec4 uAstro; // x=moonPhase[0..1], y=dayCoVis[0..1], z=sunOff, w=moonOff
 uniform vec4 uAstro2; // x=yearFrac[0..1], y=meteorAmt[0..1], z=fullMoonHalo[0..1], w=solsticeTint
 uniform sampler2D uGeisha;
 uniform float uGeishaReady;
+uniform vec4 uWeather; // x=rain[0..1], y=wind[0..1], z=ocean[0..1], w=scenePulse[0..1]
+uniform float uStarHover;
 out vec4 o;
 float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float vnoise(vec2 p) {
@@ -2188,7 +2190,7 @@ vec3 midnightSkyline(vec2 uv, float aspect, float ph, float en, float br, float 
 
       float edgeMask = smoothstep(0.0, 0.032, bu) * smoothstep(1.0, 0.968, bu) * smoothstep(0.0, 0.022, bv) * smoothstep(1.0, 0.96, bv);
       vec3 graded = screenCol * vec3(1.07, 1.00, 0.90) * louver * subCol * wave * fanSheen;
-      graded += vec3(1.0, 0.82, 0.42) * fanW * en * 0.08 * louver;
+      graded += vec3(1.0, 0.82, 0.42) * fanW * (en * 0.08 + uWeather.w * 0.34) * louver;
       float botMist = smoothstep(0.84, 1.0, bv) * 0.42;
       float screenLum = (0.95 + 0.18 * en + 0.06 * br) * (1.0 - 0.36 * day);
       col = mix(col, graded * screenLum + vec3(0.025, 0.042, 0.058) * botMist, edgeMask);
@@ -2258,7 +2260,7 @@ vec3 midnightSkyline(vec2 uv, float aspect, float ph, float en, float br, float 
     float rh = h21(rid + fl * 31.7);
     float streak = smoothstep(0.065, 0.010, abs(rf.x)) * smoothstep(0.45, 0.0, abs(rf.y)) * step(0.83, rh);
     vec3 rainTint = mix(vec3(0.72, 0.86, 0.98), vec3(1.0, 0.88, 0.68), smoothstep(-0.05, 0.45, cx));
-    col += rainTint * streak * (0.14 - fl * 0.045) * (1.0 - 0.45 * day);
+    col += rainTint * streak * (0.11 + 0.14 * uWeather.x - fl * 0.035) * (1.0 - 0.45 * day);
   }
   return col;
 }`, 'neoRainCity'],
@@ -2374,7 +2376,7 @@ vec3 midnightSkyline(vec2 uv, float aspect, float ph, float en, float br, float 
       float inLantern = smoothstep(0.0115, 0.0092, abs(lhx)) * step(lhH + 0.003, th) * step(th, lhH + 0.022);
       float inDome = smoothstep(0.0135, 0.0110, length(vec2(lhx, (th - (lhH + 0.022)) * 1.1))) * step(lhH + 0.021, th);
       col = mix(col, mix(vec3(0.022, 0.026, 0.036), vec3(0.26, 0.24, 0.24), day), inDome);
-      float lanternBloom = exp(-dot(dLamp, dLamp) / 0.00014) * 1.6 + exp(-dot(dLamp, dLamp) / 0.0014) * 0.48 + towardViewer * exp(-length(dLamp) * 8.5) * 0.85;
+      float lanternBloom = (exp(-dot(dLamp, dLamp) / 0.00014) * 1.6 + exp(-dot(dLamp, dLamp) / 0.0014) * 0.48 + towardViewer * exp(-length(dLamp) * 8.5) * 0.85) * (1.0 + uWeather.w * 0.75);
       col += mix(vec3(1.0, 0.90, 0.64), vec3(0.95, 0.98, 1.0), 0.35) * (inLantern * 1.35 + lanternBloom) * (1.0 - 0.45 * day);
     }
   } else {
@@ -2397,7 +2399,7 @@ vec3 midnightSkyline(vec2 uv, float aspect, float ph, float en, float br, float 
     vec3 seaD = mix(vec3(0.18, 0.32, 0.45), vec3(0.46, 0.58, 0.68), clamp(crest * 0.65 + exp(-dy * 2.5) * 0.40, 0.0, 1.0));
     col = mix(seaN, seaD, day);
     // Subtle pale moonlit/sky sheen across every moving wave crest so the ocean clearly reads as alive & rolling
-    col += mix(vec3(0.22, 0.34, 0.52), vec3(0.75, 0.82, 0.88), day) * (crest * 0.22 + fineGlint * 0.14) * smoothstep(0.003, 0.04, dy);
+    col += mix(vec3(0.22, 0.34, 0.52), vec3(0.75, 0.82, 0.88), day) * (crest * (0.16 + 0.22 * uWeather.z) + fineGlint * (0.10 + 0.16 * uWeather.z)) * smoothstep(0.003, 0.04, dy);
 
     // Live lunar-phase moonlight path (subtle silver thread on crescent nights, broad luminous highway toward Full Moon!)
     float moonCx = (moonUv.x - 0.5) * aspect;
@@ -2425,7 +2427,7 @@ vec3 midnightSkyline(vec2 uv, float aspect, float ph, float en, float br, float 
     float surfBand = exp(-pow((dy - 0.045 * smoothstep(-0.26, 0.05, lhx)) / 0.028, 2.0)) * smoothstep(-0.32, -0.04, lhx) * smoothstep(0.42, 0.06, lhx);
     float foamPulse = 0.55 + 0.45 * sin(ph * 1.15 - lhx * 12.0 + vnoise(vec2(lhx * 22.0, dy * 35.0 - ph * 0.5)) * 4.0);
     float foamTex = smoothstep(0.32, 0.78, fbm2(vec2(lhx * 26.0 + ph * 0.15, dy * 42.0 - ph * 0.45)));
-    col += mix(vec3(0.62, 0.74, 0.88), vec3(0.94, 0.96, 0.98), day) * surfBand * foamPulse * foamTex * 0.62;
+    col += mix(vec3(0.62, 0.74, 0.88), vec3(0.94, 0.96, 0.98), day) * surfBand * foamPulse * foamTex * (0.44 + 0.48 * uWeather.z);
 
     // Rocky headland submerged cliff foot extending slightly into the surf + dark foreground sea rock (lower-left)
     float footY = hz + 0.052 * smoothstep(-0.20, 0.04, lhx) * smoothstep(0.40, 0.08, lhx) + 0.012 * vnoise(vec2(lhx * 22.0, 4.1)) * smoothstep(-0.22, 0.0, lhx);
@@ -2871,7 +2873,7 @@ vec3 rainDropLayer(vec2 uv, float aspect, float ph, float cols, float speed, flo
   vec2 id = floor(g);
   vec2 f = fract(g) - 0.5;
   float hc = h21(id + seed * 3.1);
-  float present = step(0.24, hc);
+  float present = step(mix(0.44, 0.12, uWeather.x), hc);
   float wig = 0.18 * sin(uv.y * 12.0 + colH * 30.0) * cos(uv.y * 6.0 + colH * 12.0);
   float dropY = 0.22 * sin(t * 0.65 + hc * 20.0);
   vec2 dp = vec2((f.x - wig * 0.6) * 0.90, (f.y - dropY) * 1.45);
@@ -2908,7 +2910,7 @@ vec3 penthouseRain(vec2 uv, float aspect, float ph, float en, float br, float da
   float lowerSpec = pow(clamp(dot(N, normalize(vec3(0.24, 0.78, 0.58))), 0.0, 1.0), 10.0);
   float rimGlint = smoothstep(0.12, 0.55, length(totalNorm)) * dropMask;
   col *= (1.0 - upperShade * dropMask * 0.22) * (1.0 + dropMask * 0.14);
-  col += mix(vec3(0.92, 0.96, 1.0), vec3(1.0, 0.86, 0.62), 0.42) * (lowerSpec * 0.68 + rimGlint * 0.16) * dropMask * (0.78 + 0.22 * en);
+  col += mix(vec3(0.92, 0.96, 1.0), vec3(1.0, 0.86, 0.62), 0.42) * (lowerSpec * 0.68 + rimGlint * (0.16 + 0.35 * uWeather.w)) * dropMask * (0.78 + 0.22 * en + 0.35 * uWeather.w);
   return col;
 }`, 'penthouseRain'],
   31: [`vec3 nightTrain(vec2 uv, float aspect, float ph, float en, float br, float day) {
@@ -3299,7 +3301,7 @@ vec3 penthouseRain(vec2 uv, float aspect, float ph, float en, float br, float da
     float fL = float(L);
     float density = 14.0 - fL * 2.4;
     float baseLine = 0.52 + fL * 0.085;
-    float sway = 0.008 * sin(ph * (0.22 + fL * 0.06) + cx * 3.0) * (1.0 - uv.y);
+    float sway = (0.006 + 0.016 * uWeather.y) * sin(ph * (0.22 + fL * 0.06) + cx * 3.0) * (1.0 - uv.y);
     float tx = (cx + sway) * density + fL * 3.7;
     float tid = floor(tx);
     float tf = fract(tx) - 0.5;
@@ -3572,6 +3574,11 @@ export class SandPlate {
     this.time = 0;
     this.frames = 0;
     this.astroOverride = null;
+    this.weather = [0.35, 0.25, 0.35];
+    this._weather = [0.35, 0.25, 0.35];
+    this.scenePulse = 0;
+    this.starHover = 0;
+    this._starHover = 0;
     this._astro = computeAstro();
     this._astroAt = Date.now();
 
@@ -3892,6 +3899,10 @@ export class SandPlate {
     }
 
     // ---- draw: lazy-compiled sacred figures (1..24) & full-bleed Horizon Worlds (25..32)
+    const kW = 1 - Math.exp(-2.8 * Math.max(dt, 0.001));
+    for (let wi = 0; wi < 3; wi++) this._weather[wi] += (this.weather[wi] - this._weather[wi]) * kW;
+    this.scenePulse = Math.max(0, this.scenePulse - dt * 0.55);
+    this._starHover += (this.starHover - this._starHover) * (1 - Math.exp(-4.5 * Math.max(dt, 0.001)));
     this._day += (this.day - this._day) * (1 - Math.exp(-3.6 * Math.max(dt, 0.001)));
     const cx = 0.5 + this.panelShift * 0.5, cy = 0.52 - (this.panelShiftY - this.topShift) * 0.5;
     const fm = this._figMix, gMix = fm * fm * (3 - 2 * fm);
@@ -3966,6 +3977,8 @@ export class SandPlate {
         const a1 = ast.v1 || ast, a2 = ast.v2 || [0.95, 0.0, 0.0, 0.0];
         if (HU.uAstro) gl.uniform4f(HU.uAstro, a1[0], a1[1], a1[2], a1[3]);
         if (HU.uAstro2) gl.uniform4f(HU.uAstro2, a2[0], a2[1], a2[2], a2[3]);
+        if (HU.uWeather) gl.uniform4f(HU.uWeather, this._weather[0], this._weather[1], this._weather[2], this.scenePulse);
+        if (HU.uStarHover) gl.uniform1f(HU.uStarHover, this._starHover);
         if (HU.uGeisha) {
           this._ensureGeishaTex();
           gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, this._geishaTex);

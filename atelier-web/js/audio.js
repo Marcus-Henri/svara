@@ -23,7 +23,9 @@ export const STYLES = ['Off (drone only)', 'Arpeggio Garden', 'Rain of Notes', '
   'Lucid Stillness', 'Chamber of Dusk', 'Nine Quiet Rooms', 'Black Forest Mist', 'Midnight Highway'];
 const SOFT_TOP = 4200;     // Hz: the music bus rolls off here, so nothing is thin or piercing
 export const INSTRUMENTS = ['Crystal Bowl', 'Handpan', 'Kalimba', 'Tubular Chime', 'Glass Pad',
-  'Music Box', 'Soft Harp', 'Felt Piano', 'Singing Swell', 'Tanpura', 'Gamelan'];
+  'Music Box', 'Soft Harp', 'Felt Piano', 'Singing Swell', 'Tanpura', 'Gamelan',
+  'Gong', 'Choir', 'Flute', 'Oud', 'Analog Brass', 'Electric Piano',
+  'Bowed Cello (Physical)', 'Friction Bowl (Physical)', 'Ceramic Tube (Physical)'];
 export const TIMBRES = ['Crystal Singing Bowl', 'Warm Felt Drone', 'Tibetan Bronze Bell', 'Pure Sine'];
 export const INTONATIONS = ['Equal (12-TET)', 'Pure Just (5-Limit)', '22-Shruti Raga'];
 const JUST = [1, 16 / 15, 9 / 8, 6 / 5, 5 / 4, 4 / 3, 45 / 32, 3 / 2, 8 / 5, 5 / 3, 9 / 5, 15 / 8];
@@ -97,9 +99,11 @@ export class AudioEngine {
     const ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'playback' });   // a roomy buffer: no crackle or dropouts when the device is busy (latency does not matter for slow ambient sound)
     const sr = ctx.sampleRate;
     ctx.resume().catch(() => {});                                   // started by the tap that began the audio
-    // the plate reverb; if it cannot load, the classic convolver plays
+    // the plate reverb & physical-modeling worklet; if unavailable, graceful fallback stays active
     let plateNode = null;
     try { await ctx.audioWorklet.addModule('js/vendor/dattorro-reverb.js'); plateNode = new AudioWorkletNode(ctx, 'DattorroReverb', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2] }); } catch (e) { plateNode = null; }
+    let physNode = null;
+    try { await ctx.audioWorklet.addModule('js/vendor/physical-models.js'); physNode = new AudioWorkletNode(ctx, 'SvaraPhysical', { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2] }); } catch (e) { physNode = null; }
     this.ctx = ctx;
 
     this.master = ctx.createGain(); this.master.gain.value = 0.9;
@@ -136,6 +140,8 @@ export class AudioEngine {
     this.musicGain = ctx.createGain(); this.musicGain.gain.value = this.volume;
     this.musicXfade = ctx.createGain(); this.musicXfade.gain.value = 1;
     this.musicLP.connect(this.musicXfade); this.musicXfade.connect(this.musicGain); this.musicGain.connect(this.master);
+    this.physNode = physNode;
+    if (physNode) { physNode.connect(this.musicLP); }
     this.musicSend = ctx.createGain(); this.musicSend.gain.value = 0.55;
     this.musicGain.connect(this.musicSend); this.musicSend.connect(this.verbIn);
 
@@ -559,10 +565,19 @@ export class AudioEngine {
     const out = ctx.createGain(); out.gain.value = 1;
     const pn = ctx.createStereoPanner(); pn.pan.value = clamp(pan, -1, 1);
     out.connect(pn); pn.connect(this.musicLP);
-    const kinds = ['bowl', 'handpan', 'kalimba', 'chime', 'pad', 'musicbox', 'harp', 'piano', 'swell', 'tanpura', 'gamelan', 'gong', 'chant', 'flute', 'oud', 'brass', 'epiano'];
+    const kinds = ['bowl', 'handpan', 'kalimba', 'chime', 'pad', 'musicbox', 'harp', 'piano', 'swell', 'tanpura', 'gamelan', 'gong', 'chant', 'flute', 'oud', 'brass', 'epiano', 'phys_cello', 'phys_bowl', 'phys_tube'];
     const kind = kinds[inst] || 'bowl';
     let life = 3;
-    if (kind === 'pad') {
+    if (kind === 'phys_cello' || kind === 'phys_bowl' || kind === 'phys_tube') {
+      const mode = kind === 'phys_cello' ? 0 : kind === 'phys_bowl' ? 1 : 2;
+      const dur = kind === 'phys_bowl' ? 6.8 : kind === 'phys_cello' ? 5.2 : 4.2;
+      if (this.physNode) {
+        this.physNode.port.postMessage({ cmd: 'note', mode, hz, vel: vel * 0.9, pan, dur });
+        life = dur + 1.5;
+      } else {
+        life = mode === 1 ? this._swell(out, hz, vel, t) : mode === 0 ? this._brass(out, hz, vel, t) : this._flute(out, hz, vel, t);
+      }
+    } else if (kind === 'pad') {
       life = this._pad(out, hz, vel, t);
     } else if (kind === 'swell') {
       life = this._swell(out, hz, vel, t);
@@ -1893,6 +1908,13 @@ export class AudioEngine {
     return Math.sqrt(s / this._tbuf.length);
   }
   getEnergy() { return clamp(this.energy + this.level() * 3.5, 0, 1.4); }
+  getWeatherLevels() {
+    const L = this.scapeLevel || 0, k = this.scape || 0;
+    const rain = clamp(Math.max(this.rainLevel, (k === 1 || k === 9) ? L : 0), 0, 1);
+    const wind = clamp(Math.max(this.windLevel, k === 1 ? 0.5 * L : k === 3 ? 0.4 * L : k === 2 ? 0.25 * L : 0), 0, 1);
+    const ocean = clamp(k === 2 ? L : 0, 0, 1);
+    return [rain, wind, ocean];
+  }
 
   /* -------------------------------------------------------------- recording */
   startRecording() {

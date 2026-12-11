@@ -1,7 +1,7 @@
 extends Node3D
 const Features = preload("res://scripts/features.gd")
 
-const APP_VERSION: String = "v3.8"
+const APP_VERSION: String = "v4.0"
 const UIScript = preload("res://scripts/atelier_ui.gd")
 const BackdropScript = preload("res://scripts/backdrop.gd")
 
@@ -3343,6 +3343,10 @@ func _process(delta: float) -> void:
 	backdrop.petal_target = [4.0, 6.0, 10.0, 12.0, 16.0, 2.0, 24.0][current_chakra_idx] if (not free_mode_active or music_on) else 12.0
 	backdrop.set_breath(breath_level if breath_mode != 0 else 0.0)
 	backdrop.set_energy(maxf(synth.get_kinetic_energy() * breath_factor * 0.7, music.energy * 0.6))
+	var w_rain: float = clampf(maxf(music.rain_level, music.scape_level if (music.scape == 1 or music.scape == 9) else 0.0), 0.0, 1.0)
+	var w_wind: float = clampf(maxf(music.wind_level, music.scape_level * 0.45 if (music.scape == 1 or music.scape == 3) else 0.0), 0.0, 1.0)
+	var w_ocean: float = clampf(music.scape_level if music.scape == 2 else 0.0, 0.0, 1.0)
+	backdrop.weather = Vector4(w_rain, w_wind, w_ocean, backdrop.weather.w)
 	var kinetic: float = synth.get_kinetic_energy()
 	if music_on:
 		kinetic = maxf(kinetic, music.energy * 0.9)

@@ -1538,7 +1538,7 @@ vec3 neoRainCity(vec2 uv, float aspect, float ph, float en, float br, float d_da
 
       float edgeMask = smoothstep(0.0, 0.032, bu) * smoothstep(1.0, 0.968, bu) * smoothstep(0.0, 0.022, bv) * smoothstep(1.0, 0.96, bv);
       vec3 graded = screenCol * vec3(1.07, 1.00, 0.90) * louver * subCol * wave * fanSheen;
-      graded += vec3(1.0, 0.82, 0.42) * fanW * en * 0.08 * louver;
+      graded += vec3(1.0, 0.82, 0.42) * fanW * (en * 0.08 + weather.w * 0.34) * louver;
       float botMist = smoothstep(0.84, 1.0, bv) * 0.42;
       float screenLum = (0.95 + 0.18 * en + 0.06 * br) * (1.0 - 0.36 * d_day);
       col = mix(col, graded * screenLum + vec3(0.025, 0.042, 0.058) * botMist, edgeMask);
@@ -2224,7 +2224,7 @@ vec3 rainDropLayer(vec2 uv, float aspect, float ph, float cols, float speed, flo
   vec2 id = floor(g);
   vec2 f = fract(g) - 0.5;
   float hc = h21(id + seed * 3.1);
-  float present = step(0.24, hc);
+  float present = step(mix(0.44, 0.12, weather.x), hc);
   float wig = 0.18 * sin(uv.y * 12.0 + colH * 30.0) * cos(uv.y * 6.0 + colH * 12.0);
   float dropY = 0.22 * sin(t * 0.65 + hc * 20.0);
   vec2 dp = vec2((f.x - wig * 0.6) * 0.90, (f.y - dropY) * 1.45);

@@ -12,7 +12,7 @@ const SCAPES = ['Off', 'Rain and thunderstorm', 'Ocean waves', 'Quiet forest', '
   'Rainstick, slowly turning', 'Soft rain', 'Brown noise'];
 // Retired sounds: they keep their numbers so old share links and saved scenes still read, but they are never offered or played.
 // The fireplace and the crickets crackled; the Tanpura Drone style and the tanpura voice were not loved.
-const GONE = { style: [8], inst: [9], scape: [4, 5] };
+const GONE = { style: [8], inst: [9, 11, 12, 13, 14, 15, 16], scape: [4, 5] };
 const SWAP = { style: { 8: 15 }, inst: { 9: 0 }, scape: { 4: 7, 5: 9 } };     // what a retired value becomes when an old link asks for it
 const shown = (kind, list) => list.map((name, i) => (GONE[kind].includes(i) ? null : name));
 const CHAKRA_CSS = ['#d64545', '#e8893a', '#e6c84a', '#4caf78', '#3f88dd', '#6a58c9', '#a97ee0'];
@@ -1277,6 +1277,23 @@ function focusTestEars() {
   const vbt = button(f, 'Begin 45-minute voyage', 'gold', () => { S.voyage ? voyageStop(false) : voyageStart(); }); vbt.id = 'voyagebtn';
   const vst = el('div', 'small'); vst.id = 'voyagestat'; f.appendChild(vst);
 
+  f = fold(p, 'Sunrise wake-up ritual', false, 'Gentle 15-minute rose-gold dawn alarm from silence', 'sunrise-sec');
+  note(f, 'Rest in darkened stillness. Fifteen minutes before your chosen time, the sky warms slowly from midnight into morning light as soft dawn music swells imperceptibly from silence.');
+  const stLab = el('label', 'small', 'Wake time'); stLab.setAttribute('for', 'sunrise-time'); f.appendChild(stLab);
+  const stIn = el('input', 'time-in'); stIn.type = 'time'; stIn.id = 'sunrise-time'; stIn.value = '07:00'; f.appendChild(stIn);
+  select(f, 'sunmood', null, ['Raga Dawn · gentle morning stream', 'Morning Clarity · sunlit pentatonic', 'Nine Quiet Rooms · courtyard bell piano'], 0, () => {});
+  const srow = el('div', 'row'); f.appendChild(srow);
+  const sunb = button(srow, 'Arm sunrise ritual', 'gold', () => { S.sunrise ? sunriseStop(false) : sunriseStart(false); }); sunb.id = 'sunrisebtn';
+  button(srow, 'Preview 20s dawn', '', () => { if (S.sunrise) sunriseStop(false); sunriseStart(true); });
+  const sunst = el('div', 'small'); sunst.id = 'sunrisestat'; f.appendChild(sunst);
+
+  f = fold(p, 'Quiet work cycle', false, 'Calm deep-work intervals with bronze singing-bowl bells', 'pomo-sec');
+  note(f, 'Stay in deep flow without noisy ticking clocks. A single warm Zen singing bowl announces each quiet rest interval and gently invites you back.');
+  select(f, 'pomocyc', null, ['25 min focus · 5 min rest', '45 min focus · 10 min rest', '50 min focus · 10 min rest', '90 min focus · 15 min rest'], 0, () => {});
+  toggle(f, 'pomoloop', 'Continue cycling automatically', true, () => {});
+  const pomob = button(f, 'Begin work cycle', 'gold', () => { S.pomo ? pomoStop(false) : pomoStart(); }); pomob.id = 'pomobtn';
+  const pomos = el('div', 'small'); pomos.id = 'pomostat'; f.appendChild(pomos);
+
   f = fold(p, 'Guided sessions', false, 'Grounding, sleep, and a session for each chakra', 'sess-sec');
   select(f, 'session', null, SESSIONS.map((q) => q.name), 0, (v) => { $('#sessblurb').textContent = SESSIONS[v].blurb; });
   const sbl = note(f, SESSIONS[0].blurb); sbl.id = 'sessblurb';
@@ -1513,6 +1530,222 @@ function toggleGalleryMode(force) {
     keepAwake(false);
     toggleZen(false);
     if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
+  }
+}
+
+/* ---------- Sunrise Wake-Up Ritual (Gentle 15-min Rose-Gold Dawn Alarm) */
+const SUNRISE_MOODS = [
+  { name: 'Raga Dawn', style: 12, inst: 6, scale: 0, scape: 6, scapevol: 0.44, chakra: 4, fig: 33 },
+  { name: 'Morning Clarity', style: 1, inst: 6, scale: 0, scape: 3, scapevol: 0.42, chakra: 2, fig: 28 },
+  { name: 'Nine Quiet Rooms', style: 27, inst: 2, scale: 0, scape: 9, scapevol: 0.36, chakra: 3, fig: 33 },
+];
+function sunriseStart(preview = false) {
+  if (!audio.ready) { toast('Tap Enter first so Svara can wake you with sound'); return; }
+  const tVal = ($('#sunrise-time')?.value || '07:00').split(':');
+  const now = new Date();
+  let targetMs;
+  let rampSecs;
+  if (preview) {
+    rampSecs = 20;
+    targetMs = Date.now() + 20000;
+  } else {
+    const wake = new Date(now);
+    wake.setHours(parseInt(tVal[0] || '7', 10), parseInt(tVal[1] || '0', 10), 0, 0);
+    if (wake.getTime() <= now.getTime() + 60000) wake.setDate(wake.getDate() + 1);
+    targetMs = wake.getTime();
+    rampSecs = 900; // 15-minute rose-gold dawn
+  }
+  S.sunrise = { targetMs, rampSecs, preview, startedDawn: false, mood: SUNRISE_MOODS[ctl.sunmood ? ctl.sunmood.get() : 0] };
+  S.sunrisePrevVol = ctl.vol ? ctl.vol.get() : 0.75;
+  audio.setFade(0.001);
+  if (plate) plate.day = 0;
+  const sv = $('#sleepveil'); if (sv) sv.style.opacity = preview ? '0.68' : '0.92';
+  keepAwake(true);
+  const b = $('#sunrisebtn'); if (b) b.textContent = 'Disarm sunrise';
+  toast(preview ? 'Previewing 20-second rose-gold dawn…' : `Sunrise armed for ${$('#sunrise-time')?.value || '07:00'} · resting in stillness`, 3200);
+}
+function sunriseStop(done) {
+  if (!S.sunrise) return;
+  const was = S.sunrise; S.sunrise = null;
+  keepAwake(false);
+  const sv = $('#sleepveil'); if (sv) sv.style.opacity = '0';
+  audio.setFade(1);
+  const b = $('#sunrisebtn'); if (b) b.textContent = 'Arm sunrise ritual';
+  const st = $('#sunrisestat'); if (st) st.textContent = '';
+  if (done) {
+    audio.playZenBell(0.75);
+    toast(`Good morning · ${was.mood.name}`, 5500);
+  }
+}
+function sunriseTick() {
+  const sr = S.sunrise; if (!sr) return;
+  const leftSec = (sr.targetMs - Date.now()) / 1000;
+  const st = $('#sunrisestat');
+  if (leftSec > sr.rampSecs) {
+    const hrs = Math.floor(leftSec / 3600), mins = Math.floor((leftSec % 3600) / 60);
+    if (st) st.textContent = `Resting until dawn begins · ${hrs ? hrs + 'h ' : ''}${mins}m to wake`;
+    return;
+  }
+  if (!sr.startedDawn) {
+    sr.startedDawn = true;
+    const m = sr.mood;
+    audio.crossfadeMusic(() => {
+      ctl.style.set(m.style, true); audio.setStyle(m.style);
+      ctl.inst.set(m.inst, true); audio.instrument = m.inst;
+      ctl.mscale.set(m.scale, true); audio.scaleIdx = m.scale;
+      ctl.scape.set(m.scape, true); audio.setScape(m.scape, m.scapevol);
+      selectChakra(m.chakra, true);
+      if (plate) plate.setFigure(m.fig);
+    }, { fadeOut: 1.0, hold: 0.2, fadeIn: 2.0 });
+  }
+  const u = clamp(1 - leftSec / sr.rampSecs, 0, 1);
+  const smooth = u * u * (3 - 2 * u);
+  if (plate) plate.day = smooth;
+  const sv = $('#sleepveil'); if (sv) sv.style.opacity = String(clamp((1 - smooth) * (sr.preview ? 0.68 : 0.92), 0, 0.92));
+  audio.setFade(0.02 + 0.98 * smooth * smooth);
+  if (st) st.textContent = `Dawn breaking · ${Math.round(smooth * 100)}% light · ${Math.max(0, Math.ceil(leftSec))} s`;
+  if (leftSec <= 0) sunriseStop(true);
+}
+
+/* ---------- Quiet Focus Work-Cycle Bell (Pomodoro Without Clutter) */
+const POMO_DEFS = [[25, 5], [45, 10], [50, 10], [90, 15]];
+function pomoStart() {
+  if (!audio.ready) { toast('Tap Enter first so the bronze singing bowl can ring'); return; }
+  const [w, r] = POMO_DEFS[ctl.pomocyc ? ctl.pomocyc.get() : 0];
+  S.pomo = { phase: 'work', workSec: w * 60, restSec: r * 60, left: w * 60, rounds: 1, savedDen: ctl.den ? ctl.den.get() : 0.4 };
+  keepAwake(true);
+  const b = $('#pomobtn'); if (b) b.textContent = 'End work cycle';
+  audio.playZenBell(0.55);
+  toast(`Quiet focus · ${w} minutes`, 2800);
+}
+function pomoStop(done) {
+  if (!S.pomo) return;
+  const pm = S.pomo; S.pomo = null;
+  if (ctl.den && pm.savedDen != null) { ctl.den.set(pm.savedDen, true); audio.density = pm.savedDen; }
+  keepAwake(false);
+  const b = $('#pomobtn'); if (b) b.textContent = 'Begin work cycle';
+  const st = $('#pomostat'); if (st) st.textContent = '';
+  if (done) toast('Work cycle complete · well done', 4000);
+}
+function pomoTick(dt) {
+  const pm = S.pomo; if (!pm) return;
+  pm.left -= dt;
+  const st = $('#pomostat');
+  if (st) {
+    const mm = `${Math.floor(Math.max(0, pm.left) / 60)}:${String(Math.floor(Math.max(0, pm.left) % 60)).padStart(2, '0')}`;
+    st.textContent = `${pm.phase === 'work' ? 'Deep focus' : 'Quiet rest'} (cycle ${pm.rounds}) · ${mm} remaining`;
+  }
+  if (pm.left <= 0) {
+    if (pm.phase === 'work') {
+      pm.phase = 'rest'; pm.left = pm.restSec;
+      audio.playZenBell(0.8);
+      if (ctl.den) { const d = Math.max(0.14, pm.savedDen * 0.5); ctl.den.set(d, true); audio.density = d; }
+      toast(`Focus complete · ${Math.round(pm.restSec / 60)} minutes of stillness`, 6000);
+    } else if (ctl.pomoloop && ctl.pomoloop.get()) {
+      pm.phase = 'work'; pm.left = pm.workSec; pm.rounds++;
+      audio.playNote(audio.scaleHz(4, 1), 0.55, 3, 0, false);
+      if (ctl.den) { ctl.den.set(pm.savedDen, true); audio.density = pm.savedDen; }
+      toast(`Cycle ${pm.rounds} · returning gently to focus`, 4000);
+    } else {
+      audio.playZenBell(0.75);
+      pomoStop(true);
+    }
+  }
+}
+
+/* ---------- Local Smart-Light Bridge (Zero-Cloud WLED & Philips Hue LAN Sync) */
+const LIGHT_KEY = 'svara.light';
+function loadLightCfg() {
+  try {
+    const o = JSON.parse(localStorage.getItem(LIGHT_KEY) || '{}');
+    if (o.kind != null && ctl.lightkind) ctl.lightkind.set(o.kind, true);
+    if (o.ip && $('#light-ip')) $('#light-ip').value = o.ip;
+    if (o.key && $('#light-key')) $('#light-key').value = o.key;
+    if (o.id && $('#light-id')) $('#light-id').value = o.id;
+    S.lightSync = !!o.on;
+    if (ctl.lightsync) ctl.lightsync.set(S.lightSync, true);
+  } catch (e) { /* private mode */ }
+}
+function saveLightCfg() {
+  try {
+    const o = {
+      kind: ctl.lightkind ? ctl.lightkind.get() : 0,
+      ip: ($('#light-ip')?.value || '').trim(),
+      key: ($('#light-key')?.value || '').trim(),
+      id: ($('#light-id')?.value || '1').trim() || '1',
+      on: !!S.lightSync,
+    };
+    localStorage.setItem(LIGHT_KEY, JSON.stringify(o));
+  } catch (e) { /* ignore */ }
+}
+function hsvToRgb255(h, s, v) {
+  const i = Math.floor(h * 6), f = h * 6 - i, p = v * (1 - s), q = v * (1 - f * s), t = v * (1 - (1 - f) * s);
+  const [r, g, b] = [[v, t, p], [q, v, p], [p, v, t], [p, q, v], [t, p, v], [v, p, q]][((i % 6) + 6) % 6];
+  return [Math.round(r * 255), Math.round(g * 255), Math.round(b * 255)];
+}
+let _lastLightPush = 0;
+function pushRoomLight(force = false, showMsg = false) {
+  const ip = ($('#light-ip')?.value || '').trim();
+  const st = $('#lightstat');
+  if (!ip) { if (showMsg) toast('Enter your WLED or Hue Bridge local IP first'); return; }
+  const now = performance.now();
+  if (!force && now - _lastLightPush < 1600) return;
+  _lastLightPush = now;
+  const kind = ctl.lightkind ? ctl.lightkind.get() : 0;
+  const h = plate ? ((plate.hue % 1) + 1) % 1 : 0.10;
+  const dayA = plate ? clamp(plate._day || 0, 0, 1) : 0;
+  const bri = Math.round(clamp(75 + (plate ? plate.energy * 60 : 20) + dayA * 90, 45, 235));
+  const [r, g, b] = hsvToRgb255(h, 0.72 - 0.30 * dayA, 1);
+  if (kind === 0) {
+    // Open-source WLED JSON API (18 = 1.8s smooth transition)
+    fetch(`http://${ip}/json/state`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ on: true, bri, transition: 18, seg: [{ col: [[r, g, b]] }] }),
+    }).then(() => { if (st) st.textContent = `Synced WLED (${ip})`; if (showMsg) toast('WLED lamp glowing with Svara'); })
+      .catch(() => { if (st) st.textContent = 'Could not reach LAN lamp (if on HTTPS, allow insecure local LAN or use Svara Desktop)'; if (showMsg) toast('Could not reach WLED on LAN'); });
+  } else {
+    // Philips Hue local bridge API
+    const key = ($('#light-key')?.value || '').trim();
+    const id = ($('#light-id')?.value || '1').trim() || '1';
+    if (!key) { if (showMsg) toast('Enter your Hue Bridge API username'); return; }
+    fetch(`http://${ip}/api/${encodeURIComponent(key)}/lights/${encodeURIComponent(id)}/state`, {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ on: true, hue: Math.round(h * 65535), sat: Math.round((0.72 - 0.30 * dayA) * 254), bri, transitiontime: 18 }),
+    }).then(() => { if (st) st.textContent = `Synced Philips Hue light #${id}`; if (showMsg) toast('Philips Hue synced with Svara'); })
+      .catch(() => { if (st) st.textContent = 'Could not reach Hue Bridge (if on HTTPS, use Svara Desktop or local preview)'; if (showMsg) toast('Could not reach Hue Bridge on LAN'); });
+  }
+}
+
+/* ---------- Interactive "Star Whisper" Constellations */
+const CONSTELLATION_LORE = {
+  'Orion & Taurus': 'The Hunter and the Bull striding silently across the winter meridian.',
+  'Leo': 'The Lion following the spring ecliptic, heart-star Regulus burning pale blue.',
+  'Cygnus': 'The Northern Cross gliding with outstretched wings down the summer Milky Way.',
+  'Cassiopeia': 'The five bright stars of the Queen turning endlessly round the autumn pole.',
+};
+let _swHideTO = 0;
+function updateStarWhisper(clientX, clientY) {
+  if (!plate || plate._figB < 25 || (plate._day || 0) > 0.45) { if (plate) plate.starHover = 0; return; }
+  const rc = canvas.getBoundingClientRect();
+  const fx = (clientX - rc.left) / Math.max(1, rc.width);
+  const fy = (clientY - rc.top) / Math.max(1, rc.height);
+  // Constellation sits cleanly in upper sky band (fx 0.25..0.78, fy 0.06..0.38)
+  const over = fx > 0.24 && fx < 0.80 && fy > 0.05 && fy < 0.38 && !S.zen;
+  const overZen = fx > 0.24 && fx < 0.80 && fy > 0.05 && fy < 0.38;
+  plate.starHover = overZen ? 1 : 0;
+  const elSw = $('#starwhisper');
+  if (!elSw) return;
+  if (overZen && !elSw.classList.contains('on') && (!S._swCool || performance.now() > S._swCool)) {
+    const ai = computeAstroInfo();
+    const nm = ai.constellation || 'Orion & Taurus';
+    const lr = CONSTELLATION_LORE[nm] || 'Ancient starlight drifting calmly overhead.';
+    elSw.innerHTML = `<div class="sw-name">${escHtml(nm)}</div><div class="sw-lore">${escHtml(lr)}</div>`;
+    elSw.classList.add('on');
+    S._swCool = performance.now() + 9000;
+    clearTimeout(_swHideTO);
+    _swHideTO = setTimeout(() => elSw.classList.remove('on'), 4200);
+  } else if (!overZen && plate.starHover < 0.1 && !over) {
+    // let whisper fade naturally via timer
   }
 }
 
@@ -1815,6 +2048,19 @@ function voiceTick(dt) {
   toggle(f, 'nokeys', 'Disable single-key shortcuts', false, (v) => { S.noKeys = v; });
   f.appendChild(el('div', 'keys', 'Space strike · K pause · W now playing · T day or night · H hide · N next figure · D plate · G pour · L lore · P capture · C share card · O loop · V sing · F fullscreen'));
   note(f, 'Tab moves between controls; arrow keys adjust sliders. Connect a MIDI keyboard in Chromium browsers to play the plate directly. Svara is an instrument for contemplation, not a medical device.');
+
+  f = fold(p, 'Room lighting · local LAN bridge', false, 'Sync WLED or Philips Hue lamps to Svara (zero cloud)', 'light-sec');
+  note(f, 'Mirror Svara\u2019s live chakra colour and twilight warmth onto a local WLED strip or Philips Hue lamp over your home Wi-Fi. Zero cloud servers, zero accounts; settings stay on this device.');
+  select(f, 'lightkind', null, ['WLED (Open Source ESP32)', 'Philips Hue (Local Bridge)'], 0, () => saveLightCfg());
+  const lIp = el('input', 'time-in'); lIp.id = 'light-ip'; lIp.type = 'text'; lIp.placeholder = 'Device IP (e.g. 192.168.1.42)'; lIp.setAttribute('aria-label', 'Smart light local IP address'); f.appendChild(lIp);
+  const lKey = el('input', 'time-in'); lKey.id = 'light-key'; lKey.type = 'text'; lKey.placeholder = 'Hue API username (leave blank for WLED)'; lKey.setAttribute('aria-label', 'Philips Hue local bridge API key'); f.appendChild(lKey);
+  const lId = el('input', 'time-in'); lId.id = 'light-id'; lId.type = 'text'; lId.placeholder = 'Hue light ID (default: 1)'; lId.setAttribute('aria-label', 'Philips Hue light ID'); f.appendChild(lId);
+  [lIp, lKey, lId].forEach((inp) => inp.addEventListener('change', saveLightCfg));
+  const lrow = el('div', 'row'); f.appendChild(lrow);
+  toggle(f, 'lightsync', 'Live room-light sync (gentle 1.8 s transitions)', false, (v) => { S.lightSync = v; saveLightCfg(); if (v) pushRoomLight(true); });
+  button(lrow, 'Test glow', 'gold', () => pushRoomLight(true, true));
+  const lstat = el('div', 'small'); lstat.id = 'lightstat'; f.appendChild(lstat);
+  loadLightCfg();
 
   f = fold(p, 'Stay in touch', false, 'Email updates, and Svara on your home screen');
   note(f, 'New soundscapes, sessions and instruments are on the way. Leave your email and we will send one short note when they arrive.');
@@ -2217,11 +2463,32 @@ function fireStageTap(clientX, clientY, button) {
     let hue = plate.hue;
     const isHorizon = plate._figB >= 25;
     if (isHorizon && audio.ready) {
-      // Interactive "Play the Sky": upper sky triggers crystalline star bell; lower water/horizon triggers resonant droplet bowl
+      // Interactive "Play the Room" + "Play the Sky": scene-object tactile touches on Horizons!
       const deg = Math.floor(fx * 9) - 2;
       const nhz = audio.scaleHz(deg, fy < 0.52 ? 1 : 0);
-      if (fy < 0.52) audio.playSkyChime(nhz, pan);
-      else audio.playWaterRipple(nhz, pan);
+      const fig = plate._figB;
+      if (fig === 33 && fx > 0.58 && fx < 0.86 && fy > 0.36 && fy < 0.72) {
+        // Kyoto Courtyard: tapping the stone toro lantern warms its glow & strikes a friction singing bowl!
+        plate.scenePulse = 1.0;
+        audio.playNote(audio.scaleHz(0, 0), 0.65, 18, (fx - 0.5) * 1.2, false);
+      } else if (fig === 28 && fx > 0.56 && fx < 0.84 && fy < 0.62) {
+        // Midnight Lighthouse: tapping the lantern/beam pulses the Fresnel glow & sounds a warm bronze bell
+        plate.scenePulse = 1.0;
+        audio.playZenBell(0.45);
+      } else if (fig === 27 && fx > 0.50 && fy > 0.42 && fy < 0.78) {
+        // 2049 Rain: tapping the SVARA स्वर Geisha fan sends a warm champagne shimmer + bowed cello overtone
+        plate.scenePulse = 1.0;
+        audio.playNote(audio.scaleHz(2, 0), 0.55, 17, 0.35, false);
+      } else if (fig === 30) {
+        // Rain on Glass: tapping the glass pane shimmers droplets & plays a delicate glass raindrop chime
+        plate.scenePulse = 1.0;
+        audio._playGlassTap?.();
+        audio.playSkyChime(nhz, pan);
+      } else if (fy < 0.52) {
+        audio.playSkyChime(nhz, pan);
+      } else {
+        audio.playWaterRipple(nhz, pan);
+      }
       loopCapture({ k: 'n', hz: nhz, v: 0.5, pan });
       const pc = ((Math.round(12 * Math.log2(Math.max(20, nhz) / 261.63)) % 12) + 12) % 12;
       hue = ((((pc * 7) % 12) / 12 + 0.35 * plate.hue) % 1 + 1) % 1;
@@ -2285,6 +2552,7 @@ function bindCanvas(cv) {
       if (pinch) { pinchMove(); return; }
     }
     if (_zenWasSleeping) return;
+    updateStarWhisper(e.clientX, e.clientY);
     { // the cursor passing through the smoke displaces it a little
       const rc = cv.getBoundingClientRect(), now = e.timeStamp;
       if (_ptr && now > _ptr.t && !drag && !pinch) {
@@ -2448,6 +2716,8 @@ setInterval(advanceClock, 1000);
 function clockTick(dt) {
   if (S.room) syncRoom(false);
   if (S.voyage) voyageTick(dt);
+  if (S.sunrise) sunriseTick();
+  if (S.pomo) pomoTick(dt);
   if (S.journey) journeyTick(dt);
   if (S.sit) sitTick(dt);
   if (S.focus) focusTick(dt);
@@ -2501,7 +2771,9 @@ function frameTick(dt) {
   railSync();
   if (plate) {
     audio.setHorizonFig(plate._figB);
+    plate.weather = audio.getWeatherLevels();
     document.body.classList.toggle('dark-sky', plate._figB === 34);
+    if (S.lightSync) pushRoomLight(false, false);
   }
   const breathF = S.breath ? 0.3 + 0.7 * S.breathLevel : 1;
   const music = audio.style > 0 && !S.journey;
@@ -3189,7 +3461,7 @@ function installApp() {
 }
 addEventListener('offline', () => toast('You are offline \u00B7 Svara keeps working', 4000));
 addEventListener('online', () => toast('Back online', 2000));
-const APP_VERSION = 'v3.8';
+const APP_VERSION = 'v4.0';
 $('#appver').textContent = APP_VERSION;
 $('#planchip').addEventListener('click', () => openPro());
 $('#pro-close').addEventListener('click', () => closeModal($('#pro')));
