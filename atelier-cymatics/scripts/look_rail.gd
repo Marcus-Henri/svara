@@ -51,6 +51,12 @@ const LOOKS = [
 	{"fig": 35, "kind": "mistforest", "tip": "Mist Forest"},
 	{"fig": 36, "kind": "highway", "tip": "Desert Highway"},
 	{"fig": 37, "kind": "library", "tip": "Library in the Rain"},
+	{"fig": 38, "kind": "venice", "tip": "Venetian Canal"},
+	{"fig": 39, "kind": "abyssal", "tip": "Abyssal Observatory"},
+	{"fig": 40, "kind": "sahara", "tip": "Sahara Nomad"},
+	{"fig": 41, "kind": "sakura", "tip": "Shinkansen Sakura"},
+	{"fig": 42, "kind": "superyacht", "tip": "Mediterranean Superyacht"},
+	{"fig": 43, "kind": "schooner", "tip": "Aegean Grand Schooner"},
 ]
 const PINS_PATH = "user://look_pins.cfg"
 const DEFAULT_PINS = [1, 2, 3, 4, 5, 0, 6]

@@ -5773,6 +5773,695 @@ vec3 desertHighway(vec2 uv, float aspect, float ph, float en, float br, float da
   }
   return col;
 }`, 'libraryRain'],
+  38: [`vec3 venetianCanal(vec2 uv, float aspect, float ph, float en, float br, float day) {
+  // Venetian Canal at Midnight: dark glassy canal between shadowy Gothic palazzos,
+  // stretching amber lantern reflections across gentle ripples, arched stone bridge & one silent dark gondola beneath Earth's live Moon!
+  float hz = 0.54;
+  float cx = (uv.x - 0.5) * aspect;
+  float nightMul = 1.0 - 0.52 * day;
+  float illum = 0.5 - 0.5 * cos(uAstro.x * 6.2831853);
+  vec3 skyN = mix(vec3(0.008, 0.014, 0.032), vec3(0.034, 0.044, 0.072), pow(clamp(uv.y / hz, 0.0, 1.0), 1.4));
+  vec3 skyD = mix(vec3(0.32, 0.52, 0.78), vec3(0.88, 0.84, 0.76), pow(clamp(uv.y / hz, 0.0, 1.0), 1.3));
+  vec3 col = mix(skyN, skyD, day);
+  if (uv.y < hz) {
+    col += celestialSky(uv, aspect, day, vec2(clamp(0.49 + uAstro.w * 0.14, 0.36, 0.62), 0.18), vec2(clamp(0.56 + uAstro.z * 0.14, 0.42, 0.72), 0.20), 0.032, 0.94);
+    col += seasonalConstellation(uv, aspect, day, ph, uAstro2.x);
+    col += shootingStar(uv, aspect, ph, day, uAstro2.y);
+  }
+  // Canal perspective half-width widening smoothly toward foreground
+  float dy = max(uv.y - hz, 0.0);
+  float canalHW = 0.135 + dy * 0.96;
+  // 1) Dark glassy Venetian canal water (below hz, between the palazzos)
+  if (uv.y >= hz) {
+    float wave = sin(dy * 92.0 - ph * 1.05 + cx * 16.0) * 0.009 + cos(dy * 150.0 + ph * 0.75 - cx * 22.0) * 0.004;
+    vec3 watN = mix(vec3(0.007, 0.015, 0.024), vec3(0.018, 0.032, 0.044), exp(-dy * 3.5));
+    vec3 watD = mix(vec3(0.10, 0.28, 0.34), vec3(0.24, 0.44, 0.46), exp(-dy * 2.8));
+    col = mix(watN, watD, day);
+    // Shimmering lunar / solar path down the center of the glassy canal
+    float mPath = exp(-pow((cx + wave * 1.4) / (0.042 + dy * 0.18), 2.0)) * (0.45 + 0.55 * sin(dy * 110.0 - ph * 1.1));
+    col += mix(vec3(0.70, 0.78, 0.92) * (0.28 + 0.38 * illum), vec3(1.0, 0.92, 0.74) * 0.45, day) * mPath * exp(-dy * 1.5);
+    // Warm stretching amber palazzo lantern reflection columns along both water edges
+    for (int side = -1; side <= 1; side += 2) {
+      float fs = float(side);
+      for (int li = 0; li < 4; li++) {
+        float fl = float(li);
+        float zL = 0.05 + fl * 0.105;
+        float lx = fs * (0.135 + zL * 0.96) * 0.92;
+        if (dy >= zL - 0.01) {
+          float rdy = dy - zL;
+          float refX = (cx - lx) + wave * (1.2 + rdy * 2.5);
+          float colRef = exp(-pow(refX / (0.016 + rdy * 0.10), 2.0)) * exp(-rdy * 4.8) * (0.72 + 0.28 * sin(dy * 140.0 - ph * 1.5 + fl * 2.1));
+          float flick = 0.88 + 0.12 * sin(ph * (1.7 + fl * 0.3) + fs * 2.0);
+          col += vec3(1.0, 0.72, 0.30) * colRef * 0.58 * flick * nightMul;
+        }
+      }
+    }
+    // 2) One silent dark Venetian Gondola gliding calmly out from under the arched stone bridge!
+    float gCyc = fract(ph * 0.022 + 0.18);
+    float gFade = smoothstep(0.0, 0.14, gCyc) * smoothstep(1.0, 0.86, gCyc);
+    float gDepth = pow(gCyc, 1.45);
+    float gY = hz + 0.065 + gDepth * 0.34;
+    float gX = -0.02 + 0.045 * sin(gCyc * 3.14159);
+    float gSc = 0.30 + gDepth * 0.95;
+    vec2 gp = (vec2(cx - gX, uv.y - gY)) / gSc;
+    // Soft V-ripple wake trailing behind the gliding gondola
+    if (uv.y < gY && uv.y > hz + 0.03) {
+      float behind = (gY - uv.y) / max(gSc, 0.1);
+      float wArm = exp(-pow((abs(gp.x) - behind * 0.52) / (0.012 + behind * 0.08), 2.0)) * exp(-behind * 4.5);
+      col += vec3(0.62, 0.74, 0.84) * wArm * 0.24 * gFade;
+    }
+    if (abs(gp.x) < 0.14 && abs(gp.y) < 0.14 && gFade > 0.01) {
+      // Sleek curved black gondola hull with upturned silver ferro prow & stern
+      float hullCurve = 0.018 * pow(gp.x / 0.095, 2.0);
+      float inHull = smoothstep(0.095, 0.082, abs(gp.x)) * smoothstep(0.018, 0.010, abs(gp.y + hullCurve));
+      // Standing gondolier silhouette at stern & diagonal oar dipping gently
+      float gond = smoothstep(0.0085, 0.005, abs(gp.x - 0.056)) * step(-0.072, gp.y) * step(gp.y, -0.008);
+      float hat = smoothstep(0.015, 0.010, abs(gp.x - 0.056)) * smoothstep(0.0045, 0.002, abs(gp.y + 0.072));
+      float oar = exp(-pow(((gp.y + 0.035) - (gp.x - 0.056) * 1.15) / 0.0024, 2.0)) * step(0.054, gp.x) * step(gp.x, 0.105);
+      float gMask = clamp(max(max(inHull, gond), max(hat, oar)), 0.0, 1.0);
+      col = mix(col, vec3(0.012, 0.014, 0.020), gMask * gFade * 0.96);
+      // Warm amber bow lantern on the gondola prow + crisp reflection right below it!
+      vec2 lan = gp - vec2(-0.072, -0.022);
+      float gLan = exp(-dot(lan, lan) / 0.00018) * 1.65 + exp(-dot(lan, lan) / 0.0018) * 0.42;
+      vec2 lanR = gp - vec2(-0.072, 0.024);
+      float gLanR = exp(-dot(lanR * vec2(1.2, 0.45), lanR * vec2(1.2, 0.45)) / 0.00085) * 0.65;
+      col += vec3(1.0, 0.78, 0.34) * (gLan + gLanR) * gFade * (0.7 + 0.3 * nightMul);
+    }
+  }
+
+  // 3) Classic Arched Venetian Stone Footbridge spanning the mid-canal (hz + 0.048)!
+  {
+    float brY = hz + 0.046;
+    float brW = 0.195;
+    if (abs(cx) < brW && uv.y > brY - 0.088 && uv.y < brY + 0.026) {
+      float archTop = brY - 0.066 + 0.036 * pow(cx / brW, 2.0);
+      float archUnd = brY + 0.022 - 0.060 * sqrt(max(0.0, 1.0 - pow(cx / (brW * 0.76), 2.0)));
+      float inBridge = smoothstep(archTop - 0.003, archTop + 0.003, uv.y) * smoothstep(archUnd + 0.003, archUnd - 0.003, uv.y);
+      if (inBridge > 0.01) {
+        vec3 stCol = mix(vec3(0.032, 0.032, 0.042), vec3(0.62, 0.58, 0.52), day);
+        // Subtle stone balustrade cutouts along top rim of the bridge
+        float bal = smoothstep(0.004, 0.001, abs(uv.y - (archTop + 0.012))) * step(0.5, sin(cx * 165.0));
+        stCol = mix(stCol, vec3(0.95, 0.78, 0.46), bal * 0.16 * nightMul);
+        col = mix(col, stCol, inBridge * 0.98);
+      }
+    }
+  }
+
+  // 4) Towering Shadowy Venetian Gothic Palazzos lining BOTH sides of the canal with warm arched trifora windows & wall lanterns!
+  float wallEdge = abs(cx) - canalHW;
+  if (wallEdge > -0.012) {
+    float sideS = cx < 0.0 ? -1.0 : 1.0;
+    float zDist = clamp((abs(cx) - 0.135) / 0.85, 0.0, 1.0);
+    float bIdx = floor(zDist * 6.0) + (sideS < 0.0 ? 0.0 : 11.0);
+    float bH = h21(vec2(bIdx, 4.7));
+    float roofY = hz - (0.20 + 0.24 * zDist + 0.06 * bH);
+    float inWall = smoothstep(-0.012, 0.004, wallEdge) * smoothstep(roofY - 0.005, roofY + 0.005, uv.y);
+    if (inWall > 0.01) {
+      vec3 palN = mix(vec3(0.018, 0.016, 0.024), vec3(0.042, 0.034, 0.038), bH);
+      vec3 palD = mix(vec3(0.62, 0.42, 0.34), vec3(0.76, 0.62, 0.46), bH);
+      vec3 pCol = mix(palN, palD, day);
+      // Warm Gothic arched windows glowing gently across upper palazzo floors
+      vec2 wg = vec2(zDist * 18.0, (uv.y - roofY) * 16.0);
+      vec2 wi = floor(wg), wf = fract(wg) - 0.5;
+      float wh = h21(wi + bIdx * 3.1);
+      float archW = smoothstep(0.24, 0.16, abs(wf.x)) * smoothstep(0.32, 0.22, abs(wf.y)) * step(0.15, (uv.y - roofY) * 10.0);
+      float litW = step(0.64, wh) * (0.78 + 0.22 * sin(ph * 0.7 + wh * 19.0));
+      pCol += vec3(1.0, 0.74, 0.34) * archW * litW * 0.88 * nightMul;
+      // Wrought-iron canal-side wall lanterns casting warm amber pools onto the stone facade
+      float lanMask = exp(-pow(wallEdge / 0.028, 2.0)) * exp(-pow((uv.y - (hz + zDist * 0.28 - 0.05)) / 0.045, 2.0)) * step(0.55, sin(zDist * 26.0));
+      pCol += vec3(1.0, 0.76, 0.32) * lanMask * (0.75 + 0.25 * uWeather.w) * nightMul;
+      col = mix(col, pCol, inWall * 0.98);
+    }
+  }
+  return col;
+}`, 'venetianCanal'],
+  39: [`vec3 abyssalObs(vec2 uv, float aspect, float ph, float en, float br, float day) {
+  // Abyssal Observatory (20,000 Leagues Calm): warm brushed-brass bathysphere porthole
+  // looking into deep pelagic indigo water with pulsing bioluminescent jellyfish, marine snow & gliding manta ray!
+  vec2 p = (uv - 0.5) * vec2(aspect, 1.0);
+  float r = length(p);
+  float portR = 0.425;
+  // 1) Deep pelagic midnight-indigo ocean gradient + gentle surface sunlight caustics (brighter in Day mode)
+  vec3 deepN = mix(vec3(0.012, 0.036, 0.088), vec3(0.003, 0.008, 0.024), clamp(uv.y, 0.0, 1.0));
+  vec3 deepD = mix(vec3(0.04, 0.24, 0.42), vec3(0.010, 0.055, 0.135), clamp(uv.y, 0.0, 1.0));
+  vec3 col = mix(deepN, deepD, day);
+  // Undulating god-ray light shafts filtering softly from far above
+  float shafts = pow(0.5 + 0.5 * sin((p.x + p.y * 0.35) * 14.0 + ph * 0.18 + fbm2(p * 3.0) * 2.5), 4.0) * smoothstep(0.42, -0.42, p.y);
+  col += mix(vec3(0.16, 0.48, 0.74), vec3(0.44, 0.86, 0.96), day) * shafts * (0.14 + 0.28 * day + 0.08 * en);
+
+  // 2) Occasional ultra-calm distant pelagic Manta Ray silhouette gliding across the abyss!
+  {
+    float mu = fract(ph * 0.024 + 0.35);
+    float mFade = smoothstep(0.0, 0.16, mu) * smoothstep(1.0, 0.84, mu);
+    vec2 mPos = vec2(mix(-0.52, 0.52, mu), -0.10 + 0.06 * sin(mu * 6.28318));
+    vec2 dm = p - mPos;
+    float flap = 0.018 * sin(ph * 1.6 - abs(dm.x) * 18.0) * abs(dm.x) * 8.0;
+    float wing = smoothstep(0.095, 0.01, abs(dm.x)) * smoothstep(0.016, 0.004, abs(dm.y - flap - abs(dm.x) * 0.18));
+    float tail = exp(-pow((dm.y - 0.005 * sin(ph * 2.4 + dm.x * 28.0)) / 0.0022, 2.0)) * smoothstep(0.16, 0.02, -dm.x) * step(0.0, -dm.x);
+    col = mix(col, vec3(0.006, 0.014, 0.032), clamp(wing + tail * 0.8, 0.0, 1.0) * 0.72 * mFade);
+  }
+
+  // 3) Four translucent bioluminescent jellyfish pulsing gently to music energy & breath!
+  for (int j = 0; j < 4; j++) {
+    float fj = float(j);
+    float jSpd = 0.026 + 0.009 * mod(fj, 2.0);
+    float jy = fract(0.18 + fj * 0.27 - ph * jSpd) * 1.15 - 0.58;
+    float jx = (fj - 1.5) * 0.18 + 0.045 * sin(ph * 0.22 + fj * 2.3);
+    float pulse = sin(ph * (1.15 + 0.18 * fj) + fj * 1.7);
+    float jSc = 0.78 + 0.26 * mod(fj + 1.0, 2.0);
+    vec2 jp = (p - vec2(jx, jy)) / jSc;
+    // Soft bell dome expanding and contracting organically
+    float bellW = 0.056 * (1.0 + 0.14 * pulse + 0.10 * en);
+    float bellH = 0.044 * (1.0 - 0.10 * pulse);
+    float bellD = length(vec2(jp.x / bellW, (jp.y + 0.012) / bellH));
+    float inBell = smoothstep(1.06, 0.78, bellD) * smoothstep(0.016, -0.006, jp.y);
+    float bellRim = exp(-pow((bellD - 0.92) / 0.14, 2.0)) * smoothstep(0.016, -0.006, jp.y);
+    vec3 jCol = fj < 0.5 ? vec3(0.28, 0.86, 1.0)
+              : fj < 1.5 ? vec3(0.74, 0.44, 1.0)
+              : fj < 2.5 ? vec3(1.0, 0.68, 0.42)
+              :            vec3(0.32, 0.96, 0.78);
+    // Undulating gossamer trailing tentacles beneath the bell
+    float tent = 0.0;
+    if (jp.y > -0.005 && jp.y < 0.19 && abs(jp.x) < 0.065) {
+      for (int t = -2; t <= 2; t++) {
+        float ft = float(t);
+        float tx = ft * 0.014 + 0.009 * sin(jp.y * 34.0 - ph * 1.8 + ft * 1.3 + fj);
+        tent += exp(-pow((jp.x - tx) / 0.0022, 2.0)) * smoothstep(0.18, 0.01, jp.y) * smoothstep(-0.004, 0.015, jp.y);
+      }
+    }
+    float bio = (inBell * 0.36 + bellRim * 0.85 + tent * 0.38) * (0.72 + 0.35 * en + 0.25 * br + 0.45 * uWeather.w);
+    col += jCol * bio + jCol * exp(-dot(jp, jp) / 0.0085) * (0.14 + 0.10 * en);
+  }
+
+  // 4) Drifting marine snow & bioluminescent plankton motes (3 parallax layers)
+  for (int l = 0; l < 3; l++) {
+    float fl = float(l);
+    vec2 sg = p * (14.0 + fl * 11.0) + vec2(sin(ph * 0.12 + fl) * 0.4, ph * (0.14 + fl * 0.06));
+    vec2 si = floor(sg), sf = fract(sg) - 0.5;
+    float sh = h21(si + fl * 29.1);
+    float mote = exp(-dot(sf, sf) * 48.0) * step(0.84 - 0.08 * uWeather.w, sh);
+    float tw = 0.6 + 0.4 * sin(ph * 1.4 + sh * 31.0);
+    col += mix(vec3(0.68, 0.88, 1.0), vec3(0.98, 0.86, 0.56), step(0.93, sh)) * mote * tw * (0.45 + 0.55 * uWeather.w);
+  }
+
+  // 5) Warm Brushed-Brass Bathysphere Porthole Frame (rivets, machined bevel, curved thick-glass specular!)
+  float glassSpec = exp(-pow((r - (portR - 0.022)) / 0.018, 2.0)) * smoothstep(0.25, -0.75, p.x + p.y) * 0.14;
+  col += vec3(0.74, 0.90, 1.0) * glassSpec * step(r, portR);
+  float inFrame = smoothstep(portR - 0.006, portR + 0.006, r);
+  if (inFrame > 0.001) {
+    float ang = atan(p.y, p.x);
+    float rimRing = smoothstep(portR + 0.105, portR + 0.088, r);
+    // Warm brushed antique brass bevel catching gentle overhead cabin lamp light
+    float lightDir = clamp(0.52 - sin(ang) * 0.34 - cos(ang) * 0.24, 0.10, 1.0);
+    vec3 brass = mix(vec3(0.14, 0.10, 0.045), vec3(0.72, 0.56, 0.28), pow(lightDir, 1.25)) * mix(0.75, 1.08, day);
+    // Subtle concentric machined brass grooves + 12 recessed porthole hex rivets
+    brass *= (0.92 + 0.08 * sin(r * 420.0));
+    float lip = exp(-pow((r - (portR + 0.014)) / 0.0055, 2.0));
+    brass += vec3(0.98, 0.84, 0.50) * lip * (0.35 + 0.45 * lightDir);
+    float segA = mod(ang + 3.1415926, 0.5235988) - 0.2617994;
+    vec2 rivP = vec2(r - (portR + 0.056), segA * (portR + 0.056));
+    float riv = smoothstep(0.015, 0.011, length(rivP));
+    float rivHi = smoothstep(0.009, 0.004, length(rivP + vec2(0.003, 0.003)));
+    brass = mix(brass, brass * 0.45 + vec3(0.22, 0.16, 0.07) * rivHi, riv);
+    // Deep matte obsidian-bronze submarine hull wall outside the brass porthole ring
+    vec3 hull = mix(vec3(0.014, 0.016, 0.022), vec3(0.048, 0.046, 0.044), day * 0.55);
+    vec3 fCol = mix(hull, brass, rimRing);
+    col = mix(col, fCol, inFrame);
+  }
+  return col;
+}`, 'abyssalObs'],
+  40: [`vec3 saharaNomad(vec2 uv, float aspect, float ph, float en, float br, float day) {
+  // Sahara Nomad Observatory: wind-sculpted twilight & moonlit dunes under a blazing real-date Milky Way arch,
+  // seasonal constellations, live Moon, and a single warm nomad camp lantern on a distant dune ridge!
+  float hz = 0.57;
+  float cx = (uv.x - 0.5) * aspect;
+  float nightMul = 1.0 - 0.58 * day;
+  float illum = 0.5 - 0.5 * cos(uAstro.x * 6.2831853);
+  vec3 skyN = mix(vec3(0.006, 0.009, 0.024), vec3(0.048, 0.036, 0.064), pow(clamp(uv.y / hz, 0.0, 1.0), 1.55));
+  vec3 skyD = mix(vec3(0.22, 0.46, 0.78), vec3(0.94, 0.82, 0.64), pow(clamp(uv.y / hz, 0.0, 1.0), 1.35));
+  vec3 col = mix(skyN, skyD, day);
+  // Warm rose-amber desert afterglow along the endless Sahara horizon
+  col += mix(vec3(0.56, 0.30, 0.16), vec3(0.92, 0.76, 0.50), day) * exp(-pow((uv.y - hz) / 0.11, 2.0)) * (0.42 + 0.16 * en);
+
+  if (uv.y < hz + 0.04) {
+    // Blazing diagonal Sahara Milky Way galactic dust lane & star-cloud arch!
+    if (day < 0.75) {
+      float mwCurve = 0.28 + 0.16 * sin(cx * 1.45 - 0.4) - cx * 0.24;
+      float mwD = abs(uv.y - mwCurve);
+      float mwBand = exp(-pow(mwD / 0.115, 2.0));
+      float dustRift = smoothstep(0.32, 0.72, fbm2(vec2(cx * 5.2 + ph * 0.004, uv.y * 9.5)));
+      float fineDust = fbm2(vec2(cx * 14.0, uv.y * 22.0) + 3.1);
+      vec3 mwCol = mix(vec3(0.26, 0.34, 0.56), vec3(0.92, 0.80, 0.64), fineDust);
+      col += mwCol * mwBand * (0.36 * dustRift + 0.14) * (1.0 - day * 1.25);
+      // Dense glittering galactic star cluster speckles embedded inside the Milky Way arch
+      vec2 mg = vec2(cx * 56.0, uv.y * 56.0);
+      float mh = h21(floor(mg) + 17.3);
+      vec2 mf = fract(mg) - 0.5;
+      col += vec3(0.96, 0.94, 1.0) * exp(-dot(mf, mf) * 52.0) * step(0.84, mh) * mwBand * 0.65 * (1.0 - day * 1.25);
+    }
+    col += celestialSky(uv, aspect, day, vec2(clamp(0.30 + uAstro.w * 0.20, 0.18, 0.48), 0.20), vec2(clamp(0.72 + uAstro.z * 0.20, 0.56, 0.86), 0.21), 0.032, 0.96);
+    col += seasonalConstellation(uv, aspect, day, ph, uAstro2.x);
+    col += shootingStar(uv, aspect, ph, day, uAstro2.y);
+  }
+
+  // Four wind-sculpted Saharan erg sand-dune ridges with razor-crisp slip-face light & shadow!
+  for (int di = 0; di < 4; di++) {
+    float fd = float(di);
+    float baseY = hz + fd * 0.095;
+    float amp = 0.048 + fd * 0.016;
+    float freq = 1.9 + fd * 0.55;
+    float phaseD = fd * 2.15 + 0.6;
+    float ridgeY = baseY - amp * (0.5 + 0.5 * sin(cx * freq + phaseD) + 0.22 * cos(cx * freq * 2.1 - phaseD));
+    float slope = cos(cx * freq + phaseD) * freq - 0.46 * sin(cx * freq * 2.1 - phaseD) * freq;
+    float inDune = smoothstep(ridgeY - 0.003, ridgeY + 0.003, uv.y);
+    if (inDune > 0.01) {
+      float litSide = smoothstep(-0.65, 0.75, slope);
+      float ripple = 0.92 + 0.08 * sin((uv.y - ridgeY) * 160.0 + cx * 24.0 + fbm2(vec2(cx * 8.0, uv.y * 12.0)) * 3.0);
+      vec3 shadN = mix(vec3(0.014, 0.014, 0.026), vec3(0.026, 0.020, 0.032), fd / 3.0);
+      vec3 litN  = mix(vec3(0.095, 0.072, 0.058), vec3(0.19, 0.145, 0.105), 0.45 + 0.55 * illum);
+      vec3 shadD = vec3(0.46, 0.28, 0.18);
+      vec3 litD  = vec3(0.92, 0.74, 0.48);
+      vec3 dCol = mix(mix(shadN, litN, litSide), mix(shadD, litD, litSide), day) * ripple;
+      // Crisp moonlit / golden rim highlight along each razor-sharp wind-carved dune crest!
+      float crest = exp(-pow((uv.y - ridgeY) / 0.0055, 2.0));
+      dCol += mix(vec3(0.84, 0.76, 0.62) * (0.22 + 0.30 * illum), vec3(1.0, 0.90, 0.66) * 0.42, day) * crest;
+      col = mix(col, dCol, inDune);
+    }
+    // On the 3rd dune ridge (di == 2): Nomad silhouette tent & single warm breathing brass camp lantern!
+    if (di == 2) {
+      float campX = 0.24;
+      float campY = baseY - amp * (0.5 + 0.5 * sin(campX * freq + phaseD) + 0.22 * cos(campX * freq * 2.1 - phaseD));
+      vec2 tp = vec2(cx - campX, uv.y - campY);
+      // Graceful peaked Tuareg desert tent silhouette
+      float tRoof = 0.032 * clamp(1.0 - abs(tp.x) / 0.068, 0.0, 1.0);
+      float inTent = step(abs(tp.x), 0.065) * step(-tRoof, tp.y) * step(tp.y, 0.005);
+      col = mix(col, mix(vec3(0.014, 0.011, 0.016), vec3(0.24, 0.18, 0.14), day), inTent * 0.96);
+      // Single warm glowing amber camp lantern right outside the tent doorway + warm sand spill!
+      vec2 lp = tp - vec2(-0.048, -0.007);
+      float flick = 0.86 + 0.14 * sin(ph * 2.3 + sin(ph * 5.1)) + 0.20 * en + 0.75 * uWeather.w;
+      float lanCore = exp(-dot(lp, lp) / 0.000045) * 2.1 + exp(-dot(lp, lp) / 0.0008) * 0.65;
+      float sandSpill = exp(-dot(lp * vec2(0.55, 1.6), lp * vec2(0.55, 1.6)) / 0.0042) * 0.42;
+      col += vec3(1.0, 0.72, 0.28) * (lanCore + sandSpill) * flick * (0.35 + 0.65 * nightMul);
+      // Tiny rising golden campfire embers drifting gently into the night air
+      for (int em = 0; em < 3; em++) {
+        float fem = float(em);
+        float eu = fract(ph * 0.16 + fem * 0.33);
+        vec2 ep = lp - vec2(0.008 * sin(eu * 9.0 + fem), -eu * 0.085);
+        col += vec3(1.0, 0.78, 0.34) * exp(-dot(ep, ep) / 0.000009) * (1.0 - eu) * 1.1 * nightMul;
+      }
+    }
+  }
+  return col;
+}`, 'saharaNomad'],
+  41: [`vec3 sakuraDusk(vec2 uv, float aspect, float ph, float en, float br, float day) {
+  // Shinkansen Sakura Dusk: misty twilight Japanese mountain valley, distant Mount Fuji silhouette,
+  // arched gorge bridge with a serene gliding lit Shinkansen bullet train & 3 depths of weightless drifting cherry-blossom petals!
+  float hz = 0.60;
+  float cx = (uv.x - 0.5) * aspect;
+  float nightMul = 1.0 - 0.50 * day;
+  // Soft sakura-violet to warm rose-dusk twilight sky (crisp pastel spring morning in Day mode)
+  vec3 skyN = mix(vec3(0.020, 0.022, 0.056), vec3(0.16, 0.10, 0.17), pow(clamp(uv.y / hz, 0.0, 1.0), 1.35));
+  vec3 skyD = mix(vec3(0.52, 0.68, 0.88), vec3(0.96, 0.86, 0.88), pow(clamp(uv.y / hz, 0.0, 1.0), 1.25));
+  vec3 col = mix(skyN, skyD, day);
+  col += mix(vec3(0.82, 0.44, 0.52), vec3(1.0, 0.88, 0.86), day) * exp(-pow((uv.y - hz + 0.03) / 0.14, 2.0)) * (0.36 + 0.14 * en);
+
+  if (uv.y < hz) {
+    col += celestialSky(uv, aspect, day, vec2(clamp(0.32 + uAstro.w * 0.18, 0.20, 0.48), 0.19), vec2(clamp(0.74 + uAstro.z * 0.16, 0.58, 0.86), 0.20), 0.030, 0.92);
+    col += seasonalConstellation(uv, aspect, day, ph, uAstro2.x);
+    col += shootingStar(uv, aspect, ph, day, uAstro2.y);
+
+    // Distant serene Mount Fuji volcanic cone rising faintly behind the misty valley!
+    float fjDx = cx - 0.12;
+    float fjH = 0.165 * exp(-pow(abs(fjDx) / 0.24, 1.38));
+    float fjTop = hz - min(fjH, 0.152);
+    float inFj = smoothstep(fjTop - 0.004, fjTop + 0.004, uv.y);
+    if (inFj > 0.01) {
+      float relH = clamp((hz - uv.y) / 0.152, 0.0, 1.0);
+      float isSnow = smoothstep(0.62 + 0.06 * sin(fjDx * 55.0), 0.68 + 0.06 * sin(fjDx * 55.0), relH);
+      vec3 fjCol = mix(mix(vec3(0.055, 0.060, 0.105), vec3(0.46, 0.50, 0.62), day), mix(vec3(0.58, 0.54, 0.66), vec3(0.98, 0.96, 0.97), day), isSnow);
+      col = mix(col, fjCol, inFj * 0.85);
+    }
+  }
+
+  // Layered misty Japanese cedar mountain ridges cradling the valley gorge
+  float m1 = hz - 0.075 - 0.048 * sin(cx * 2.2 + 0.8) - 0.022 * cos(cx * 5.4);
+  float m2 = hz + 0.015 - 0.055 * cos(cx * 2.8 - 0.6) - 0.018 * sin(cx * 7.2);
+  col = mix(col, mix(vec3(0.028, 0.034, 0.056), vec3(0.32, 0.36, 0.44), day), smoothstep(m1 - 0.006, m1 + 0.006, uv.y) * 0.90);
+  col = mix(col, mix(vec3(0.018, 0.022, 0.036), vec3(0.22, 0.26, 0.30), day), smoothstep(m2 - 0.005, m2 + 0.005, uv.y) * 0.96);
+
+  // Soft misty river gorge flowing beneath the bridge (below hz + 0.08)
+  float rivTop = hz + 0.095;
+  if (uv.y >= rivTop) {
+    float rdy = uv.y - rivTop;
+    vec3 rivN = mix(vec3(0.018, 0.026, 0.048), vec3(0.055, 0.044, 0.072), exp(-rdy * 3.5));
+    vec3 rivD = mix(vec3(0.46, 0.56, 0.66), vec3(0.84, 0.80, 0.82), exp(-rdy * 3.0));
+    col = mix(col, mix(rivN, rivD, day), smoothstep(rivTop, rivTop + 0.025, uv.y));
+  }
+  // Swirling silver-rose valley mist band hugging the bridge piers
+  float mist = fbm2(vec2(cx * 3.2 - ph * 0.025, uv.y * 8.0));
+  col = mix(col, mix(vec3(0.24, 0.22, 0.32), vec3(0.92, 0.88, 0.90), day), exp(-pow((uv.y - (hz + 0.06)) / 0.085, 2.0)) * mist * 0.38);
+
+  // Graceful Arched Mountain Valley Viaduct Bridge + Silent Gliding Shinkansen Bullet Train!
+  float brY = hz + 0.035;
+  {
+    // Slender concrete/steel viaduct deck & three tall arched gorge piers
+    float deck = smoothstep(0.008, 0.004, abs(uv.y - brY));
+    float pier = smoothstep(0.015, 0.010, abs(fract((cx + 0.18) * 2.1) - 0.5) / 2.1) * step(brY, uv.y) * step(uv.y, rivTop + 0.03);
+    vec3 brCol = mix(vec3(0.035, 0.036, 0.050), vec3(0.56, 0.54, 0.54), day);
+    col = mix(col, brCol, clamp(max(deck, pier), 0.0, 1.0) * 0.94);
+
+    // Sleek Aerodynamic Shinkansen Bullet Train gliding unhurriedly across the bridge every ~44 s!
+    float tCyc = fract(ph / 44.0 + 0.12);
+    if (tCyc < 0.42) {
+      float tu = tCyc / 0.42;
+      float trainCtr = mix(-1.25, 1.25, tu);
+      float dtX = cx - trainCtr;
+      float trainLen = 0.36;
+      if (abs(dtX) < trainLen && uv.y > brY - 0.022 && uv.y < brY + 0.002) {
+        // Tapered aerodynamic duckbill nose on both ends
+        float endT = smoothstep(trainLen, trainLen - 0.035, abs(dtX));
+        float roofY = brY - 0.016 * (0.35 + 0.65 * endT);
+        float inTr = smoothstep(roofY - 0.0015, roofY + 0.0015, uv.y) * step(uv.y, brY - 0.002) * step(abs(dtX), trainLen);
+        if (inTr > 0.01) {
+          vec3 trCol = mix(vec3(0.18, 0.20, 0.26), vec3(0.95, 0.96, 0.98), day);
+          // Classic sapphire Shinkansen side stripe + continuous warm golden lit passenger windows!
+          float stripe = smoothstep(0.0022, 0.0008, abs(uv.y - (brY - 0.0055)));
+          trCol = mix(trCol, vec3(0.12, 0.42, 0.84), stripe * 0.85);
+          float wins = smoothstep(0.0032, 0.0012, abs(uv.y - (brY - 0.010))) * step(0.28, fract(dtX * 52.0)) * smoothstep(trainLen - 0.02, trainLen - 0.04, abs(dtX));
+          trCol += vec3(1.0, 0.84, 0.46) * wins * (1.25 * nightMul + 0.25);
+          col = mix(col, trCol, inTr * 0.98);
+        }
+        // Soft warm headlight beam sweeping softly ahead of the Shinkansen nose
+        vec2 hl = vec2(dtX - trainLen, uv.y - (brY - 0.006));
+        col += vec3(1.0, 0.94, 0.78) * exp(-dot(hl, hl) / 0.00012) * 1.4 * nightMul;
+      }
+      // Shimmering warm golden Shinkansen reflection gliding across the misty river gorge below!
+      if (uv.y >= rivTop) {
+        float refM = smoothstep(trainLen, trainLen - 0.06, abs(cx - trainCtr)) * exp(-(uv.y - rivTop) * 8.5) * (0.65 + 0.35 * sin(uv.y * 140.0 - ph * 2.0));
+        col += vec3(1.0, 0.80, 0.42) * refM * 0.42 * nightMul;
+      }
+    }
+  }
+
+  // Graceful foreground Sakura (Cherry Blossom) silhouette branches framing upper-left & upper-right corners
+  for (int b = 0; b < 2; b++) {
+    float side = b == 0 ? -1.0 : 1.0;
+    float bx = side < 0.0 ? uv.x : (1.0 - uv.x);
+    if (bx < 0.34 && uv.y < 0.42) {
+      float bCurve = 0.06 + 0.35 * pow(bx, 1.35) + 0.012 * sin(bx * 24.0 + float(b));
+      float inBr = smoothstep(0.012 - bx * 0.025, 0.004, abs(uv.y - bCurve)) * smoothstep(0.32, 0.24, bx);
+      col = mix(col, vec3(0.025, 0.016, 0.026), inBr * 0.92);
+      // Soft backlit sakura blossom clusters clinging along the swaying twig
+      float blN = fbm2(vec2(bx * 28.0 + float(b) * 4.0, uv.y * 28.0));
+      float blCluster = exp(-pow((uv.y - bCurve) / 0.048, 2.0)) * smoothstep(0.33, 0.16, bx) * smoothstep(0.46, 0.76, blN);
+      col = mix(col, mix(vec3(0.88, 0.62, 0.72), vec3(1.0, 0.86, 0.90), 0.5 + 0.5 * day), blCluster * 0.72);
+    }
+  }
+
+  // 3 Parallax Depths of Weightless Tumbling Sakura Petals drifting gently across the entire twilight valley!
+  float windSpd = 1.0 + uWeather.y * 0.9;
+  for (int pl = 0; pl < 3; pl++) {
+    float fpl = float(pl);
+    float sc = 10.0 + fpl * 8.0;
+    vec2 pg = vec2((uv.x * aspect - ph * (0.045 + 0.022 * fpl) * windSpd) * sc, (uv.y - ph * (0.032 + 0.014 * fpl)) * sc);
+    vec2 pi = floor(pg), pf = fract(pg) - 0.5;
+    float phh = h21(pi + fpl * 53.7);
+    if (phh > (0.76 - 0.10 * uWeather.w)) {
+      vec2 off = vec2(0.18 * sin(ph * 0.9 + phh * 17.0), 0.16 * cos(ph * 0.7 + phh * 23.0));
+      vec2 pp = rot2(ph * (0.8 + phh) + phh * 6.28) * (pf - off);
+      // Organic elongated cherry-blossom petal shape (not a round dot!)
+      float pRad = length(vec2(pp.x * 1.15, pp.y * 2.25));
+      float petal = smoothstep(0.18, 0.06, pRad);
+      vec3 pCol = mix(vec3(0.98, 0.74, 0.82), vec3(1.0, 0.94, 0.96), fract(phh * 9.3));
+      col = mix(col, pCol, petal * (0.82 - 0.18 * fpl));
+    }
+  }
+  return col;
+}`, 'sakuraDusk'],
+  42: [`vec3 medSuperyacht(vec2 uv, float aspect, float ph, float en, float br, float day) {
+  // Mediterranean Superyacht Aft Deck: serene ±0.8-deg swell roll from the teak-and-glass stern deck of a bespoke motor superyacht
+  // cruising slowly past 4 iconic Mediterranean vistas (Santorini Oia -> Capri Faraglioni & Amalfi -> Cap d'Antibes Riviera -> Sardinia Emerald Cove)!
+  float roll = 0.014 * sin(ph * 0.34) * (1.0 + 0.35 * uWeather.z);
+  vec2 wuv = vec2(0.5) + (rot2(roll) * ((uv - 0.5) * vec2(aspect, 1.0))) / vec2(aspect, 1.0);
+  float cx = (wuv.x - 0.5) * aspect;
+  float hz = 0.49;
+  float nightMul = 1.0 - 0.55 * day;
+  float illum = 0.5 - 0.5 * cos(uAstro.x * 6.2831853);
+  // Rich Mediterranean azure-gold daylight sky <-> deep velvet Aegean night sky
+  vec3 skyN = mix(vec3(0.008, 0.016, 0.042), vec3(0.045, 0.065, 0.115), pow(clamp(wuv.y / hz, 0.0, 1.0), 1.45));
+  vec3 skyD = mix(vec3(0.16, 0.48, 0.82), vec3(0.84, 0.90, 0.94), pow(clamp(wuv.y / hz, 0.0, 1.0), 1.3));
+  vec3 col = mix(skyN, skyD, day);
+  // Warm golden-hour Mediterranean horizon glow
+  col += mix(vec3(0.76, 0.46, 0.24), vec3(1.0, 0.90, 0.72), day) * exp(-pow((wuv.y - hz) / 0.085, 2.0)) * (0.34 + 0.18 * en);
+
+  if (wuv.y < hz) {
+    col += celestialSky(wuv, aspect, day, vec2(clamp(0.32 + uAstro.w * 0.22, 0.18, 0.50), 0.19), vec2(clamp(0.74 + uAstro.z * 0.20, 0.56, 0.88), 0.20), 0.032, 0.94);
+    col += seasonalConstellation(wuv, aspect, day, ph, uAstro2.x);
+    col += shootingStar(wuv, aspect, ph, day, uAstro2.y);
+  }
+
+  // Continuous 4-Chapter Mediterranean Voyage (240 s seamless cycle: 0=Santorini, 1=Capri/Amalfi, 2=Riviera, 3=Sardinia Cove)
+  float voy = fract(ph / 240.0) * 4.0;
+  float chap = floor(voy);
+  float cu = fract(voy);
+  float islFade = smoothstep(0.0, 0.12, cu) * smoothstep(1.0, 0.88, cu);
+  float islX = mix(0.58, -0.58, cu);
+  float dx = cx - islX;
+
+  // 1) Exotic Mediterranean Islands, White Sand Beaches & Cliffside Villages along the Horizon!
+  if (wuv.y < hz + 0.015 && abs(dx) < 0.72 && islFade > 0.01) {
+    if (chap < 0.5) {
+      // CHAPTER 0: SANTORINI (OIA, GREECE) — Terracotta volcanic caldera cliff, whitewashed villas & cobalt-blue domes!
+      float cliffH = (0.145 + 0.042 * sin(dx * 5.2 + 0.6) + 0.018 * cos(dx * 13.0)) * smoothstep(0.58, 0.26, abs(dx));
+      float cTop = hz - cliffH;
+      float inCl = smoothstep(cTop - 0.003, cTop + 0.003, wuv.y);
+      if (inCl > 0.01) {
+        vec3 clCol = mix(vec3(0.038, 0.026, 0.034), vec3(0.46, 0.34, 0.28), day);
+        // Cascading whitewashed Cycladic village terrace crowning the top 36% of the caldera!
+        float inVil = smoothstep(cTop + cliffH * 0.38, cTop + cliffH * 0.22, wuv.y) * smoothstep(0.36, 0.14, abs(dx));
+        vec3 vilCol = mix(vec3(0.14, 0.15, 0.20), vec3(0.96, 0.95, 0.92), day);
+        // Warm golden cliffside terrace lights twinkling at night
+        vec2 vg = vec2(dx * 58.0, (wuv.y - cTop) * 85.0);
+        float vh = h21(floor(vg) + 3.7);
+        vilCol += vec3(1.0, 0.78, 0.38) * exp(-dot(fract(vg) - 0.5, fract(vg) - 0.5) * 18.0) * step(0.58, vh) * 1.15 * nightMul;
+        clCol = mix(clCol, vilCol, inVil);
+        col = mix(col, clCol, inCl * islFade);
+      }
+      // Three iconic Santorini cobalt-blue church domes rising along the caldera crest!
+      for (int dm = 0; dm < 3; dm++) {
+        float dmx = -0.11 + float(dm) * 0.11;
+        float dmy = hz - (0.145 + 0.042 * sin(dmx * 5.2 + 0.6)) - 0.005;
+        vec2 dd = vec2(dx - dmx, wuv.y - dmy);
+        float dome = smoothstep(0.018, 0.014, length(dd * vec2(0.95, 1.25))) * step(dd.y, 0.003);
+        col = mix(col, mix(vec3(0.08, 0.26, 0.56), vec3(0.10, 0.42, 0.86), day), dome * islFade);
+      }
+    } else if (chap < 1.5) {
+      // CHAPTER 1: CAPRI FARAGLIONI & AMALFI COAST (ITALY) — Dramatic sea-arch stacks & terraced lemon-grove cliffs!
+      float islH = (0.125 + 0.036 * sin(dx * 6.0)) * smoothstep(0.52, 0.20, abs(dx + 0.14));
+      float inAm = smoothstep(hz - islH - 0.003, hz - islH + 0.003, wuv.y);
+      if (inAm > 0.01) {
+        vec3 amCol = mix(vec3(0.026, 0.034, 0.042), vec3(0.32, 0.42, 0.28), day);
+        // Pastel Amalfi cliffside harbour lights & terracotta villas
+        vec2 ag = vec2(dx * 52.0, (hz - wuv.y) * 70.0);
+        float ah = h21(floor(ag) + 9.2);
+        amCol += mix(vec3(1.0, 0.78, 0.40), vec3(0.96, 0.62, 0.44), day) * exp(-dot(fract(ag) - 0.5, fract(ag) - 0.5) * 16.0) * step(0.66, ah) * (0.95 * nightMul + 0.25 * day);
+        col = mix(col, amCol, inAm * islFade);
+      }
+      // Iconic Capri Faraglioni limestone sea stack with natural sea arch on the right!
+      vec2 fa = vec2(dx - 0.24, hz - wuv.y);
+      float stackH = 0.095 * smoothstep(0.072, 0.015, abs(fa.x));
+      float archHole = smoothstep(0.022, 0.016, length(vec2(fa.x, fa.y - 0.008) * vec2(1.0, 0.75)));
+      float inStack = step(0.0, fa.y) * smoothstep(stackH + 0.003, stackH - 0.003, fa.y) * (1.0 - archHole);
+      col = mix(col, mix(vec3(0.032, 0.036, 0.046), vec3(0.70, 0.66, 0.58), day), inStack * islFade);
+    } else if (chap < 2.5) {
+      // CHAPTER 2: CÔTE D'AZUR / CAP D'ANTIBES (FRANCE) — Pine headlands, Belle Époque villas & crescent white-sand beach!
+      float headH = (0.095 + 0.032 * sin(dx * 4.5 + 1.1)) * smoothstep(0.60, 0.22, abs(dx));
+      float inRiv = smoothstep(hz - headH - 0.003, hz - headH + 0.003, wuv.y);
+      if (inRiv > 0.01) {
+        vec3 rvCol = mix(vec3(0.022, 0.034, 0.036), vec3(0.22, 0.36, 0.24), day);
+        // Warm golden Belle Époque Riviera villa windows nestled among the coastal pines
+        vec2 rg = vec2(dx * 42.0, (hz - wuv.y) * 65.0);
+        float rh = h21(floor(rg) + 5.4);
+        rvCol += vec3(1.0, 0.80, 0.44) * exp(-dot(fract(rg) - 0.5, fract(rg) - 0.5) * 18.0) * step(0.72, rh) * 1.1 * nightMul;
+        // Ivory-white Riviera crescent sand beach ribbon right at the waterline!
+        float beach = smoothstep(0.014, 0.003, hz - wuv.y) * smoothstep(0.32, 0.14, abs(dx));
+        rvCol = mix(rvCol, mix(vec3(0.26, 0.25, 0.24), vec3(0.96, 0.92, 0.82), day), beach);
+        col = mix(col, rvCol, inRiv * islFade);
+      }
+    } else {
+      // CHAPTER 3: SARDINIA COSTA SMERALDA / BALEARIC EMERALD COVE — White sand beach & granite coves!
+      float covH = (0.082 + 0.028 * cos(dx * 5.8)) * smoothstep(0.56, 0.20, abs(dx));
+      float inCov = smoothstep(hz - covH - 0.003, hz - covH + 0.003, wuv.y);
+      if (inCov > 0.01) {
+        vec3 cvCol = mix(vec3(0.026, 0.032, 0.040), vec3(0.54, 0.50, 0.44), day);
+        float whiteSand = smoothstep(0.018, 0.004, hz - wuv.y) * smoothstep(0.38, 0.14, abs(dx));
+        cvCol = mix(cvCol, mix(vec3(0.30, 0.29, 0.28), vec3(0.99, 0.96, 0.88), day), whiteSand);
+        col = mix(col, cvCol, inCov * islFade);
+      }
+    }
+  }
+
+  // 2) Sparkling Turquoise-Cobalt Mediterranean Sea + Silky Foaming Superyacht Stern Wake!
+  if (wuv.y >= hz) {
+    float dy = max(wuv.y - hz, 0.003);
+    float z = 0.20 / dy;
+    float swBoost = 1.0 + uWeather.z * 0.65;
+    float w1 = sin(cx * z * 4.5 + z * 3.0 - ph * 1.15 * swBoost);
+    float w2 = cos(cx * z * 7.2 - z * 4.2 + ph * 0.85 * swBoost);
+    float wave = (w1 * 0.55 + w2 * 0.45);
+    // Luminous turquoise shallows hugging the exotic white-sand islands!
+    float shallow = exp(-dy * 9.5) * smoothstep(0.45, 0.08, abs(dx)) * islFade;
+    vec3 seaN = mix(vec3(0.008, 0.024, 0.056), vec3(0.022, 0.058, 0.105), 0.5 + 0.5 * wave);
+    vec3 seaD = mix(vec3(0.03, 0.26, 0.46), vec3(0.14, 0.68, 0.72), clamp(shallow * 0.85 + (0.35 + 0.35 * wave) * 0.45, 0.0, 1.0));
+    col = mix(seaN, seaD, day);
+    // Shimmering Mediterranean sun / moon glitter path across the ripples
+    float glit = exp(-pow((cx - 0.12) / (0.06 + dy * 0.36), 2.0)) * pow(max(0.0, wave), 3.0);
+    col += mix(vec3(0.76, 0.84, 0.98) * (0.32 + 0.45 * illum), vec3(1.0, 0.96, 0.84) * 0.75, day) * glit;
+    // Silky white superyacht stern wake fanning cleanly astern from the deck!
+    float wakeW = 0.045 + dy * 0.32;
+    float inWake = exp(-pow(cx / wakeW, 2.0)) * smoothstep(0.02, 0.14, dy);
+    float foam = fbm2(vec2(cx * 28.0, z * 1.8 - ph * 1.4));
+    col = mix(col, mix(vec3(0.32, 0.44, 0.58), vec3(0.92, 0.97, 0.99), day), inWake * smoothstep(0.36, 0.76, foam) * 0.58);
+  }
+
+  // 3) Luxury Motor Superyacht Aft Infinity Deck (varnished teak planks, frameless glass transom rail & warm recessed courtesy lights!)
+  if (uv.y > 0.76) {
+    // Glass transom balustrade (uv.y 0.76..0.84) with gleaming brushed stainless top handrail!
+    float railBar = smoothstep(0.0055, 0.0020, abs(uv.y - 0.768));
+    float inGlass = step(0.772, uv.y) * step(uv.y, 0.848);
+    col = mix(col, col * 0.78 + vec3(0.14, 0.22, 0.28) * (0.20 + 0.25 * day), inGlass * 0.55);
+    col = mix(col, mix(vec3(0.55, 0.56, 0.62), vec3(0.96, 0.95, 0.92), day), railBar * 0.95);
+    // Varnished honey-teak yacht aft deck with dark caulking seams (uv.y >= 0.848)
+    float inDeck = smoothstep(0.845, 0.852, uv.y);
+    if (inDeck > 0.01) {
+      float dyD = max(uv.y - 0.848, 0.001);
+      float plank = smoothstep(0.06, 0.14, abs(fract((uv.x - 0.5) * (18.0 + dyD * 45.0)) - 0.5));
+      vec3 teakN = mix(vec3(0.045, 0.030, 0.018), vec3(0.11, 0.072, 0.042), plank);
+      vec3 teakD = mix(vec3(0.28, 0.18, 0.10), vec3(0.58, 0.40, 0.24), plank);
+      vec3 dCol = mix(teakN, teakD, day);
+      // Warm champagne-gold recessed LED courtesy light strip glowing softly beneath the glass rail!
+      float led = exp(-pow((uv.y - 0.854) / 0.0085, 2.0));
+      dCol += vec3(1.0, 0.80, 0.44) * led * (0.72 + 0.25 * uWeather.w) * (0.35 + 0.65 * nightMul);
+      col = mix(col, dCol, inDeck);
+    }
+  }
+  return col;
+}`, 'medSuperyacht'],
+  43: [`vec3 medSchooner(vec2 uv, float aspect, float ph, float en, float br, float day) {
+  // Aegean Grand Schooner: forward view from a classic luxury two-masted sailing schooner under full canvas
+  // (two towering Mainsails + sweeping Jib billowing gently with the wind!) past sunlit Greek/Italian islands & white-sand beaches!
+  float heel = 0.024 + 0.012 * sin(ph * 0.30) * (1.0 + 0.35 * uWeather.y);
+  vec2 wuv = vec2(0.5) + (rot2(heel) * ((uv - 0.5) * vec2(aspect, 1.0))) / vec2(aspect, 1.0);
+  float cx = (wuv.x - 0.5) * aspect;
+  float hz = 0.51;
+  float nightMul = 1.0 - 0.55 * day;
+  float illum = 0.5 - 0.5 * cos(uAstro.x * 6.2831853);
+  vec3 skyN = mix(vec3(0.008, 0.018, 0.046), vec3(0.044, 0.068, 0.125), pow(clamp(wuv.y / hz, 0.0, 1.0), 1.4));
+  vec3 skyD = mix(vec3(0.14, 0.48, 0.84), vec3(0.84, 0.92, 0.96), pow(clamp(wuv.y / hz, 0.0, 1.0), 1.3));
+  vec3 col = mix(skyN, skyD, day);
+  col += mix(vec3(0.80, 0.50, 0.26), vec3(1.0, 0.92, 0.74), day) * exp(-pow((wuv.y - hz) / 0.085, 2.0)) * (0.36 + 0.16 * en);
+
+  if (wuv.y < hz) {
+    col += celestialSky(wuv, aspect, day, vec2(clamp(0.24 + uAstro.w * 0.18, 0.14, 0.42), 0.19), vec2(clamp(0.34 + uAstro.z * 0.18, 0.18, 0.48), 0.21), 0.032, 0.94);
+    col += seasonalConstellation(wuv, aspect, day, ph, uAstro2.x);
+    col += shootingStar(wuv, aspect, ph, day, uAstro2.y);
+  }
+
+  // Sun-drenched Cycladic / Ionian / Balearic Island & White Sand Cove gliding serenely past the port bow!
+  float islU = fract(ph / 95.0 + 0.25);
+  float islFade = smoothstep(0.0, 0.14, islU) * smoothstep(1.0, 0.86, islU);
+  float islX = mix(0.22, -0.78, islU);
+  float dx = cx - islX;
+  if (wuv.y < hz + 0.01 && abs(dx) < 0.55 && islFade > 0.01) {
+    float islH = (0.115 + 0.034 * sin(dx * 6.5 + 0.8)) * smoothstep(0.46, 0.16, abs(dx));
+    float inIsl = smoothstep(hz - islH - 0.003, hz - islH + 0.003, wuv.y);
+    if (inIsl > 0.01) {
+      vec3 iCol = mix(vec3(0.024, 0.034, 0.044), vec3(0.42, 0.46, 0.34), day);
+      // Sparkling white-sand cove beach ribbon along the island waterline!
+      float sand = smoothstep(0.016, 0.003, hz - wuv.y) * smoothstep(0.28, 0.10, abs(dx));
+      iCol = mix(iCol, mix(vec3(0.28, 0.27, 0.26), vec3(0.99, 0.96, 0.88), day), sand);
+      // Distant whitewashed harbour village lights glowing warmly on the headland
+      vec2 vg = vec2(dx * 55.0, (hz - wuv.y) * 75.0);
+      float vh = h21(floor(vg) + 6.3);
+      iCol += vec3(1.0, 0.80, 0.42) * exp(-dot(fract(vg) - 0.5, fract(vg) - 0.5) * 18.0) * step(0.74, vh) * 1.15 * nightMul;
+      col = mix(col, iCol, inIsl * islFade);
+    }
+    // Iconic white Cycladic Windmill silhouette crowning the island bluff!
+    vec2 wm = vec2(dx + 0.08, hz - wuv.y - 0.088);
+    if (abs(wm.x) < 0.04 && abs(wm.y) < 0.04) {
+      float body = smoothstep(0.011, 0.008, abs(wm.x)) * step(-0.020, wm.y) * step(wm.y, 0.010);
+      vec2 vr = rot2(ph * 0.45) * (wm - vec2(0.0, 0.006));
+      float vane = (smoothstep(0.0022, 0.0008, abs(vr.x)) + smoothstep(0.0022, 0.0008, abs(vr.y))) * step(length(vr), 0.024);
+      col = mix(col, mix(vec3(0.22, 0.24, 0.30), vec3(0.98, 0.96, 0.92), day), clamp(max(body, vane), 0.0, 1.0) * islFade);
+    }
+  }
+
+  // Sparkling Aegean Turquoise-Sapphire Swells + Bioluminescent Night Bow Wave!
+  if (wuv.y >= hz) {
+    float dy = max(wuv.y - hz, 0.003);
+    float z = 0.22 / dy;
+    float wave = sin(cx * z * 4.8 + z * 3.4 + ph * 1.35) * 0.55 + cos(cx * z * 7.6 - z * 4.0 + ph * 0.95) * 0.45;
+    float shallow = exp(-dy * 8.5) * smoothstep(0.42, 0.08, abs(dx)) * islFade;
+    vec3 seaN = mix(vec3(0.007, 0.022, 0.054), vec3(0.020, 0.054, 0.102), 0.5 + 0.5 * wave);
+    vec3 seaD = mix(vec3(0.03, 0.28, 0.48), vec3(0.16, 0.74, 0.76), clamp(shallow * 0.90 + (0.38 + 0.32 * wave) * 0.42, 0.0, 1.0));
+    col = mix(seaN, seaD, day);
+    float glit = exp(-pow((cx + 0.20) / (0.07 + dy * 0.34), 2.0)) * pow(max(0.0, wave), 3.0);
+    col += mix(vec3(0.76, 0.86, 1.0) * (0.30 + 0.44 * illum), vec3(1.0, 0.96, 0.82) * 0.76, day) * glit;
+    // Silky white bow spray curving gracefully off the schooner's forward bow + bioluminescent turquoise night glow!
+    float bowX = 0.16 - dy * 0.95;
+    float spray = exp(-pow((cx - bowX) / (0.025 + dy * 0.12), 2.0)) * smoothstep(0.08, 0.28, dy) * smoothstep(0.32, 0.76, fbm2(vec2(cx * 26.0, dy * 38.0 + ph * 1.6)));
+    col += mix(vec3(0.24, 0.86, 0.96) * 0.55, vec3(0.95, 0.98, 1.0) * 0.82, day) * spray;
+  }
+
+  // CLASSIC TWO-MASTED SUPER-SCHOONER RIGGING: Two Main Sails (Main + Fore) + Sweeping Jib billowing cleanly in the wind!
+  {
+    float billow = (0.018 + 0.014 * uWeather.y) * sin(ph * 0.65 + uv.y * 4.0);
+    vec3 sailN = vec3(0.16, 0.17, 0.22);
+    vec3 sailD = vec3(0.97, 0.94, 0.87);
+    // Helper inline rendering for the 3 sails (0=Sweeping Forward Jib, 1=Tall Fore Main Sail, 2=Towering Aft Main Sail)
+    for (int s = 0; s < 3; s++) {
+      float fs = float(s);
+      float mastX = s == 0 ? 0.53 : (s == 1 ? 0.67 : 0.84);
+      float topY  = s == 0 ? 0.16 : (s == 1 ? 0.09 : 0.05);
+      float botY  = s == 0 ? 0.68 : (s == 1 ? 0.73 : 0.78);
+      float footW = s == 0 ? 0.24 : (s == 1 ? 0.20 : 0.23);
+      if (uv.y >= topY && uv.y <= botY) {
+        float su = (uv.y - topY) / max(botY - topY, 0.01);
+        // Graceful wind-filled sail leech curve (sweeping left for jib, billowing smoothly right/left for both mainsails!)
+        float leftE  = s == 0 ? (mastX - footW * pow(su, 1.12) - billow * sin(su * 3.14159)) : (mastX - footW * pow(su, 0.92) - billow * sin(su * 3.14159));
+        float rightE = s == 0 ? (mastX - 0.015 * su + billow * 0.4 * sin(su * 3.14159)) : (mastX + 0.004);
+        float inSail = smoothstep(leftE - 0.003, leftE + 0.003, uv.x) * smoothstep(rightE + 0.003, rightE - 0.003, uv.x);
+        if (inSail > 0.01) {
+          float sFrac = clamp((uv.x - leftE) / max(rightE - leftE, 0.01), 0.0, 1.0);
+          // Warm sunlit canvas shading + horizontal sail-panel batten seams!
+          float shade = 0.72 + 0.28 * sin(sFrac * 3.14159) + 0.12 * (1.0 - su);
+          float batten = smoothstep(0.03, 0.01, abs(fract(su * 6.0) - 0.5)) * 0.06;
+          vec3 sc = mix(sailN, sailD, day) * (shade - batten);
+          // Warm amber spreader uplights illuminating both schooner masts & canvas softly at night!
+          float upLit = exp(-pow((uv.x - mastX) / 0.10, 2.0)) * exp(-pow((uv.y - (botY - 0.18)) / 0.26, 2.0));
+          sc += vec3(1.0, 0.78, 0.42) * upLit * (0.42 + 0.14 * en) * nightMul;
+          col = mix(col, sc, inSail * 0.96);
+        }
+      }
+      // Slender tapered mahogany/graphite schooner masts (Fore Mast + Main Mast) + forestay wire
+      if (s > 0) {
+        float mLine = smoothstep(0.0048, 0.0018, abs(uv.x - mastX)) * step(topY - 0.02, uv.y) * step(uv.y, 0.86);
+        col = mix(col, mix(vec3(0.08, 0.06, 0.05), vec3(0.32, 0.22, 0.14), day), mLine * 0.98);
+      }
+    }
+    // Sweeping varnished teak foredeck, polished brass bow railing & forward bowsprit (lower-right foreground!)
+    float deckEdge = 0.80 + (uv.x - 0.68) * -0.26;
+    float inBow = smoothstep(deckEdge - 0.005, deckEdge + 0.005, uv.y) * smoothstep(0.24, 0.34, uv.x);
+    if (inBow > 0.01) {
+      float plank = smoothstep(0.07, 0.15, abs(fract((uv.x - 0.62) * 34.0) - 0.5));
+      vec3 teak = mix(mix(vec3(0.05, 0.032, 0.018), vec3(0.12, 0.078, 0.044), plank), mix(vec3(0.32, 0.20, 0.11), vec3(0.62, 0.42, 0.24), plank), day);
+      float toeRail = exp(-pow((uv.y - deckEdge) / 0.006, 2.0));
+      teak += vec3(0.96, 0.82, 0.52) * toeRail * (0.35 + 0.25 * day);
+      col = mix(col, teak, inBow * 0.98);
+    }
+  }
+  return col;
+}`, 'medSchooner'],
 };
 
 const VS_FLAT = `#version 300 es

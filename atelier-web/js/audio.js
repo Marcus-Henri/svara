@@ -1057,6 +1057,12 @@ export class AudioEngine {
     } else if (f === 30 || f === 37) { // Penthouse Rain & Library in the Rain: delicate panned glass-tap raindrop micro-transients
       if (!this._hzAt.tap) { this._hzAt.tap = now + rnd(0.6, 1.4); return; }
       if (now >= this._hzAt.tap) { this._playGlassTap(); this._hzAt.tap = now + rnd(0.9, 2.6); }
+    } else if (f === 39) { // Abyssal Observatory: ultra-soft distant deep-sea harmonic whale/sonar sigh (~34-56s)
+      if (!this._hzAt.abyss) { this._hzAt.abyss = now + rnd(9, 18); return; }
+      if (now >= this._hzAt.abyss) { this._playAbyssSigh(); this._hzAt.abyss = now + rnd(34, 56); }
+    } else if (f === 38 || f === 42 || f === 43) { // Venetian Canal, Mediterranean Superyacht & Aegean Schooner: quiet hull water-lap shimmer
+      if (!this._hzAt.lap) { this._hzAt.lap = now + rnd(2.2, 4.5); return; }
+      if (now >= this._hzAt.lap) { this._playWaterLap(f === 38 ? 0.65 : 1.0); this._hzAt.lap = now + rnd(5.0, 10.5); }
     }
     // Holiday Pack & SpaceX ultra-quiet spatial accents (calm, low-passed, zero startle)
     const ev = this.skyEvent;
@@ -1198,6 +1204,37 @@ export class AudioEngine {
     const p = ctx.createStereoPanner(); p.pan.value = rnd(-0.85, 0.85);
     o.connect(g); g.connect(p); p.connect(this.ambBus); p.connect(this.verbIn);
     o.start(t); o.stop(t + 0.07);
+  }
+  _playAbyssSigh() {
+    const ctx = this.ctx, t = ctx.currentTime + 0.05;
+    const root = clamp(this.freq * 0.25, 58, 128);
+    const o = ctx.createOscillator(); o.type = 'sine';
+    o.frequency.setValueAtTime(root * 1.12, t);
+    o.frequency.exponentialRampToValueAtTime(root * 0.94, t + 5.8);
+    const o2 = ctx.createOscillator(); o2.type = 'sine';
+    o2.frequency.setValueAtTime(root * 2.24, t);
+    o2.frequency.exponentialRampToValueAtTime(root * 1.88, t + 5.8);
+    const g = ctx.createGain(); g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(0.028, t + 2.2);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 6.4);
+    const g2 = ctx.createGain(); g2.gain.value = 0.22;
+    const p = ctx.createStereoPanner(); p.pan.value = rnd(-0.65, 0.65);
+    o.connect(g); o2.connect(g2); g2.connect(g); g.connect(p);
+    p.connect(this.ambBus); p.connect(this.verbIn);
+    o.start(t); o.stop(t + 6.6); o2.start(t); o2.stop(t + 6.6);
+  }
+  _playWaterLap(scale = 1.0) {
+    const ctx = this.ctx, t = ctx.currentTime + 0.03;
+    const src = ctx.createBufferSource(); src.buffer = this.noiseBuf;
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 2.4;
+    bp.frequency.setValueAtTime(rnd(260, 420), t);
+    bp.frequency.exponentialRampToValueAtTime(rnd(140, 220), t + 1.4);
+    const g = ctx.createGain(); g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(0.022 * scale, t + 0.35);
+    g.gain.exponentialRampToValueAtTime(0.0002, t + 1.7);
+    const p = ctx.createStereoPanner(); p.pan.value = rnd(-0.75, 0.75);
+    src.connect(bp); bp.connect(g); g.connect(p); p.connect(this.ambBus); p.connect(this.verbIn);
+    src.start(t, rnd(0, 2)); src.stop(t + 1.85);
   }
 
   /* Interactive "Play the Sky" touch/click harmonics */

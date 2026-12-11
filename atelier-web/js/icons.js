@@ -271,6 +271,34 @@ fig[36] = P('M3 11.4h4.4l1.4-2.2h3.4l1.4 2.2H21', O(0.65)) + P('M10.4 11.4 3.6 2
 fig[37] = P('M6 20V10a6 6 0 0 1 12 0v10') + P('M12 4v16M6 10h12M6 15h12', O(0.55))
   + P('M3.2 20h17.6') + DOT(8.8, 12.6, 0.7) + DOT(15.2, 17.2, 0.7);
 
+// 38 Venetian Canal: arched stone bridge over rippling canal water with gliding gondola and crescent moon
+fig[38] = P('M3 13.8h18M6.6 13.8a5.4 5.4 0 0 1 10.8 0') + P('M5.2 17.4c3.8 1.5 9.8 1.5 13.6 0M17.6 17.6l1.4-1.6', O(0.85))
+  + P('M3.8 20c4.8-.9 11.6.9 16.4 0', O(0.55)) + P(moon(18.2, 6.2, 2.0, 1.0, 1.7, -140), O(0.8)) + DOT(11.6, 16.6, 0.65);
+
+// 39 Abyssal Observatory: riveted brass bathysphere porthole framing a bioluminescent jellyfish in deep water
+fig[39] = C(12, 12, 8.8) + C(12, 12, 6.6, O(0.55)) + P('M8.8 11.4a3.2 3.2 0 0 1 6.4 0Z', O(0.85))
+  + P('M10 11.8c-.4 1.8.4 3.2 0 4.8M12 11.8v5.2M14 11.8c.4 1.8-.4 3.2 0 4.8', O(0.65))
+  + DOT(12, 4.3, 0.55) + DOT(19.7, 12, 0.55) + DOT(12, 19.7, 0.55) + DOT(4.3, 12, 0.55);
+
+// 40 Sahara Nomad: wind-sculpted twilight dunes beneath the Milky Way arch and distant camp lantern
+fig[40] = P('M2.8 17.6c4.2-3.6 8.4-3.6 12.8-1 2.2 1.3 4.2 1.2 5.6.2')
+  + P('M2.8 20.2c4.4-1.8 9.2-1.8 18.4.4', O(0.65))
+  + P('M4.2 9.4Q12 3.6 19.8 8.4', O(0.5)) + DOT(7.8, 6.4, 0.65) + DOT(12.2, 5.1, 0.75) + DOT(16.6, 6.8, 0.65) + DOT(15.6, 14.4, 0.8);
+
+// 41 Shinkansen Sakura: distant Fuji above an arched mountain viaduct bridge with drifting cherry blossoms
+fig[41] = P('M6.8 11.6 11.2 5.6h1.6l4.4 6', O(0.65)) + P('M3 14.4h18M4.6 18.6a3.4 3.4 0 0 1 6.8 0M12.6 18.6a3.4 3.4 0 0 1 6.8 0')
+  + P('M7.8 13.2h8.4', O(0.85)) + DOT(5.8, 7.6, 0.7) + DOT(18.2, 7.2, 0.75) + DOT(15.4, 9.6, 0.6);
+
+// 42 Mediterranean Superyacht: stern teak rail & wake looking toward a sunlit island coast and swells
+fig[42] = P('M3 11.8c3.2-2.8 6.4-2.8 9.4-.4 2.4-1.4 5.4-1.2 8.6.4', O(0.7))
+  + P('M3.2 15.6h17.6M5 15.6 3.6 20M19 15.6l1.4 4.4') + P('M9.4 15.6 7.8 20M14.6 15.6l1.6 4.4', O(0.55))
+  + DOT(17.2, 6.4, 0.9);
+
+// 43 Aegean Grand Schooner: classic two-masted luxury schooner under two main sails and sweeping jib
+fig[43] = P('M4.2 17.6h15.6l-2 2.4H6.2Z') + P('M9.2 17.6V5.2l5 9.8H9.2')
+  + P('M14.6 17.6V7.4l4.2 7.6h-4.2', O(0.85)) + P('M9.2 7.2 4.6 15.6h4.6', O(0.75))
+  + P('M3 20.6c4.5-1 13.5 1 18 0', O(0.55));
+
 /* ---------- rail ---------- */
 const gallery = R(4, 4, 6.8, 6.8, 1.6) + R(13.2, 4, 6.8, 6.8, 1.6) + R(4, 13.2, 6.8, 6.8, 1.6) + R(13.2, 13.2, 6.8, 6.8, 1.6, O(0.6))
   + DOT(16.6, 16.6, 0.8);

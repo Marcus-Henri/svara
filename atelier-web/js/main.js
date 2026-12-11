@@ -433,7 +433,7 @@ const KEY_OF_CHAKRA = [0, 2, 4, 5, 7, 9, 11];            // C D E F G A B
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const rr = (a, b) => a + Math.random() * (b - a);
 const pickAvoid = (arr, recent) => { const c = arr.filter((v) => !recent.includes(v)); return pick(c.length ? c : arr); };
-const DRIFT_POOL = [1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37];      // the figures Drift may wander through
+const DRIFT_POOL = [1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43];      // the figures Drift may wander through
 const REDUCE_EXCLUDE = new Set([4, 22, 24]);                                                                      // high-contrast radial / horizon figures omitted under Reduce motion
 const driftPoolNow = () => (S.reduce ? DRIFT_POOL.filter((id) => !REDUCE_EXCLUDE.has(id)) : DRIFT_POOL);
 const MOODS = {
@@ -671,7 +671,7 @@ function pourAll() {
   // the figure and the plate shape are picked from the icon rail; this tab shapes how they look
   note(p, 'Pick a sacred figure or the plate shape from the icon rail. Here you shape how they look.');
   button(p, 'Browse all sacred figures', 'gold', () => { if (sheetMQ.matches && sheetState > 0) applySheet(0); toggleGallery(); });
-  select(stash, 'fig', 'Sacred figure', ['Lotus only', 'Flower of Life', 'Metatron\u2019s Cube', 'Infinity streams', 'Golden tunnel', 'Gold filigree', 'Drift: change every few minutes', 'Seed of Life', 'Vesica Piscis', 'Sri Yantra', 'Bagua and Yin Yang', 'Triple Moon', 'Girih star', 'Latin Cross', 'Ichthys (fish)', 'Dove', 'Chi-Rho', 'Triquetra', 'Gothic rose window', 'Event Horizon', 'Spiral Galaxy', 'Rain City', 'Neon Horizon', 'Orbital Station', 'Hyperspace', 'Night Runway', 'Midnight Skyline', '2049 Rain', 'Midnight Lighthouse', 'Alpine Cabin', 'Rain on Glass', 'Night Train', 'Cloud Sea', 'Kyoto Courtyard', 'Orbital Cupola', 'Mist Forest', 'Desert Highway', 'Library in the Rain'], 6, (v) => {
+  select(stash, 'fig', 'Sacred figure', ['Lotus only', 'Flower of Life', 'Metatron\u2019s Cube', 'Infinity streams', 'Golden tunnel', 'Gold filigree', 'Drift: change every few minutes', 'Seed of Life', 'Vesica Piscis', 'Sri Yantra', 'Bagua and Yin Yang', 'Triple Moon', 'Girih star', 'Latin Cross', 'Ichthys (fish)', 'Dove', 'Chi-Rho', 'Triquetra', 'Gothic rose window', 'Event Horizon', 'Spiral Galaxy', 'Rain City', 'Neon Horizon', 'Orbital Station', 'Hyperspace', 'Night Runway', 'Midnight Skyline', '2049 Rain', 'Midnight Lighthouse', 'Alpine Cabin', 'Rain on Glass', 'Night Train', 'Cloud Sea', 'Kyoto Courtyard', 'Orbital Cupola', 'Mist Forest', 'Desert Highway', 'Library in the Rain', 'Venetian Canal', 'Abyssal Observatory', 'Sahara Nomad', 'Shinkansen Sakura', 'Mediterranean Superyacht', 'Aegean Grand Schooner'], 6, (v) => {
     S.figT = 0;
     const nextF = v === 6 ? pickAvoid(driftPoolNow(), [plate._figB]) : v;
     plate.setFigure(nextF);
@@ -2696,6 +2696,28 @@ function fireStageTap(clientX, clientY, button) {
         plate.scenePulse = 0.6;
         audio._playGlassTap?.();
         audio.playSkyChime(nhz, pan);
+      } else if (fig === 38) {
+        // Venetian Canal: tapping the canal ripples amber lantern reflections & plucks a water harp note
+        plate.scenePulse = 0.85;
+        audio.playWaterRipple(nhz, pan);
+      } else if (fig === 39) {
+        // Abyssal Observatory: tapping pulses bioluminescence & sounds a soft sub-aqueous resonant bowl
+        plate.scenePulse = 1.0;
+        audio.playNote(audio.scaleHz(deg, 0) * 0.5, 0.45, 0, pan, false);
+      } else if (fig === 40) {
+        // Sahara Nomad: tapping the dunes or desert sky warms the camp lantern & plucks a quiet desert fifth
+        plate.scenePulse = 0.9;
+        audio.playNote(audio.scaleHz(deg, 0), 0.38, 6, pan, false);
+        audio.playNote(audio.scaleHz(deg + 4, 0), 0.24, 6, pan * 0.6, true, audio.ctx.currentTime + 0.14);
+      } else if (fig === 41) {
+        // Shinkansen Sakura: tapping flutters cherry blossoms & plays a delicate koto harmonic
+        plate.scenePulse = 0.95;
+        audio.playNote(audio.scaleHz(deg, 1), 0.34, 6, pan, false);
+      } else if (fig === 42 || fig === 43) {
+        // Mediterranean Superyacht & Aegean Schooner: tapping shimmers the sunlit sea & rings a warm open harp triad
+        plate.scenePulse = 0.9;
+        audio.playWaterRipple(nhz, pan);
+        audio.playNote(audio.scaleHz(deg + 2, 1), 0.24, 5, pan * 0.7, true, audio.ctx.currentTime + 0.11);
       } else if (fig === 30) {
         // Rain on Glass: tapping the glass pane shimmers droplets & plays a delicate glass raindrop chime
         plate.scenePulse = 1.0;
@@ -3162,6 +3184,12 @@ const LOOKS = [
   { fig: 35, label: 'Mist Forest', svg: '' },
   { fig: 36, label: 'Desert Highway', svg: '' },
   { fig: 37, label: 'Library in the Rain', svg: '' },
+  { fig: 38, label: 'Venetian Canal', svg: '' },
+  { fig: 39, label: 'Abyssal Observatory', svg: '' },
+  { fig: 40, label: 'Sahara Nomad', svg: '' },
+  { fig: 41, label: 'Shinkansen Sakura', svg: '' },
+  { fig: 42, label: 'Mediterranean Superyacht', svg: '' },
+  { fig: 43, label: 'Aegean Grand Schooner', svg: '' },
   { gallery: true, label: 'All sacred figures', svg: ICON('<rect x="4" y="4" width="6.4" height="6.4" rx="1.3"/><rect x="13.6" y="4" width="6.4" height="6.4" rx="1.3"/><rect x="4" y="13.6" width="6.4" height="6.4" rx="1.3"/><rect x="13.6" y="13.6" width="6.4" height="6.4" rx="1.3"/>') },
   { sep: true },
   { mrail: true, label: 'Music styles', svg: ICON('<path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/>') },
@@ -3306,12 +3334,18 @@ const FIG_INFO = {
   35: { n: 'Mist Forest', lore: 'Four layered depths of Black Forest pines rising through drifting silver mist, moonbeam shafts, and quiet golden fireflies beneath Earth’s live Moon.', c: 3, m: 28 },
   36: { n: 'Desert Highway', lore: 'An unhurried 4.5-minute 2 AM road journey down a gently winding American Southwest highway beneath the Milky Way — gliding past Arches National Park’s Delicate Arch & Balanced Rock, Monument Valley’s East & West Mittens, Sedona’s Cathedral Rock spires, Grand Canyon’s layered Vishnu Temple rims, and moonlit Sonoran Saguaro cacti.', c: 1, m: 29 },
   37: { n: 'Library in the Rain', lore: 'A quiet Oxford & Kyoto deep-work study framing mahogany floor-to-ceiling bookshelves, a polished walnut desk, and a glowing emerald-brass banker’s lamp looking out tall leaded glass onto live falling raindrops, refracted city bokeh, and Earth’s real live Moon — pairs naturally with the Sandglass Timer and Quiet Work Cycle.', c: 4, m: 27 },
+  38: { n: 'Venetian Canal', lore: 'Dark glassy lagoon canal between shadowy Gothic palazzos, stretching amber lantern reflections across gentle ripples, an arched stone footbridge, and one silent dark gondola gliding beneath Earth’s real live Moon.', c: 1, m: 17 },
+  39: { n: 'Abyssal Observatory', lore: 'A warm riveted brushed-brass bathysphere porthole looking into deep midnight-indigo pelagic water where bioluminescent jellyfish, drifting marine snow, and a gliding manta ray breathe to low chakra sub-harmonics.', c: 5, m: 25 },
+  40: { n: 'Sahara Nomad', lore: 'Four wind-sculpted twilight erg dune ridges stretching edge-to-edge beneath the blazing real-date Milky Way arch, seasonal constellations, live Moon, and a lone glowing brass camp lantern by a nomad tent.', c: 2, m: 13 },
+  41: { n: 'Shinkansen Sakura', lore: 'Misty Japanese mountain valley at twilight with distant Mount Fuji, an arched viaduct carrying a quiet glowing bullet train over river reflections, silhouette sakura branches, and weightless falling cherry-blossom petals.', c: 3, m: 27 },
+  42: { n: 'Mediterranean Superyacht', lore: 'Serene aft-deck vantage from a varnished teak & glass motor superyacht cruising effortlessly past Santorini’s whitewashed caldera & cobalt domes, Capri’s Faraglioni sea-arch, Côte d’Azur pines, and Sardinia’s emerald white-sand coves.', c: 4, m: 21 },
+  43: { n: 'Aegean Grand Schooner', lore: 'Varnished teak foredeck & bowsprit of a grand two-masted luxury sailing schooner under two towering billowing mainsails and a sweeping jib, gliding across turquoise Aegean swells past sunlit island coves and a turning Cycladic windmill.', c: 4, m: 17 },
   12: { n: 'Girih star', lore: 'Ten-pointed stars nested and counter-turning, as in the tilework of Islamic architecture, made for contemplation without images.', c: 4 },
   3: { n: 'Infinity streams', lore: 'One unbroken loop, with no start and no end.', c: 3 },
   4: { n: 'Golden tunnel', lore: 'A corridor of light that draws the eye to a still point.', c: 5 },
   5: { n: 'Gold filigree', lore: 'Lace of gold, folded twelve ways, like the screen of a quiet courtyard.', c: 2 },
 };
-const FIG_GROUPS = [['Essentials', [0, 6]], ['Horizons · thirteen living worlds', [25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37]], ['Sacred geometry', [1, 2, 7, 8]], ['Hindu · Tantric', [9]], ['Taoist', [10]], ['Lunar · Pagan', [11]], ['Islamic geometric', [12]], ['Christian · contemplative', [13, 14, 15, 16, 17, 18]], ['Sci-fi · the far future', [19, 20, 21, 22, 23, 24]], ['Light and motion', [3, 4, 5]]];
+const FIG_GROUPS = [['Essentials', [0, 6]], ['Horizons · nineteen living worlds', [25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43]], ['Sacred geometry', [1, 2, 7, 8]], ['Hindu · Tantric', [9]], ['Taoist', [10]], ['Lunar · Pagan', [11]], ['Islamic geometric', [12]], ['Christian · contemplative', [13, 14, 15, 16, 17, 18]], ['Sci-fi · the far future', [19, 20, 21, 22, 23, 24]], ['Light and motion', [3, 4, 5]]];
 const gal = el('div', 'figgal'); gal.id = 'figgal'; gal.hidden = true; gal.setAttribute('role', 'dialog'); gal.setAttribute('aria-label', 'Sacred figures');
 document.body.appendChild(gal);
 function renderGallery() {
