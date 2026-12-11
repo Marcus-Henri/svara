@@ -2026,231 +2026,329 @@ vec3 midnightSkyline(vec2 uv, float aspect, float ph, float en, float br, float 
   return col;
 }`, 'midnightSkyline'],
   27: [`vec3 neoRainCity(vec2 uv, float aspect, float ph, float en, float br, float day) {
-  float st = 0.75;
+  float st = 0.76;
   float cx = (uv.x - 0.5) * aspect;
-  // Deep brooding Ridley Scott noir canyon mist (warm amber-haze overcast in Day mode)
-  vec3 fogN = mix(vec3(0.008, 0.016, 0.028), vec3(0.032, 0.072, 0.105), pow(clamp(uv.y / st, 0.0, 1.0), 1.45));
-  vec3 fogD = mix(vec3(0.36, 0.31, 0.28), vec3(0.62, 0.50, 0.40), pow(clamp(uv.y / st, 0.0, 1.0), 1.3));
+  // Deep brooding Ridley Scott noir atmosphere (warm amber-haze Blade Runner 2049 dust in Day mode)
+  vec3 fogN = mix(vec3(0.008, 0.015, 0.028), vec3(0.036, 0.068, 0.098), pow(clamp(uv.y / st, 0.0, 1.0), 1.4));
+  vec3 fogD = mix(vec3(0.42, 0.36, 0.24), vec3(0.66, 0.54, 0.34), pow(clamp(uv.y / st, 0.0, 1.0), 1.25));
   vec3 col = mix(fogN, fogD, day);
 
-  // Subtle misty blue-teal atmospheric depth glow in the canyon chasm
-  float chasm = exp(-pow((cx + 0.14) / 0.36, 2.0)) * exp(-pow((uv.y - 0.52) / 0.34, 2.0));
-  col += mix(vec3(0.08, 0.20, 0.28), vec3(0.26, 0.20, 0.14), 0.3 + 0.3 * sin(ph * 0.11)) * chasm * (0.78 + 0.32 * en);
+  // Subtle warm amber & deep teal atmospheric glow behind the distant Tyrell pyramids
+  float skyGlow = exp(-pow((cx + 0.05) / 0.52, 2.0)) * exp(-pow((uv.y - 0.48) / 0.32, 2.0));
+  col += mix(vec3(0.11, 0.20, 0.26), vec3(0.32, 0.23, 0.12), 0.42 + 0.28 * sin(ph * 0.09)) * skyGlow * (0.78 + 0.30 * en);
 
-  if (uv.y < st) col += celestialSky(uv, aspect, day, vec2(clamp(0.28 + uAstro.w * 0.16, 0.16, 0.42), 0.15), vec2(clamp(0.28 + uAstro.z * 0.16, 0.16, 0.42), 0.18), 0.025, 0.38);
+  if (uv.y < st) {
+    col += celestialSky(uv, aspect, day, vec2(clamp(0.24 + uAstro.w * 0.16, 0.14, 0.38), 0.15), vec2(clamp(0.24 + uAstro.z * 0.16, 0.14, 0.38), 0.18), 0.025, 0.36);
+    col += seasonalConstellation(uv, aspect, day, ph, uAstro2.x);
+  }
 
-  // Distant silent off-world neon airship/blimp drifting across the upper-left rainy canyon (~90s cycle)
+  // Distant silent neon airship/blimp drifting across the upper-left mist (~90 s cycle)
   {
     float bu90 = fract(ph * 0.0111 + 0.12);
     float bFade = smoothstep(0.0, 0.10, bu90) * smoothstep(1.0, 0.88, bu90);
-    float blX = mix(-0.68, 0.08, bu90);
-    float blY = 0.165 + 0.012 * sin(ph * 0.14);
+    float blX = mix(-0.72, 0.04, bu90);
+    float blY = 0.155 + 0.010 * sin(ph * 0.14);
     vec2 db = vec2(cx - blX, uv.y - blY);
-    float hull = smoothstep(1.0, 0.72, length(vec2(db.x / 0.068, db.y / 0.018)));
-    col = mix(col, vec3(0.012, 0.018, 0.028), hull * 0.85 * bFade * step(uv.y, st));
-    // Warm amber underside gondola glow + twin slow downward sweeping searchlight cones
-    float strip = exp(-pow(db.x / 0.044, 2.0)) * exp(-pow((db.y - 0.012) / 0.005, 2.0));
-    col += vec3(1.0, 0.76, 0.42) * strip * 0.85 * bFade * (1.0 - 0.45 * day);
+    float hull = smoothstep(1.0, 0.72, length(vec2(db.x / 0.062, db.y / 0.016)));
+    col = mix(col, vec3(0.014, 0.019, 0.028), hull * 0.82 * bFade * step(uv.y, st));
+    float strip = exp(-pow(db.x / 0.040, 2.0)) * exp(-pow((db.y - 0.011) / 0.0045, 2.0));
+    col += vec3(1.0, 0.76, 0.42) * strip * 0.80 * bFade * (1.0 - 0.45 * day);
     for (int k = 0; k < 2; k++) {
       float fk = float(k);
-      vec2 bOrig = vec2(blX + (fk < 0.5 ? -0.026 : 0.026), blY + 0.016);
-      float ang = (fk < 0.5 ? -0.28 : 0.24) + 0.18 * sin(ph * 0.22 + fk * 2.4);
+      vec2 bOrig = vec2(blX + (fk < 0.5 ? -0.024 : 0.024), blY + 0.015);
+      float ang = (fk < 0.5 ? -0.26 : 0.22) + 0.18 * sin(ph * 0.22 + fk * 2.4);
       vec2 bDir = vec2(sin(ang), cos(ang));
       vec2 rel = vec2(cx, uv.y) - bOrig;
       float along = dot(rel, bDir);
       float perp = abs(rel.x * bDir.y - rel.y * bDir.x);
-      float cone = exp(-pow(perp / (0.008 + max(along, 0.0) * 0.14), 2.0)) * smoothstep(0.0, 0.04, along) * exp(-along * 3.8);
-      col += vec3(1.0, 0.84, 0.54) * cone * 0.24 * bFade * (1.0 - 0.5 * day);
+      float cone = exp(-pow(perp / (0.007 + max(along, 0.0) * 0.13), 2.0)) * smoothstep(0.0, 0.035, along) * exp(-along * 4.0);
+      col += vec3(1.0, 0.84, 0.54) * cone * 0.22 * bFade * (1.0 - 0.5 * day);
     }
   }
 
-  // Two slow volumetric searchlights sweeping lazily through the foggy abyss
+  // Two slow volumetric searchlights sweeping lazily behind the skyline
   for (int s = 0; s < 2; s++) {
     float fs = float(s);
-    vec2 orig = vec2(fs < 0.5 ? -0.42 : -0.02, st + 0.08);
-    float ang = (fs < 0.5 ? -0.22 : 0.18) + 0.20 * sin(ph * (0.12 + 0.04 * fs) + fs * 2.1);
+    vec2 orig = vec2(fs < 0.5 ? -0.44 : 0.14, st + 0.05);
+    float ang = (fs < 0.5 ? -0.24 : 0.22) + 0.20 * sin(ph * (0.12 + 0.04 * fs) + fs * 2.1);
     vec2 dir = vec2(sin(ang), -cos(ang));
     vec2 rel = vec2(cx, uv.y) - orig;
     float along = dot(rel, dir);
     float perp = abs(rel.x * dir.y - rel.y * dir.x);
-    float beam = exp(-pow(perp / (0.022 + max(along, 0.0) * 0.15), 2.0)) * smoothstep(0.0, 0.12, along) * exp(-along * 1.2);
+    float beam = exp(-pow(perp / (0.020 + max(along, 0.0) * 0.15), 2.0)) * smoothstep(0.0, 0.12, along) * exp(-along * 1.25);
     vec3 bCol = fs < 0.5 ? vec3(0.30, 0.80, 0.95) : vec3(1.0, 0.74, 0.42);
-    col += bCol * beam * (0.18 + 0.12 * en) * (1.0 - 0.5 * day);
-  }
-
-  // Background receding megatowers across the left/center abyss (veiled in rain fog)
-  float cw = 0.11;
-  float cid = floor((cx + 0.55) / cw);
-  float ch = h21(vec2(cid, 8.3));
-  float cTop = 0.10 + 0.32 * ch;
-  float cLx = fract((cx + 0.55) / cw);
-  float inMid = step(0.10, cLx) * step(cLx, 0.90) * step(cTop, uv.y) * step(uv.y, st);
-  if (inMid > 0.5) {
-    vec3 midBody = mix(vec3(0.018, 0.034, 0.052), vec3(0.28, 0.26, 0.25), day);
-    col = mix(col, midBody, 0.78);
-    vec2 mg = vec2((cLx - 0.10) * 16.0, (uv.y - cTop) * 145.0);
-    float mwh = h21(floor(mg) + vec2(cid * 19.0, 2.7));
-    vec2 mwf = fract(mg) - 0.5;
-    float mwin = exp(-(mwf.x * mwf.x * 24.0 + mwf.y * mwf.y * 20.0)) * step(0.64, mwh) * (0.55 + 0.45 * sin(ph * 0.18 + mwh * 35.0));
-    col += mix(vec3(1.0, 0.78, 0.44), vec3(0.38, 0.88, 1.0), step(0.84, mwh)) * mwin * 0.42 * (1.0 - 0.45 * day);
-  }
-
-  // Iconic distant pale-cyan illuminated emblem on mid-left misty megatower
-  vec2 cySign = vec2(cx + 0.25, uv.y - 0.54);
-  float inCy = smoothstep(0.036, 0.028, abs(cySign.x)) * smoothstep(0.024, 0.017, abs(cySign.y));
-  float cyScan = 0.78 + 0.22 * sin(uv.y * 260.0);
-  col += vec3(0.45, 0.92, 0.98) * (inCy * cyScan * 0.85 + exp(-dot(cySign, cySign) / 0.0028) * 0.22) * (1.0 - 0.45 * day);
-
-  // Foreground dark left skyscraper with warm-gold micro-window curtain & rooftop landing markers
-  float leftEdge = -0.34 - (st - uv.y) * 0.04;
-  float inLeft = step(cx, leftEdge) * step(0.38, uv.y) * step(uv.y, st);
-  if (inLeft > 0.5) {
-    col = mix(vec3(0.012, 0.016, 0.024), vec3(0.18, 0.17, 0.18), day);
-    col += vec3(1.0, 0.84, 0.56) * exp(-abs(cx - leftEdge) * 38.0) * (0.36 + 0.22 * en) * (1.0 - 0.45 * day);
-    vec2 lg = vec2(cx * 110.0, uv.y * 165.0);
-    float lwh = h21(floor(lg));
-    vec2 lwf = fract(lg) - 0.5;
-    float lwin = exp(-(lwf.x * lwf.x * 26.0 + lwf.y * lwf.y * 18.0)) * step(0.50, lwh) * (0.62 + 0.38 * sin(ph * 0.15 + lwh * 42.0));
-    col += mix(vec3(1.0, 0.82, 0.48), vec3(0.95, 0.92, 0.84), step(0.75, lwh)) * lwin * 0.68 * (1.0 - 0.45 * day);
-    float padD = length(vec2((cx - (leftEdge - 0.14)) * 1.4, (uv.y - 0.415) * 3.0));
-    col += vec3(0.65, 0.94, 0.98) * exp(-padD * padD * 220.0) * 0.55 * (1.0 - 0.4 * day);
-  }
-
-  // Far-right dark tower behind/beside the Geisha tower + subtle amber/crimson kanban sign
-  float farR = 0.56;
-  if (cx > farR && uv.y < st) {
-    col = mix(col, mix(vec3(0.008, 0.012, 0.020), vec3(0.18, 0.17, 0.18), day), 0.92);
-    vec2 rg = vec2(cx * 105.0, uv.y * 160.0);
-    float rwh = h21(floor(rg) + vec2(9.1, 4.3));
-    vec2 rwf = fract(rg) - 0.5;
-    float rwin = exp(-(rwf.x * rwf.x * 26.0 + rwf.y * rwf.y * 20.0)) * step(0.58, rwh);
-    col += vec3(0.85, 0.90, 0.96) * rwin * 0.45 * (1.0 - 0.45 * day);
-    vec2 rs = vec2(cx - 0.64, uv.y - 0.44);
-    float rSign = smoothstep(0.028, 0.018, abs(rs.x)) * smoothstep(0.036, 0.022, abs(rs.y));
-    float rGlyph = smoothstep(0.35, 0.72, vnoise(rs * 85.0));
-    col += mix(vec3(1.0, 0.42, 0.24), vec3(1.0, 0.84, 0.42), rGlyph) * (rSign * rGlyph * 0.95 + exp(-dot(rs, rs) / 0.0018) * 0.25) * (1.0 - 0.45 * day);
+    col += bCol * beam * (0.16 + 0.10 * en) * (1.0 - 0.5 * day);
   }
 
   // =========================================================================
-  // MONUMENTAL RIGHT-HAND SKYSCRAPER + LIVING SVARA GEISHA LED BILLBOARD
+  // PLANE 1 (DISTANT BACKGROUND): Monumental Tyrell Pyramids + Diverse Distant Spires
   // =========================================================================
-  float bx0 = 0.085;
-  float bx1 = 0.555;
-  float bu = (cx - bx0) / (bx1 - bx0);
-  float topY = mix(0.048, 0.016, clamp(bu, 0.0, 1.0));
-  float botY = mix(0.742, 0.750, clamp(bu, 0.0, 1.0));
-  float bv = (uv.y - topY) / max(botY - topY, 0.001);
+  if (uv.y < st) {
+    // 1A. Distant varied silhouette towers (needle spire, stepped ziggurat, twin domes, slanted monoliths)
+    vec3 distCol = mix(vec3(0.022, 0.036, 0.056), vec3(0.38, 0.33, 0.26), day);
+    // Far-left tapered needle spire (cx ~ -0.62)
+    float spW = mix(0.008, 0.052, clamp((uv.y - 0.24) / 0.52, 0.0, 1.0));
+    float inSpire = smoothstep(spW + 0.003, spW - 0.002, abs(cx + 0.62)) * step(0.24, uv.y);
+    float inAnt = smoothstep(0.0028, 0.001, abs(cx + 0.62)) * step(0.15, uv.y) * step(uv.y, 0.25);
+    col = mix(col, distCol, clamp(max(inSpire, inAnt), 0.0, 1.0) * 0.76);
+    // Red aviation strobe atop far-left needle spire
+    col += vec3(1.0, 0.28, 0.24) * exp(-dot(vec2(cx + 0.62, uv.y - 0.15), vec2(cx + 0.62, uv.y - 0.15)) / 0.00004) * (0.55 + 0.45 * sin(ph * 1.4));
 
-  // Audio-reactive volumetric champagne light spill radiating outward into canyon mist
-  vec2 spillD = vec2((cx - 0.28) * 1.12, (uv.y - 0.40) * 0.85);
-  float spillRad = 0.14 + 0.05 * en;
-  float spill = exp(-dot(spillD, spillD) / spillRad) * (0.16 + 0.14 * en + 0.05 * br) * (1.0 - 0.55 * day);
-  col += vec3(1.0, 0.86, 0.60) * spill * step(uv.y, st + 0.02);
+    // Distant stepped art-deco monolith left-of-center (cx ~ -0.40)
+    float d2W = uv.y < 0.36 ? 0.024 : (uv.y < 0.46 ? 0.044 : 0.064);
+    float inD2 = smoothstep(d2W + 0.003, d2W - 0.002, abs(cx + 0.40)) * step(0.29, uv.y);
+    col = mix(col, distCol * 1.05, inD2 * 0.75);
 
-  if (bu >= -0.025 && bu <= 1.025 && bv >= -0.018 && bv <= 1.01 && uv.y < st) {
-    col = mix(vec3(0.008, 0.011, 0.017), vec3(0.16, 0.15, 0.16), day);
-    float cornerLine = exp(-pow(abs(bu) / 0.012, 2.0));
-    float cornerLeds = smoothstep(0.65, 0.95, sin(bv * 120.0));
-    col += vec3(1.0, 0.90, 0.72) * cornerLine * (0.22 + 0.35 * cornerLeds) * (1.0 - 0.45 * day);
+    // Distant curved-crown twin towers on center-right (cx ~ +0.34, +0.48)
+    float inD3 = smoothstep(0.042, 0.038, abs(cx - 0.34)) * step(0.34 + 0.03 * abs(cx - 0.34) * 14.0, uv.y);
+    float inD4 = smoothstep(0.056, 0.050, abs(cx - 0.52)) * step(0.27, uv.y);
+    col = mix(col, distCol * 0.96, clamp(max(inD3, inD4), 0.0, 1.0) * 0.72);
 
-    if (bu >= 0.0 && bu <= 1.0 && bv >= 0.0 && bv <= 1.0) {
-      vec2 gUv = vec2(bu, bv);
-      // 1) Ultra-slow gentle fan-waft (+/-1.4 deg every 14 s) localized softly around the SVARA folding fan hinge
-      float fanW = smoothstep(0.53, 0.64, bv) * smoothstep(0.96, 0.84, bv) * smoothstep(0.03, 0.16, bu) * smoothstep(0.95, 0.78, bu);
-      vec2 pivot = vec2(0.42, 0.85);
-      float waftAng = 0.024 * sin(ph * 0.45) * fanW;
-      gUv = pivot + rot2(waftAng) * (gUv - pivot);
-      // Subtle 10s calm holographic breathing
-      gUv.x += 0.0020 * sin(ph * 0.24 + bv * 2.0);
-      gUv.y += 0.0022 * cos(ph * 0.20);
-      gUv = clamp(gUv, 0.002, 0.998);
+    // 1B. THE ICONIC MONUMENTAL TYRELL STEPPED PYRAMID (Center-Left Hero Silhouette!)
+    float px = cx + 0.07;
+    float pTop = 0.225;
+    float pyH = max(uv.y - pTop, 0.0);
+    // Truncated pyramid width widening majestically down to the horizon with subtle stepped setbacks
+    float pHalf = 0.145 + pyH * 0.62 + 0.008 * floor(pyH * 28.0);
+    float inPyr = smoothstep(pHalf + 0.003, pHalf - 0.003, abs(px)) * smoothstep(pTop - 0.003, pTop + 0.003, uv.y);
+    if (inPyr > 0.01) {
+      // Dramatic warm-lit right-hand sloped facade vs brooding dark left face (echoing the Tyrell pyramid still!)
+      float facet = smoothstep(-0.04, 0.12, px - pyH * 0.12);
+      vec3 pDark = mix(vec3(0.018, 0.024, 0.038), vec3(0.24, 0.21, 0.17), day);
+      vec3 pLit  = mix(vec3(0.042, 0.046, 0.058), vec3(0.46, 0.39, 0.29), day);
+      vec3 pCol = mix(pDark, pLit, facet * 0.75);
+      // Iconic horizontal stepped Mayan-futurist ribs & diagonal sloping buttress lines
+      float stepRib = smoothstep(0.75, 0.96, sin(pyH * 145.0));
+      float buttress = exp(-pow((abs(px) - (0.048 + pyH * 0.28)) / 0.009, 2.0)) + exp(-pow((abs(px) - (0.115 + pyH * 0.50)) / 0.008, 2.0));
+      pCol += mix(vec3(0.26, 0.22, 0.16), vec3(0.55, 0.48, 0.36), day) * (stepRib * 0.18 + buttress * 0.26);
+      // Rim catch-light along the truncated summit ridge & sloping shoulders
+      float rimTop = exp(-pow((uv.y - pTop) / 0.007, 2.0)) * 0.55;
+      float rimSlope = exp(-pow((pHalf - abs(px)) / 0.010, 2.0)) * 0.60;
+      pCol += vec3(1.0, 0.80, 0.48) * (rimTop + rimSlope) * (0.45 + 0.18 * en) * (1.0 - 0.3 * day);
+      // Thousands of tiny amber & pale-cyan recessed pyramid windows
+      vec2 pg = vec2(px * 135.0, pyH * 175.0);
+      float pwh = h21(floor(pg) + vec2(3.3, 9.1));
+      vec2 pwf = fract(pg) - 0.5;
+      float pwin = exp(-(pwf.x * pwf.x * 24.0 + pwf.y * pwf.y * 18.0)) * step(0.52, pwh) * (0.55 + 0.45 * sin(ph * 0.14 + pwh * 40.0));
+      pCol += mix(vec3(1.0, 0.78, 0.42), vec3(0.48, 0.88, 1.0), step(0.80, pwh)) * pwin * 0.62 * (1.0 - 0.42 * day);
+      col = mix(col, pCol, inPyr * 0.94);
+    }
 
-      vec3 portrait = texture(uGeisha, gUv).rgb;
-      vec3 fallbackCol = vec3(1.0, 0.80, 0.46) * (0.35 + 0.25 * cos(bv * 10.0 - ph * 0.2));
-      vec3 screenCol = mix(fallbackCol, portrait, uGeishaReady);
+    // Atmospheric mist veil separating Distant Background from Mid-Ground skyline!
+    float mist1 = exp(-pow((uv.y - 0.62) / 0.18, 2.0)) * (0.35 + 0.35 * fbm2(vec2(cx * 2.5 + ph * 0.02, uv.y * 4.0)));
+    col = mix(col, mix(vec3(0.042, 0.078, 0.108), vec3(0.58, 0.48, 0.32), day), mist1 * 0.42);
 
-      // 2) Subtle slow-motion eye-blink (~once every 18 seconds, calm 0.45 s eyelid veil)
-      float bCyc = fract(ph / 18.0);
-      float blinkAmt = smoothstep(0.955, 0.975, bCyc) * smoothstep(0.998, 0.978, bCyc);
-      if (blinkAmt > 0.001 && uGeishaReady > 0.5) {
-        float eyeL = exp(-dot((vec2(bu, bv) - vec2(0.365, 0.342)) * vec2(1.0, 2.8), (vec2(bu, bv) - vec2(0.365, 0.342)) * vec2(1.0, 2.8)) / 0.0012);
-        float eyeR = exp(-dot((vec2(bu, bv) - vec2(0.465, 0.338)) * vec2(1.0, 2.8), (vec2(bu, bv) - vec2(0.465, 0.338)) * vec2(1.0, 2.8)) / 0.0015);
-        float eyeMask = clamp(eyeL + eyeR, 0.0, 1.0) * blinkAmt;
-        screenCol = mix(screenCol, vec3(0.76, 0.70, 0.64), eyeMask * 0.62);
-      }
+    // =========================================================================
+    // PLANE 2 (MID-GROUND): Varied Futuristic Silhouettes (Sloped Buttress, Cylindrical Silo, Cantilevered Wedge)
+    // =========================================================================
+    // 2A. Mid-left dark cylindrical tower with cyan rings & antennas (cx ~ -0.49)
+    float inCyl = smoothstep(0.068, 0.062, abs(cx + 0.49)) * step(0.37, uv.y);
+    if (inCyl > 0.01) {
+      float cylShade = sqrt(max(0.0, 1.0 - pow((cx + 0.49) / 0.068, 2.0)));
+      vec3 cBody = mix(vec3(0.012, 0.022, 0.036), vec3(0.24, 0.22, 0.20), day) * (0.55 + 0.65 * cylShade);
+      float cRing = exp(-pow((uv.y - 0.44) / 0.005, 2.0)) + exp(-pow((uv.y - 0.56) / 0.004, 2.0));
+      cBody += vec3(0.32, 0.88, 1.0) * cRing * 0.55 * (1.0 - 0.45 * day);
+      col = mix(col, cBody, inCyl * 0.92);
+    }
+    // Iconic pale-cyan illuminated emblem on mid-left tower
+    vec2 cySign = vec2(cx + 0.49, uv.y - 0.50);
+    float inCy = smoothstep(0.032, 0.024, abs(cySign.x)) * smoothstep(0.020, 0.014, abs(cySign.y));
+    col += vec3(0.45, 0.92, 0.98) * (inCy * (0.78 + 0.22 * sin(uv.y * 250.0)) * 0.82 + exp(-dot(cySign, cySign) / 0.0022) * 0.20) * (1.0 - 0.45 * day);
 
-      // Authentic Blade Runner horizontal LED louver / architectural scanline matrix
-      float louver = 0.52 + 0.48 * smoothstep(-0.42, 0.42, sin(bv * 305.0));
-      float subCol = 0.88 + 0.12 * sin(bu * 220.0);
-      float wave = 0.93 + 0.07 * sin(bv * 14.0 - ph * 0.48);
+    // 2B. Mid-right brutalist cantilevered wedge tower (supporting the SVARA hologram emitter below!)
+    // Slants dramatically outward like the right-side structure in the Tyrell pyramid reference still!
+    float wedgeL = 0.25 + (st - uv.y) * 0.16;
+    float wedgeR = 0.56 - (st - uv.y) * 0.08;
+    float inWedge = smoothstep(wedgeL - 0.004, wedgeL + 0.004, cx) * smoothstep(wedgeR + 0.004, wedgeR - 0.004, cx) * step(0.60, uv.y);
+    if (inWedge > 0.01) {
+      vec3 wBody = mix(vec3(0.014, 0.020, 0.032), vec3(0.22, 0.20, 0.18), day);
+      vec2 wg = vec2(cx * 115.0, uv.y * 155.0);
+      float wwh = h21(floor(wg) + vec2(7.2, 1.9));
+      vec2 wwf = fract(wg) - 0.5;
+      float wwin = exp(-(wwf.x * wwf.x * 24.0 + wwf.y * wwf.y * 18.0)) * step(0.56, wwh);
+      wBody += vec3(1.0, 0.80, 0.44) * wwin * 0.55 * (1.0 - 0.45 * day);
+      col = mix(col, wBody, inWedge * 0.95);
+    }
 
-      // Audio-reactive warm golden shimmer rippling gently across the SVARA / स्वर fan
-      float fanRipple = 0.5 + 0.5 * sin((bu * 8.0 + bv * 4.0) - ph * 0.65);
-      float fanSheen = 1.0 + fanW * (0.14 + 0.14 * en + 0.09 * fanRipple * (0.4 + 0.6 * en));
+    // 2C. Mid-center-left lower gothic-ribbed sloped foreground pyramid wing (echoing Photo 2's ribbed front face!)
+    float fgX = cx + 0.24;
+    float fgTop = 0.49;
+    float fgSlantL = -0.15 - (uv.y - fgTop) * 0.14;
+    float fgSlantR =  0.14 - (uv.y - fgTop) * 0.12;
+    float inRibPyr = smoothstep(fgSlantL - 0.003, fgSlantL + 0.003, fgX) * smoothstep(fgSlantR + 0.003, fgSlantR - 0.003, fgX) * step(fgTop, uv.y);
+    if (inRibPyr > 0.01) {
+      vec3 rbCol = mix(vec3(0.012, 0.018, 0.028), vec3(0.18, 0.17, 0.16), day);
+      // Vertical Gothic-industrial exterior rib columns + interior glowing micro-windows (just like Photo 2!)
+      float ribCols = smoothstep(0.62, 0.92, sin((fgX + (uv.y - fgTop) * 0.13) * 145.0));
+      vec2 rg = vec2((fgX + (uv.y - fgTop) * 0.13) * 130.0, uv.y * 180.0);
+      float rwh = h21(floor(rg) + vec2(4.1, 8.7));
+      vec2 rwf = fract(rg) - 0.5;
+      float rwin = exp(-(rwf.x * rwf.x * 26.0 + rwf.y * rwf.y * 18.0)) * step(0.46, rwh) * (1.0 - ribCols * 0.85);
+      rbCol += mix(vec3(0.82, 0.95, 1.0), vec3(1.0, 0.82, 0.46), step(0.68, rwh)) * rwin * 0.72 * (1.0 - 0.42 * day);
+      rbCol += vec3(0.24, 0.26, 0.28) * ribCols * 0.14;
+      col = mix(col, rbCol, inRibPyr * 0.96);
+    }
 
-      float edgeMask = smoothstep(0.0, 0.032, bu) * smoothstep(1.0, 0.968, bu) * smoothstep(0.0, 0.022, bv) * smoothstep(1.0, 0.96, bv);
-      vec3 graded = screenCol * vec3(1.07, 1.00, 0.90) * louver * subCol * wave * fanSheen;
-      graded += vec3(1.0, 0.82, 0.42) * fanW * (en * 0.08 + uWeather.w * 0.34) * louver;
-      float botMist = smoothstep(0.84, 1.0, bv) * 0.42;
-      float screenLum = (0.95 + 0.18 * en + 0.06 * br) * (1.0 - 0.36 * day);
-      col = mix(col, graded * screenLum + vec3(0.025, 0.042, 0.058) * botMist, edgeMask);
+    // Second soft atmospheric haze band separating Mid-Ground from Foreground framing towers
+    float mist2 = exp(-pow((uv.y - 0.72) / 0.11, 2.0)) * (0.4 + 0.4 * fbm2(vec2(cx * 3.0 - ph * 0.035, uv.y * 5.0)));
+    col = mix(col, mix(vec3(0.032, 0.060, 0.088), vec3(0.52, 0.44, 0.30), day), mist2 * 0.36);
+
+    // =========================================================================
+    // PLANE 3 (FOREGROUND FRAMING): Closest Sloped Monolith Edges (Far Left & Far Right)
+    // =========================================================================
+    // Far-left closest sloped tower with rooftop antennas & warm catch-light
+    float flEdge = -0.58 - (st - uv.y) * 0.14;
+    float inFL = step(cx, flEdge) * step(0.36, uv.y);
+    if (inFL > 0.5) {
+      vec3 flCol = mix(vec3(0.008, 0.012, 0.020), vec3(0.14, 0.13, 0.13), day);
+      flCol += vec3(1.0, 0.80, 0.48) * exp(-abs(cx - flEdge) * 42.0) * 0.32 * (1.0 - 0.45 * day);
+      vec2 fg1 = vec2(cx * 115.0, uv.y * 170.0);
+      float fh1 = h21(floor(fg1));
+      vec2 ff1 = fract(fg1) - 0.5;
+      float fw1 = exp(-(ff1.x * ff1.x * 26.0 + ff1.y * ff1.y * 18.0)) * step(0.50, fh1);
+      flCol += mix(vec3(1.0, 0.80, 0.44), vec3(0.92, 0.94, 0.96), step(0.75, fh1)) * fw1 * 0.62 * (1.0 - 0.45 * day);
+      col = flCol;
+    }
+    // Far-right closest angled cantilever roof (echoing the slanted right wing in Photo 2!) + distant neon kanban
+    float frEdge = 0.62 + (st - uv.y) * 0.22;
+    float inFR = step(frEdge, cx) * step(0.34, uv.y);
+    if (inFR > 0.5) {
+      vec3 frCol = mix(vec3(0.007, 0.010, 0.017), vec3(0.14, 0.13, 0.13), day);
+      frCol += vec3(0.38, 0.86, 1.0) * exp(-abs(cx - frEdge) * 40.0) * 0.28 * (1.0 - 0.45 * day);
+      vec2 fg2 = vec2(cx * 110.0, uv.y * 165.0);
+      float fh2 = h21(floor(fg2) + vec2(5.1, 2.3));
+      vec2 ff2 = fract(fg2) - 0.5;
+      float fw2 = exp(-(ff2.x * ff2.x * 26.0 + ff2.y * ff2.y * 18.0)) * step(0.54, fh2);
+      frCol += vec3(0.95, 0.84, 0.58) * fw2 * 0.55 * (1.0 - 0.45 * day);
+      col = frCol;
     }
   }
 
   // =========================================================================
-  // HERO GLIDING SPINNER CRAFT (Mirroring the iconic 1982 Blade Runner shot)
+  // FLOATING TRANSLUCENT SKY HOLOGRAM: SVARA स्वर Geisha (Zero opaque box!)
+  // Projected upward from the mid-right rooftop emitter — smaller, airy, ethereal,
+  // completely clear of the central Tyrell pyramid & top quotes!
+  // =========================================================================
+  {
+    float hx0 = 0.245;
+    float hx1 = 0.525;
+    float hy0 = 0.215;
+    float hy1 = 0.615;
+    float hu = (cx - hx0) / (hx1 - hx0);
+    float hv = (uv.y - hy0) / (hy1 - hy0);
+
+    // Subtle upward conical holographic projector beam rising from the rooftop below (y = 0.63 -> 0.56)
+    vec2 emit = vec2(0.385, 0.625);
+    vec2 relE = vec2(cx - emit.x, emit.y - uv.y);
+    if (relE.y > 0.0 && relE.y < 0.28) {
+      float coneW = 0.018 + relE.y * 0.52;
+      float beam = exp(-pow(relE.x / coneW, 2.0)) * smoothstep(0.28, 0.02, relE.y) * smoothstep(0.0, 0.025, relE.y);
+      float bScan = 0.78 + 0.22 * sin(uv.y * 190.0 - ph * 1.6);
+      col += mix(vec3(0.32, 0.84, 0.98), vec3(1.0, 0.82, 0.48), 0.42) * beam * bScan * (0.20 + 0.08 * en + 0.14 * uWeather.w) * (1.0 - 0.55 * day);
+    }
+    // Glowing projector emitter lens on the wedge rooftop
+    col += vec3(0.55, 0.92, 1.0) * exp(-dot(vec2(cx - emit.x, uv.y - emit.y), vec2(cx - emit.x, uv.y - emit.y)) / 0.00018) * 0.85 * (1.0 - 0.5 * day);
+
+    // Ambient holographic sky halo around her silhouette
+    vec2 hSpill = vec2((cx - 0.385) * 1.4, (uv.y - 0.415) * 1.1);
+    col += mix(vec3(0.30, 0.72, 0.92), vec3(1.0, 0.82, 0.48), 0.55) * exp(-dot(hSpill, hSpill) / 0.042) * (0.14 + 0.10 * en + 0.16 * uWeather.w) * (1.0 - 0.55 * day);
+
+    if (hu >= 0.0 && hu <= 1.0 && hv >= 0.0 && hv <= 1.0) {
+      vec2 gUv = vec2(hu, hv);
+      // Gentle fan-waft (+/-1.4 deg every 14 s) around the SVARA folding fan hinge
+      float fanW = smoothstep(0.53, 0.64, hv) * smoothstep(0.96, 0.84, hv) * smoothstep(0.03, 0.16, hu) * smoothstep(0.95, 0.78, hu);
+      vec2 pivot = vec2(0.42, 0.85);
+      gUv = pivot + rot2(0.024 * sin(ph * 0.45) * fanW) * (gUv - pivot);
+      // Slow weightless holographic float in the rainy sky
+      gUv.x += 0.0028 * sin(ph * 0.28 + hv * 2.4);
+      gUv.y += 0.0040 * cos(ph * 0.22);
+      gUv = clamp(gUv, 0.002, 0.998);
+
+      vec3 portrait = texture(uGeisha, gUv).rgb;
+      // Subtle slow-motion eye-blink (~once every 18 s)
+      float bCyc = fract(ph / 18.0);
+      float blinkAmt = smoothstep(0.955, 0.975, bCyc) * smoothstep(0.998, 0.978, bCyc);
+      if (blinkAmt > 0.001 && uGeishaReady > 0.5) {
+        float eyeL = exp(-dot((vec2(hu, hv) - vec2(0.365, 0.342)) * vec2(1.0, 2.8), (vec2(hu, hv) - vec2(0.365, 0.342)) * vec2(1.0, 2.8)) / 0.0012);
+        float eyeR = exp(-dot((vec2(hu, hv) - vec2(0.465, 0.338)) * vec2(1.0, 2.8), (vec2(hu, hv) - vec2(0.465, 0.338)) * vec2(1.0, 2.8)) / 0.0015);
+        portrait = mix(portrait, vec3(0.76, 0.70, 0.64), clamp(eyeL + eyeR, 0.0, 1.0) * blinkAmt * 0.62);
+      }
+
+      // TRUE Luma-Keyed Translucent Hologram! Pure black background dissolves 100% into the rainy sky!
+      float luma = dot(portrait, vec3(0.299, 0.587, 0.114));
+      float holoAlpha = smoothstep(0.032, 0.22, luma) * uGeishaReady;
+      // Soft radial & bottom mist dissolve so there is NEVER a rectangular border
+      float softFade = smoothstep(0.0, 0.08, hu) * smoothstep(1.0, 0.90, hu) * smoothstep(0.0, 0.07, hv) * smoothstep(1.0, 0.80, hv);
+      // Delicate holographic scanlines + subtle iridescent cyan-champagne shimmer
+      float scan = 0.68 + 0.32 * sin(hv * 260.0 - ph * 1.3);
+      float wave = 0.90 + 0.10 * sin(hv * 16.0 - ph * 0.55);
+      // Slight chromatic hologram fringe (warm gold core + whisper of pale cyan rim)
+      vec3 pShift = texture(uGeisha, clamp(gUv + vec2(0.004, 0.0), 0.002, 0.998)).rgb;
+      vec3 holoCol = portrait * vec3(1.08, 1.00, 0.92) + vec3(0.18, 0.68, 0.92) * max(pShift - portrait, vec3(0.0)) * 0.65;
+      // Crisp luminous golden aura on the SVARA / स्वर fan
+      holoCol *= (1.0 + fanW * (0.18 + 0.16 * en + 0.40 * uWeather.w));
+      holoCol += vec3(1.0, 0.84, 0.46) * fanW * (0.06 * en + 0.22 * uWeather.w);
+
+      // Additive + translucent holographic composite so distant sky, stars & towers remain softly visible behind her!
+      float vis = holoAlpha * softFade * (0.76 + 0.16 * en + 0.06 * br) * (1.0 - 0.35 * day);
+      col = mix(col, col * 0.38 + holoCol * scan * wave * 1.18, clamp(vis, 0.0, 0.92));
+    }
+  }
+
+  // =========================================================================
+  // HERO GLIDING SPINNER CRAFT (Gliding between the Tyrell Pyramid & SVARA Hologram!)
   // =========================================================================
   {
     float u1 = fract(ph * 0.0345 + 0.18);
     float spFade1 = smoothstep(0.0, 0.09, u1) * smoothstep(1.0, 0.90, u1);
-    float sx1 = mix(-0.46, 0.30, u1);
-    float sy1 = mix(0.39, 0.46, u1) + 0.008 * sin(ph * 0.65);
+    float sx1 = mix(-0.46, 0.34, u1);
+    float sy1 = mix(0.37, 0.44, u1) + 0.008 * sin(ph * 0.65);
     vec2 dp = vec2(cx - sx1, uv.y - sy1);
-    vec2 rp = rot2(0.18) * dp;
-    float hull = smoothstep(0.034, 0.026, abs(rp.x)) * smoothstep(0.012, 0.007, abs(rp.y));
-    float podL = exp(-dot(rp - vec2(-0.024, 0.006), rp - vec2(-0.024, 0.006)) / 0.00014);
-    float podR = exp(-dot(rp - vec2( 0.026, 0.004), rp - vec2( 0.026, 0.004)) / 0.00014);
-    col = mix(col, vec3(0.018, 0.024, 0.036), clamp(hull * 0.95, 0.0, 1.0) * spFade1 * step(uv.y, st));
-    float belly = exp(-pow(rp.x / 0.020, 2.0)) * exp(-pow((rp.y - 0.007) / 0.005, 2.0)) * 1.45;
-    float beacon = exp(-dot(rp - vec2(0.004, -0.011), rp - vec2(0.004, -0.011)) / 0.000045) * (0.65 + 0.35 * sin(ph * 1.4));
-    float fwd = max(rp.x - 0.020, 0.0);
-    float cone = exp(-pow((rp.y - 0.003) / (0.006 + fwd * 0.19), 2.0)) * smoothstep(0.0, 0.018, fwd) * exp(-fwd * 5.8);
-    col += (vec3(0.95, 0.97, 1.0) * (belly + (podL + podR) * 0.85) + vec3(0.32, 0.82, 1.0) * cone * 0.42 + vec3(1.0, 0.30, 0.24) * beacon * 1.65) * spFade1 * step(uv.y, st);
+    vec2 rp = rot2(0.16) * dp;
+    float hull = smoothstep(0.032, 0.024, abs(rp.x)) * smoothstep(0.011, 0.006, abs(rp.y));
+    float podL = exp(-dot(rp - vec2(-0.022, 0.005), rp - vec2(-0.022, 0.005)) / 0.00012);
+    float podR = exp(-dot(rp - vec2( 0.024, 0.004), rp - vec2( 0.024, 0.004)) / 0.00012);
+    col = mix(col, vec3(0.016, 0.022, 0.034), clamp(hull * 0.95, 0.0, 1.0) * spFade1 * step(uv.y, st));
+    float belly = exp(-pow(rp.x / 0.018, 2.0)) * exp(-pow((rp.y - 0.006) / 0.005, 2.0)) * 1.40;
+    float beacon = exp(-dot(rp - vec2(0.004, -0.010), rp - vec2(0.004, -0.010)) / 0.000042) * (0.65 + 0.35 * sin(ph * 1.4));
+    float fwd = max(rp.x - 0.018, 0.0);
+    float cone = exp(-pow((rp.y - 0.003) / (0.005 + fwd * 0.18), 2.0)) * smoothstep(0.0, 0.016, fwd) * exp(-fwd * 6.0);
+    col += (vec3(0.95, 0.97, 1.0) * (belly + (podL + podR) * 0.85) + vec3(0.32, 0.82, 1.0) * cone * 0.40 + vec3(1.0, 0.30, 0.24) * beacon * 1.65) * spFade1 * step(uv.y, st);
 
     float u2 = fract(ph * 0.024 + 0.62);
     float spFade2 = smoothstep(0.0, 0.12, u2) * smoothstep(1.0, 0.88, u2);
-    float sx2 = mix(0.22, -0.52, u2);
-    float sy2 = mix(0.22, 0.28, u2);
+    float sx2 = mix(0.24, -0.54, u2);
+    float sy2 = mix(0.22, 0.27, u2);
     vec2 dp2 = vec2(cx - sx2, uv.y - sy2);
-    float head2 = exp(-dot(dp2, dp2) / 0.000035) * 1.2;
-    float tail2 = exp(-pow(dp2.y / 0.003, 2.0)) * smoothstep(0.08, 0.0, dp2.x) * step(0.0, dp2.x) * 0.55;
+    float head2 = exp(-dot(dp2, dp2) / 0.000032) * 1.15;
+    float tail2 = exp(-pow(dp2.y / 0.0028, 2.0)) * smoothstep(0.08, 0.0, dp2.x) * step(0.0, dp2.x) * 0.55;
     col += (vec3(1.0, 0.94, 0.82) * head2 + vec3(1.0, 0.34, 0.28) * tail2) * spFade2 * step(uv.y, st);
   }
 
-  // Slow-drifting volumetric rain-mist bank passing IN FRONT of lower billboard & spinner!
+  // Slow-drifting volumetric rain-mist bank passing gently across the lower canyon
   if (uv.y < st + 0.02) {
-    float mistBand = smoothstep(0.46, 0.72, uv.y) * smoothstep(st + 0.02, st - 0.06, uv.y);
+    float mistBand = smoothstep(0.50, 0.73, uv.y) * smoothstep(st + 0.02, st - 0.05, uv.y);
     float mTex = smoothstep(0.34, 0.82, fbm2(vec2(cx * 2.4 - ph * 0.055, uv.y * 5.2 + 1.3)));
-    vec3 mistTint = mix(vec3(0.10, 0.19, 0.26), vec3(0.55, 0.46, 0.32), smoothstep(-0.08, 0.46, cx));
-    col = mix(col, col + mistTint * (0.24 + 0.10 * en), mistBand * mTex * 0.52 * (1.0 - 0.45 * day));
+    vec3 mistTint = mix(vec3(0.10, 0.19, 0.26), vec3(0.52, 0.44, 0.30), smoothstep(-0.10, 0.46, cx));
+    col = mix(col, col + mistTint * (0.22 + 0.10 * en), mistBand * mTex * 0.48 * (1.0 - 0.45 * day));
   }
 
   // Wet mirror canyon street reflection below st
   if (uv.y >= st) {
     float dy = uv.y - st;
-    vec3 stBase = mix(vec3(0.010, 0.016, 0.026), vec3(0.24, 0.23, 0.23), day);
+    vec3 stBase = mix(vec3(0.010, 0.016, 0.026), vec3(0.24, 0.22, 0.20), day);
     float rip = sin(dy * 125.0 - ph * 1.45 + vnoise(vec2(cx * 18.0, dy * 30.0)) * 4.0) * 0.018;
     float rx = cx + rip * (0.4 + dy * 3.0);
-    float rCyan = exp(-pow((rx + 0.28) / 0.16, 2.0));
-    float rGeisha = exp(-pow((rx - 0.31) / 0.22, 2.0));
-    float rCrimson = exp(-pow((rx - 0.60) / 0.09, 2.0));
+    float rCyan = exp(-pow((rx + 0.48) / 0.15, 2.0));
+    float rPyr = exp(-pow((rx + 0.07) / 0.24, 2.0));
+    float rHolo = exp(-pow((rx - 0.38) / 0.18, 2.0));
     float stFade = exp(-dy * 2.4);
     float shimmer = 0.72 + 0.28 * sin(dy * 88.0 - ph * 1.7 + rx * 20.0);
-    col = stBase + (vec3(0.24, 0.82, 0.96) * rCyan * 0.42 + vec3(1.0, 0.82, 0.52) * rGeisha * 0.56 + vec3(1.0, 0.44, 0.32) * rCrimson * 0.32) * stFade * shimmer * (0.8 + 0.38 * en) * (1.0 - 0.45 * day);
-    col += vec3(0.55, 0.78, 0.90) * exp(-pow((abs(cx) - 0.26 - dy * 0.85) / 0.008, 2.0)) * 0.20 * stFade;
+    col = stBase + (vec3(0.24, 0.82, 0.96) * rCyan * 0.42 + vec3(1.0, 0.76, 0.42) * rPyr * 0.38 + vec3(0.88, 0.84, 0.62) * rHolo * 0.48) * stFade * shimmer * (0.8 + 0.38 * en) * (1.0 - 0.45 * day);
+    col += vec3(0.55, 0.78, 0.90) * exp(-pow((abs(cx) - 0.28 - dy * 0.85) / 0.008, 2.0)) * 0.18 * stFade;
   }
 
-  // Two depths of gentle slanted midnight rain catching the billboard's warm champagne light
+  // Two depths of gentle slanted midnight rain scaled by soundscape Rain intensity
   for (int l = 0; l < 2; l++) {
     float fl = float(l);
     vec2 ruv = vec2(cx + uv.y * 0.12, uv.y) * vec2(74.0 + fl * 52.0, 7.5 + fl * 4.5);

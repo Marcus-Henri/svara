@@ -3014,7 +3014,7 @@ const FIG_INFO = {
   24: { n: 'Hyperspace', lore: 'Stars drawn out into lines as you drift towards a single point of light.', c: 4, m: 14 },
   25: { n: 'Night Runway', lore: 'Seen from a quiet departure lounge window: wet-tarmac runways, a distant glowing ATC tower, and slow silent departures and arrivals.', c: 3, m: 16 },
   26: { n: 'Midnight Skyline', lore: 'A future world-capitals skyline over a moonlit bay — Eiffel Tower, Shard, Empire State, Taipei 101, Burj Khalifa, Petronas, Marina Bay Sands & Sydney Opera House beneath mountains, with waterfront monorails and fountains.', c: 5, m: 17 },
-  27: { n: '2049 Rain', lore: 'Monumental rain-veiled megatowers, a towering louvered LED geisha hologram holding an open SVARA स्वर folding fan, a gliding canyon spinner, and wet mirror streets in midnight fog.', c: 6, m: 18 },
+  27: { n: '2049 Rain', lore: 'Three depths of futuristic rain-veiled skyline anchored by a monumental stepped Tyrell pyramid, a translucent SVARA स्वर geisha hologram floating in the mist above a rooftop projector, a gliding spinner, and wet mirror streets.', c: 6, m: 18 },
   28: { n: 'Midnight Lighthouse', lore: 'Rolling coastal swells, breaking surf, ships gliding past with red and green navigation lights, a piercing Fresnel beam, and Earth’s real live lunar phase above.', c: 4, m: 7 },
   29: { n: 'Alpine Cabin', lore: 'A warm glowing A-frame chalet beneath snow-dusted peaks, a distant illuminated night-skiing slope with carving skiers and moving ski-lift chairs, curling woodsmoke, and gentle snowfall.', c: 3, m: 19 },
   30: { n: 'Rain on Glass', lore: 'Slow parallax gaze through a rain-streaked penthouse pane across bokeh skyscrapers, harbour lights, gliding traffic, and Earth’s real live Moon.', c: 5, m: 16 },
