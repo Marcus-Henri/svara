@@ -2879,25 +2879,30 @@ vec3 nightTrain(vec2 uv, float aspect, float ph, float en, float br, float d_day
 }
 
 vec3 cloudSea(vec2 uv, float aspect, float ph, float en, float br, float d_day) {
-	float cx = (uv.x - 0.5) * aspect;
+	float bankCyc = fract(ph / 90.0);
+	float bankDir = mod(floor(ph / 90.0), 2.0) < 0.5 ? 1.0 : -1.0;
+	float bankEnv = smoothstep(0.10, 0.24, bankCyc) * smoothstep(0.38, 0.24, bankCyc);
+	float bankAng = bankEnv * 0.0436 * bankDir;
+	vec2 wuv = vec2(0.5) + (rot2(bankAng) * ((uv - 0.5) * vec2(aspect, 1.0))) / vec2(aspect, 1.0);
+	float cx = (wuv.x - 0.5) * aspect;
 	float illum = 0.5 - 0.5 * cos(astro.x * 6.2831853);
 	float nightMul = 1.0 - 0.55 * d_day;
 	float hz = 0.54 + 0.048 * cx * cx;
-	vec3 stratN = mix(vec3(0.008, 0.012, 0.030), vec3(0.048, 0.078, 0.165), pow(clamp(uv.y / hz, 0.0, 1.0), 1.8));
-	vec3 stratD = mix(vec3(0.24, 0.44, 0.74), vec3(0.82, 0.86, 0.92), pow(clamp(uv.y / hz, 0.0, 1.0), 1.5));
+	vec3 stratN = mix(vec3(0.008, 0.012, 0.030), vec3(0.048, 0.078, 0.165), pow(clamp(wuv.y / hz, 0.0, 1.0), 1.8));
+	vec3 stratD = mix(vec3(0.24, 0.44, 0.74), vec3(0.82, 0.86, 0.92), pow(clamp(wuv.y / hz, 0.0, 1.0), 1.5));
 	vec3 col = mix(stratN, stratD, d_day);
-	float rim = exp(-abs(uv.y - hz) * 24.0);
-	float wideRim = exp(-abs(uv.y - hz) * 6.5);
+	float rim = exp(-abs(wuv.y - hz) * 24.0);
+	float wideRim = exp(-abs(wuv.y - hz) * 6.5);
 	col += mix(vec3(1.0, 0.72, 0.34), vec3(1.0, 0.88, 0.68), d_day) * rim * (0.72 + 0.28 * en);
 	col += mix(vec3(0.32, 0.18, 0.26), vec3(0.42, 0.36, 0.30), d_day) * wideRim * 0.42;
 
-	if (uv.y < hz) {
+	if (wuv.y < hz) {
 		vec2 mUv = vec2(clamp(0.32 + astro.w * 0.26, 0.18, 0.52), 0.21);
-		col += celestialSky(uv, aspect, d_day, mUv, vec2(clamp(0.72 + astro.z * 0.22, 0.56, 0.86), 0.22), 0.032, 0.95);
-		col += seasonalConstellation(uv, aspect, d_day, ph, astro2.x);
-		col += shootingStar(uv, aspect, ph, d_day, astro2.y);
+		col += celestialSky(wuv, aspect, d_day, mUv, vec2(clamp(0.72 + astro.z * 0.22, 0.56, 0.86), 0.22), 0.032, 0.95);
+		col += seasonalConstellation(wuv, aspect, d_day, ph, astro2.x);
+		col += shootingStar(wuv, aspect, ph, d_day, astro2.y);
 		if (astro2.z > 0.01 && d_day < 0.5) {
-			float mDist = length((uv - mUv) * vec2(aspect, 1.0));
+			float mDist = length((wuv - mUv) * vec2(aspect, 1.0));
 			float iceRing = exp(-pow((mDist - 0.125) / 0.014, 2.0)) * astro2.z * (1.0 - d_day * 2.0);
 			col += vec3(0.78, 0.86, 1.0) * iceRing * 0.16;
 		}
@@ -2908,7 +2913,7 @@ vec3 cloudSea(vec2 uv, float aspect, float ph, float en, float br, float d_day) 
 			vec2 apPos = fa < 0.5
 				? vec2(mix(0.10, 0.90, ap), mix(0.36, 0.30, ap))
 				: vec2(mix(0.92, 0.08, ap), mix(0.24, 0.31, ap));
-			vec2 dap = (uv - apPos) * vec2(aspect, 1.0);
+			vec2 dap = (wuv - apPos) * vec2(aspect, 1.0);
 			float dirS = fa < 0.5 ? -1.0 : 1.0;
 			float apCore = exp(-dot(dap, dap) / 0.000016);
 			float apNav = exp(-dot(dap - vec2(0.006 * dirS, 0.0), dap - vec2(0.006 * dirS, 0.0)) / 0.000008) * (0.5 + 0.5 * sin(ph * (2.0 + fa * 0.4)));
@@ -2917,8 +2922,8 @@ vec3 cloudSea(vec2 uv, float aspect, float ph, float en, float br, float d_day) 
 			col += (vec3(1.0, 0.94, 0.82) * apCore * 1.1 + (fa < 0.5 ? vec3(1.0, 0.30, 0.24) : vec3(0.26, 0.94, 0.50)) * apNav * 0.85 + vec3(0.84, 0.88, 0.96) * contrail) * apFade;
 		}
 	}
-	if (uv.y >= hz) {
-		float dy = max(uv.y - hz, 0.004);
+	if (wuv.y >= hz) {
+		float dy = max(wuv.y - hz, 0.004);
 		float z = 0.26 / dy;
 		float windBoost = 1.0 + weather.y * 0.45;
 		vec2 cp = vec2(cx * z * 0.65, z * 0.45 + ph * 0.14 * windBoost);
@@ -2937,20 +2942,35 @@ vec3 cloudSea(vec2 uv, float aspect, float ph, float en, float br, float d_day) 
 		vec3 cloudCol = mix(cloudN, cloudD, d_day);
 		cloudCol += mix(vec3(0.95, 0.68, 0.34), vec3(0.98, 0.90, 0.76), d_day) * nearHoriz * (0.35 + 0.22 * en) * smoothstep(0.35, 0.75, height);
 
+		if (weather.x > 0.04 && d_day < 0.75) {
+			float ltSlot = floor(ph / 24.0 + 0.31);
+			float ltU = fract(ph / 24.0 + 0.31);
+			if (ltU < 0.22) {
+				float pulse = sin((ltU / 0.22) * 3.14159);
+				float softSheet = pulse * pulse * (0.72 + 0.28 * sin(ltU * 48.0));
+				vec2 stormC = vec2(0.22 + 0.56 * h21(vec2(ltSlot, 19.3)), hz + 0.09 + 0.14 * h21(vec2(ltSlot, 7.1)));
+				vec2 sd = (wuv - stormC) * vec2(aspect, 1.4);
+				float glow = exp(-dot(sd, sd) / 0.028) * (1.0 - height * 0.45) * softSheet * weather.x * (1.0 - d_day * 0.8);
+				cloudCol += mix(vec3(0.52, 0.38, 0.82), vec3(1.0, 0.72, 0.46), 0.45 + 0.35 * c2) * glow * 0.55;
+			}
+		}
+
 		float winPer = 26.0;
-		float winSlot = mod(floor(ph / winPer), 5.0);
-		float winT = fract(ph / winPer);
-		float openEnv = smoothstep(0.05, 0.22, winT) * smoothstep(0.96, 0.74, winT);
-		if (openEnv > 0.01 && uv.y > hz + 0.03) {
-			vec2 winC = vec2(mix(0.46, 0.34, winT), mix(0.71, 0.80, winT));
-			vec2 wd = (uv - winC) * vec2(aspect, 1.0);
+		float tapOn = (wish_tap.w >= 2.5 && wish_tap.z > 0.0 && wish_tap.z < 12.0) ? 1.0 : 0.0;
+		float tapEnv = tapOn > 0.5 ? smoothstep(0.0, 1.5, wish_tap.z) * smoothstep(12.0, 8.2, wish_tap.z) : 0.0;
+		float winSlot = tapEnv > 0.05 ? mod(floor(wish_tap.w - 3.0 + 0.1), 5.0) : mod(floor(ph / winPer), 5.0);
+		float winT = tapEnv > 0.05 ? clamp(wish_tap.z / 12.0, 0.0, 1.0) : fract(ph / winPer);
+		float openEnv = tapEnv > 0.05 ? tapEnv : smoothstep(0.05, 0.22, winT) * smoothstep(0.96, 0.74, winT);
+		if (openEnv > 0.01 && wuv.y > hz + 0.03) {
+			vec2 winC = tapEnv > 0.05 ? vec2(wish_tap.x, clamp(wish_tap.y, hz + 0.08, 0.86)) : vec2(mix(0.46, 0.34, winT), mix(0.71, 0.80, winT));
+			vec2 wd = (wuv - winC) * vec2(aspect, 1.0);
 			float wWarp = (fbm2(cp * 0.48 + vec2(1.7, 3.1)) - 0.5) * 0.72 + (c1 - 0.5) * 0.46 + (c2 - 0.5) * 0.28;
 			float ellip = length(vec2(wd.x / 0.32, wd.y / 0.175)) + wWarp;
 			float openRad = mix(0.28, 1.08, openEnv);
-			float hole = smoothstep(openRad, openRad - 0.48, ellip) * openEnv * smoothstep(hz + 0.03, hz + 0.12, uv.y);
+			float hole = smoothstep(openRad, openRad - 0.48, ellip) * openEnv * smoothstep(hz + 0.03, hz + 0.12, wuv.y);
 			float wisp = smoothstep(0.48, 0.84, c2) * 0.34;
 			float holeVis = clamp(hole * (1.0 - wisp), 0.0, 1.0);
-			float crestRim = smoothstep(openRad + 0.16, openRad - 0.08, ellip) * smoothstep(openRad - 0.46, openRad - 0.12, ellip) * smoothstep(0.42, 0.78, height) * openEnv * smoothstep(hz + 0.03, hz + 0.12, uv.y);
+			float crestRim = smoothstep(openRad + 0.16, openRad - 0.08, ellip) * smoothstep(openRad - 0.46, openRad - 0.12, ellip) * smoothstep(0.42, 0.78, height) * openEnv * smoothstep(hz + 0.03, hz + 0.12, wuv.y);
 
 			if (holeVis > 0.005) {
 				vec2 gp = vec2(wd.x - (winT - 0.5) * 0.08, wd.y + (winT - 0.5) * 0.045);
@@ -3095,16 +3115,27 @@ vec3 cloudSea(vec2 uv, float aspect, float ph, float en, float br, float d_day) 
 			float navG = exp(-dot(navP, navP) / 0.000032) * 1.45 + exp(-dot(navP, navP) / 0.00065) * 0.36;
 			col += vec3(0.22, 0.98, 0.56) * navG * navBreath * (1.0 - 0.55 * d_day);
 			float trailA = (uv.x - tipPos.x) * aspect;
-			if (trailA > 0.0 && trailA < 0.25) {
-				float wispY = (uv.y - (tipPos.y - trailA * 0.08));
-				float tipWisp = exp(-pow(wispY / (0.002 + trailA * 0.025), 2.0)) * exp(-trailA * 10.0) * 0.14;
-				col += vec3(0.80, 0.86, 0.96) * tipWisp;
+			if (trailA > 0.0 && trailA < 0.38) {
+				float vortexWave = 0.0032 * sin(trailA * 38.0 - ph * 4.5) * smoothstep(0.0, 0.08, trailA);
+				float wispY = (uv.y - (tipPos.y - trailA * (0.075 + bankAng * 0.6) + vortexWave));
+				float bankBoost = 0.20 + 0.32 * bankEnv;
+				float tipWisp = exp(-pow(wispY / (0.0018 + trailA * 0.020), 2.0)) * exp(-trailA * 6.5) * bankBoost;
+				col += vec3(0.84, 0.90, 0.98) * tipWisp;
 			}
 		}
 	}
 	{
 		vec2 ov = vec2((uv.x - 0.5) / 0.492, (uv.y - 0.5) / 0.468);
 		float rOv = length(ov);
+		if (rOv > 0.87 && rOv < 0.965 && d_day < 0.85) {
+			float frostZone = smoothstep(0.885, 0.955, rOv) * smoothstep(0.972, 0.952, rOv);
+			float angF = atan(ov.y, ov.x);
+			float fern = fbm2(vec2(angF * 14.0, rOv * 42.0)) * 0.65 + fbm2(vec2(angF * 34.0 + 3.1, rOv * 88.0)) * 0.35;
+			float cryst = smoothstep(0.46, 0.78, fern);
+			float spark = step(0.84, h21(floor(ov * 240.0))) * (0.6 + 0.4 * sin(ph * 1.4 + angF * 18.0));
+			vec3 frostCol = mix(vec3(0.68, 0.86, 1.0), vec3(1.0, 0.88, 0.64), 0.35 + 0.35 * sin(angF * 3.0));
+			col += frostCol * frostZone * (cryst * 0.28 + spark * 0.45) * (1.0 - d_day * 1.15);
+		}
 		float glassSpec = exp(-pow((rOv - 0.935) / 0.022, 2.0)) * smoothstep(0.2, -0.8, ov.x + ov.y) * 0.09;
 		col += vec3(0.86, 0.90, 0.98) * glassSpec;
 		float inBevel = smoothstep(0.952, 0.972, rOv);

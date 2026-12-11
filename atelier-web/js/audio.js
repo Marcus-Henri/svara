@@ -1076,6 +1076,15 @@ export class AudioEngine {
     }
   }
   setSkyEvent(ev) { this.skyEvent = ev || [0, 0, 0, 0]; }
+  playCloudEcho(slot) {
+    if (!this.horizonSfx || this.muted || this.hushed || !this.ctx) return;
+    const s = ((Math.round(slot) % 5) + 5) % 5;
+    if (s === 0) this._playSpinnerPass();
+    else if (s === 1) this._playFoghorn();
+    else if (s === 2) this.playNote(this.scaleHz(4, 1), 0.22, 3, rnd(-0.4, 0.4), true);
+    else if (s === 3) this.playNote(this.scaleHz(2, 0), 0.26, 6, rnd(-0.35, 0.35), true);
+    else this._playJetWash();
+  }
   _playSleighShimmer() {
     const ctx = this.ctx, t = ctx.currentTime + 0.04;
     const p = ctx.createStereoPanner(); p.pan.setValueAtTime(0.65, t); p.pan.linearRampToValueAtTime(-0.65, t + 4.5);

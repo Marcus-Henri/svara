@@ -2604,6 +2604,13 @@ function fireStageTap(clientX, clientY, button) {
         plate.scenePulse = 1.0;
         audio.playSkyChime(nhz, pan);
         audio.playNote(audio.scaleHz(deg + 2, 1), 0.26, 6, pan * 0.7, true, audio.ctx.currentTime + 0.12);
+      } else if (fig === 32 && fy >= 0.48) {
+        // Cloud Sea 35,000 ft: tapping the cloud deck gently parts a custom cloud break revealing the next world below!
+        S.cloudTapSlot = ((S.cloudTapSlot ?? -1) + 1) % 5;
+        plate.wishTap = [fx, clamp(fy, 0.60, 0.86), 0.001, 3.0 + S.cloudTapSlot];
+        plate.scenePulse = 1.0;
+        audio.playSkyChime(nhz, pan);
+        audio.playCloudEcho(S.cloudTapSlot);
       } else if (fig === 33 && fx > 0.58 && fx < 0.86 && fy > 0.36 && fy < 0.72) {
         // Kyoto Courtyard: tapping the stone toro lantern warms its glow & strikes a friction singing bowl!
         plate.scenePulse = 1.0;
@@ -2938,7 +2945,16 @@ function frameTick(dt) {
     plate.weather = audio.getWeatherLevels();
     const skyEv = computeSkyEventVec();
     plate.skyEvent = skyEv;
-    if (plate.wishTap && plate.wishTap[3] > 0 && plate.wishTap[2] < 6) plate.wishTap[2] += dt;
+    if (plate.wishTap && plate.wishTap[3] > 0 && plate.wishTap[2] < 13) plate.wishTap[2] += dt;
+    if (plate._figB === 32 && audio.ready && !S.paused) {
+      const autoSlot = Math.floor((plate.time * (plate.motion || 0)) / 26.0);
+      if (S.cloudAutoSlot != null && autoSlot !== S.cloudAutoSlot && !(plate.wishTap && plate.wishTap[3] >= 2.5 && plate.wishTap[2] < 12)) {
+        audio.playCloudEcho(autoSlot % 5);
+      }
+      S.cloudAutoSlot = autoSlot;
+    } else {
+      S.cloudAutoSlot = null;
+    }
     audio.setSkyEvent(skyEv);
     if (S.hg) {
       const hg = S.hg;

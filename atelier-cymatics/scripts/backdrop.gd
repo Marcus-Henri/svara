@@ -285,7 +285,7 @@ func _apply(_delta: float) -> void:
 	mat.set_shader_parameter("weather", weather)
 	mat.set_shader_parameter("star_hover", star_hover)
 	mat.set_shader_parameter("sky_event", sky_event)
-	if wish_tap.w > 0.0 and wish_tap.z < 6.0:
+	if wish_tap.w > 0.0 and wish_tap.z < 13.0:
 		wish_tap.z += _delta
 	mat.set_shader_parameter("wish_tap", wish_tap)
 	mat.set_shader_parameter("hourglass", hourglass)
