@@ -9,6 +9,10 @@
 
 import { hasLicense } from './license.js';
 
+// The old free Vercel address no longer sells or serves Svara: anyone who still reaches it (an installed copy, an old link)
+// is sent to the main address, keeping their link and scene.
+try { if (location.hostname === 'svara-sound.vercel.app') location.replace('https://svara.svarasoundapp.workers.dev' + location.pathname + location.search + location.hash); } catch (e) { /* ignore */ }
+
 export const PREVIEW_ALL = false;
 
 const host = (() => { try { return location.hostname; } catch (e) { return ''; } })();

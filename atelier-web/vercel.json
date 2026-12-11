@@ -1,5 +1,18 @@
 {
   "cleanUrls": true,
+  "redirects": [
+    {
+      "source": "/((?!sw\\.js$).*)",
+      "has": [
+        {
+          "type": "host",
+          "value": "svara-sound.vercel.app"
+        }
+      ],
+      "destination": "https://svara.svarasoundapp.workers.dev/$1",
+      "permanent": false
+    }
+  ],
   "headers": [
     {
       "source": "/(.*)",

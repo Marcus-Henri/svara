@@ -64,6 +64,7 @@ kbd { font: 11px var(--sans); border: 1px solid var(--line); border-radius: 4px;
 body.zen #panel { transform: translateX(-120%); opacity: 0; visibility: hidden; pointer-events: none; }
 .brand { display: flex; align-items: flex-start; justify-content: space-between; }
 .brand-title { font-family: var(--serif); font-size: 30px; letter-spacing: .26em; color: var(--gold); line-height: 1; }
+.brand-pro { font-style: italic; letter-spacing: .1em; color: var(--gold-bright); margin-left: .1em; }
 .brand-ver { font-family: var(--sans, inherit); font-size: 13px; letter-spacing: .1em; color: var(--gold-dim); margin-left: 12px; vertical-align: baseline; }
 .brand-sub { font-size: 10px; letter-spacing: .22em; color: var(--muted); margin-top: 6px; }
 .ver { font-size: 11px; color: var(--gold-dim); }

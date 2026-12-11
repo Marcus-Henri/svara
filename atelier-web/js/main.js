@@ -167,7 +167,7 @@ async function tryUnlock() {
   btn.disabled = false;
   if (r.ok) {
     countEvent('pro-unlocked'); st.className = 'small ok'; st.textContent = 'Unlocked. Welcome to Svara Pro.';
-    inp.value = ''; setTimeout(() => { const u = new URL(location.href); u.searchParams.delete('unlocked'); u.searchParams.delete('checkout_id'); location.href = u.toString(); }, 1100);
+    inp.value = ''; setTimeout(() => { const u = new URL(location.href); u.searchParams.delete('unlocked'); u.searchParams.delete('checkout_id'); u.searchParams.delete('customer_session_token'); location.href = u.toString(); }, 1100);
     return;
   }
   st.className = 'small bad';
@@ -3947,6 +3947,11 @@ async function boot() {
   applyTheme();
   markLocks();
   rememberCampaign();
+  try {
+    const u = new URL(location.href); let hit = false;
+    for (const k of ['customer_session_token', 'checkout_id']) if (u.searchParams.has(k)) { u.searchParams.delete(k); hit = true; }
+    if (hit) history.replaceState(null, '', u.pathname + u.search + u.hash);
+  } catch (e) { /* ignore */ }
   recheck().then((r) => { if (r === 'revoked') { toast('Your Svara Pro key is no longer active', 5000); setTimeout(() => location.reload(), 3500); } });
   if (new URLSearchParams(location.search).get('unlocked') === '1' && !hasLicense()) setTimeout(() => openPro(null, { paid: true }), 600);
   // restore a shared scene ("Postcard Link" arrival card) or a synchronized room
@@ -4029,6 +4034,7 @@ addEventListener('offline', () => toast('You are offline \u00B7 Svara keeps work
 addEventListener('online', () => toast('Back online', 2000));
 const APP_VERSION = 'v4.0';
 $('#appver').textContent = APP_VERSION;
+if (planName() === 'pro') { const bt = $('.brand-title'); if (bt && bt.firstChild) { bt.firstChild.textContent = 'SVARA '; const pr = el('span', 'brand-pro', 'Pro'); bt.insertBefore(pr, $('#appver')); } }
 $('#planchip').addEventListener('click', () => openPro());
 $('#pro-close').addEventListener('click', () => closeModal($('#pro')));
 $('#pro').addEventListener('click', (e) => { if (e.target.id === 'pro') closeModal($('#pro')); });
