@@ -7140,7 +7140,7 @@ export class SandPlate {
     for (let wi = 0; wi < 3; wi++) this._weather[wi] += (this.weather[wi] - this._weather[wi]) * kW;
     this.scenePulse = Math.max(0, this.scenePulse - dt * 0.55);
     this._starHover += (this.starHover - this._starHover) * (1 - Math.exp(-4.5 * Math.max(dt, 0.001)));
-    this._day += (this.day - this._day) * (1 - Math.exp(-3.6 * Math.max(dt, 0.001)));
+    this._day += (this.day - this._day) * (1 - Math.exp(-(this.dayRate || 3.6) * Math.max(dt, 0.001)));   // dayRate: a slower glide while the sky is changing by gesture
     const cx = 0.5 + this.panelShift * 0.5, cy = 0.52 - (this.panelShiftY - this.topShift) * 0.5;
     const fm = this._figMix, gMix = fm * fm * (3 - 2 * fm);
     const wa = 1 - gMix, wb = gMix;

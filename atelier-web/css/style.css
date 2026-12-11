@@ -43,6 +43,8 @@ body.on-splash #panel, body.on-splash .dock, body.on-splash .looks, body.on-spla
 @media (pointer: coarse), (max-width: 860px) { .kb, kbd { display: none; } }
 canvas#stage { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
 canvas#stage.dragging { cursor: grabbing; }
+.sky-glow { position: fixed; inset: 0; z-index: 4; pointer-events: none; opacity: 0; mix-blend-mode: screen; will-change: transform, opacity; }
+body.theme-glide { transition: background-color 2.4s ease, color 2.4s ease; }
 button, select, input { font: inherit; color: inherit; }
 button { cursor: pointer; }
 :focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; border-radius: 8px; }

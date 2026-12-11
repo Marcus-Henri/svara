@@ -2553,9 +2553,32 @@ CHAKRA_CSS.forEach((c, i) => {
 });
 $('#d-strike').addEventListener('click', () => strike());
 $('#d-capture').addEventListener('click', capturePng);
+/* Day and night glide: the sky changes over a few seconds and a warm glow rises (sunrise) or sinks (sunset) behind it */
+const skyGlow = el('div', 'sky-glow'); skyGlow.setAttribute('aria-hidden', 'true'); document.body.appendChild(skyGlow);
+let _glideTO = 0;
+function themeGlide(toDay) {
+  if (plate) plate.dayRate = S.reduce ? 0 : 1.1;
+  document.body.classList.add('theme-glide');
+  clearTimeout(_glideTO); _glideTO = setTimeout(() => { if (plate) plate.dayRate = 0; document.body.classList.remove('theme-glide'); }, 3800);
+  if (S.reduce || !skyGlow.animate) return;
+  skyGlow.style.background = toDay
+    ? 'radial-gradient(140% 75% at 50% 100%, rgba(255,208,135,.80) 0%, rgba(255,150,100,.40) 36%, rgba(255,120,90,0) 70%)'
+    : 'radial-gradient(140% 75% at 50% 100%, rgba(255,150,100,.72) 0%, rgba(200,90,140,.38) 38%, rgba(70,60,150,0) 72%)';
+  skyGlow.animate(toDay
+    ? [{ opacity: 0, transform: 'translateY(48%)' }, { opacity: 1, transform: 'translateY(6%)', offset: 0.42 }, { opacity: 0, transform: 'translateY(-34%)' }]
+    : [{ opacity: 0, transform: 'translateY(-38%)' }, { opacity: 1, transform: 'translateY(2%)', offset: 0.42 }, { opacity: 0, transform: 'translateY(58%)' }],
+  { duration: 2800, easing: 'ease-in-out' });
+  if (navigator.vibrate) try { navigator.vibrate(12); } catch (e) { /* ignore */ }
+}
+function glideTheme(pref) {                       // switch to a theme with the glide, only when the picture really changes
+  const was = isDay();
+  setTheme(pref);
+  const now = isDay();
+  if (now !== was) themeGlide(now);
+}
 $('#themebtn').addEventListener('click', () => {
   const next = themePref === 'night' ? 'day' : themePref === 'day' ? 'auto' : 'night';
-  setTheme(next);
+  glideTheme(next);
   toast(next === 'auto' ? 'Live Sky · follows your real clock' : next === 'day' ? 'Daylight' : 'Night', 1800);
 });
 $('#d-share').addEventListener('click', shareCard);
@@ -2687,13 +2710,22 @@ const fingers = new Map(); let pinch = null; let _ptr = null; let _touchTapTO = 
 const pinchDist = () => { const [a, b] = [...fingers.values()]; return Math.hypot(a.x - b.x, a.y - b.y) || 1; };
 function pinchStart() {
   clearTimeout(_touchTapTO); _touchTapTO = 0;
-  pinch = { d0: pinchDist(), s0: plate.viewScale || 1, f0: ctl.figsize.get() };
+  const [p, q] = [...fingers.values()];
+  pinch = { d0: pinchDist(), s0: plate.viewScale || 1, f0: ctl.figsize.get(), mx0: (p.x + q.x) / 2, my0: (p.y + q.y) / 2, swiped: false };
   if (plate) { plate.setCursor(null, false); plate._dragging = false; }
   drag = null; canvas.classList.remove('dragging');
 }
 function pinchMove() {
-  if (!pinch || fingers.size < 2) return;
+  if (!pinch || fingers.size < 2 || pinch.swiped) return;
   const r = pinchDist() / pinch.d0;
+  // two fingers sliding together, up or down, without spreading: up is sunrise, down is sunset
+  const [p, q] = [...fingers.values()], dy = (p.y + q.y) / 2 - pinch.my0, dx = (p.x + q.x) / 2 - pinch.mx0;
+  if (Math.abs(dy) > 72 && Math.abs(dy) > 2 * Math.abs(dx) && r > 0.8 && r < 1.25) {
+    pinch.swiped = true; plate.viewScale = pinch.s0; ctl.figsize.set(pinch.f0, false);      // undo any wobble in the size
+    const toDay = dy < 0;
+    if (isDay() !== toDay) { glideTheme(toDay ? 'day' : 'night'); toast(toDay ? 'Sunrise · Daylight' : 'Sunset · Night', 2200); }
+    return;
+  }
   plate.viewScale = clamp(pinch.s0 * r, 0.45, 1.8);
   ctl.figsize.set(clamp(pinch.f0 * r, 0.4, 1.4), false);
 }
