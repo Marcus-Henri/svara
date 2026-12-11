@@ -3661,6 +3661,43 @@ float saguaro(vec2 p, float h) {
 	float armR_h = smoothstep(r * 0.76, r * 0.48, abs(ar.y)) * step(0.0, p.x) * step(p.x, h * 0.22);
 	return clamp(max(trunk, max(max(armL_v, armL_h), max(armR_v, armR_h))), 0.0, 1.0);
 }
+float r66Seg(vec2 p, vec2 a, vec2 b) { vec2 pa = p - a, ba = b - a; return length(pa - ba * clamp(dot(pa, ba) / max(dot(ba, ba), 1e-6), 0.0, 1.0)); }
+float r66Digit6(vec2 p) {
+	float bowl = abs(length(p - vec2(0.0, -0.17)) - 0.225);
+	float stem = r66Seg(p, vec2(-0.225, -0.17), vec2(-0.225, 0.17));
+	vec2 ap = p - vec2(0.0, 0.17);
+	float ang = atan(ap.y, ap.x);
+	float arch = (ang >= 0.44 && ang <= 3.14159) ? abs(length(ap) - 0.225) : min(length(p - vec2(-0.225, 0.17)), length(p - vec2(0.204, 0.266)));
+	return min(bowl, min(stem, arch));
+}
+float r66WordRoute(vec2 q) {
+	float d = 10.0;
+	float w = 0.088, h = 0.115;
+	vec2 p = q - vec2(-0.54, 0.59);
+	d = min(d, r66Seg(p, vec2(-w, -h), vec2(-w, h)));
+	d = min(d, r66Seg(p, vec2(-w, h), vec2(w * 0.55, h)));
+	d = min(d, r66Seg(p, vec2(-w, 0.0), vec2(w * 0.55, 0.0)));
+	d = min(d, r66Seg(p, vec2(w * 0.55, h), vec2(w, h * 0.5)));
+	d = min(d, r66Seg(p, vec2(w, h * 0.5), vec2(w * 0.55, 0.0)));
+	d = min(d, r66Seg(p, vec2(0.0, 0.0), vec2(w, -h)));
+	p = q - vec2(-0.27, 0.59);
+	d = min(d, abs(length(vec2(p.x / w, p.y / h)) - 1.0) * w);
+	p = q - vec2(0.0, 0.59);
+	d = min(d, r66Seg(p, vec2(-w, h), vec2(-w, -h * 0.45)));
+	d = min(d, r66Seg(p, vec2(w, h), vec2(w, -h * 0.45)));
+	d = min(d, r66Seg(p, vec2(-w, -h * 0.45), vec2(-w * 0.45, -h)));
+	d = min(d, r66Seg(p, vec2(-w * 0.45, -h), vec2(w * 0.45, -h)));
+	d = min(d, r66Seg(p, vec2(w * 0.45, -h), vec2(w, -h * 0.45)));
+	p = q - vec2(0.27, 0.59);
+	d = min(d, r66Seg(p, vec2(-w, h), vec2(w, h)));
+	d = min(d, r66Seg(p, vec2(0.0, h), vec2(0.0, -h)));
+	p = q - vec2(0.54, 0.59);
+	d = min(d, r66Seg(p, vec2(-w, -h), vec2(-w, h)));
+	d = min(d, r66Seg(p, vec2(-w, h), vec2(w, h)));
+	d = min(d, r66Seg(p, vec2(-w, 0.0), vec2(w * 0.72, 0.0)));
+	d = min(d, r66Seg(p, vec2(-w, -h), vec2(w, -h)));
+	return d;
+}
 vec3 desertHighway(vec2 uv, float aspect, float ph, float en, float br, float d_day) {
 	float cx = (uv.x - 0.5) * aspect;
 	float hz = 0.56;
@@ -3959,6 +3996,44 @@ vec3 desertHighway(vec2 uv, float aspect, float ph, float en, float br, float d_
 							  :                        vec3(0.24, 0.96, 0.52);
 					col += oCol * orb * twk * xmasVis;
 				}
+			}
+		}
+	}
+	{
+		float uR66 = fract(ph * 0.042 + 0.58);
+		float depthR = pow(uR66, 2.25);
+		float fadeR = smoothstep(0.04, 0.16, uR66) * smoothstep(0.99, 0.91, uR66);
+		float baseY = hz + 0.018 + depthR * 0.42;
+		float bendR = 0.11 * sin(ph * 0.042) * pow(clamp(1.0 - (baseY - hz) / 0.44, 0.0, 1.0), 2.1);
+		float baseX = bendR + (0.072 + depthR * 0.54);
+		float sz = 0.012 + depthR * 0.088;
+		float postH = sz * 2.15;
+		vec2 signCtr = vec2(baseX, baseY - postH);
+		vec2 q = vec2((cx - signCtr.x) / sz, -(uv.y - signCtr.y) / sz);
+		if (fadeR > 0.01 && abs(cx - baseX) < sz * 1.25 && uv.y < baseY + 0.01 && uv.y > signCtr.y - sz * 1.25) {
+			float inPost = smoothstep(sz * 0.11, sz * 0.07, abs(cx - baseX)) * step(signCtr.y, uv.y) * step(uv.y, baseY);
+			if (inPost > 0.02) {
+				vec3 postCol = mix(vec3(0.09, 0.075, 0.065) + vec3(0.10, 0.08, 0.05) * depthR, vec3(0.26, 0.22, 0.18), d_day);
+				col = mix(col, postCol, inPost * fadeR * 0.96);
+				vec2 refP = vec2(cx - baseX, uv.y - (baseY - postH * 0.46));
+				col += vec3(1.0, 0.68, 0.16) * exp(-dot(refP, refP) / max(sz * sz * 0.008, 0.000004)) * (0.4 + 0.9 * depthR) * fadeR * nightMul;
+			}
+			float shW = q.y > 0.42 ? mix(0.84, 0.92, clamp((q.y - 0.42) / 0.48, 0.0, 1.0))
+					  : q.y > -0.15 ? 0.94 - 0.08 * pow(sin((q.y + 0.15) * 3.8), 2.0)
+					  : mix(0.94, 0.02, pow(clamp((-0.15 - q.y) / 0.85, 0.0, 1.0), 1.35));
+			float inShield = smoothstep(shW + 0.04, shW - 0.03, abs(q.x)) * smoothstep(0.94, 0.88, q.y) * smoothstep(-1.02, -0.95, q.y);
+			if (inShield > 0.01) {
+				float retro = mix(0.32 + 0.72 * smoothstep(0.15, 0.85, depthR), 0.92, d_day);
+				vec3 faceCol = mix(vec3(0.96, 0.91, 0.80), vec3(0.98, 0.96, 0.91), d_day) * retro;
+				faceCol *= (0.94 + 0.06 * cos(q.x * 2.4));
+				float edgeD = min(abs(abs(q.x) - shW), min(abs(q.y - 0.90), abs(q.y + 0.98)));
+				float border = smoothstep(0.09, 0.04, edgeD);
+				float divBar = smoothstep(0.042, 0.018, abs(q.y - 0.34)) * step(abs(q.x), shW - 0.07);
+				float dRoute = r66WordRoute(q);
+				float d66 = min(r66Digit6((q - vec2(-0.31, -0.24)) * 1.12), r66Digit6((q - vec2(0.31, -0.24)) * 1.12));
+				float ink = max(max(border, divBar), max(smoothstep(0.046, 0.020, dRoute), smoothstep(0.082, 0.045, d66)));
+				vec3 signCol = mix(faceCol, vec3(0.035, 0.035, 0.042), ink);
+				col = mix(col, signCol, inShield * fadeR * 0.98);
 			}
 		}
 	}
