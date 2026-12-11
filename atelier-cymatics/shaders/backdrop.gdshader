@@ -33,6 +33,7 @@ uniform vec4 astro2 = vec4(0.94, 1.0, 0.0, 0.0); // x=yearFrac, y=meteorAmt, z=f
 uniform vec4 weather = vec4(0.0, 0.0, 0.0, 0.0);
 uniform float star_hover = 0.0;
 uniform vec4 sky_event = vec4(0.0, 0.0, 0.0, 0.0);
+uniform vec4 wish_tap = vec4(0.5, 0.3, 99.0, 0.0);
 uniform vec4 hourglass = vec4(0.0, 0.0, 0.0, 0.0); // x=opacity, y=progress, z=style, w=flipAngle
 
 float h21(vec2 p) {
@@ -855,15 +856,17 @@ vec3 specialSkyEvents(vec2 uv, float aspect, float ph, float dayAmt, vec4 ev) {
 	}
 
 	if (ev.y > 0.01 && uv.y < 0.62) {
-		for (int b = 0; b < 3; b++) {
+		float nyStr = min(ev.y, 1.0);
+		for (int b = 0; b < 6; b++) {
+			if (b >= 3 && ev.y < 1.5) break;
 			float fb = float(b);
-			float period = 7.4 + fb * 2.3;
-			float slot = floor(ph / period + fb * 0.37);
-			float lt = fract(ph / period + fb * 0.37);
+			float period = 7.4 + fb * 1.9;
+			float slot = floor(ph / period + fb * 0.29);
+			float lt = fract(ph / period + fb * 0.29);
 			if (lt < 0.88) {
 				float hx = h21(vec2(slot, 13.7 + fb * 5.1));
 				float hy = h21(vec2(slot, 27.3 + fb * 3.7));
-				vec2 ctr = vec2(0.18 + hx * 0.64, 0.14 + hy * 0.24);
+				vec2 ctr = vec2(0.14 + hx * 0.72, 0.12 + hy * 0.28);
 				vec2 dp = (uv - ctr) * vec2(aspect, 1.0);
 				float grow = 1.0 - exp(-lt * 4.2);
 				dp.y -= lt * lt * 0.048;
@@ -876,10 +879,26 @@ vec3 specialSkyEvents(vec2 uv, float aspect, float ph, float dayAmt, vec4 ev) {
 				float tail = smoothstep(maxR, maxR * 0.25, r) * exp(-(maxR - r) * 26.0) * step(r, maxR + 0.006);
 				float env = smoothstep(0.0, 0.08, lt) * pow(max(0.0, 1.0 - lt / 0.88), 1.75);
 				float flashCore = exp(-r * r / 0.0005) * exp(-lt * 8.5) * 0.85;
-				vec3 fwCol = fb < 0.5 ? vec3(1.0, 0.84, 0.48) : (fb < 1.5 ? vec3(1.0, 0.70, 0.62) : vec3(0.68, 0.86, 1.0));
-				outCol += fwCol * ((ring * 1.15 + tail * 0.65) * spoke + flashCore) * env * 0.92 * ev.y * nightVis;
+				vec3 fwCol = mod(fb, 3.0) < 0.5 ? vec3(1.0, 0.84, 0.48) : (mod(fb, 3.0) < 1.5 ? vec3(1.0, 0.70, 0.62) : vec3(0.68, 0.86, 1.0));
+				outCol += fwCol * ((ring * 1.15 + tail * 0.65) * spoke + flashCore) * env * 0.92 * nyStr * nightVis;
 			}
 		}
+	}
+	if (wish_tap.w > 0.5 && wish_tap.w < 1.5 && wish_tap.z > 0.0 && wish_tap.z < 4.6) {
+		float lt = wish_tap.z / 4.6;
+		vec2 dp = (uv - wish_tap.xy) * vec2(aspect, 1.0);
+		float grow = 1.0 - exp(-lt * 4.5);
+		dp.y -= lt * lt * 0.052;
+		float r = length(dp);
+		float maxR = 0.115 * grow;
+		float ang = atan(dp.y, dp.x);
+		float spoke = pow(0.5 + 0.5 * cos(ang * 22.0), 16.0);
+		float ring = exp(-pow((r - maxR) / (0.008 + lt * 0.013), 2.0));
+		float tail = smoothstep(maxR, maxR * 0.22, r) * exp(-(maxR - r) * 24.0) * step(r, maxR + 0.006);
+		float env = smoothstep(0.0, 0.06, lt) * pow(max(0.0, 1.0 - lt), 1.7);
+		float core = exp(-r * r / 0.0006) * exp(-lt * 8.0) * 1.05;
+		vec3 wCol = mix(vec3(1.0, 0.86, 0.48), vec3(1.0, 0.74, 0.68), smoothstep(0.2, 0.8, lt));
+		outCol += wCol * ((ring * 1.25 + tail * 0.72) * spoke + core) * env * 1.15 * nightVis;
 	}
 
 	if (ev.z > 0.01 && uv.y < 0.58) {
@@ -929,10 +948,36 @@ vec3 specialSkyEvents(vec2 uv, float aspect, float ph, float dayAmt, vec4 ev) {
 				vec3 pCol = mix(vec3(1.0, 0.74, 0.36), vec3(0.76, 0.88, 1.0), clamp(along * 4.2 + jellyAmt * 0.45, 0.0, 1.0));
 				outCol += (pCol * plume * 0.95 + vec3(0.56, 0.80, 1.0) * jelly * 0.48) * fade * ev.w * nightVis;
 			}
+			if (u > 0.41 && u < 0.53) {
+				float hsU = (u - 0.41) / 0.12;
+				float hsR = length(dp);
+				float ringR = hsU * 0.062;
+				float ringW = 0.0035 + hsU * 0.004;
+				float hsRing = exp(-pow((hsR - ringR) / ringW, 2.0)) * smoothstep(0.0, 0.15, hsU) * smoothstep(1.0, 0.25, hsU);
+				float hsCore = exp(-hsR * hsR / 0.00028) * exp(-hsU * 4.5);
+				outCol += mix(vec3(0.42, 0.82, 1.0), vec3(1.0, 0.86, 0.52), 0.45) * (hsRing * 1.15 + hsCore * 0.95) * fade * ev.w * nightVis;
+			}
 			if (u < 0.26) {
 				vec2 padD = (uv - vec2(0.22, 0.63)) * vec2(aspect, 1.0);
 				float padGlow = exp(-dot(padD, padD) / 0.0050) * (1.0 - u / 0.26);
 				outCol += vec3(1.0, 0.66, 0.28) * padGlow * 0.72 * ev.w * nightVis;
+			}
+		}
+		if (cyc > 0.44 && cyc < 0.96) {
+			float bU = (cyc - 0.44) / 0.52;
+			float bFade = smoothstep(0.0, 0.08, bU) * smoothstep(1.0, 0.94, bU);
+			float bx = mix(0.36, 0.22, pow(bU, 0.88)) + 0.025 * sin(bU * 3.14159);
+			float by = mix(0.37, 0.625, pow(bU, 1.18));
+			vec2 bdp = (uv - vec2(bx, by)) * vec2(aspect, 1.0);
+			float bPin = exp(-dot(bdp, bdp) / 0.000012) * 1.35;
+			outCol += vec3(0.92, 0.95, 1.0) * bPin * bFade * ev.w * nightVis;
+			if (bU > 0.74) {
+				float burn = smoothstep(0.74, 0.82, bU) * smoothstep(0.99, 0.92, bU);
+				float flame = exp(-pow(bdp.x / 0.0038, 2.0)) * exp(-pow((bdp.y - 0.012) / 0.014, 2.0)) * step(-0.002, bdp.y);
+				float burnCore = exp(-dot(bdp, bdp) / 0.000085) * 1.5;
+				vec2 padD = (uv - vec2(0.22, 0.63)) * vec2(aspect, 1.0);
+				float padCatch = exp(-dot(padD, padD) / 0.0038) * 0.78;
+				outCol += vec3(1.0, 0.72, 0.30) * (flame * 1.45 + burnCore + padCatch) * burn * ev.w * nightVis;
 			}
 		}
 	}
@@ -2245,6 +2290,18 @@ vec3 alpineCabin(vec2 uv, float aspect, float ph, float en, float br, float d_da
         float smoke = exp(-pow((smP.x - sway) / smW, 2.0)) * smoothstep(0.14, 0.01, sy) * (0.55 + 0.45 * fbm2(vec2(smP.x * 28.0, sy * 24.0 + ph * 0.45)));
         col += mix(vec3(0.42, 0.48, 0.58), vec3(0.88, 0.90, 0.92), d_day) * smoke * 0.22;
       }
+      if (wish_tap.w > 1.5 && wish_tap.z > 0.0 && wish_tap.z < 4.2 && smP.y < 0.02 && smP.y > -0.22 && abs(smP.x) < 0.10) {
+        float et = wish_tap.z / 4.2;
+        float eEnv = smoothstep(0.0, 0.08, et) * pow(max(0.0, 1.0 - et), 1.5);
+        for (int em = 0; em < 12; em++) {
+          float fe = float(em);
+          float rise = et * (0.09 + 0.08 * h21(vec2(fe, 3.1)));
+          float driftX = (h21(vec2(fe, 8.4)) - 0.5) * 0.055 * et + 0.014 * sin(et * 9.0 + fe * 1.7);
+          vec2 ep = smP - vec2(driftX, -rise);
+          float twk = 0.65 + 0.35 * sin(ph * 6.0 + fe * 2.5);
+          col += mix(vec3(1.0, 0.82, 0.38), vec3(1.0, 0.48, 0.22), h21(vec2(fe, 14.2))) * exp(-dot(ep, ep) / 0.000014) * 1.45 * twk * eEnv;
+        }
+      }
       float hearth = 0.88 + 0.12 * sin(ph * 1.5 + sin(ph * 3.1)) + 0.22 * en;
       // Dark stone chimney on right roof slope
       float chim = smoothstep(0.006, 0.004, abs(dc.x - 0.034)) * step(-0.068, dc.y) * step(dc.y, -0.032);
@@ -3347,12 +3404,34 @@ vec3 orbitalCupola(vec2 uv, float aspect, float ph, float en, float br, float d_
 	float wSum = max(wMars + wMoon + wEarth, 0.001);
 	wMars /= wSum; wMoon /= wSum; wEarth /= wSum;
 
-	col += celestialSky(uv, aspect, 0.0, vec2(clamp(0.28 + astro.w * 0.20, 0.18, 0.44), 0.21), vec2(0.72, 0.20), 0.028, 0.95 * wEarth);
-	if (wEarth < 0.99) {
-		col += specialSkyEvents(uv, aspect, ph, 0.0, sky_event) * (1.0 - wEarth);
-	}
+	col += realMoon((uv - vec2(clamp(0.28 + astro.w * 0.20, 0.18, 0.44), 0.21)) * vec2(aspect, 1.0), 0.028, astro.x, 0.0) * 0.95 * wEarth;
+	col += specialSkyEvents(uv, aspect, ph, 0.0, vec4(sky_event.x, sky_event.y, sky_event.z * (1.0 - wEarth), sky_event.w * (1.0 - wEarth)));
 	col += seasonalConstellation(uv, aspect, 0.0, ph, astro2.x);
 	col += shootingStar(uv, aspect, ph, 0.0, astro2.y);
+
+	if (wEarth > 0.01) {
+		vec2 marsP = p - vec2(0.18, -0.055 - 0.018 * sin(ph * 0.06));
+		float mCore = exp(-dot(marsP, marsP) / 0.000014) * 1.85;
+		float mHalo = exp(-dot(marsP, marsP) / 0.00018) * 0.48;
+		float mCross = (exp(-pow(marsP.x / 0.0011, 2.0)) * exp(-pow(marsP.y / 0.012, 2.0)) + exp(-pow(marsP.y / 0.0011, 2.0)) * exp(-pow(marsP.x / 0.012, 2.0))) * 0.35;
+		col += vec3(1.0, 0.54, 0.30) * (mCore + mHalo + mCross) * wEarth;
+		if (sky_event.z > 0.01) {
+			vec2 limbC = vec2(0.0, 1.24);
+			float shellR = 1.192;
+			float arcHead = mix(-0.46, 0.56, fract(ph * 0.018 + 0.15));
+			for (int sl = 0; sl < 12; sl++) {
+				float fsl = float(sl);
+				float aS = arcHead - fsl * 0.026;
+				if (aS > -0.45 && aS < 0.45) {
+					vec2 satP = limbC + vec2(sin(aS), -cos(aS)) * shellR;
+					vec2 ds = p - satP;
+					float sFade = smoothstep(-0.45, -0.32, aS) * smoothstep(0.45, 0.30, aS);
+					float dotS = exp(-dot(ds, ds) / 0.000007) * 1.4 + exp(-dot(ds, ds) / 0.000045) * 0.35;
+					col += vec3(0.88, 0.95, 1.0) * dotS * sFade * sky_event.z * wEarth;
+				}
+			}
+		}
+	}
 
 	if (wMoon > 0.01) {
 		vec2 erP = (uv - vec2(0.57, 0.33)) * vec2(aspect, 1.0);

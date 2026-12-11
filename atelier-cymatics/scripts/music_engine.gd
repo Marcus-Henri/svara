@@ -16,7 +16,7 @@ const STYLES = ["Off  (drone only)", "Arpeggio Garden", "Rain of Notes", "Chord 
 	"Wind Chimes", "Bowl Swells", "Tanpura Drone", "Lullaby Box", "Gamelan Dream", "Gregorian Chant", "Raga Dawn", "Nile Evening", "Neon Nocturne",
 	"Piano Nocturne", "Airports Drift", "Harbour Nocturne", "Tears in Rain", "Winter Hearth", "Night Train",
 	"Mirror Plateaux", "Orbital Drift", "Velvet Decay", "Arctic Stillness",
-	"Lucid Stillness", "Chamber of Dusk", "Nine Quiet Rooms", "Black Forest Mist", "Midnight Highway", "Danny Boy"]
+	"Lucid Stillness", "Chamber of Dusk", "Nine Quiet Rooms", "Black Forest Mist", "Midnight Highway", "Danny Boy", "Winter Carillon"]
 
 const SCALE_DEFS = [
 	{"name": "Major Pentatonic", "st": [0, 2, 4, 7, 9]},
@@ -110,6 +110,7 @@ var _gas: Dictionary = {}
 var _hwy: Dictionary = {}
 var _dan: Dictionary = {}
 var danny_lyric_idx: int = 0
+var _wcar: Dictionary = {}
 
 var _accum: float = 0.0
 var _step: int = 0
@@ -1174,6 +1175,50 @@ func _tick_danny_boy() -> void:
 		_dan.verse = (int(_dan.verse) + 1) % 2
 	_dan.next_at = _clock + dur
 
+func _tick_winter_carillon() -> void:
+	const FRAGS = [
+		[[7, 2.2], [9, 1.0], [7, 1.5], [4, 4.2]],
+		[[14, 2.4], [14, 1.2], [11, 4.0], [12, 2.2], [12, 1.2], [7, 4.4]],
+		[[9, 2.0], [9, 1.2], [12, 2.0], [11, 1.1], [9, 1.2], [7, 2.2], [9, 1.1], [7, 1.4], [4, 4.5]],
+		[[0, 1.8], [3, 2.4], [5, 1.4], [7, 2.2], [8, 1.1], [7, 1.4], [5, 2.4], [2, 3.8]],
+		[[3, 2.0], [2, 1.2], [0, 2.4], [-1, 1.6], [0, 4.6]],
+	]
+	if _wcar.is_empty():
+		_wcar = {"frag": 0, "idx": 0, "next_note": _clock + 0.35, "next_pad": _clock + 0.1}
+	var tonic: float = root_hz()
+	while tonic > 340.0:
+		tonic *= 0.5
+	while tonic < 220.0:
+		tonic *= 2.0
+	if _clock >= float(_wcar.next_pad):
+		var is_min: bool = int(_wcar.frag) >= 3
+		var rs: int = 0 if is_min else [0, 5, 7][_rng.randi_range(0, 2)]
+		var ts: int = 3 if is_min else 4
+		play_note(tonic * 0.5 * float(JUST[posmod(rs, 12)]), 0.18, Inst.PAD, -0.32)
+		_defer(0.8, play_note.bind(tonic * 0.5 * float(JUST[posmod(rs + 7, 12)]), 0.14, Inst.PAD, 0.32))
+		_defer(1.6, play_note.bind(tonic * float(JUST[posmod(rs + ts, 12)]), 0.12, Inst.HARP, _rng.randf_range(-0.4, 0.4)))
+		_wcar.next_pad = _clock + _rng.randf_range(11.5, 16.5)
+	if _clock >= float(_wcar.next_note):
+		var fr: Array = FRAGS[int(_wcar.frag)]
+		var row: Array = fr[int(_wcar.idx)]
+		var semi: int = int(row[0])
+		var beats: float = float(row[1])
+		var beat_sec: float = 60.0 / clampf(bpm if bpm > 1.0 else 42.0, 30.0, 58.0)
+		var dur: float = beats * beat_sec * _rng.randf_range(0.96, 1.08)
+		var oct: int = floori(float(semi) / 12.0)
+		var nhz: float = tonic * pow(2.0, float(oct)) * float(JUST[posmod(semi, 12)])
+		var pn: float = _rng.randf_range(-0.48, 0.48)
+		play_note(nhz * 2.0, _rng.randf_range(0.20, 0.30), Inst.MUSICBOX, pn)
+		if beats >= 2.2:
+			_defer(0.09, play_note.bind(nhz, _rng.randf_range(0.16, 0.24), Inst.HARP, -pn * 0.65))
+		_wcar.idx = int(_wcar.idx) + 1
+		if int(_wcar.idx) >= fr.size():
+			_wcar.idx = 0
+			_wcar.frag = (int(_wcar.frag) + 1 + (1 if _rng.randf() < 0.35 else 0)) % FRAGS.size()
+			_wcar.next_note = _clock + dur + _rng.randf_range(4.5, 8.5)
+		else:
+			_wcar.next_note = _clock + dur
+
 # ------------------------------------------------------------------ frame
 func _process(delta: float) -> void:
 	if not ready_flag:
@@ -1218,6 +1263,8 @@ func _process(delta: float) -> void:
 				_tick_highway()
 			elif style == 30:
 				_tick_danny_boy()
+			elif style == 31:
+				_tick_winter_carillon()
 	elif style > 0:
 		if not _transitioning:
 			_accum += delta

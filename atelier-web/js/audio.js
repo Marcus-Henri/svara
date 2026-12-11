@@ -20,7 +20,7 @@ export const STYLES = ['Off (drone only)', 'Arpeggio Garden', 'Rain of Notes', '
   'Wind Chimes', 'Bowl Swells', 'Tanpura Drone', 'Lullaby Box', 'Gamelan Dream', 'Gregorian Chant', 'Raga Dawn', 'Nile Evening', 'Neon Nocturne',
   'Piano Nocturne', 'Airports Drift', 'Harbour Nocturne', 'Tears in Rain', 'Winter Hearth', 'Night Train',
   'Mirror Plateaux', 'Orbital Drift', 'Velvet Decay', 'Arctic Stillness',
-  'Lucid Stillness', 'Chamber of Dusk', 'Nine Quiet Rooms', 'Black Forest Mist', 'Midnight Highway', 'Danny Boy'];
+  'Lucid Stillness', 'Chamber of Dusk', 'Nine Quiet Rooms', 'Black Forest Mist', 'Midnight Highway', 'Danny Boy', 'Winter Carillon'];
 const SOFT_TOP = 4200;     // Hz: the music bus rolls off here, so nothing is thin or piercing
 export const INSTRUMENTS = ['Crystal Bowl', 'Handpan', 'Kalimba', 'Tubular Chime', 'Glass Pad',
   'Music Box', 'Soft Harp', 'Felt Piano', 'Singing Swell', 'Tanpura', 'Gamelan',
@@ -1034,7 +1034,7 @@ export class AudioEngine {
     this.style = i; this._step = 0; this._next = 0; this._arp = 0; this._chord = 0; this._motif = []; this._pat = null;
     this._gustAt = 0; this._swAt = 0; this._lull = null; this._gam = null; this._chn = null; this._rag = null; this._nile = null; this._neon = null; this._noc = null; this._air = null; this._harb = null; this._tears = null; this._wint = null; this._trn = null;
     this._mir = null; this._orb = null; this._dec = null; this._arc = null;
-    this._luc = null; this._chm = null; this._nin = null; this._gas = null; this._hwy = null; this._dan = null; this.dannyLyricIdx = 0;
+    this._luc = null; this._chm = null; this._nin = null; this._gas = null; this._hwy = null; this._dan = null; this.dannyLyricIdx = 0; this._wcar = null;
     this._applyDroneLevel();
   }
 
@@ -1224,6 +1224,7 @@ export class AudioEngine {
     if (this.style === 28) { this._tickForestMist(now); return; }
     if (this.style === 29) { this._tickHighway(now); return; }
     if (this.style === 30) { this._tickDannyBoy(now); return; }
+    if (this.style === 31) { this._tickWinterCarillon(now); return; }
     if (this._next < now) this._next = now + 0.05;
     const stepLen = 60 / this.bpm / 2;      // eighth notes
     while (this._next < now + 0.18) {
@@ -2027,6 +2028,64 @@ export class AudioEngine {
       D.verse = (D.verse + 1) % 2;
     }
     D.nextAt = now + dur;
+  }
+
+  // Winter Carillon (Style 31): Whisper-slow music-box / celesta & harp ambient meditation in pure 5-limit Just Intonation.
+  // Subtly weaves spacious fragments of public-domain 1818 Silent Night (Gruber) and 1580 Greensleeves intervals into deep cavern reverb.
+  _tickWinterCarillon(now) {
+    // Pure 5-limit Just Intonation semitone ratios (beatless, crystalline winter bell overtones)
+    const J5 = [1, 16 / 15, 9 / 8, 6 / 5, 5 / 4, 4 / 3, 45 / 32, 3 / 2, 8 / 5, 5 / 3, 9 / 5, 15 / 8];
+    // Spacious recognizable fragments (semitones from tonic):
+    // 0: Silent Night opening (G-A-G-E), 1: Silent Night high arch (D-D-B / C-C-G), 2: Silent Night gentle cadence (A-A-C-B-A-G-A-G-E),
+    // 3: Greensleeves wistful rise (A-C-D-E-F-E-D-B), 4: Greensleeves gentle fall (G-A-B-C-A-A-G#-A)
+    const FRAGS = [
+      [[7, 2.2], [9, 1.0], [7, 1.5], [4, 4.2]],
+      [[14, 2.4], [14, 1.2], [11, 4.0], [12, 2.2], [12, 1.2], [7, 4.4]],
+      [[9, 2.0], [9, 1.2], [12, 2.0], [11, 1.1], [9, 1.2], [7, 2.2], [9, 1.1], [7, 1.4], [4, 4.5]],
+      [[0, 1.8], [3, 2.4], [5, 1.4], [7, 2.2], [8, 1.1], [7, 1.4], [5, 2.4], [2, 3.8]],
+      [[3, 2.0], [2, 1.2], [0, 2.4], [-1, 1.6], [0, 4.6]],
+    ];
+    if (!this._wcar) this._wcar = { frag: 0, idx: 0, nextNote: now + 0.35, nextPad: now + 0.1 };
+    const W = this._wcar;
+    let tonic = this.rootHz();
+    while (tonic > 340) tonic *= 0.5;
+    while (tonic < 220) tonic *= 2.0;
+    const jHz = (semi) => {
+      const oct = Math.floor(semi / 12);
+      const s = ((semi % 12) + 12) % 12;
+      return tonic * Math.pow(2, oct) * J5[s];
+    };
+    if (now >= W.nextPad) {
+      const isMinor = W.frag >= 3;
+      const rootS = isMinor ? 0 : pick([0, 5, 7]);
+      const thirdS = isMinor ? 3 : 4;
+      this._fx = { dur: rnd(13.0, 18.0) };
+      this.playNote(jHz(rootS - 12), 0.18, 4, -0.32, false, now + 0.05);
+      this.playNote(jHz(rootS + 7 - 12), 0.14, 4, 0.32, true, now + 0.8);
+      this.playNote(jHz(rootS + thirdS), 0.12, 6, rnd(-0.4, 0.4), true, now + 1.6);
+      W.nextPad = now + rnd(11.5, 16.5);
+    }
+    if (now >= W.nextNote) {
+      const fr = FRAGS[W.frag];
+      const [semi, beats] = fr[W.idx];
+      const beatSec = 60 / clamp(this.bpm || 42, 30, 58);
+      const dur = beats * beatSec * rnd(0.96, 1.08);
+      const pan = rnd(-0.48, 0.48);
+      // Crystalline Music Box / Celesta bell whisper + occasional octave Soft Harp halo
+      this.playNote(jHz(semi + 12), rnd(0.20, 0.30), 5, pan, false, now + 0.04);
+      if (beats >= 2.2) {
+        this.playNote(jHz(semi), rnd(0.16, 0.24), 6, -pan * 0.65, true, now + 0.09);
+      }
+      W.idx++;
+      if (W.idx >= fr.length) {
+        W.idx = 0;
+        W.frag = (W.frag + 1 + (Math.random() < 0.35 ? 1 : 0)) % FRAGS.length;
+        // Generous snowfall silence between subtle melodic fragments so it breathes like ambient art
+        W.nextNote = now + dur + rnd(4.5, 8.5);
+      } else {
+        W.nextNote = now + dur;
+      }
+    }
   }
 
   /* -------------------------------------------------------------- metering */

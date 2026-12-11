@@ -1418,7 +1418,8 @@ uniform sampler2D uGeisha;
 uniform float uGeishaReady;
 uniform vec4 uWeather; // x=rain[0..1], y=wind[0..1], z=ocean[0..1], w=scenePulse[0..1]
 uniform float uStarHover;
-uniform vec4 uEvent; // x=xmas, y=newYear, z=starlink, w=starship
+uniform vec4 uEvent; // x=xmas, y=newYear (2.0 = Midnight Finale), z=starlink, w=starship
+uniform vec4 uWishTap; // x,y=tap uv, z=age sec, w=1 custom Hanabi / 2 chimney ember puff
 out vec4 o;
 float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float vnoise(vec2 p) {
@@ -1501,16 +1502,19 @@ vec3 specialSkyEvents(vec2 uv, float aspect, float ph, float dayAmt, vec4 ev) {
   }
 
   // 2) NEW YEAR'S PACK: Quiet Luxury slow-motion Japanese Hanabi weeping-willow golden fireworks!
+  // Doubles from 3 to 6 blooms automatically during the Midnight New Year's Finale (ev.y > 1.5).
   if (ev.y > 0.01 && uv.y < 0.62) {
-    for (int b = 0; b < 3; b++) {
+    float nyStr = min(ev.y, 1.0);
+    for (int b = 0; b < 6; b++) {
+      if (b >= 3 && ev.y < 1.5) break;
       float fb = float(b);
-      float period = 7.4 + fb * 2.3;
-      float slot = floor(ph / period + fb * 0.37);
-      float lt = fract(ph / period + fb * 0.37); // 0..1 life of one calm weeping-willow burst
+      float period = 7.4 + fb * 1.9;
+      float slot = floor(ph / period + fb * 0.29);
+      float lt = fract(ph / period + fb * 0.29); // 0..1 life of one calm weeping-willow burst
       if (lt < 0.88) {
         float hx = h21(vec2(slot, 13.7 + fb * 5.1));
         float hy = h21(vec2(slot, 27.3 + fb * 3.7));
-        vec2 ctr = vec2(0.18 + hx * 0.64, 0.14 + hy * 0.24);
+        vec2 ctr = vec2(0.14 + hx * 0.72, 0.12 + hy * 0.28);
         vec2 dp = (uv - ctr) * vec2(aspect, 1.0);
         // Gentle slow-motion gravity droop on the weeping golden filaments
         float grow = 1.0 - exp(-lt * 4.2);
@@ -1525,10 +1529,27 @@ vec3 specialSkyEvents(vec2 uv, float aspect, float ph, float dayAmt, vec4 ev) {
         float tail = smoothstep(maxR, maxR * 0.25, r) * exp(-(maxR - r) * 26.0) * step(r, maxR + 0.006);
         float env = smoothstep(0.0, 0.08, lt) * pow(max(0.0, 1.0 - lt / 0.88), 1.75);
         float flashCore = exp(-r * r / 0.0005) * exp(-lt * 8.5) * 0.85;
-        vec3 fwCol = fb < 0.5 ? vec3(1.0, 0.84, 0.48) : (fb < 1.5 ? vec3(1.0, 0.70, 0.62) : vec3(0.68, 0.86, 1.0));
-        outCol += fwCol * ((ring * 1.15 + tail * 0.65) * spoke + flashCore) * env * 0.92 * ev.y * nightVis;
+        vec3 fwCol = mod(fb, 3.0) < 0.5 ? vec3(1.0, 0.84, 0.48) : (mod(fb, 3.0) < 1.5 ? vec3(1.0, 0.70, 0.62) : vec3(0.68, 0.86, 1.0));
+        outCol += fwCol * ((ring * 1.15 + tail * 0.65) * spoke + flashCore) * env * 0.92 * nyStr * nightVis;
       }
     }
+  }
+  // 2b) INTERACTIVE WISH HANABI: tapping the sky in New Year's mode blooms a quiet custom firework right where you touched!
+  if (uWishTap.w > 0.5 && uWishTap.w < 1.5 && uWishTap.z > 0.0 && uWishTap.z < 4.6) {
+    float lt = uWishTap.z / 4.6;
+    vec2 dp = (uv - uWishTap.xy) * vec2(aspect, 1.0);
+    float grow = 1.0 - exp(-lt * 4.5);
+    dp.y -= lt * lt * 0.052;
+    float r = length(dp);
+    float maxR = 0.115 * grow;
+    float ang = atan(dp.y, dp.x);
+    float spoke = pow(0.5 + 0.5 * cos(ang * 22.0), 16.0);
+    float ring = exp(-pow((r - maxR) / (0.008 + lt * 0.013), 2.0));
+    float tail = smoothstep(maxR, maxR * 0.22, r) * exp(-(maxR - r) * 24.0) * step(r, maxR + 0.006);
+    float env = smoothstep(0.0, 0.06, lt) * pow(max(0.0, 1.0 - lt), 1.7);
+    float core = exp(-r * r / 0.0006) * exp(-lt * 8.0) * 1.05;
+    vec3 wCol = mix(vec3(1.0, 0.86, 0.48), vec3(1.0, 0.74, 0.68), smoothstep(0.2, 0.8, lt));
+    outCol += wCol * ((ring * 1.25 + tail * 0.72) * spoke + core) * env * 1.15 * nightVis;
   }
 
   // 3) STARLINK "STRING OF PEARLS" SATELLITE TRAIN (14 evenly spaced tiny luminous satellites gliding silently in orbit!)
@@ -1589,11 +1610,42 @@ vec3 specialSkyEvents(vec2 uv, float aspect, float ph, float dayAmt, vec4 ev) {
         vec3 pCol = mix(vec3(1.0, 0.74, 0.36), vec3(0.76, 0.88, 1.0), clamp(along * 4.2 + jellyAmt * 0.45, 0.0, 1.0));
         outCol += (pCol * plume * 0.95 + vec3(0.56, 0.80, 1.0) * jelly * 0.48) * fade * ev.w * nightVis;
       }
+      // STAGE SEPARATION "HOT-STAGING" PULSE: iconic concentric sapphire-gold ring expanding at u ~ 0.45!
+      if (u > 0.41 && u < 0.53) {
+        float hsU = (u - 0.41) / 0.12;
+        float hsR = length(dp);
+        float ringR = hsU * 0.062;
+        float ringW = 0.0035 + hsU * 0.004;
+        float hsRing = exp(-pow((hsR - ringR) / ringW, 2.0)) * smoothstep(0.0, 0.15, hsU) * smoothstep(1.0, 0.25, hsU);
+        float hsCore = exp(-hsR * hsR / 0.00028) * exp(-hsU * 4.5);
+        outCol += mix(vec3(0.42, 0.82, 1.0), vec3(1.0, 0.86, 0.52), 0.45) * (hsRing * 1.15 + hsCore * 0.95) * fade * ev.w * nightVis;
+      }
       // Subtle horizon coastal launchpad liftoff glow during first 24% of ascent
       if (u < 0.26) {
         vec2 padD = (uv - vec2(0.22, 0.63)) * vec2(aspect, 1.0);
         float padGlow = exp(-dot(padD, padD) / 0.0050) * (1.0 - u / 0.26);
         outCol += vec3(1.0, 0.66, 0.28) * padGlow * 0.72 * ev.w * nightVis;
+      }
+    }
+    // 4b) SUPER HEAVY BOOSTER CATCH / PROPULSIVE LANDING ARC (returns smoothly back to the coastal pad!)
+    if (cyc > 0.44 && cyc < 0.96) {
+      float bU = (cyc - 0.44) / 0.52; // 0 = high altitude after hot-staging -> 1 = Mechazilla catch at pad (0.22, 0.625)
+      float bFade = smoothstep(0.0, 0.08, bU) * smoothstep(1.0, 0.94, bU);
+      // Separation start point (u ~ 0.45 on ascent curve -> x~0.36, y~0.37) gliding back down to pad (0.22, 0.625)
+      float bx = mix(0.36, 0.22, pow(bU, 0.88)) + 0.025 * sin(bU * 3.14159);
+      float by = mix(0.37, 0.625, pow(bU, 1.18));
+      vec2 bdp = (uv - vec2(bx, by)) * vec2(aspect, 1.0);
+      // Crisp sunlit stainless booster pinpoint gliding downward
+      float bPin = exp(-dot(bdp, bdp) / 0.000012) * 1.35;
+      outCol += vec3(0.92, 0.95, 1.0) * bPin * bFade * ev.w * nightVis;
+      // Brief ~4-second warm amber Raptor propulsive landing-burn flare right before tower catch (bU in 0.76..0.98)!
+      if (bU > 0.74) {
+        float burn = smoothstep(0.74, 0.82, bU) * smoothstep(0.99, 0.92, bU);
+        float flame = exp(-pow(bdp.x / 0.0038, 2.0)) * exp(-pow((bdp.y - 0.012) / 0.014, 2.0)) * step(-0.002, bdp.y);
+        float burnCore = exp(-dot(bdp, bdp) / 0.000085) * 1.5;
+        vec2 padD = (uv - vec2(0.22, 0.63)) * vec2(aspect, 1.0);
+        float padCatch = exp(-dot(padD, padD) / 0.0038) * 0.78;
+        outCol += vec3(1.0, 0.72, 0.30) * (flame * 1.45 + burnCore + padCatch) * burn * ev.w * nightVis;
       }
     }
   }
@@ -3019,6 +3071,19 @@ vec3 midnightSkyline(vec2 uv, float aspect, float ph, float en, float br, float 
         float smoke = exp(-pow((smP.x - sway) / smW, 2.0)) * smoothstep(0.14, 0.01, sy) * (0.55 + 0.45 * fbm2(vec2(smP.x * 28.0, sy * 24.0 + ph * 0.45)));
         col += mix(vec3(0.42, 0.48, 0.58), vec3(0.88, 0.90, 0.92), day) * smoke * 0.22;
       }
+      // Interactive Christmas Chimney Ember Puff: tapping the glowing chimney lifts golden embers into the snowfall!
+      if (uWishTap.w > 1.5 && uWishTap.z > 0.0 && uWishTap.z < 4.2 && smP.y < 0.02 && smP.y > -0.22 && abs(smP.x) < 0.10) {
+        float et = uWishTap.z / 4.2;
+        float eEnv = smoothstep(0.0, 0.08, et) * pow(max(0.0, 1.0 - et), 1.5);
+        for (int em = 0; em < 12; em++) {
+          float fe = float(em);
+          float rise = et * (0.09 + 0.08 * h21(vec2(fe, 3.1)));
+          float driftX = (h21(vec2(fe, 8.4)) - 0.5) * 0.055 * et + 0.014 * sin(et * 9.0 + fe * 1.7);
+          vec2 ep = smP - vec2(driftX, -rise);
+          float twk = 0.65 + 0.35 * sin(ph * 6.0 + fe * 2.5);
+          col += mix(vec3(1.0, 0.82, 0.38), vec3(1.0, 0.48, 0.22), h21(vec2(fe, 14.2))) * exp(-dot(ep, ep) / 0.000014) * 1.45 * twk * eEnv;
+        }
+      }
       float hearth = 0.88 + 0.12 * sin(ph * 1.5 + sin(ph * 3.1)) + 0.22 * en;
       // Dark stone chimney on right roof slope
       float chim = smoothstep(0.006, 0.004, abs(dc.x - 0.034)) * step(-0.068, dc.y) * step(dc.y, -0.032);
@@ -4276,14 +4341,38 @@ vec3 orbitalCupola(vec2 uv, float aspect, float ph, float en, float br, float da
   float wSum = max(wMars + wMoon + wEarth, 0.001);
   wMars /= wSum; wMoon /= wSum; wEarth /= wSum;
 
-  // Live sky objects: Earth's live Moon (in Earth orbit), distant glowing Earthrise (in Moon orbit), pale blue Earth dot (in Mars orbit)
-  col += celestialSky(uv, aspect, 0.0, vec2(clamp(0.28 + uAstro.w * 0.20, 0.18, 0.44), 0.21), vec2(0.72, 0.20), 0.028, 0.95 * wEarth);
-  // In Mars or Moon orbit, still render Special Sky Events (Starlink, Starship, Santa, Hanabi) + constellations!
-  if (wEarth < 0.99) {
-    col += specialSkyEvents(uv, aspect, ph, 0.0, uEvent) * (1.0 - wEarth);
-  }
+  // Live sky objects: Earth's live Moon (in Earth orbit — without sea-horizon rocket launch), plus Starlink shell arc & rising amber Mars!
+  col += realMoon((uv - vec2(clamp(0.28 + uAstro.w * 0.20, 0.18, 0.44), 0.21)) * vec2(aspect, 1.0), 0.028, uAstro.x, 0.0) * 0.95 * wEarth;
+  col += specialSkyEvents(uv, aspect, ph, 0.0, vec4(uEvent.x, uEvent.y, uEvent.z * (1.0 - wEarth), uEvent.w * (1.0 - wEarth)));
   col += seasonalConstellation(uv, aspect, 0.0, ph, uAstro2.x);
   col += shootingStar(uv, aspect, ph, 0.0, uAstro2.y);
+
+  // EARTH ORBIT SPECIAL: Faint glowing Starlink shell arc sweeping cleanly along Earth's curved blue limb + rising amber pinpoint of Mars!
+  if (wEarth > 0.01) {
+    // 1) Distant warm amber pinpoint of Mars rising gently above Earth's sapphire atmospheric rim!
+    vec2 marsP = p - vec2(0.18, -0.055 - 0.018 * sin(ph * 0.06));
+    float mCore = exp(-dot(marsP, marsP) / 0.000014) * 1.85;
+    float mHalo = exp(-dot(marsP, marsP) / 0.00018) * 0.48;
+    float mCross = (exp(-pow(marsP.x / 0.0011, 2.0)) * exp(-pow(marsP.y / 0.012, 2.0)) + exp(-pow(marsP.y / 0.0011, 2.0)) * exp(-pow(marsP.x / 0.012, 2.0))) * 0.35;
+    col += vec3(1.0, 0.54, 0.30) * (mCore + mHalo + mCross) * wEarth;
+    // 2) Starlink orbital shell arc (12 tiny pearl-silver satellites sweeping cleanly along Earth's curved limb!)
+    if (uEvent.z > 0.01) {
+      vec2 limbC = vec2(0.0, 1.24);
+      float shellR = 1.192;
+      float arcHead = mix(-0.46, 0.56, fract(ph * 0.018 + 0.15));
+      for (int sl = 0; sl < 12; sl++) {
+        float fsl = float(sl);
+        float aS = arcHead - fsl * 0.026;
+        if (aS > -0.45 && aS < 0.45) {
+          vec2 satP = limbC + vec2(sin(aS), -cos(aS)) * shellR;
+          vec2 ds = p - satP;
+          float sFade = smoothstep(-0.45, -0.32, aS) * smoothstep(0.45, 0.30, aS);
+          float dotS = exp(-dot(ds, ds) / 0.000007) * 1.4 + exp(-dot(ds, ds) / 0.000045) * 0.35;
+          col += vec3(0.88, 0.95, 1.0) * dotS * sFade * uEvent.z * wEarth;
+        }
+      }
+    }
+  }
 
   // Prominent Iconic "Blue Marble" Earthrise + Orbiting SpaceX Starship HLS + Lunar Satellite Train (wMoon)!
   if (wMoon > 0.01) {
@@ -5343,6 +5432,7 @@ export class SandPlate {
     this.starHover = 0;
     this._starHover = 0;
     this.skyEvent = [0, 0, 0, 0];
+    this.wishTap = [0.5, 0.3, 99, 0];
     this.hourglass = [0, 0, 0, 0];
     this._astro = computeAstro();
     this._astroAt = Date.now();
@@ -5745,6 +5835,7 @@ export class SandPlate {
         if (HU.uWeather) gl.uniform4f(HU.uWeather, this._weather[0], this._weather[1], this._weather[2], this.scenePulse);
         if (HU.uStarHover) gl.uniform1f(HU.uStarHover, this._starHover);
         if (HU.uEvent) gl.uniform4f(HU.uEvent, this.skyEvent[0], this.skyEvent[1], this.skyEvent[2], this.skyEvent[3]);
+        if (HU.uWishTap) gl.uniform4f(HU.uWishTap, this.wishTap[0], this.wishTap[1], this.wishTap[2], this.wishTap[3]);
         if (HU.uGeisha) {
           this._ensureGeishaTex();
           gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, this._geishaTex);

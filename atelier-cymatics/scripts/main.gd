@@ -292,9 +292,10 @@ var fav_scenes: Array = []
 var fav_styles: Array = []
 var _favs_loaded: bool = false
 var _np_key: String = ""
-const SCENE_FIG = [1, 2, 5, 3, 0, 4, 2, 3, 1, 0, 5, 4, 1, 0, 2, 4, 3, 5, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 28, 30, 33, 35, 36, 35]     # the sacred figure each scene brings with it
-const SCENE_PART = [[1, 2], [3], [0, 1], [0, 1], [0], [2], [2, 3], [3, 2], [1, 3], [0, 1], [2, 3], [3], [0, 1], [2, 3], [3], [2], [1, 2], [0], [0, 1, 2, 3], [2, 3], [2, 3], [2, 3], [2, 3], [0, 1, 2, 3], [2, 3], [0, 1, 2, 3], [0, 1, 2, 3], [2, 3], [2, 3], [2, 3], [0, 1, 2, 3], [0, 1, 2, 3], [2, 3], [0, 1, 2, 3]]   # dayparts: 0 morning, 1 day, 2 evening, 3 night
+const SCENE_FIG = [1, 2, 5, 3, 0, 4, 2, 3, 1, 0, 5, 4, 1, 0, 2, 4, 3, 5, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 28, 30, 33, 35, 36, 35, 29]     # the sacred figure each scene brings with it
+const SCENE_PART = [[1, 2], [3], [0, 1], [0, 1], [0], [2], [2, 3], [3, 2], [1, 3], [0, 1], [2, 3], [3], [0, 1], [2, 3], [3], [2], [1, 2], [0], [0, 1, 2, 3], [2, 3], [2, 3], [2, 3], [2, 3], [0, 1, 2, 3], [2, 3], [0, 1, 2, 3], [0, 1, 2, 3], [2, 3], [2, 3], [2, 3], [0, 1, 2, 3], [0, 1, 2, 3], [2, 3], [0, 1, 2, 3], [2, 3]]   # dayparts: 0 morning, 1 day, 2 evening, 3 night
 var _danny_shown_idx: int = -1
+var _ny_midnight_year: int = 0
 var _rail_key: String = ""
 var quotes_data: Dictionary = {}
 var quote_t: float = 0.0
@@ -516,21 +517,32 @@ func on_sky_event(idx: int) -> void:
 func _compute_sky_event() -> Vector4:
 	if backdrop != null and backdrop.motion < 0.01:
 		return Vector4.ZERO
-	if sky_event_mode == 1:
-		return Vector4(1.0, 0.0, 0.0, 0.0)
-	if sky_event_mode == 2:
-		return Vector4(0.0, 1.0, 0.0, 0.0)
-	if sky_event_mode == 3:
-		return Vector4(0.0, 0.0, 1.0, 1.0)
-	if sky_event_mode == 4:
-		return Vector4(1.0, 1.0, 1.0, 1.0)
-	if sky_event_mode == 5:
-		return Vector4.ZERO
 	var dt := Time.get_datetime_dict_from_system()
 	var mo: int = int(dt.get("month", 12))
 	var dy: int = int(dt.get("day", 11))
+	var hr: int = int(dt.get("hour", 12))
+	var mn: int = int(dt.get("minute", 0))
+	var yr: int = int(dt.get("year", 2026))
+	var is_finale: bool = (mo == 12 and dy == 31 and hr == 23 and mn >= 59) or (mo == 1 and dy == 1 and hr == 0 and mn <= 3)
+	if mo == 1 and dy == 1 and hr == 0 and mn == 0 and _ny_midnight_year != yr:
+		_ny_midnight_year = yr
+		_bell(1.0, 196.0)
+		var nyq: Array = quotes_data.get("newyear", [])
+		if not nyq.is_empty():
+			_show_quote(nyq[0])
+		ui.toast("Happy New Year %d  ·  Ring out the old, ring in the new" % yr)
+	if sky_event_mode == 1:
+		return Vector4(1.0, 0.0, 0.0, 0.0)
+	if sky_event_mode == 2:
+		return Vector4(0.0, 2.0 if is_finale else 1.0, 0.0, 0.0)
+	if sky_event_mode == 3:
+		return Vector4(0.0, 0.0, 1.0, 1.0)
+	if sky_event_mode == 4:
+		return Vector4(1.0, 2.0 if is_finale else 1.0, 1.0, 1.0)
+	if sky_event_mode == 5:
+		return Vector4.ZERO
 	var xmas: float = 1.0 if (mo == 12 and dy >= 1 and dy <= 26) else 0.0
-	var ny: float = 1.0 if ((mo == 12 and dy == 31) or (mo == 1 and dy <= 2)) else 0.0
+	var ny: float = 2.0 if is_finale else (1.0 if ((mo == 12 and dy == 31) or (mo == 1 and dy <= 2)) else 0.0)
 	return Vector4(xmas, ny, 0.85, 0.85)
 
 func _setup_engines() -> void:
@@ -1614,6 +1626,8 @@ const SCENES = [
 		"sand": 0.0, "rain": 0.0, "wind": 0.16, "soft": 0.55, "drone": 0.18, "mvol": 0.65, "room": 2, "scape": 10, "scapevol": 0.30},
 	{"name": "Danny Boy · Emerald Glen", "style": 30, "inst": 7, "mscale": 0, "key": 5, "bpm": 52, "dens": 0.30, "swing": 0.0,
 		"sand": 0.0, "rain": 0.0, "wind": 0.10, "soft": 0.55, "drone": 0.16, "mvol": 0.68, "room": 2, "scape": 6, "scapevol": 0.38},
+	{"name": "Winter Carillon · Silent Night", "style": 31, "inst": 5, "mscale": 0, "key": 0, "bpm": 42, "dens": 0.28, "swing": 0.0,
+		"sand": 0.0, "rain": 0.0, "wind": 0.12, "soft": 0.55, "drone": 0.16, "mvol": 0.65, "room": 2, "scape": 9, "scapevol": 0.24},
 ]
 
 var music: Node
@@ -2783,6 +2797,8 @@ func _pick_quote() -> Dictionary:
 	var is_future: bool = (cur_fig >= 19 and cur_fig <= 32) or cur_fig == 34 or [14, 16, 17, 18, 20, 22, 23].has(music.style)
 	if sit_active or cur_fig == 33:
 		list = quotes_data.get("rest", [])
+	elif quotes_data.has("newyear") and backdrop != null and backdrop.sky_event.y > 0.5 and randf() < 0.65:
+		list = quotes_data.get("newyear", [])
 	elif quotes_data.has("future") and is_future and randf() < 0.52:
 		list = quotes_data.get("future", [])
 	elif quotes_data.has("stars") and ui.stars_slider.value > 0.05 and randf() < 0.3:        # the stars are showing: a line about them
