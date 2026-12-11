@@ -339,6 +339,7 @@ uniform float uGasAmt, uGasStyle, uGasGain, uPass, uLineLight;
 uniform sampler2D uLines;   // the figure's line work, drawn small in its own pass, so the clouds can be lit by it
 uniform sampler2D uHorizon; // active full-bleed Horizon World (compiled lazily per world for instant startup)
 uniform float uHorizonW;    // blend weight of Horizon World (0..1)
+uniform float uG800;        // weight of Cloud Sea G800 oval window mask (0..1)
 float resField(vec2 q, vec2 md) {
   vec2 u = q * 0.5 + 0.5;
   const float RPI = 3.14159265;
@@ -564,8 +565,7 @@ void main() {
   col += lineCol * geo * (0.42 + 0.55 * en);
   // Blend full-bleed Horizon Worlds cleanly edge-to-edge while keeping stars & upper twilight clouds alive
   if (horizonW > 0.001) {
-    float g800W = (abs(uGeo.x - 32.0) < 0.5 ? (1.0 - uGeo.z) : 0.0) + (abs(uGeo.y - 32.0) < 0.5 ? uGeo.z : 0.0);
-    float g800Mask = 1.0 - clamp(g800W, 0.0, 1.0) * smoothstep(0.946, 0.966, length(vec2((uv.x - 0.5) / 0.492, (uv.y - 0.5) / 0.468)));
+    float g800Mask = 1.0 - clamp(uG800, 0.0, 1.0) * smoothstep(0.946, 0.966, length(vec2((uv.x - 0.5) / 0.492, (uv.y - 0.5) / 0.468)));
     vec3 skyStars = vec3(0.85, 0.9, 1.0) * stars * (0.75 + 0.35 * en) * smoothstep(0.52, 0.14, uv.y) * (1.0 - 0.75 * uDay) * g800Mask;
     vec3 skyGas = gas * smoothstep(0.70, 0.12, uv.y) * 0.38 * (1.0 - 0.45 * uDay) * g800Mask;
     vec3 hw = horizonCol + skyStars + skyGas;
@@ -4944,6 +4944,7 @@ export class SandPlate {
     gl.uniform2f(B.uGeoStyle, goldW, neonW);
     if (figW > 0.001 && this._fig) { gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, this._fig.t); gl.uniform1i(B.uFigTex, 5); }
     gl.uniform1f(B.uHorizonW, hzW);
+    if (B.uG800) gl.uniform1f(B.uG800, (this._figA === 32 ? wa : 0) + (this._figB === 32 ? wb : 0));
     if (hzW > 0.001 && this._hz) { gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, this._hz.t); gl.uniform1i(B.uHorizon, 4); }
     gl.uniform1f(B.uGeoAmt, this.figAmt); gl.uniform1f(B.uFigSize, this.figSize); gl.uniform4f(B.uModes, this.modeA[0], this.modeA[1], this.modeB[0], this.modeB[1]); gl.uniform1f(B.uModeMix, this.blend); gl.uniform1f(B.uReson, this.resonance * (1 - pvs)); gl.uniform1f(B.uHero, 1 - pvs); gl.uniform1f(B.uStars, this.stars * (1 - this._day));
     gl.uniform2f(B.uCentre, cx, cy);
