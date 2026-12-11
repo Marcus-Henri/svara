@@ -1034,6 +1034,9 @@ export class AudioEngine {
     } else if (f === 25) { // Airports Lounge: ultra-subtle distant high-altitude jet-wash air swell
       if (!this._hzAt.jet) { this._hzAt.jet = now + rnd(8, 16); return; }
       if (now >= this._hzAt.jet) { this._playJetWash(); this._hzAt.jet = now + rnd(34, 54); }
+    } else if (f === 27) { // 2049 Rain: ultra-quiet low-passed distant hover-spinner pass (~29s)
+      if (!this._hzAt.spin) { this._hzAt.spin = now + rnd(6, 12); return; }
+      if (now >= this._hzAt.spin) { this._playSpinnerPass(); this._hzAt.spin = now + rnd(27, 34); }
     } else if (f === 30) { // Penthouse Rain: delicate panned glass-tap raindrop micro-transients
       if (!this._hzAt.tap) { this._hzAt.tap = now + rnd(0.6, 1.4); return; }
       if (now >= this._hzAt.tap) { this._playGlassTap(); this._hzAt.tap = now + rnd(0.9, 2.6); }
@@ -1080,6 +1083,22 @@ export class AudioEngine {
     p.pan.setValueAtTime(-0.7 * dir, t); p.pan.linearRampToValueAtTime(0.7 * dir, t + 11.0);
     src.connect(bp); bp.connect(g); g.connect(p); p.connect(this.ambBus); p.connect(this.verbIn);
     src.start(t, rnd(0, 2)); src.stop(t + 11.6);
+  }
+  _playSpinnerPass() {
+    const ctx = this.ctx, t = ctx.currentTime + 0.04;
+    const src = ctx.createBufferSource(); src.buffer = this.noiseBuf; src.loop = true;
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 1.6;
+    lp.frequency.setValueAtTime(140, t); lp.frequency.exponentialRampToValueAtTime(245, t + 4.0); lp.frequency.exponentialRampToValueAtTime(115, t + 9.5);
+    const o = ctx.createOscillator(); o.type = 'sine';
+    o.frequency.setValueAtTime(76, t); o.frequency.exponentialRampToValueAtTime(64, t + 9.5);
+    const og = ctx.createGain(); og.gain.value = 0.022;
+    const g = ctx.createGain(); g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(0.036, t + 3.8); g.gain.exponentialRampToValueAtTime(0.0002, t + 9.8);
+    const p = ctx.createStereoPanner();
+    p.pan.setValueAtTime(-0.72, t); p.pan.linearRampToValueAtTime(0.72, t + 9.5);
+    src.connect(lp); lp.connect(g); o.connect(og); og.connect(p); g.connect(p);
+    p.connect(this.ambBus); p.connect(this.verbIn);
+    src.start(t, rnd(0, 2)); src.stop(t + 10.2); o.start(t); o.stop(t + 10.2);
   }
   _playGlassTap() {
     const ctx = this.ctx, t = ctx.currentTime + 0.01;
