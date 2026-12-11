@@ -2926,6 +2926,34 @@ vec3 nightTrain(vec2 uv, float aspect, float ph, float en, float br, float d_day
 	return col;
 }
 
+float gigaSeg(vec2 p, vec2 a, vec2 b) {
+	vec2 pa = p - a;
+	vec2 ba = b - a;
+	return length(pa - ba * clamp(dot(pa, ba) / max(dot(ba, ba), 1e-6), 0.0, 1.0));
+}
+
+float gigaTesla(vec2 q) {
+	if (abs(q.x) > 1.02 || abs(q.y) > 0.72) return 0.0;
+	float d = 1e5;
+	d = min(d, gigaSeg(q, vec2(-0.88, 0.48), vec2(-0.64, 0.48)));
+	d = min(d, gigaSeg(q, vec2(-0.76, 0.48), vec2(-0.76, -0.48)));
+	d = min(d, gigaSeg(q, vec2(-0.48, 0.48), vec2(-0.48, -0.48)));
+	d = min(d, gigaSeg(q, vec2(-0.48, 0.48), vec2(-0.26, 0.48)));
+	d = min(d, gigaSeg(q, vec2(-0.48, 0.02), vec2(-0.30, 0.02)));
+	d = min(d, gigaSeg(q, vec2(-0.48, -0.48), vec2(-0.26, -0.48)));
+	d = min(d, gigaSeg(q, vec2(-0.11, 0.48), vec2(0.11, 0.48)));
+	d = min(d, gigaSeg(q, vec2(-0.11, 0.48), vec2(-0.11, 0.02)));
+	d = min(d, gigaSeg(q, vec2(-0.11, 0.02), vec2(0.11, 0.02)));
+	d = min(d, gigaSeg(q, vec2(0.11, 0.02), vec2(0.11, -0.48)));
+	d = min(d, gigaSeg(q, vec2(-0.11, -0.48), vec2(0.11, -0.48)));
+	d = min(d, gigaSeg(q, vec2(0.27, 0.48), vec2(0.27, -0.48)));
+	d = min(d, gigaSeg(q, vec2(0.27, -0.48), vec2(0.49, -0.48)));
+	d = min(d, gigaSeg(q, vec2(0.64, -0.48), vec2(0.76, 0.48)));
+	d = min(d, gigaSeg(q, vec2(0.88, -0.48), vec2(0.76, 0.48)));
+	d = min(d, gigaSeg(q, vec2(0.69, -0.06), vec2(0.83, -0.06)));
+	return smoothstep(0.068, 0.026, d);
+}
+
 vec3 cloudSea(vec2 uv, float aspect, float ph, float en, float br, float d_day) {
 	float bankCyc = fract(ph / 90.0);
 	float bankDir = mod(floor(ph / 90.0), 2.0) < 0.5 ? 1.0 : -1.0;
@@ -2935,14 +2963,23 @@ vec3 cloudSea(vec2 uv, float aspect, float ph, float en, float br, float d_day) 
 	float cx = (wuv.x - 0.5) * aspect;
 	float illum = 0.5 - 0.5 * cos(astro.x * 6.2831853);
 	float nightMul = 1.0 - 0.55 * d_day;
+	float isDayVista = step(0.35, d_day);
+	float nSlots = isDayVista > 0.5 ? 8.0 : 5.0;
+	float winPer = 26.0;
+	float tapOn = (wish_tap.w >= 2.5 && wish_tap.z > 0.0 && wish_tap.z < 12.0) ? 1.0 : 0.0;
+	float tapEnv = tapOn > 0.5 ? smoothstep(0.0, 1.5, wish_tap.z) * smoothstep(12.0, 8.2, wish_tap.z) : 0.0;
+	float winSlot = tapEnv > 0.05 ? mod(floor(wish_tap.w - 3.0 + 0.1), nSlots) : mod(floor(ph / winPer), nSlots);
+	float winT = tapEnv > 0.05 ? clamp(wish_tap.z / 12.0, 0.0, 1.0) : fract(ph / winPer);
+	float openEnv = tapEnv > 0.05 ? tapEnv : smoothstep(0.05, 0.22, winT) * smoothstep(0.96, 0.74, winT);
 	float hz = 0.54 + 0.048 * cx * cx;
 	vec3 stratN = mix(vec3(0.008, 0.012, 0.030), vec3(0.048, 0.078, 0.165), pow(clamp(wuv.y / hz, 0.0, 1.0), 1.8));
-	vec3 stratD = mix(vec3(0.24, 0.44, 0.74), vec3(0.82, 0.86, 0.92), pow(clamp(wuv.y / hz, 0.0, 1.0), 1.5));
+	vec3 stratD = mix(vec3(0.18, 0.40, 0.74), vec3(0.76, 0.87, 0.94), pow(clamp(wuv.y / hz, 0.0, 1.0), 1.45));
 	vec3 col = mix(stratN, stratD, d_day);
 	float rim = exp(-abs(wuv.y - hz) * 24.0);
 	float wideRim = exp(-abs(wuv.y - hz) * 6.5);
-	col += mix(vec3(1.0, 0.72, 0.34), vec3(1.0, 0.88, 0.68), d_day) * rim * (0.72 + 0.28 * en);
+	col += mix(vec3(1.0, 0.72, 0.34), vec3(1.0, 0.90, 0.72), d_day) * rim * (0.72 + 0.28 * en);
 	col += mix(vec3(0.32, 0.18, 0.26), vec3(0.42, 0.36, 0.30), d_day) * wideRim * 0.42;
+	col += vec3(0.24, 0.80, 0.88) * exp(-abs(wuv.y - hz) * 14.0) * 0.26 * d_day;
 
 	if (wuv.y < hz) {
 		vec2 mUv = vec2(clamp(0.32 + astro.w * 0.26, 0.18, 0.52), 0.21);
@@ -2966,8 +3003,43 @@ vec3 cloudSea(vec2 uv, float aspect, float ph, float en, float br, float d_day) 
 			float apCore = exp(-dot(dap, dap) / 0.000016);
 			float apNav = exp(-dot(dap - vec2(0.006 * dirS, 0.0), dap - vec2(0.006 * dirS, 0.0)) / 0.000008) * (0.5 + 0.5 * sin(ph * (2.0 + fa * 0.4)));
 			float tAlong = dap.x * dirS;
-			float contrail = exp(-pow(dap.y / 0.0026, 2.0)) * smoothstep(0.14, 0.0, tAlong) * step(0.0, tAlong) * 0.22;
-			col += (vec3(1.0, 0.94, 0.82) * apCore * 1.1 + (fa < 0.5 ? vec3(1.0, 0.30, 0.24) : vec3(0.26, 0.94, 0.50)) * apNav * 0.85 + vec3(0.84, 0.88, 0.96) * contrail) * apFade;
+			float trailLen = mix(0.14, 0.32, d_day);
+			float trailW = mix(0.0026, 0.0038 + tAlong * 0.012, d_day);
+			float contrail = exp(-pow(dap.y / trailW, 2.0)) * smoothstep(trailLen, 0.0, tAlong) * step(0.0, tAlong) * mix(0.22, 0.58, d_day);
+			col += (vec3(1.0, 0.96, 0.88) * apCore * 1.1 + (fa < 0.5 ? vec3(1.0, 0.30, 0.24) : vec3(0.26, 0.94, 0.50)) * apNav * 0.85 * (1.0 - 0.55 * d_day) + mix(vec3(0.84, 0.88, 0.96), vec3(0.98, 0.99, 1.0), d_day) * contrail) * apFade;
+		}
+		if (isDayVista > 0.5 && winSlot > 0.5 && winSlot < 1.5 && openEnv > 0.05) {
+			float lu = clamp(winT * 1.15, 0.0, 1.0);
+			vec2 rHead = vec2(mix(0.36, 0.62, pow(lu, 1.15)), mix(hz + 0.01, 0.16, pow(lu, 0.78)));
+			float curveX = mix(0.36, 0.62, pow(clamp((hz - wuv.y) / max(hz - 0.16, 0.05), 0.0, 1.0), 1.48));
+			float belowHead = smoothstep(rHead.y - 0.005, rHead.y + 0.018, wuv.y);
+			float plumeW = 0.0035 + max(wuv.y - rHead.y, 0.0) * 0.032;
+			float plume = exp(-pow((wuv.x - curveX) / plumeW, 2.0)) * belowHead * smoothstep(0.0, 0.12, lu) * smoothstep(1.0, 0.84, lu);
+			col += vec3(0.99, 0.97, 0.94) * plume * 0.62 * openEnv * d_day;
+			vec2 drh = (wuv - rHead) * vec2(aspect, 1.0);
+			col += vec3(1.0, 0.82, 0.42) * exp(-dot(drh, drh) / 0.000035) * 1.8 * openEnv * d_day * smoothstep(0.95, 0.75, lu);
+		}
+		if (isDayVista > 0.5 && winSlot > 1.5 && winSlot < 2.5 && openEnv > 0.05) {
+			float fjX = mix(0.38, 0.30, winT);
+			float dx = (wuv.x - fjX) * aspect;
+			float ax = abs(dx);
+			if (ax < 0.34) {
+				float slopeH = 0.148 * exp(-pow(ax / 0.135, 1.38));
+				float craterFlat = min(slopeH, 0.134 + 0.004 * cos(dx * 95.0));
+				float fjTop = hz + 0.006 - craterFlat;
+				float inFuji = smoothstep(fjTop - 0.003, fjTop + 0.004, wuv.y) * smoothstep(hz + 0.012, hz - 0.015, wuv.y);
+				if (inFuji > 0.01) {
+					float relH = clamp((hz - wuv.y) / max(craterFlat, 0.02), 0.0, 1.0);
+					float snowLine = 0.56 + 0.09 * sin(dx * 55.0 + 0.8) + 0.05 * cos(dx * 110.0);
+					float isSnow = smoothstep(snowLine - 0.06, snowLine + 0.06, relH);
+					float sunSide = smoothstep(-0.08, 0.08, dx);
+					vec3 rockCol = mix(vec3(0.24, 0.32, 0.48), vec3(0.46, 0.50, 0.60), sunSide * 0.75);
+					vec3 snowCol = mix(vec3(0.76, 0.84, 0.94), vec3(1.0, 0.97, 0.90), sunSide * 0.85);
+					vec3 fjCol = mix(rockCol, snowCol, isSnow);
+					fjCol = mix(vec3(0.84, 0.90, 0.95), fjCol, smoothstep(0.0, 0.32, relH));
+					col = mix(col, fjCol, inFuji * openEnv * d_day * 0.95);
+				}
+			}
 		}
 	}
 	if (wuv.y >= hz) {
@@ -2983,12 +3055,12 @@ vec3 cloudSea(vec2 uv, float aspect, float ph, float en, float br, float d_day) 
 		float nearHoriz = exp(-dy * 4.8);
 		vec3 valleyN = vec3(0.018, 0.028, 0.064);
 		vec3 crestN = mix(vec3(0.32, 0.42, 0.62) * (0.65 + 0.35 * illum), vec3(1.0, 0.78, 0.48), nearHoriz * 0.85);
-		vec3 valleyD = vec3(0.56, 0.64, 0.76);
-		vec3 crestD = vec3(0.98, 0.96, 0.92);
+		vec3 valleyD = vec3(0.58, 0.67, 0.79);
+		vec3 crestD = vec3(1.00, 0.99, 0.96);
 		vec3 cloudN = mix(valleyN, crestN, smoothstep(0.24, 0.82, height) * (0.55 + 0.45 * lit));
-		vec3 cloudD = mix(valleyD, crestD, smoothstep(0.22, 0.82, height) * (0.60 + 0.40 * lit));
+		vec3 cloudD = mix(valleyD, crestD, smoothstep(0.20, 0.80, height) * (0.62 + 0.38 * lit));
 		vec3 cloudCol = mix(cloudN, cloudD, d_day);
-		cloudCol += mix(vec3(0.95, 0.68, 0.34), vec3(0.98, 0.90, 0.76), d_day) * nearHoriz * (0.35 + 0.22 * en) * smoothstep(0.35, 0.75, height);
+		cloudCol += mix(vec3(0.95, 0.68, 0.34), vec3(1.0, 0.93, 0.80), d_day) * nearHoriz * (0.35 + 0.22 * en) * smoothstep(0.35, 0.75, height);
 
 		if (weather.x > 0.04 && d_day < 0.75) {
 			float ltSlot = floor(ph / 24.0 + 0.31);
@@ -3003,12 +3075,6 @@ vec3 cloudSea(vec2 uv, float aspect, float ph, float en, float br, float d_day) 
 			}
 		}
 
-		float winPer = 26.0;
-		float tapOn = (wish_tap.w >= 2.5 && wish_tap.z > 0.0 && wish_tap.z < 12.0) ? 1.0 : 0.0;
-		float tapEnv = tapOn > 0.5 ? smoothstep(0.0, 1.5, wish_tap.z) * smoothstep(12.0, 8.2, wish_tap.z) : 0.0;
-		float winSlot = tapEnv > 0.05 ? mod(floor(wish_tap.w - 3.0 + 0.1), 5.0) : mod(floor(ph / winPer), 5.0);
-		float winT = tapEnv > 0.05 ? clamp(wish_tap.z / 12.0, 0.0, 1.0) : fract(ph / winPer);
-		float openEnv = tapEnv > 0.05 ? tapEnv : smoothstep(0.05, 0.22, winT) * smoothstep(0.96, 0.74, winT);
 		if (openEnv > 0.01 && wuv.y > hz + 0.03) {
 			vec2 winC = tapEnv > 0.05 ? vec2(wish_tap.x, clamp(wish_tap.y, hz + 0.08, 0.86)) : vec2(mix(0.46, 0.34, winT), mix(0.71, 0.80, winT));
 			vec2 wd = (wuv - winC) * vec2(aspect, 1.0);
@@ -3024,115 +3090,317 @@ vec3 cloudSea(vec2 uv, float aspect, float ph, float en, float br, float d_day) 
 				vec2 gp = vec2(wd.x - (winT - 0.5) * 0.08, wd.y + (winT - 0.5) * 0.045);
 				vec3 gCol = mix(vec3(0.012, 0.018, 0.032), vec3(0.26, 0.32, 0.38), d_day);
 
-				if (winSlot < 0.5) {
-					gCol = mix(vec3(0.014, 0.018, 0.034), vec3(0.24, 0.27, 0.33), d_day);
-					vec2 ag = gp * vec2(44.0, 62.0);
-					vec2 ai = floor(ag); vec2 af = fract(ag) - 0.5;
-					float ah = h21(ai + 7.1);
-					float avLine = exp(-pow(af.x * 7.0, 2.0)) * 0.35 + exp(-pow(af.y * 7.0, 2.0)) * 0.35;
-					float cDot = exp(-dot(af, af) * 20.0) * step(0.45, ah);
-					gCol += mix(vec3(1.0, 0.78, 0.42), vec3(0.32, 0.78, 1.0), step(0.76, ah)) * (cDot * 0.75 + avLine * 0.25) * nightMul;
-					vec2 pp = gp - vec2(-0.078, 0.012);
-					float pBase = max(abs(pp.x) / 0.068, abs(pp.y) / 0.052);
-					if (pBase < 1.0) {
-						float tier = fract(pBase * 5.0);
-						float pStep = exp(-pow((tier - 0.5) * 6.0, 2.0));
-						vec3 pyrC = mix(vec3(0.025, 0.026, 0.040), vec3(0.34, 0.35, 0.38), d_day);
-						pyrC += vec3(1.0, 0.80, 0.44) * (pStep * 0.58 + exp(-pBase * 3.8) * 0.62) * nightMul;
-						gCol = mix(gCol, pyrC, smoothstep(1.0, 0.88, pBase));
+				if (isDayVista > 0.5) {
+					if (winSlot < 0.5) {
+						float hills = fbm2(gp * 16.0 + vec2(1.4, 2.7));
+						gCol = mix(vec3(0.34, 0.41, 0.28), vec3(0.68, 0.59, 0.44), smoothstep(0.32, 0.74, hills));
+						float rivY = 0.056 + 0.022 * sin(gp.x * 16.5 + 0.7) + 0.008 * cos(gp.x * 34.0);
+						float inRiv = smoothstep(0.016, 0.009, abs(gp.y - rivY));
+						vec3 rivC = mix(vec3(0.11, 0.44, 0.46), vec3(0.24, 0.62, 0.60), 0.5 + 0.5 * sin(gp.x * 55.0 - ph * 0.8));
+						gCol = mix(gCol, rivC, inRiv);
+						vec2 rp = rot2(-0.16) * (gp - vec2(0.010, -0.014));
+						float hwy = smoothstep(0.0045, 0.0022, abs(rp.x + 0.132));
+						gCol = mix(gCol, vec3(0.46, 0.45, 0.43), hwy * 0.85);
+						float inLot = step(abs(rp.x), 0.105) * step(0.036, rp.y) * step(rp.y, 0.066);
+						if (inLot > 0.5) {
+							gCol = mix(gCol, vec3(0.38, 0.39, 0.41), 0.88);
+							vec2 cg = rp * vec2(190.0, 240.0);
+							vec2 ci = floor(cg);
+							vec2 cf = fract(cg) - 0.5;
+							float ch = h21(ci + 13.7);
+							float carM = smoothstep(0.36, 0.18, abs(cf.x)) * smoothstep(0.30, 0.14, abs(cf.y)) * step(0.26, ch);
+							vec3 carCol = ch > 0.82 ? vec3(0.86, 0.22, 0.20) : (ch > 0.62 ? vec3(0.24, 0.46, 0.78) : vec3(0.92, 0.93, 0.95));
+							gCol = mix(gCol, carCol, carM * 0.82);
+						}
+						vec2 shP = rp - vec2(0.010, 0.011);
+						float inSh = smoothstep(0.004, 0.0, max(abs(shP.x) - 0.112, abs(shP.y) - 0.031));
+						gCol *= (1.0 - inSh * 0.38);
+						float bBox = max(abs(rp.x) - 0.112, abs(rp.y) - 0.031);
+						float chamfer = (rp.x + rp.y) - 0.126;
+						float inGiga = smoothstep(0.003, -0.002, max(bBox, chamfer));
+						if (inGiga > 0.01) {
+							vec3 roofCol = mix(vec3(0.88, 0.87, 0.84), vec3(0.98, 0.96, 0.92), smoothstep(-0.03, 0.03, -rp.y));
+							float inSolar = smoothstep(0.003, -0.002, max(abs(rp.x) - 0.098, abs(rp.y) - 0.023));
+							vec3 solCol = vec3(0.13, 0.16, 0.22) + vec3(0.04, 0.06, 0.09) * step(0.5, fract(rp.x * 160.0));
+							roofCol = mix(roofCol, solCol, inSolar * 0.92);
+							vec2 tq = vec2(rp.x / 0.092, -rp.y / 0.024);
+							float tLet = gigaTesla(tq);
+							roofCol = mix(roofCol, vec3(0.98, 0.96, 0.90), tLet * inSolar);
+							gCol = mix(gCol, roofCol, inGiga);
+						}
+					} else if (winSlot < 1.5) {
+						float coastX = 0.042 + 0.022 * sin(gp.y * 17.0 + 0.5);
+						float dSea = gp.x - coastX;
+						if (dSea > 0.0) {
+							float sh = exp(-dSea * 14.0);
+							float wv = sin(gp.y * 65.0 - ph * 0.9 + dSea * 30.0) * 0.5 + 0.5;
+							gCol = mix(vec3(0.05, 0.34, 0.48), vec3(0.24, 0.74, 0.74), sh) + vec3(0.05, 0.08, 0.08) * wv * sh;
+						} else {
+							float beach = exp(dSea * 32.0);
+							float flatN = fbm2(gp * 22.0 + vec2(3.1, 1.2));
+							gCol = mix(vec3(0.66, 0.58, 0.44), vec3(0.84, 0.76, 0.60), beach);
+							float lagoon = smoothstep(0.64, 0.74, flatN) * (1.0 - beach);
+							gCol = mix(gCol, vec3(0.24, 0.44, 0.46), lagoon * 0.75);
+						}
+						float surf = exp(-pow(dSea / 0.0055, 2.0)) + 0.55 * exp(-pow((dSea - 0.011) / 0.004, 2.0));
+						gCol = mix(gCol, vec3(0.96, 0.97, 0.98), clamp(surf * 0.85, 0.0, 0.9));
+						float hwy4 = smoothstep(0.004, 0.0018, abs(gp.y - (-0.006 + gp.x * 0.14))) * step(gp.x, coastX - 0.025);
+						gCol = mix(gCol, vec3(0.45, 0.42, 0.38), hwy4 * 0.8);
+						vec2 mb = gp - vec2(-0.088, -0.018);
+						float inMb = smoothstep(0.002, -0.001, max(abs(mb.x) - 0.024, abs(mb.y) - 0.012));
+						float mbSh = smoothstep(0.003, -0.001, max(abs(mb.x - 0.010) - 0.024, abs(mb.y - 0.009) - 0.012));
+						gCol *= (1.0 - mbSh * 0.34);
+						gCol = mix(gCol, vec3(0.22, 0.24, 0.28), inMb);
+						for (int ti = 0; ti < 2; ti++) {
+							vec2 tPos = ti == 0 ? vec2(0.004, -0.022) : vec2(0.008, 0.024);
+							vec2 td = gp - tPos;
+							float shAl = dot(td, normalize(vec2(-0.85, -0.52)));
+							float shPr = abs(td.x * 0.52 - td.y * 0.85);
+							float tSh = smoothstep(0.0055, 0.002, shPr) * step(0.0, shAl) * smoothstep(0.048, 0.036, shAl);
+							gCol *= (1.0 - tSh * 0.46);
+							float pad = smoothstep(0.015, 0.010, length(td));
+							gCol = mix(gCol, vec3(0.60, 0.58, 0.54), pad * 0.85);
+							float tw = smoothstep(0.0052, 0.0025, max(abs(td.x), abs(td.y)));
+							gCol = mix(gCol, vec3(0.18, 0.20, 0.24), tw);
+						}
+						vec2 ssD = gp - vec2(0.010, -0.023);
+						gCol += vec3(0.98, 0.99, 1.0) * exp(-dot(ssD, ssD) / 0.000014) * 1.45;
+						float lox = exp(-pow((ssD.y + 0.002) / 0.0045, 2.0)) * smoothstep(0.026, 0.0, ssD.x) * step(0.0, ssD.x);
+						gCol = mix(gCol, vec3(0.96, 0.97, 0.99), lox * 0.55);
+					} else if (winSlot < 2.5) {
+						float hill = fbm2(gp * 16.0 + vec2(4.2, 1.9));
+						gCol = mix(vec3(0.20, 0.27, 0.34), vec3(0.38, 0.46, 0.44), smoothstep(0.28, 0.78, hill));
+						float radRidge = 0.5 + 0.5 * sin(atan(gp.y + 0.14, gp.x) * 18.0 + hill * 3.0);
+						gCol *= (0.86 + 0.24 * radRidge);
+						vec2 lk = gp - vec2(0.024, 0.012);
+						float lkShape = length(lk * vec2(0.68, 1.45)) + 0.014 * sin(atan(lk.y, lk.x) * 3.0 + 0.8);
+						float inLk = smoothstep(0.056, 0.042, lkShape);
+						vec3 lkCol = mix(vec3(0.46, 0.62, 0.76), vec3(0.96, 0.94, 0.86), 0.48 + 0.42 * exp(-pow(lk.x / 0.028, 2.0)));
+						gCol = mix(gCol, lkCol, inLk);
+					} else if (winSlot < 3.5) {
+						float strat = fbm2(gp * 18.0 + vec2(2.1, 5.4));
+						vec2 hb = gp - vec2(0.015, 0.004);
+						float ang = atan(hb.y, hb.x);
+						float rLoop = length(hb * vec2(0.92, 1.18));
+						float dArc = abs(rLoop - 0.058) + smoothstep(0.4, 1.0, -hb.x / max(rLoop, 0.001)) * 0.06;
+						float dArm1 = abs(hb.y + 0.050) + step(0.005, hb.x) * 0.12;
+						float dArm2 = abs(hb.y - 0.050) + step(0.005, hb.x) * 0.12;
+						float dRiver = min(dArc, min(dArm1, dArm2)) + (strat - 0.5) * 0.009;
+						float wall = smoothstep(0.010, 0.034, dRiver);
+						float strataBand = 0.5 + 0.5 * sin(wall * 28.0 + strat * 4.5);
+						vec3 rimCol = mix(vec3(0.72, 0.40, 0.24), vec3(0.88, 0.58, 0.36), strataBand);
+						vec3 chasmCol = mix(vec3(0.26, 0.12, 0.10), vec3(0.50, 0.25, 0.16), smoothstep(0.0, 0.55, hb.x + hb.y + 0.12));
+						gCol = mix(chasmCol, rimCol, wall);
+						float inColRiv = smoothstep(0.013, 0.007, dRiver);
+						vec3 crCol = mix(vec3(0.08, 0.48, 0.46), vec3(0.22, 0.74, 0.66), 0.55 + 0.45 * sin(ang * 4.0 + ph * 0.5));
+						gCol = mix(gCol, crCol, inColRiv);
+					} else if (winSlot < 4.5) {
+						float wvM = sin(gp.x * 52.0 + ph * 0.6) * 0.5 + cos(gp.y * 44.0 - ph * 0.4) * 0.5;
+						gCol = mix(vec3(0.02, 0.10, 0.28), vec3(0.03, 0.15, 0.36), 0.5 + 0.5 * wvM);
+						for (int at = 0; at < 2; at++) {
+							vec2 ac = at == 0 ? vec2(-0.020, 0.006) : vec2(0.092, -0.024);
+							float sc = at == 0 ? 1.0 : 0.58;
+							vec2 ad = (gp - ac) / sc;
+							float aAng = atan(ad.y, ad.x);
+							float rAt = length(ad * vec2(0.86, 1.18)) + 0.010 * sin(aAng * 3.0 + float(at) * 2.1) + 0.005 * cos(aAng * 5.0);
+							float reefGlow = smoothstep(0.088, 0.056, rAt);
+							float lagoon = smoothstep(0.068, 0.044, rAt);
+							gCol = mix(gCol, vec3(0.06, 0.48, 0.64), reefGlow * 0.82);
+							gCol = mix(gCol, vec3(0.18, 0.84, 0.82), lagoon * 0.90);
+							float sandRing = exp(-pow((rAt - 0.050) / 0.0085, 2.0)) * smoothstep(-0.3, 0.6, sin(aAng * 2.0 + 0.6));
+							float islCore = smoothstep(0.020, 0.010, length(ad - vec2(-0.010, 0.004)));
+							gCol = mix(gCol, vec3(0.98, 0.95, 0.87), clamp(sandRing + smoothstep(0.024, 0.015, length(ad - vec2(-0.010, 0.004))), 0.0, 1.0));
+							gCol = mix(gCol, vec3(0.16, 0.44, 0.22), islCore);
+							if (at == 0) {
+								float pierR = length(ad - vec2(0.016, -0.008));
+								float pierArc = exp(-pow((pierR - 0.024) / 0.0022, 2.0)) * step(-0.2, ad.x - 0.010);
+								float villas = pierArc * (0.55 + 0.45 * step(0.45, sin(atan(ad.y + 0.008, ad.x - 0.016) * 26.0)));
+								gCol = mix(gCol, vec3(0.94, 0.84, 0.66), clamp(villas, 0.0, 1.0));
+							}
+						}
+					} else if (winSlot < 5.5) {
+						float fogN = fbm2(gp * 11.0 + vec2(ph * 0.035, -ph * 0.015));
+						float fogN2 = fbm2(gp * 21.0 + vec2(-ph * 0.025, 2.3));
+						float fogM = clamp(fogN * 0.65 + fogN2 * 0.35, 0.0, 1.0);
+						gCol = mix(vec3(0.14, 0.28, 0.42), vec3(0.90, 0.91, 0.94), smoothstep(0.18, 0.62, fogM));
+						vec2 bp = rot2(-0.18) * (gp - vec2(0.0, 0.006));
+						vec3 ggOrange = vec3(0.84, 0.25, 0.14);
+						vec3 ggLit = vec3(0.96, 0.42, 0.22);
+						float t1x = -0.056;
+						float t2x = 0.056;
+						float cableY = -0.048 + 0.044 * (1.0 - pow(clamp(abs(bp.x) / 0.056, 0.0, 1.0), 1.85));
+						if (abs(bp.x) > 0.056) {
+							float outU = clamp((abs(bp.x) - 0.056) / 0.068, 0.0, 1.0);
+							cableY = mix(-0.048, 0.006, pow(outU, 0.72));
+						}
+						float mainCab = exp(-pow((bp.y - cableY) / 0.0022, 2.0)) * smoothstep(0.13, 0.11, abs(bp.x));
+						float deckY = 0.006;
+						float deck = smoothstep(0.0036, 0.0014, abs(bp.y - deckY)) * smoothstep(0.14, 0.11, abs(bp.x)) * 0.48;
+						float susp = step(cableY, bp.y) * step(bp.y, deckY) * exp(-pow((fract(bp.x * 95.0) - 0.5) * 8.0, 2.0)) * 0.32 * smoothstep(0.12, 0.10, abs(bp.x));
+						gCol = mix(gCol, ggOrange, clamp(mainCab + deck + susp, 0.0, 0.90));
+						for (int tw = 0; tw < 2; tw++) {
+							float tx = tw == 0 ? t1x : t2x;
+							float dtx = bp.x - tx;
+							float legs = (smoothstep(0.0032, 0.0014, abs(dtx - 0.0055)) + smoothstep(0.0032, 0.0014, abs(dtx + 0.0055))) * step(-0.054, bp.y) * step(bp.y, 0.022);
+							float struts = step(abs(dtx), 0.0065) * (smoothstep(0.0025, 0.001, abs(bp.y + 0.048)) + smoothstep(0.0025, 0.001, abs(bp.y + 0.030)) + smoothstep(0.0025, 0.001, abs(bp.y + 0.012)));
+							float tMask = clamp(legs + struts, 0.0, 1.0);
+							vec3 tCol = mix(ggOrange, ggLit, smoothstep(-0.006, 0.006, -dtx));
+							float fogLap = smoothstep(0.004, 0.024, bp.y) * smoothstep(0.35, 0.72, fogM);
+							gCol = mix(gCol, tCol, tMask * (1.0 - fogLap * 0.75));
+						}
+					} else if (winSlot < 6.5) {
+						float dune = sin((gp.x * 46.0 + gp.y * 22.0) + fbm2(gp * 14.0) * 4.5) * 0.5 + 0.5;
+						gCol = mix(vec3(0.76, 0.56, 0.34), vec3(0.92, 0.75, 0.48), dune);
+						float nileEdge = 0.068 + 0.014 * sin(gp.y * 22.0 + 0.5);
+						float inGreen = smoothstep(nileEdge - 0.008, nileEdge + 0.008, gp.x);
+						gCol = mix(gCol, mix(vec3(0.20, 0.42, 0.22), vec3(0.32, 0.52, 0.28), fbm2(gp * 32.0)), inGreen * 0.92);
+						float nileRiv = smoothstep(0.012, 0.006, abs(gp.x - (nileEdge + 0.036 + 0.008 * cos(gp.y * 28.0))));
+						gCol = mix(gCol, vec3(0.18, 0.46, 0.58), nileRiv);
+						for (int py = 0; py < 3; py++) {
+							vec2 pc = py == 0 ? vec2(-0.044, -0.026) : (py == 1 ? vec2(-0.002, 0.006) : vec2(0.028, 0.034));
+							float ps = py == 0 ? 0.025 : (py == 1 ? 0.022 : 0.013);
+							vec2 pd = rot2(0.12) * (gp - pc);
+							float shU = clamp((pd.x - ps * 0.2) / (ps * 2.2), 0.0, 1.0);
+							float shY = pd.y + shU * ps * 0.95;
+							float inPSh = step(0.0, pd.x + ps * 0.4) * smoothstep(ps * (1.0 - shU), ps * (0.9 - shU), abs(shY)) * step(shU, 0.99);
+							gCol *= (1.0 - inPSh * 0.44);
+							float inPyr = smoothstep(ps + 0.0018, ps - 0.0012, max(abs(pd.x), abs(pd.y)));
+							if (inPyr > 0.01) {
+								float faceSun = (pd.x < pd.y) ? 0.92 : 0.34;
+								float faceAlt = (pd.x < -pd.y) ? 1.0 : 0.60;
+								float litF = clamp(faceSun * 0.65 + faceAlt * 0.35, 0.22, 1.0);
+								vec3 pCol = mix(vec3(0.42, 0.30, 0.18), vec3(0.96, 0.85, 0.62), litF);
+								gCol = mix(gCol, pCol, inPyr);
+							}
+						}
+					} else {
+						float basalt = fbm2(gp * 24.0 + vec2(1.1, 3.8));
+						gCol = mix(vec3(0.055, 0.060, 0.072), vec3(0.13, 0.14, 0.16), basalt);
+						float warp1 = fbm2(gp * 12.0 + vec2(0.0, -ph * 0.02)) * 2.6;
+						float warp2 = fbm2(gp * 24.0 + vec2(3.7, -ph * 0.03)) * 1.8;
+						float b1 = pow(clamp(1.0 - abs(sin(gp.x * 38.0 + warp1 + gp.y * 8.0)), 0.0, 1.0), 7.0);
+						float b2 = pow(clamp(1.0 - abs(sin(gp.x * 64.0 - warp2 + gp.y * 14.0)), 0.0, 1.0), 8.0);
+						float b3 = pow(clamp(1.0 - abs(sin(gp.x * 26.0 + warp1 * 0.7 - gp.y * 10.0)), 0.0, 1.0), 6.0);
+						gCol = mix(gCol, vec3(0.18, 0.72, 0.76), clamp(b1 * 0.92, 0.0, 1.0));
+						gCol = mix(gCol, vec3(0.80, 0.56, 0.26), clamp(b3 * 0.82 * (1.0 - b1 * 0.5), 0.0, 1.0));
+						gCol = mix(gCol, vec3(0.82, 0.88, 0.94), clamp(b2 * 0.88, 0.0, 1.0));
+						float atlY = 0.066 + 0.012 * sin(gp.x * 24.0 + 0.9);
+						float inAtl = smoothstep(atlY - 0.004, atlY + 0.005, gp.y);
+						float surfLine = exp(-pow((gp.y - atlY) / 0.0045, 2.0));
+						gCol = mix(gCol, vec3(0.06, 0.14, 0.24), inAtl);
+						gCol = mix(gCol, vec3(0.92, 0.95, 0.98), surfLine * 0.85);
 					}
-					vec2 hp = gp - vec2(0.068, -0.008);
-					float hu = (hp.x + 0.058) / 0.116;
-					float hv = (hp.y + 0.072) / 0.144;
-					if (hu >= 0.0 && hu <= 1.0 && hv >= 0.0 && hv <= 1.0 && geisha_ready > 0.5) {
-						float fwC = 0.0; vec2 guC = vec2(hu, hv);
-						vec3 port = sampleLivingGeisha(vec2(hu, hv), ph, weather.w, 1.0, 0.0, fwC, guC);
-						float luma = dot(port, vec3(0.299, 0.587, 0.114));
-						float hA = smoothstep(0.04, 0.22, luma) * smoothstep(0.0, 0.10, hu) * smoothstep(1.0, 0.90, hu) * smoothstep(0.0, 0.10, hv) * smoothstep(1.0, 0.82, hv);
-						float scan = 0.72 + 0.28 * sin(hv * 110.0 - ph * 1.4);
-						gCol = mix(gCol, gCol * 0.35 + (port * vec3(1.10, 1.02, 0.92) + vec3(0.18, 0.70, 0.95) * 0.15) * scan * 1.25, clamp(hA * 0.92, 0.0, 0.92));
-					}
-					vec2 sp = gp - vec2(mix(0.14, -0.14, fract(ph * 0.08 + 0.2)), -0.045);
-					gCol += vec3(0.65, 0.92, 1.0) * exp(-dot(sp, sp) / 0.00003) * 1.4 * nightMul;
-				} else if (winSlot < 1.5) {
-					float wv = sin(gp.x * 46.0 - ph * 0.8) * 0.5 + cos(gp.y * 58.0 + ph * 0.5) * 0.5;
-					gCol = mix(vec3(0.009, 0.018, 0.040), vec3(0.020, 0.042, 0.075), 0.5 + 0.5 * wv);
-					gCol = mix(gCol, vec3(0.20, 0.36, 0.52), d_day * 0.85);
-					vec2 hd = gp - vec2(0.088, -0.022);
-					float inLand = smoothstep(0.076, 0.052, length(hd * vec2(0.85, 1.35)) + 0.012 * sin(atan(hd.y, hd.x) * 4.0));
-					gCol = mix(gCol, mix(vec3(0.018, 0.024, 0.036), vec3(0.28, 0.30, 0.28), d_day), inLand);
-					vec2 lp = gp - vec2(0.074, -0.022);
-					float bAng = ph * 0.55;
-					vec2 bDir = vec2(cos(bAng), sin(bAng));
-					float bAl = dot(lp, bDir);
-					float bPr = abs(lp.x * bDir.y - lp.y * bDir.x);
-					if (bAl > 0.0) {
-						float beam = exp(-pow(bPr / (0.005 + bAl * 0.22), 2.0)) * exp(-bAl * 9.5);
-						gCol += vec3(1.0, 0.90, 0.60) * beam * 0.95 * nightMul;
-					}
-					gCol += vec3(1.0, 0.94, 0.72) * (exp(-dot(lp, lp) / 0.000045) * 1.9 + exp(-dot(lp, lp) / 0.00045) * 0.55) * nightMul;
-					for (int si = 0; si < 2; si++) {
-						float fs = float(si);
-						vec2 sp = gp - (fs < 0.5 ? vec2(mix(0.04, -0.13, winT), 0.032) : vec2(mix(-0.12, 0.02, winT), -0.038));
-						float wake = exp(-pow(sp.y / (0.003 + abs(sp.x) * 0.22), 2.0)) * smoothstep(0.065, 0.0, fs < 0.5 ? sp.x : -sp.x) * step(0.0, fs < 0.5 ? sp.x : -sp.x);
-						gCol += vec3(0.68, 0.80, 0.95) * wake * 0.34;
-						float rL = exp(-dot(sp - vec2(-0.007, 0.002), sp - vec2(-0.007, 0.002)) / 0.000018) * 1.8;
-						float gL = exp(-dot(sp - vec2( 0.007, -0.002), sp - vec2( 0.007, -0.002)) / 0.000018) * 1.8;
-						gCol += (vec3(1.0, 0.22, 0.20) * rL + vec3(0.20, 0.98, 0.48) * gL) * nightMul;
-					}
-				} else if (winSlot < 2.5) {
-					float ridge = fbm2(gp * 14.0 + vec2(2.3, 1.7));
-					gCol = mix(mix(vec3(0.022, 0.036, 0.068), vec3(0.32, 0.44, 0.62), smoothstep(0.35, 0.78, ridge)), mix(vec3(0.55, 0.62, 0.70), vec3(0.95, 0.97, 1.0), smoothstep(0.30, 0.72, ridge)), d_day);
-					float pisteX = -0.025 + 0.055 * sin(gp.y * 26.0 + 0.8);
-					float inPiste = exp(-pow((gp.x - pisteX) / 0.017, 2.0)) * smoothstep(0.095, 0.055, abs(gp.y));
-					gCol += vec3(0.58, 0.84, 1.0) * inPiste * 0.58 * nightMul;
-					for (int sk = 0; sk < 4; sk++) {
-						float fsk = float(sk);
-						float sku = fract(ph * 0.075 + fsk * 0.25);
-						float sky = mix(-0.082, 0.082, sku);
-						float skx = -0.025 + 0.055 * sin(sky * 26.0 + 0.8) + 0.007 * sin(sku * 22.0 + fsk);
-						vec2 dSk = gp - vec2(skx, sky);
-						gCol += vec3(1.0, 0.88, 0.55) * exp(-dot(dSk, dSk) / 0.000018) * 1.65 * nightMul;
-					}
-					vec2 lakeD = gp - vec2(0.082, 0.026);
-					float inLake = smoothstep(0.044, 0.028, length(lakeD * vec2(0.85, 1.35)));
-					gCol = mix(gCol, mix(vec3(0.014, 0.026, 0.050), vec3(0.32, 0.46, 0.60), d_day), inLake * 0.90);
-					vec2 chD = gp - vec2(0.048, -0.014);
-					gCol += vec3(1.0, 0.74, 0.32) * (exp(-dot(chD, chD) / 0.000055) * 1.9 + exp(-dot(chD, chD) / 0.00065) * 0.55) * nightMul;
-				} else if (winSlot < 3.5) {
-					float canopy = fbm2(gp * 26.0 + vec2(sin(ph * 0.3) * 0.15, 0.0));
-					gCol = mix(mix(vec3(0.012, 0.032, 0.028), vec3(0.035, 0.088, 0.065), canopy), mix(vec3(0.14, 0.26, 0.18), vec3(0.28, 0.44, 0.30), canopy), d_day);
-					vec2 pd = gp - vec2(0.012, 0.006);
-					float inPond = smoothstep(0.068, 0.048, length(pd * vec2(0.82, 1.25)));
-					gCol = mix(gCol, mix(vec3(0.008, 0.016, 0.022), vec3(0.16, 0.24, 0.26), d_day), inPond);
-					for (int k = 0; k < 2; k++) {
-						float ka = ph * (k == 0 ? 0.38 : -0.32) + float(k) * 3.14;
-						vec2 kp = pd - vec2(cos(ka) * 0.032, sin(ka) * 0.018);
-						gCol += (k == 0 ? vec3(1.0, 0.72, 0.28) : vec3(1.0, 0.90, 0.68)) * exp(-dot(kp, kp) / 0.000028) * 1.7 * inPond;
-					}
-					vec2 lanD = gp - vec2(-0.062, -0.012);
-					gCol += vec3(1.0, 0.78, 0.38) * (exp(-dot(lanD, lanD) / 0.00006) * 1.9 + exp(-dot(lanD, lanD) / 0.0009) * 0.55) * nightMul;
 				} else {
-					gCol = mix(vec3(0.012, 0.016, 0.026), vec3(0.22, 0.24, 0.28), d_day);
-					vec2 rp = rot2(0.26) * gp;
-					float r1 = smoothstep(0.014, 0.009, abs(rp.y + 0.024)) * smoothstep(0.16, 0.12, abs(rp.x));
-					float r2 = smoothstep(0.014, 0.009, abs(rp.y - 0.026)) * smoothstep(0.16, 0.12, abs(rp.x));
-					gCol = mix(gCol, vec3(0.022, 0.026, 0.038), clamp(r1 + r2, 0.0, 1.0));
-					float edgeLights = (exp(-pow((abs(rp.y + 0.024) - 0.011) / 0.0022, 2.0)) + exp(-pow((abs(rp.y - 0.026) - 0.011) / 0.0022, 2.0))) * step(0.55, sin(rp.x * 240.0)) * smoothstep(0.155, 0.12, abs(rp.x));
-					float centerL = (exp(-pow((rp.y + 0.024) / 0.0018, 2.0)) + exp(-pow((rp.y - 0.026) / 0.0018, 2.0))) * smoothstep(0.15, 0.11, abs(rp.x));
-					gCol += (vec3(1.0, 0.84, 0.46) * edgeLights * 1.15 + vec3(0.45, 0.82, 1.0) * centerL * 0.45) * nightMul;
-					vec2 jetP = rp - vec2(mix(-0.13, 0.14, winT), -0.024);
-					gCol += vec3(1.0, 0.94, 0.78) * exp(-dot(jetP, jetP) / 0.000035) * 1.9 * nightMul;
-					vec2 atcP = rp - vec2(-0.01, 0.002);
-					vec3 atcCol = sin(ph * 1.8) > 0.0 ? vec3(0.32, 0.98, 0.56) : vec3(1.0, 0.96, 0.88);
-					gCol += atcCol * exp(-dot(atcP, atcP) / 0.000045) * (0.6 + 0.6 * abs(sin(ph * 1.8))) * nightMul;
+					if (winSlot < 0.5) {
+						gCol = mix(vec3(0.014, 0.018, 0.034), vec3(0.24, 0.27, 0.33), d_day);
+						vec2 ag = gp * vec2(44.0, 62.0);
+						vec2 ai = floor(ag); vec2 af = fract(ag) - 0.5;
+						float ah = h21(ai + 7.1);
+						float avLine = exp(-pow(af.x * 7.0, 2.0)) * 0.35 + exp(-pow(af.y * 7.0, 2.0)) * 0.35;
+						float cDot = exp(-dot(af, af) * 20.0) * step(0.45, ah);
+						gCol += mix(vec3(1.0, 0.78, 0.42), vec3(0.32, 0.78, 1.0), step(0.76, ah)) * (cDot * 0.75 + avLine * 0.25) * nightMul;
+						vec2 pp = gp - vec2(-0.078, 0.012);
+						float pBase = max(abs(pp.x) / 0.068, abs(pp.y) / 0.052);
+						if (pBase < 1.0) {
+							float tier = fract(pBase * 5.0);
+							float pStep = exp(-pow((tier - 0.5) * 6.0, 2.0));
+							vec3 pyrC = mix(vec3(0.025, 0.026, 0.040), vec3(0.34, 0.35, 0.38), d_day);
+							pyrC += vec3(1.0, 0.80, 0.44) * (pStep * 0.58 + exp(-pBase * 3.8) * 0.62) * nightMul;
+							gCol = mix(gCol, pyrC, smoothstep(1.0, 0.88, pBase));
+						}
+						vec2 hp = gp - vec2(0.068, -0.008);
+						float hu = (hp.x + 0.058) / 0.116;
+						float hv = (hp.y + 0.072) / 0.144;
+						if (hu >= 0.0 && hu <= 1.0 && hv >= 0.0 && hv <= 1.0 && geisha_ready > 0.5) {
+							float fwC = 0.0; vec2 guC = vec2(hu, hv);
+							vec3 port = sampleLivingGeisha(vec2(hu, hv), ph, weather.w, 1.0, 0.0, fwC, guC);
+							float luma = dot(port, vec3(0.299, 0.587, 0.114));
+							float hA = smoothstep(0.04, 0.22, luma) * smoothstep(0.0, 0.10, hu) * smoothstep(1.0, 0.90, hu) * smoothstep(0.0, 0.10, hv) * smoothstep(1.0, 0.82, hv);
+							float scan = 0.72 + 0.28 * sin(hv * 110.0 - ph * 1.4);
+							gCol = mix(gCol, gCol * 0.35 + (port * vec3(1.10, 1.02, 0.92) + vec3(0.18, 0.70, 0.95) * 0.15) * scan * 1.25, clamp(hA * 0.92, 0.0, 0.92));
+						}
+						vec2 sp = gp - vec2(mix(0.14, -0.14, fract(ph * 0.08 + 0.2)), -0.045);
+						gCol += vec3(0.65, 0.92, 1.0) * exp(-dot(sp, sp) / 0.00003) * 1.4 * nightMul;
+					} else if (winSlot < 1.5) {
+						float wv = sin(gp.x * 46.0 - ph * 0.8) * 0.5 + cos(gp.y * 58.0 + ph * 0.5) * 0.5;
+						gCol = mix(vec3(0.009, 0.018, 0.040), vec3(0.020, 0.042, 0.075), 0.5 + 0.5 * wv);
+						gCol = mix(gCol, vec3(0.20, 0.36, 0.52), d_day * 0.85);
+						vec2 hd = gp - vec2(0.088, -0.022);
+						float inLand = smoothstep(0.076, 0.052, length(hd * vec2(0.85, 1.35)) + 0.012 * sin(atan(hd.y, hd.x) * 4.0));
+						gCol = mix(gCol, mix(vec3(0.018, 0.024, 0.036), vec3(0.28, 0.30, 0.28), d_day), inLand);
+						vec2 lp = gp - vec2(0.074, -0.022);
+						float bAng = ph * 0.55;
+						vec2 bDir = vec2(cos(bAng), sin(bAng));
+						float bAl = dot(lp, bDir);
+						float bPr = abs(lp.x * bDir.y - lp.y * bDir.x);
+						if (bAl > 0.0) {
+							float beam = exp(-pow(bPr / (0.005 + bAl * 0.22), 2.0)) * exp(-bAl * 9.5);
+							gCol += vec3(1.0, 0.90, 0.60) * beam * 0.95 * nightMul;
+						}
+						gCol += vec3(1.0, 0.94, 0.72) * (exp(-dot(lp, lp) / 0.000045) * 1.9 + exp(-dot(lp, lp) / 0.00045) * 0.55) * nightMul;
+						for (int si = 0; si < 2; si++) {
+							float fs = float(si);
+							vec2 sp = gp - (fs < 0.5 ? vec2(mix(0.04, -0.13, winT), 0.032) : vec2(mix(-0.12, 0.02, winT), -0.038));
+							float wake = exp(-pow(sp.y / (0.003 + abs(sp.x) * 0.22), 2.0)) * smoothstep(0.065, 0.0, fs < 0.5 ? sp.x : -sp.x) * step(0.0, fs < 0.5 ? sp.x : -sp.x);
+							gCol += vec3(0.68, 0.80, 0.95) * wake * 0.34;
+							float rL = exp(-dot(sp - vec2(-0.007, 0.002), sp - vec2(-0.007, 0.002)) / 0.000018) * 1.8;
+							float gL = exp(-dot(sp - vec2( 0.007, -0.002), sp - vec2( 0.007, -0.002)) / 0.000018) * 1.8;
+							gCol += (vec3(1.0, 0.22, 0.20) * rL + vec3(0.20, 0.98, 0.48) * gL) * nightMul;
+						}
+					} else if (winSlot < 2.5) {
+						float ridge = fbm2(gp * 14.0 + vec2(2.3, 1.7));
+						gCol = mix(mix(vec3(0.022, 0.036, 0.068), vec3(0.32, 0.44, 0.62), smoothstep(0.35, 0.78, ridge)), mix(vec3(0.55, 0.62, 0.70), vec3(0.95, 0.97, 1.0), smoothstep(0.30, 0.72, ridge)), d_day);
+						float pisteX = -0.025 + 0.055 * sin(gp.y * 26.0 + 0.8);
+						float inPiste = exp(-pow((gp.x - pisteX) / 0.017, 2.0)) * smoothstep(0.095, 0.055, abs(gp.y));
+						gCol += vec3(0.58, 0.84, 1.0) * inPiste * 0.58 * nightMul;
+						for (int sk = 0; sk < 4; sk++) {
+							float fsk = float(sk);
+							float sku = fract(ph * 0.075 + fsk * 0.25);
+							float sky = mix(-0.082, 0.082, sku);
+							float skx = -0.025 + 0.055 * sin(sky * 26.0 + 0.8) + 0.007 * sin(sku * 22.0 + fsk);
+							vec2 dSk = gp - vec2(skx, sky);
+							gCol += vec3(1.0, 0.88, 0.55) * exp(-dot(dSk, dSk) / 0.000018) * 1.65 * nightMul;
+						}
+						vec2 lakeD = gp - vec2(0.082, 0.026);
+						float inLake = smoothstep(0.044, 0.028, length(lakeD * vec2(0.85, 1.35)));
+						gCol = mix(gCol, mix(vec3(0.014, 0.026, 0.050), vec3(0.32, 0.46, 0.60), d_day), inLake * 0.90);
+						vec2 chD = gp - vec2(0.048, -0.014);
+						gCol += vec3(1.0, 0.74, 0.32) * (exp(-dot(chD, chD) / 0.000055) * 1.9 + exp(-dot(chD, chD) / 0.00065) * 0.55) * nightMul;
+					} else if (winSlot < 3.5) {
+						float canopy = fbm2(gp * 26.0 + vec2(sin(ph * 0.3) * 0.15, 0.0));
+						gCol = mix(mix(vec3(0.012, 0.032, 0.028), vec3(0.035, 0.088, 0.065), canopy), mix(vec3(0.14, 0.26, 0.18), vec3(0.28, 0.44, 0.30), canopy), d_day);
+						vec2 pd = gp - vec2(0.012, 0.006);
+						float inPond = smoothstep(0.068, 0.048, length(pd * vec2(0.82, 1.25)));
+						gCol = mix(gCol, mix(vec3(0.008, 0.016, 0.022), vec3(0.16, 0.24, 0.26), d_day), inPond);
+						for (int k = 0; k < 2; k++) {
+							float ka = ph * (k == 0 ? 0.38 : -0.32) + float(k) * 3.14;
+							vec2 kp = pd - vec2(cos(ka) * 0.032, sin(ka) * 0.018);
+							gCol += (k == 0 ? vec3(1.0, 0.72, 0.28) : vec3(1.0, 0.90, 0.68)) * exp(-dot(kp, kp) / 0.000028) * 1.7 * inPond;
+						}
+						vec2 lanD = gp - vec2(-0.062, -0.012);
+						gCol += vec3(1.0, 0.78, 0.38) * (exp(-dot(lanD, lanD) / 0.00006) * 1.9 + exp(-dot(lanD, lanD) / 0.0009) * 0.55) * nightMul;
+					} else {
+						gCol = mix(vec3(0.012, 0.016, 0.026), vec3(0.22, 0.24, 0.28), d_day);
+						vec2 rp = rot2(0.26) * gp;
+						float r1 = smoothstep(0.014, 0.009, abs(rp.y + 0.024)) * smoothstep(0.16, 0.12, abs(rp.x));
+						float r2 = smoothstep(0.014, 0.009, abs(rp.y - 0.026)) * smoothstep(0.16, 0.12, abs(rp.x));
+						gCol = mix(gCol, vec3(0.022, 0.026, 0.038), clamp(r1 + r2, 0.0, 1.0));
+						float edgeLights = (exp(-pow((abs(rp.y + 0.024) - 0.011) / 0.0022, 2.0)) + exp(-pow((abs(rp.y - 0.026) - 0.011) / 0.0022, 2.0))) * step(0.55, sin(rp.x * 240.0)) * smoothstep(0.155, 0.12, abs(rp.x));
+						float centerL = (exp(-pow((rp.y + 0.024) / 0.0018, 2.0)) + exp(-pow((rp.y - 0.026) / 0.0018, 2.0))) * smoothstep(0.15, 0.11, abs(rp.x));
+						gCol += (vec3(1.0, 0.84, 0.46) * edgeLights * 1.15 + vec3(0.45, 0.82, 1.0) * centerL * 0.45) * nightMul;
+						vec2 jetP = rp - vec2(mix(-0.13, 0.14, winT), -0.024);
+						gCol += vec3(1.0, 0.94, 0.78) * exp(-dot(jetP, jetP) / 0.000035) * 1.9 * nightMul;
+						vec2 atcP = rp - vec2(-0.01, 0.002);
+						vec3 atcCol = sin(ph * 1.8) > 0.0 ? vec3(0.32, 0.98, 0.56) : vec3(1.0, 0.96, 0.88);
+						gCol += atcCol * exp(-dot(atcP, atcP) / 0.000045) * (0.6 + 0.6 * abs(sin(ph * 1.8))) * nightMul;
+					}
 				}
 
-				vec3 aerialHaze = mix(vec3(0.032, 0.052, 0.095), vec3(0.62, 0.70, 0.80), d_day);
-				gCol = mix(gCol, aerialHaze, 0.16);
+				vec3 aerialHaze = mix(vec3(0.032, 0.052, 0.095), vec3(0.66, 0.76, 0.86), d_day);
+				gCol = mix(gCol, aerialHaze, mix(0.16, 0.12, d_day));
 				cloudCol = mix(cloudCol, gCol, holeVis);
 			}
-			cloudCol += mix(vec3(0.58, 0.72, 0.92), vec3(1.0, 0.92, 0.80), d_day) * crestRim * (0.24 + 0.20 * illum);
+			cloudCol += mix(vec3(0.58, 0.72, 0.92), vec3(1.0, 0.95, 0.84), d_day) * crestRim * (0.24 + 0.20 * illum);
 		}
 
 		col = mix(col, cloudCol, smoothstep(0.004, 0.032, dy));
@@ -3151,9 +3419,11 @@ vec3 cloudSea(vec2 uv, float aspect, float ph, float en, float br, float d_day) 
 			float wingM = clamp(max(inWing, inWl), 0.0, 1.0);
 			if (wingM > 0.01) {
 				float shade = clamp((uv.y - leadY) / max(trailY - leadY, 0.02), 0.0, 1.0);
-				vec3 wCol = mix(mix(vec3(0.055, 0.065, 0.088), vec3(0.018, 0.022, 0.036), shade), mix(vec3(0.88, 0.89, 0.92), vec3(0.62, 0.65, 0.70), shade), d_day);
+				vec3 wCol = mix(mix(vec3(0.055, 0.065, 0.088), vec3(0.018, 0.022, 0.036), shade), mix(vec3(0.92, 0.91, 0.90), vec3(0.64, 0.67, 0.72), shade), d_day);
 				float leadGlint = exp(-pow((uv.y - leadY) / 0.0065, 2.0)) * inWing + exp(-pow((uv.x - (wlCenterX - wlHalfW * 0.65)) / 0.0055, 2.0)) * inWl;
-				wCol += mix(vec3(0.76, 0.82, 0.96), vec3(1.0, 0.95, 0.86), 0.55) * leadGlint * 0.42;
+				wCol += mix(vec3(0.76, 0.82, 0.96), vec3(1.0, 0.90, 0.68), 0.55 + 0.45 * d_day) * leadGlint * (0.42 + 0.38 * d_day);
+				float sunGrazeWl = exp(-pow((uv.x - (wlCenterX - wlHalfW * 0.35)) / 0.012, 2.0)) * inWl * d_day;
+				wCol += vec3(1.0, 0.88, 0.62) * sunGrazeWl * 0.26;
 				float accent = exp(-pow((uv.x - (wlCenterX + wlHalfW * 0.45)) / 0.0035, 2.0)) * inWl;
 				wCol = mix(wCol, vec3(0.014, 0.016, 0.022), accent * 0.55);
 				col = mix(col, wCol, wingM * 0.98);

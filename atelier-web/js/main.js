@@ -2606,11 +2606,17 @@ function fireStageTap(clientX, clientY, button) {
         audio.playNote(audio.scaleHz(deg + 2, 1), 0.26, 6, pan * 0.7, true, audio.ctx.currentTime + 0.12);
       } else if (fig === 32 && fy >= 0.48) {
         // Cloud Sea 35,000 ft: tapping the cloud deck gently parts a custom cloud break revealing the next world below!
-        S.cloudTapSlot = ((S.cloudTapSlot ?? -1) + 1) % 5;
+        const isDayV = (plate._day || 0) >= 0.35;
+        const nV = isDayV ? 8 : 5;
+        S.cloudTapSlot = ((S.cloudTapSlot ?? -1) + 1) % nV;
         plate.wishTap = [fx, clamp(fy, 0.60, 0.86), 0.001, 3.0 + S.cloudTapSlot];
         plate.scenePulse = 1.0;
         audio.playSkyChime(nhz, pan);
-        audio.playCloudEcho(S.cloudTapSlot);
+        audio.playCloudEcho(S.cloudTapSlot, isDayV);
+        const vNames = isDayV
+          ? ['Tesla Gigafactory Texas · Austin', 'SpaceX Starbase · Boca Chica', 'Mount Fuji · Morning Cloud Sea', 'Grand Canyon · Horseshoe Bend', 'Maldives · Turquoise Coral Atolls', 'Golden Gate Bridge · Pacific Marine Fog', 'Great Pyramids of Giza · The Nile', 'Icelandic Glacial Braided Rivers']
+          : ['2049 Metropolis · Pyramid & Geisha', 'Midnight Coast · Lighthouse & Ships', 'Alpine Valley · Night Ski Slopes', 'Kyoto Courtyard · Bamboo & Koi Pond', 'Night Airport · Illuminated Runways'];
+        toast(vNames[S.cloudTapSlot], 2400);
       } else if (fig === 33 && fx > 0.58 && fx < 0.86 && fy > 0.36 && fy < 0.72) {
         // Kyoto Courtyard: tapping the stone toro lantern warms its glow & strikes a friction singing bowl!
         plate.scenePulse = 1.0;
@@ -2947,9 +2953,10 @@ function frameTick(dt) {
     plate.skyEvent = skyEv;
     if (plate.wishTap && plate.wishTap[3] > 0 && plate.wishTap[2] < 13) plate.wishTap[2] += dt;
     if (plate._figB === 32 && audio.ready && !S.paused) {
+      const isDayV = (plate._day || 0) >= 0.35;
       const autoSlot = Math.floor((plate.time * (plate.motion || 0)) / 26.0);
       if (S.cloudAutoSlot != null && autoSlot !== S.cloudAutoSlot && !(plate.wishTap && plate.wishTap[3] >= 2.5 && plate.wishTap[2] < 12)) {
-        audio.playCloudEcho(autoSlot % 5);
+        audio.playCloudEcho(autoSlot % (isDayV ? 8 : 5), isDayV);
       }
       S.cloudAutoSlot = autoSlot;
     } else {
@@ -3225,7 +3232,7 @@ const FIG_INFO = {
   29: { n: 'Alpine Cabin', lore: 'A warm glowing A-frame chalet beneath snow-dusted peaks, a distant illuminated night-skiing slope with carving skiers and moving ski-lift chairs, curling woodsmoke, and gentle snowfall.', c: 3, m: 19 },
   30: { n: 'Rain on Glass', lore: 'Slow parallax gaze through a rain-streaked penthouse pane across bokeh skyscrapers, harbour lights, gliding traffic, and Earth’s real live Moon.', c: 5, m: 16 },
   31: { n: 'Night Train', lore: 'An endless, unhurried 4.5-minute sleeper-window voyage gliding through moonlit countryside villages, coastal seas past the Midnight Lighthouse and red/green ships, a futuristic 2049 skyline where the Tyrell Pyramid and translucent SVARA स्वर Geisha hologram approach, pass close, and recede into mist, snow-covered Alpine peaks with night skiers, and cedar forests beneath airplanes, Starlink, Starship and Santa.', c: 1, m: 20 },
-  32: { n: 'Cloud Sea', lore: 'Through a panoramic Gulfstream G800 oval window at 35,000 feet: a sleek blended swept winglet above an endless moonlit sea of clouds that organically parts to reveal 5 miniature aerial vistas far below — 2049 Tyrell Pyramid & SVARA स्वर Geisha, Midnight Lighthouse & ships, Alpine ski slopes, Kyoto bamboo & koi pond, and illuminated runways.', c: 6, m: 22 },
+  32: { n: 'Cloud Sea', lore: 'Through a panoramic Gulfstream G800 oval window at 35,000 feet: a sleek blended winglet above an endless sea of clouds that parts to reveal 5 nocturnal worlds by night and 8 sunlit global aerial wonders by day — Tesla Gigafactory Texas, SpaceX Starbase, Mount Fuji, Grand Canyon & Horseshoe Bend, Maldives Atolls, Golden Gate Bridge in marine fog, Great Pyramids of Giza & the Nile, and Icelandic Glacial Braided Rivers.', c: 6, m: 22 },
   33: { n: 'Kyoto Courtyard', lore: 'Dark wooden engawa veranda looking across a black mirror koi pond toward the radiant gold-leaf Kinkaku-ji Golden Pavilion, a tall 5-tier Japanese pagoda on the misty hillside, a carved stone tōrō lantern on a mossy rock, swaying bamboo, and golden koi beneath rain ripples.', c: 3, m: 27 },
   34: { n: 'Orbital Cupola', lore: 'The seven-window hexagonal observation cupola orbiting seamlessly across three worlds — Mars with 3D craters, Valles Marineris and a nascent SpaceX colony (glowing geodesic biodomes, solar farms & twin stainless-steel Starships), the cratered Moon with Earthrise, and Earth’s glowing sapphire atmosphere & aurora — with a classic brushed-silver saucer UFO gliding quietly past the glass.', c: 5, m: 22 },
   35: { n: 'Mist Forest', lore: 'Four layered depths of Black Forest pines rising through drifting silver mist, moonbeam shafts, and quiet golden fireflies beneath Earth’s live Moon.', c: 3, m: 28 },

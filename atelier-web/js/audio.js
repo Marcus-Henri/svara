@@ -1076,8 +1076,20 @@ export class AudioEngine {
     }
   }
   setSkyEvent(ev) { this.skyEvent = ev || [0, 0, 0, 0]; }
-  playCloudEcho(slot) {
+  playCloudEcho(slot, isDay = false) {
     if (!this.horizonSfx || this.muted || this.hushed || !this.ctx) return;
+    if (isDay) {
+      const s = ((Math.round(slot) % 8) + 8) % 8;
+      if (s === 0) this.playNote(this.scaleHz(4, 1), 0.20, 4, rnd(-0.3, 0.3), true);
+      else if (s === 1) this._playStarshipRumble();
+      else if (s === 2) this.playNote(this.scaleHz(2, 0), 0.24, 6, rnd(-0.3, 0.3), true);
+      else if (s === 3) this.playNote(this.scaleHz(0, 1), 0.22, 8, rnd(-0.35, 0.35), true);
+      else if (s === 4) this.playWaterRipple(this.scaleHz(3, 1), rnd(-0.3, 0.3));
+      else if (s === 5) this._playFoghorn();
+      else if (s === 6) this.playNote(this.scaleHz(0, 0), 0.26, 2, rnd(-0.25, 0.25), true);
+      else this.playSkyChime(this.scaleHz(5, 1), rnd(-0.4, 0.4));
+      return;
+    }
     const s = ((Math.round(slot) % 5) + 5) % 5;
     if (s === 0) this._playSpinnerPass();
     else if (s === 1) this._playFoghorn();
