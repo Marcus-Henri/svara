@@ -6,7 +6,7 @@
 importScripts('workbox/workbox-sw.js');
 workbox.setConfig({ modulePathPrefix: 'workbox/', debug: false });
 
-const REV = 'svara-v99';
+const REV = 'svara-v101';
 const PAGE_CACHE = 'svara-pages-' + REV;
 const CODE_CACHE = 'svara-code-' + REV;
 const PAGES = ['index.html', 'legal.html', 'changelog.html'];
@@ -20,7 +20,7 @@ const CODE_ASSETS = [
 const STATIC_MEDIA = [
   'fonts/cormorant-garamond-400.woff2', 'fonts/cormorant-garamond-400-italic.woff2', 'fonts/cormorant-garamond-500.woff2',
   'icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/og-card.png',
-  'img/geisha-svara.jpg', 'img/geisha-svara-smile.jpg',
+  'img/geisha-svara.jpg', 'img/geisha-svara-smile.jpg', 'img/svara-mark.png',
   'img/g800-frame.webp', 'img/cloud-vistas-day.jpg', 'img/kyoto-atelier.jpg', 'img/library-rain-frame.webp',
   'img/collector-frame-gold.jpg', 'img/sandglass-filigree.jpg',
   'img/chakra-0.jpg', 'img/chakra-1.jpg', 'img/chakra-2.jpg', 'img/chakra-3.jpg', 'img/chakra-4.jpg', 'img/chakra-5.jpg', 'img/chakra-6.jpg',

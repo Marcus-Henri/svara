@@ -1464,6 +1464,11 @@ uniform sampler2D uAtelierA;
 uniform float uAtelierAReady;
 uniform sampler2D uAtelierB;
 uniform float uAtelierBReady;
+// The SVARA mark: a faint luminous signature that rises in a few worlds now and then (position and strength per world: HORIZON_MARK)
+uniform sampler2D uMark;
+uniform float uMarkReady, uMarkEnv;
+uniform vec4 uMarkPos;   // x,y = centre in uv, z = width as a share of the screen width, w = strength (0 = none)
+uniform vec3 uMarkTint;
 uniform vec4 uWeather; // x=rain[0..1], y=wind[0..1], z=ocean[0..1], w=scenePulse[0..1]
 uniform float uStarHover;
 uniform vec4 uEvent; // x=xmas, y=newYear (2.0 = Midnight Finale), z=starlink, w=starship
@@ -1836,8 +1841,24 @@ void main() {
   float aspect = uRes.x / uRes.y;
   float ph = uTime * uMotion;
   float en = uEnergy * (0.18 + 0.82 * uMotion);
-  o = vec4(clamp(${fn}(uv, aspect, ph, en, uBreath, uDay), vec3(0.0), vec3(1.0)), 1.0);
+  vec3 wc = ${fn}(uv, aspect, ph, en, uBreath, uDay);
+  if (uMarkReady > 0.5 && uMarkEnv > 0.002 && uMarkPos.w > 0.0) {
+    vec2 q = vec2((uv.x - uMarkPos.x) / uMarkPos.z + 0.5, (uv.y - uMarkPos.y) / (uMarkPos.z * aspect * 0.3125) + 0.5);
+    if (q.x > 0.0 && q.x < 1.0 && q.y > 0.0 && q.y < 1.0) {
+      float mk = texture(uMark, q).r;
+      float shimmer = 0.86 + 0.14 * sin(ph * 0.9 + uv.x * 9.0) + 0.05 * sin(uv.y * 420.0 - ph * 1.6);
+      wc += uMarkTint * mk * uMarkPos.w * uMarkEnv * shimmer;
+    }
+  }
+  o = vec4(clamp(wc, vec3(0.0), vec3(1.0)), 1.0);
 }`;
+// Where the mark rises, and how: [x, y, width, strength, r, g, b]. Faint on purpose: it is a signature, not an advert.
+const HORIZON_MARK = {
+  25: [0.74, 0.21, 0.26, 0.55, 0.45, 0.85, 1.0],     // Night Runway: a glowing sign above the tower
+  28: [0.27, 0.31, 0.28, 0.42, 1.0, 0.86, 0.55],     // Midnight Lighthouse: drawn on the cloud by the beam
+  30: [0.50, 0.60, 0.34, 0.34, 0.80, 0.90, 1.0],     // Rain on Glass: written in the fog on the pane
+  32: [0.50, 0.42, 0.26, 0.38, 0.95, 0.95, 1.0]      // Cloud Sea: written in a contrail
+};
 const HORIZON_SRC = {
   25: [`vec3 nightRunway(vec2 uv, float aspect, float ph, float en, float br, float day) {
   float hz = 0.48;
@@ -6928,6 +6949,12 @@ export class SandPlate {
     }
   }
 
+  /* How visible the SVARA mark is: it rises for about 14 s every 80 s, slowly in and slowly out. markForce (0..1) overrides it, for video making. */
+  _markEnv() {
+    if (this.markForce != null) return this.markForce;
+    const t = this.time % 80, sm = (a, b, x) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
+    return sm(18, 22, t) * (1 - sm(30, 34, t));
+  }
   _ensureAtelierTex(url, unit) {
     const gl = this.gl;
     if (!this._atTex) this._atTex = {};
@@ -7244,6 +7271,15 @@ export class SandPlate {
           const rdyB = urlB ? this._ensureAtelierTex(urlB, 9) : 0;
           gl.uniform1i(HU.uAtelierB, 9);
           if (HU.uAtelierBReady) gl.uniform1f(HU.uAtelierBReady, rdyB);
+        }
+        if (HU.uMark) {
+          const mk = HORIZON_MARK[id];
+          const rdyM = mk ? this._ensureAtelierTex('img/svara-mark.png', 10) : 0;
+          gl.uniform1i(HU.uMark, 10);
+          if (HU.uMarkReady) gl.uniform1f(HU.uMarkReady, rdyM);
+          if (HU.uMarkEnv) gl.uniform1f(HU.uMarkEnv, this._markEnv());
+          if (HU.uMarkPos) gl.uniform4f(HU.uMarkPos, mk ? mk[0] : 0, mk ? mk[1] : 0, mk ? mk[2] : 0.3, mk ? mk[3] : 0);
+          if (HU.uMarkTint) gl.uniform3f(HU.uMarkTint, mk ? mk[4] : 1, mk ? mk[5] : 1, mk ? mk[6] : 1);
         }
         gl.drawArrays(gl.TRIANGLES, 0, 3);
       };

@@ -126,7 +126,7 @@ const GATES = {                 // control id -> the feature it needs, and which
 for (const [id, g] of Object.entries(GATES)) { const base = g.ok; g.ok = (v) => base(v) || SHARE_PASS[id] === v; }
 const PRO_LIST = {
   free: ['Every chakra tone, free sweep and the sand plate', 'Eight music styles, including Piano Nocturne, Airports Drift and Clair de Lune', 'Six living worlds: 2049 Rain, Night Runway, Rain on Glass, Midnight Lighthouse, Kyoto Courtyard, Cloud Sea', 'Rain, thunderstorm, ocean and forest ambience', 'A 30 minute sleep session', 'Focus: Calm Mind and Earth Resonance, 25 minutes', 'Today\u2019s chakra and your listening streak', 'The full lore and the breath guide', 'Sing to the sand: the plate follows your voice', 'Share cards and share links (with a small Svara mark)', 'Grounding session'],
-  pro: ['All 35 music styles and 20 instruments', 'Wander and Drift: the music and textures move on their own', 'All 19 living worlds and every sacred figure, with the galleries', 'Every ambience: stream, night hum, brown noise and layered textures', 'Sleep mode for the whole night, up to 8 hours', 'Every Focus goal and journey, with 50 and 90-minute sessions', 'The guided journey, every session and the seven chakra sessions', 'Pour all the sand, and the Night and Nature soundscapes', 'Loop studio with four layers, and stillness up to 60 minutes', '4K stills, audio recording, video postcards and saved settings', 'Share cards without the mark', 'One payment, yours for good'],
+  pro: ['All 35 music styles and 20 instruments', 'Wander and Drift: the music and textures move on their own', 'All 19 living worlds and every sacred symbol, with the galleries', 'Every ambience: stream, night hum, brown noise and layered textures', 'Sleep mode for the whole night, up to 8 hours', 'Every Focus goal and journey, with 50 and 90-minute sessions', 'The guided journey, every session and the seven chakra sessions', 'Pour all the sand, and the Night and Nature soundscapes', 'Loop studio with four layers, and stillness up to 60 minutes', '4K stills, audio recording, video postcards and saved settings', 'Share cards without the mark', 'One payment, yours for good'],
 };
 const FEATURE_NAME = { focus: 'Every Focus goal and longer sessions', music: 'All styles and instruments', soundscapesAll: 'More ambience', asmr: 'Texture beds and soundscapes', wander: 'Wander', drift: 'Drift', circle: 'The mandala plate', stillnessLong: 'Longer stillness sessions', sleep: 'Sleep mode', packs: 'The Night and Nature soundscapes', pour: 'Pour all the sand', journey: 'The guided journey', sessions: 'Guided sessions', chakraSessions: 'The seven chakra sessions', export: '4K stills and recording', presets: 'Saved settings', loops: 'Layered loops', figures: 'More sacred figures' };
 function gate(feature) {
@@ -477,7 +477,7 @@ function setOrbs() {
 function updateStageLabel() {
   if (!canvas || !plate) return;
   const tone = S.free ? `${Math.round(S.freq)} Hz free sweep` : `${chakraName(S.chakra)}, ${Math.round(S.freq)} Hz`;
-  const fig = typeof figLabel === 'function' && ctl.fig ? figLabel(ctl.fig.get()) : 'Sacred figure';
+  const fig = typeof figLabel === 'function' && ctl.fig ? figLabel(ctl.fig.get()) : 'Scene';
   const pm = ctl.platemode ? ['smoke and figure', 'square cymatic plate', 'round cymatic plate'][ctl.platemode.get()] : 'smoke and figure';
   canvas.setAttribute('aria-label', `Svara visual stage: ${tone}, ${fig}, ${pm}. Tap to play a tone.`);
 }
@@ -753,9 +753,9 @@ function pourAll() {
 {
   const p = pageEls[1];
   // the figure and the plate shape are picked from the icon rail; this tab shapes how they look
-  note(p, 'Pick a sacred figure or the plate shape from the icon rail. Here you shape how they look.');
-  button(p, 'Browse all sacred figures', 'gold', () => { if (sheetMQ.matches && sheetState > 0) applySheet(0); toggleGallery(); });
-  select(stash, 'fig', 'Sacred figure', ['Lotus only', 'Flower of Life', 'Metatron\u2019s Cube', 'Infinity streams', 'Golden tunnel', 'Gold filigree', 'Drift: change every few minutes', 'Seed of Life', 'Vesica Piscis', 'Sri Yantra', 'Bagua and Yin Yang', 'Triple Moon', 'Girih star', 'Latin Cross', 'Ichthys (fish)', 'Dove', 'Chi-Rho', 'Triquetra', 'Gothic rose window', 'Event Horizon', 'Spiral Galaxy', 'Rain City', 'Neon Horizon', 'Orbital Station', 'Hyperspace', 'Night Runway', 'Midnight Skyline', '2049 Rain', 'Midnight Lighthouse', 'Alpine Cabin', 'Rain on Glass', 'Night Train', 'Cloud Sea', 'Kyoto Courtyard', 'Orbital Cupola', 'Mist Forest', 'Desert Highway', 'Library in the Rain', 'Venetian Canal', 'Abyssal Observatory', 'Sahara Nomad', 'Shinkansen Sakura', 'Mediterranean Superyacht', 'Aegean Grand Schooner'], 6, (v) => {
+  note(p, 'Pick a world or a symbol, or the plate shape, from the icon rail. Here you shape how they look.');
+  button(p, 'Browse worlds and symbols', 'gold', () => { if (sheetMQ.matches && sheetState > 0) applySheet(0); toggleGallery(); });
+  select(stash, 'fig', 'Scene', ['Lotus only', 'Flower of Life', 'Metatron\u2019s Cube', 'Infinity streams', 'Golden tunnel', 'Gold filigree', 'Drift: change every few minutes', 'Seed of Life', 'Vesica Piscis', 'Sri Yantra', 'Bagua and Yin Yang', 'Triple Moon', 'Girih star', 'Latin Cross', 'Ichthys (fish)', 'Dove', 'Chi-Rho', 'Triquetra', 'Gothic rose window', 'Event Horizon', 'Spiral Galaxy', 'Rain City', 'Neon Horizon', 'Orbital Station', 'Hyperspace', 'Night Runway', 'Midnight Skyline', '2049 Rain', 'Midnight Lighthouse', 'Alpine Cabin', 'Rain on Glass', 'Night Train', 'Cloud Sea', 'Kyoto Courtyard', 'Orbital Cupola', 'Mist Forest', 'Desert Highway', 'Library in the Rain', 'Venetian Canal', 'Abyssal Observatory', 'Sahara Nomad', 'Shinkansen Sakura', 'Mediterranean Superyacht', 'Aegean Grand Schooner'], 6, (v) => {
     S.figT = 0;
     const nextF = v === 6 ? pickAvoid(driftPoolNow(), [plate._figB]) : v;
     plate.setFigure(nextF);
@@ -1577,9 +1577,9 @@ async function captureReel() {
     grd.addColorStop(0, 'rgba(7,8,11,0)'); grd.addColorStop(1, 'rgba(7,8,11,0.58)');
     g.fillStyle = grd; g.fillRect(0, H - 150, W, 150);
     g.textAlign = 'center'; g.textBaseline = 'alphabetic';
-    g.fillStyle = 'rgba(214,178,94,0.92)'; g.font = `400 22px ${SERIF}`;
-    try { g.letterSpacing = '6px'; } catch (e) { /* ignore */ }
-    g.fillText('SVARA  ·  SOUND YOU CAN SEE', W / 2, H - 46);
+    g.fillStyle = 'rgba(214,178,94,0.92)'; g.font = `400 19px ${SERIF}`;
+    try { g.letterSpacing = '3px'; } catch (e) { /* ignore */ }
+    g.fillText('SVARA  ·  SOOTHING SOUNDS YOU CAN SEE', W / 2, H - 46);
     requestAnimationFrame(drawFrame);
   };
   drawFrame();
@@ -2111,7 +2111,7 @@ async function makeShareCard() {
   g.fillText('S V A R A', W / 2 + 6, H - (clean ? 66 : 96));
   g.fillStyle = day ? 'rgba(36,31,22,.62)' : 'rgba(233,225,207,.6)'; g.font = `400 ${clean ? 18 : 22}px ${SERIF}`;
   try { g.letterSpacing = '6px'; } catch (e) { /* ignore */ }
-  g.fillText('SOUND YOU CAN SEE', W / 2 + 3, H - (clean ? 38 : 60));
+  g.fillText('SOOTHING SOUNDS YOU CAN SEE', W / 2 + 3, H - (clean ? 38 : 60));
   if (!clean) { g.font = `400 20px ${SERIF}`; try { g.letterSpacing = '2px'; } catch (e) { /* ignore */ } g.fillText('make your own  \u00B7  ' + location.host, W / 2, H - 30); }
   // Illuminated-manuscript Chakra medallion top-left corner (falls back cleanly to vector symbol)
   if (c) {
@@ -2494,7 +2494,7 @@ $('#lore-close').addEventListener('click', closeLore);
 $('#lore').addEventListener('click', (e) => { if (e.target.id === 'lore') closeLore(); });
 
 /* ================================================================== pause, lotus motif, hover lore cards, mailing list */
-function syncMediaSession(title, artist = 'Svara', album = 'Sound you can see') {
+function syncMediaSession(title, artist = 'Svara', album = 'Soothing Sounds You Can See') {
   try {
     if (!('mediaSession' in navigator)) return;
     navigator.mediaSession.metadata = new MediaMetadata({ title, artist, album });
@@ -3410,7 +3410,7 @@ const LOOKS = [
   { fig: 41, label: 'Shinkansen Sakura', svg: '' },
   { fig: 42, label: 'Mediterranean Superyacht', svg: '' },
   { fig: 43, label: 'Aegean Grand Schooner', svg: '' },
-  { gallery: true, label: 'All sacred figures', svg: ICON('<rect x="4" y="4" width="6.4" height="6.4" rx="1.3"/><rect x="13.6" y="4" width="6.4" height="6.4" rx="1.3"/><rect x="4" y="13.6" width="6.4" height="6.4" rx="1.3"/><rect x="13.6" y="13.6" width="6.4" height="6.4" rx="1.3"/>') },
+  { gallery: true, label: 'Worlds and symbols', svg: ICON('<rect x="4" y="4" width="6.4" height="6.4" rx="1.3"/><rect x="13.6" y="4" width="6.4" height="6.4" rx="1.3"/><rect x="4" y="13.6" width="6.4" height="6.4" rx="1.3"/><rect x="13.6" y="13.6" width="6.4" height="6.4" rx="1.3"/>') },
   { sep: true },
   { mrail: true, label: 'Music styles', svg: ICON('<path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/>') },
   { scenes: true, label: 'Soundscapes', svg: ICON('<path d="M3 13c2-3.2 4-3.2 6 0s4 3.2 6 0 4-3.2 6 0"/><path d="M3 18c2-3.2 4-3.2 6 0s4 3.2 6 0 4-3.2 6 0" stroke-opacity=".6"/><path d="M12 4v3M8.5 5.5l1.5 1.8M15.5 5.5 14 7.3"/>') },
@@ -3565,16 +3565,33 @@ const FIG_INFO = {
   4: { n: 'Golden tunnel', lore: 'A corridor of light that draws the eye to a still point.', c: 5 },
   5: { n: 'Gold filigree', lore: 'Lace of gold, folded twelve ways, like the screen of a quiet courtyard.', c: 2 },
 };
-const FIG_GROUPS = [['Essentials', [0, 6]], ['Horizons · nineteen living worlds', [25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43]], ['Sacred geometry', [1, 2, 7, 8]], ['Hindu · Tantric', [9]], ['Taoist', [10]], ['Lunar · Pagan', [11]], ['Islamic geometric', [12]], ['Christian · contemplative', [13, 14, 15, 16, 17, 18]], ['Sci-fi · the far future', [19, 20, 21, 22, 23, 24]], ['Light and motion', [3, 4, 5]]];
-const gal = el('div', 'figgal'); gal.id = 'figgal'; gal.hidden = true; gal.setAttribute('role', 'dialog'); gal.setAttribute('aria-label', 'Sacred figures');
+/* The picker has five tabs. Worlds first (the living scenes), then the symbols by kind. Each tab has titled sections. */
+const FIG_TABS = [
+  ['Worlds', [['Cities and rooms', [26, 27, 30, 37, 38]], ['Journeys', [25, 31, 32, 34, 36, 41, 42, 43]], ['Wild and quiet places', [28, 29, 33, 35, 39, 40]]]],
+  ['Geometry', [['Sacred geometry', [1, 2, 7, 8, 12]], ['Hindu · Tantric', [9]], ['Taoist', [10]], ['Lunar · Pagan', [11]], ['Light and motion', [3, 4, 5]]]],
+  ['Faith', [['Christian · contemplative', [13, 14, 15, 16, 17, 18]]]],
+  ['Sci-fi', [['The far future', [19, 20, 21, 22, 23, 24]]]],
+  ['Simple', [['Just the light', [0, 6]]]]
+];
+const figTabOf = (id) => Math.max(0, FIG_TABS.findIndex(([, secs]) => secs.some(([, ids]) => ids.includes(id))));
+let galTab = null;
+const gal = el('div', 'figgal'); gal.id = 'figgal'; gal.hidden = true; gal.setAttribute('role', 'dialog'); gal.setAttribute('aria-label', 'Worlds and symbols');
 document.body.appendChild(gal);
 function renderGallery() {
   const f = ctl.fig.get(), free = !can('figures');
   gal.innerHTML = '';
-  const head = el('div', 'fg-head', '<b>Sacred figures</b><span>Tap to show · ★ pins to the rail</span>');
+  const head = el('div', 'fg-head', '<b>Worlds and symbols</b><span>Tap to show · ★ pins to the rail</span>');
   const x = el('button', 'fg-x', '×'); x.type = 'button'; x.setAttribute('aria-label', 'Close'); x.addEventListener('click', toggleGallery);
   head.appendChild(x); gal.appendChild(head);
-  FIG_GROUPS.forEach(([title, ids]) => {
+  if (galTab == null) galTab = 0;                       // always open on the Worlds tab first
+  const tabs = el('div', 'fg-tabs'); tabs.setAttribute('role', 'tablist');
+  FIG_TABS.forEach(([name], i) => {
+    const t = el('button', 'fg-tab', name); t.type = 'button'; t.setAttribute('role', 'tab'); t.setAttribute('aria-selected', i === galTab ? 'true' : 'false');
+    t.addEventListener('click', () => { galTab = i; renderGallery(); gal.scrollTop = 0; });
+    tabs.appendChild(t);
+  });
+  gal.appendChild(tabs);
+  FIG_TABS[galTab][1].forEach(([title, ids]) => {
     gal.appendChild(el('div', 'fg-group', title));
     ids.forEach((id) => {
       const info = FIG_INFO[id], L = LOOKS.find((q) => q.fig === id);

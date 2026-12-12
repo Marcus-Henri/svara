@@ -663,6 +663,10 @@ body.day .look::after { background: rgba(255,250,238,.96); color: var(--ivory); 
 .fg-head span { flex: 1; font-size: 11.5px; color: var(--gold-dim); letter-spacing: .02em; }
 .fg-x { width: 36px; height: 36px; border-radius: 50%; background: transparent; border: 1px solid transparent; color: var(--gold-dim); font-size: 20px; line-height: 1; padding: 0; }
 .fg-x:hover { color: var(--gold-bright); border-color: var(--line); }
+.fg-tabs { display: flex; flex-wrap: wrap; gap: 3px; margin: 8px 0 2px; }
+.fg-tab { padding: 5px 9px; border-radius: 999px; background: transparent; border: 1px solid var(--line); color: var(--gold-dim); font-size: 12px; letter-spacing: .06em; cursor: pointer; }
+.fg-tab:hover { color: var(--gold-bright); }
+.fg-tab[aria-selected="true"] { color: var(--gold-bright); border-color: var(--gold); background: rgba(214,178,94,.10); }
 .fg-group { margin: 14px 2px 6px; font-size: 10.5px; letter-spacing: .16em; text-transform: uppercase; color: var(--gold-dim); }
 .fg-card { position: relative; border-radius: 12px; border: 1px solid transparent; padding: 6px 40px 6px 6px; margin-bottom: 4px; transition: background .2s, border-color .2s; }
 .fg-card:hover { background: rgba(214,178,94,.07); }

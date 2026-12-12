@@ -1,4 +1,4 @@
-# Svara · sound you can see
+# Svara · Soothing Sounds You Can See
 
 Svara turns sound into light: chakra tones, calm generative music and sacred figures that breathe with what you hear.
 
