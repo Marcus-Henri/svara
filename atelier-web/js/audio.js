@@ -978,9 +978,11 @@ export class AudioEngine {
       const t0 = k * 12 + rnd(0.2, 0.8), dur = rnd(9, 10.5), dir = k % 2 ? -1 : 1;
       let tt = 0;
       while (tt < dur) {
-        const env = (1 - Math.exp(-tt / 0.5)) * Math.exp(-tt / (dur * 0.6));
-        tt += -Math.log(1 - Math.random()) / (30 + 1100 * env);
-        const f = rnd(1100, 3000) * (1 - 0.2 * tt / dur), a = rnd(0.25, 1) * (0.35 + 0.65 * env) * 0.3;
+        // each tilt thins out and falls quiet over its last 45%, so it never stops mid-pour
+        const tail = (u) => { const x = Math.min(1, Math.max(0, (u / dur - 0.55) / 0.45)); return Math.pow(Math.cos(x * Math.PI / 2), 2); };
+        const env = (1 - Math.exp(-tt / 0.5)) * Math.exp(-tt / (dur * 0.6)) * tail(tt);
+        tt += -Math.log(1 - Math.random()) / (30 * tail(tt) + 1100 * env + 2);
+        const f = rnd(1100, 3000) * (1 - 0.2 * tt / dur), a = rnd(0.25, 1) * (0.35 + 0.65 * env) * 0.3 * tail(tt);
         const len = Math.floor(sr * rnd(0.005, 0.014)), at = Math.floor((t0 + tt) * sr);
         const pan = Math.max(-1, Math.min(1, dir * (-0.7 + 1.4 * tt / dur) + rnd(-0.2, 0.2)));
         const gl = Math.cos((pan + 1) * Math.PI / 4), gr = Math.sin((pan + 1) * Math.PI / 4), w = 2 * Math.PI * f / sr;
