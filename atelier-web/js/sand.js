@@ -3994,12 +3994,12 @@ vec3 cloudSea(vec2 uv, float aspect, float ph, float en, float br, float day) {
   // Active Parting-Cloud Vista timing (shared by both upper sky & cloud aperture: 8 Daytime/Golden-Hour vistas vs 5 Night vistas)
   float isDayVista = step(0.35, day);
   float nSlots = isDayVista > 0.5 ? 8.0 : 5.0;
-  float winPer = 26.0;
+  float winPer = 48.0;
   float tapOn = (uWishTap.w >= 2.5 && uWishTap.z > 0.0 && uWishTap.z < 12.0) ? 1.0 : 0.0;
   float tapEnv = tapOn > 0.5 ? smoothstep(0.0, 1.5, uWishTap.z) * smoothstep(12.0, 8.2, uWishTap.z) : 0.0;
   float winSlot = tapEnv > 0.05 ? mod(floor(uWishTap.w - 3.0 + 0.1), nSlots) : mod(floor(ph / winPer), nSlots);
   float winT = tapEnv > 0.05 ? clamp(uWishTap.z / 12.0, 0.0, 1.0) : fract(ph / winPer);
-  float openEnv = tapEnv > 0.05 ? tapEnv : smoothstep(0.05, 0.22, winT) * smoothstep(0.96, 0.74, winT);
+  float openEnv = tapEnv > 0.05 ? tapEnv : smoothstep(0.03, 0.42, winT) * smoothstep(0.98, 0.62, winT);
   // Gently curved high-altitude planetary horizon
   float hz = 0.54 + 0.048 * cx * cx;
   vec3 stratN = mix(vec3(0.008, 0.012, 0.030), vec3(0.048, 0.078, 0.165), pow(clamp(wuv.y / hz, 0.0, 1.0), 1.8));
@@ -4064,15 +4064,15 @@ vec3 cloudSea(vec2 uv, float aspect, float ph, float en, float br, float day) {
         float fjTop = hz + 0.006 - craterFlat;
         float inFuji = smoothstep(fjTop - 0.003, fjTop + 0.004, wuv.y) * smoothstep(hz + 0.012, hz - 0.015, wuv.y);
         if (inFuji > 0.01) {
-          float relH = clamp((hz - wuv.y) / max(craterFlat, 0.02), 0.0, 1.0);
-          float snowLine = 0.56 + 0.09 * sin(dx * 55.0 + 0.8) + 0.05 * cos(dx * 110.0);
-          float isSnow = smoothstep(snowLine - 0.06, snowLine + 0.06, relH);
+          float relH = clamp((hz - wuv.y) / 0.138, 0.0, 1.0);
+          float snowLine = 0.46 + 0.16 * abs(sin(dx * 72.0 + 0.8)) + 0.06 * sin(dx * 190.0);
+          float isSnow = smoothstep(snowLine - 0.03, snowLine + 0.03, relH);
           float sunSide = smoothstep(-0.08, 0.08, dx);
           vec3 rockCol = mix(vec3(0.24, 0.32, 0.48), vec3(0.46, 0.50, 0.60), sunSide * 0.75);
-          vec3 snowCol = mix(vec3(0.76, 0.84, 0.94), vec3(1.0, 0.97, 0.90), sunSide * 0.85);
+          vec3 snowCol = mix(vec3(0.68, 0.77, 0.92), vec3(1.0, 0.96, 0.89), sunSide * 0.9);
           vec3 fjCol = mix(rockCol, snowCol, isSnow);
           // Subtle pale morning haze blending Fuji's base into the sunlit cloud horizon
-          fjCol = mix(vec3(0.84, 0.90, 0.95), fjCol, smoothstep(0.0, 0.32, relH));
+          fjCol = mix(vec3(0.84, 0.90, 0.95), fjCol, smoothstep(0.0, 0.24, relH));
           col = mix(col, fjCol, inFuji * openEnv * day * 0.95);
         }
       }
@@ -4083,16 +4083,22 @@ vec3 cloudSea(vec2 uv, float aspect, float ph, float en, float br, float day) {
     float z = 0.26 / dy;
     float windBoost = 1.0 + uWeather.y * 0.45;
     vec2 cp = vec2(cx * z * 0.65, z * 0.45 + ph * 0.14 * windBoost);
+    // billows: several sizes of puff, gently bent, calming toward the horizon where they would shimmer
+    vec2 bq = vec2(cx * z * 3.1, z * 3.3 + ph * 0.42 * windBoost);
+    bq += (vec2(vnoise(bq * 0.55), vnoise(bq * 0.55 + 5.2)) - 0.5) * 1.3;
+    float billow = 0.50 * vnoise(bq) + 0.27 * vnoise(bq * 2.03 + 1.7) + 0.15 * vnoise(bq * 4.11 - 3.1) + 0.08 * vnoise(bq * 8.3 + 0.4);
+    float toward = 0.62 * vnoise(bq + vec2(0.0, 0.42)) + 0.38 * vnoise((bq + vec2(0.0, 0.42)) * 2.03 + 1.7);
+    float detail = smoothstep(0.012, 0.085, dy);
     float c1 = fbm2(cp * 0.75);
     float c2 = fbm2(cp * 1.55 + vec2(3.4, -ph * 0.04));
-    float height = clamp(c1 * 0.68 + c2 * 0.32, 0.0, 1.0);
+    float height = clamp(mix(c1 * 0.68 + c2 * 0.32, (billow - 0.5) * 1.55 + 0.5, detail), 0.0, 1.0);
     float cBack = fbm2((cp + vec2(0.0, 0.18)) * 0.75);
-    float lit = clamp((height - cBack) * 3.2 + 0.45, 0.0, 1.0);
+    float lit = clamp(mix((height - cBack) * 3.2, (0.62 * billow + 0.19 - toward) * 4.2, detail) + 0.45, 0.0, 1.0);
     float nearHoriz = exp(-dy * 4.8);
     vec3 valleyN = vec3(0.018, 0.028, 0.064);
     vec3 crestN = mix(vec3(0.32, 0.42, 0.62) * (0.65 + 0.35 * illum), vec3(1.0, 0.78, 0.48), nearHoriz * 0.85);
-    vec3 valleyD = vec3(0.58, 0.67, 0.79);
-    vec3 crestD = vec3(1.00, 0.99, 0.96);
+    vec3 valleyD = vec3(0.45, 0.58, 0.76);
+    vec3 crestD = vec3(0.97, 0.97, 0.96);
     vec3 cloudN = mix(valleyN, crestN, smoothstep(0.24, 0.82, height) * (0.55 + 0.45 * lit));
     vec3 cloudD = mix(valleyD, crestD, smoothstep(0.20, 0.80, height) * (0.62 + 0.38 * lit));
     vec3 cloudCol = mix(cloudN, cloudD, day);
@@ -4118,22 +4124,20 @@ vec3 cloudSea(vec2 uv, float aspect, float ph, float en, float br, float day) {
     // Daytime/Golden Hour: 8 sunlit global aerial wonders; Night: 5 nocturnal vistas
     // =========================================================================
     if (openEnv > 0.01 && wuv.y > hz + 0.03) {
-      // Truly organic, irregular cotton-torn cloud clearing (warped by multi-octave world-space cloud fBM — zero geometric oval!)
-      vec2 winC = tapEnv > 0.05 ? vec2(uWishTap.x, clamp(uWishTap.y, hz + 0.08, 0.86)) : vec2(mix(0.46, 0.34, winT), mix(0.71, 0.80, winT));
+      // The deck itself thins out. A broad soft patch lowers the cover, so the gaps take the shapes of the drifting
+      // clouds: they go gauzy, break into puffs, open, and gather again. No outline of its own.
+      vec2 winC = tapEnv > 0.05 ? vec2(uWishTap.x, clamp(uWishTap.y, hz + 0.08, 0.86)) : vec2(mix(0.46, 0.38, winT), mix(0.70, 0.78, winT));
       vec2 wd = (wuv - winC) * vec2(aspect, 1.0);
-      float wWarp = (fbm2(cp * 0.48 + vec2(1.7, 3.1)) - 0.5) * 0.72 + (c1 - 0.5) * 0.46 + (c2 - 0.5) * 0.28;
-      float ellip = length(vec2(wd.x / 0.32, wd.y / 0.175)) + wWarp;
-      float openRad = mix(0.28, 1.08, openEnv);
-      float hole = smoothstep(openRad, openRad - 0.48, ellip) * openEnv * smoothstep(hz + 0.03, hz + 0.12, wuv.y);
-      // Natural wispy mist strands drifting across the opening itself (never a clean cut!)
-      float wisp = smoothstep(0.48, 0.84, c2) * 0.34;
-      float holeVis = clamp(hole * (1.0 - wisp), 0.0, 1.0);
-      // Only billowy cloud crests right beside the rift catch a gentle moonlit/sunlit edge highlight (zero uniform ring!)
-      float crestRim = smoothstep(openRad + 0.16, openRad - 0.08, ellip) * smoothstep(openRad - 0.46, openRad - 0.12, ellip) * smoothstep(0.42, 0.78, height) * openEnv * smoothstep(hz + 0.03, hz + 0.12, wuv.y);
+      float reach = length(vec2(wd.x / 0.58, wd.y / 0.27)) + (vnoise(bq * 0.23 + 2.0) - 0.5) * 0.9;
+      float clearing = openEnv * smoothstep(1.40, 0.10, reach) * smoothstep(hz + 0.025, hz + 0.13, wuv.y);
+      float density = height * 0.84 + vnoise(bq * 5.7 + vec2(-ph * 0.05, 0.0)) * 0.16;
+      float thinAt = mix(0.02, 0.70, clearing);
+      float holeVis = smoothstep(thinAt + 0.09, thinAt - 0.13, density) * smoothstep(0.0, 0.10, clearing);
+      holeVis = clamp(holeVis + clearing * clearing * 0.16 * (1.0 - smoothstep(0.35, 0.75, density)), 0.0, 1.0);
 
       if (holeVis > 0.005) {
         // Slower ground-level coordinates (42% slower than cloud scroll -> true 3D altitude parallax!)
-        vec2 gp = vec2(wd.x - (winT - 0.5) * 0.08, wd.y + (winT - 0.5) * 0.045);
+        vec2 gp = vec2(wd.x * 0.52 - (winT - 0.5) * 0.05, wd.y * 0.62 + (winT - 0.5) * 0.03);
         vec3 gCol = mix(vec3(0.012, 0.018, 0.032), vec3(0.26, 0.32, 0.38), day);
 
         if (isDayVista > 0.5) {
@@ -4143,7 +4147,8 @@ vec3 cloudSea(vec2 uv, float aspect, float ph, float en, float br, float day) {
           if (winSlot < 0.5) {
             // D0) TESLA GIGAFACTORY TEXAS (AUSTIN) — Photorealistic Nano Banana aerial plate (or procedural fallback while loading!)
             if (uAtelierAReady > 0.5) {
-              vec2 auv = vec2(clamp(0.25 + gp.x * 1.48, 0.008, 0.492), clamp(0.50 + gp.y * 2.55, 0.015, 0.985));
+              vec2 m2 = abs(mod(vec2((0.25 + gp.x * 1.48 - 0.008) / 0.484, (0.50 + gp.y * 2.55 - 0.015) / 0.970), 2.0) - 1.0);
+              vec2 auv = vec2(0.008, 0.015) + vec2(0.484, 0.970) * (1.0 - m2);
               gCol = texture(uAtelierA, auv).rgb * vec3(1.03, 1.01, 0.96);
             } else {
               float hills = fbm2(gp * 16.0 + vec2(1.4, 2.7));
@@ -4165,7 +4170,8 @@ vec3 cloudSea(vec2 uv, float aspect, float ph, float en, float br, float day) {
           } else if (winSlot < 1.5) {
             // D1) SPACEX STARBASE (BOCA CHICA, TEXAS) — Photorealistic Nano Banana Gulf-coast aerial plate (or procedural fallback!)
             if (uAtelierAReady > 0.5) {
-              vec2 auv = vec2(clamp(0.75 + gp.x * 1.48, 0.508, 0.992), clamp(0.50 + gp.y * 2.55, 0.015, 0.985));
+              vec2 m2 = abs(mod(vec2((0.75 + gp.x * 1.48 - 0.508) / 0.484, (0.50 + gp.y * 2.55 - 0.015) / 0.970), 2.0) - 1.0);
+              vec2 auv = vec2(0.508, 0.015) + vec2(0.484, 0.970) * (1.0 - m2);
               gCol = texture(uAtelierA, auv).rgb * vec3(1.03, 1.01, 0.97);
               // Subtle animated sunlit Gulf surf shimmer along right coastline
               float wvS = sin(gp.y * 72.0 - ph * 1.2) * 0.5 + 0.5;
@@ -4177,18 +4183,24 @@ vec3 cloudSea(vec2 uv, float aspect, float ph, float en, float br, float day) {
               gCol = mix(gCol, vec3(0.96, 0.97, 0.98), clamp(exp(-pow(dSea / 0.0055, 2.0)) * 0.85, 0.0, 0.9));
             }
           } else if (winSlot < 2.5) {
-            // D2) MOUNT FUJI FOOTHILLS & SILVER LAKE KAWAGUCHI (paired with Mount Fuji's snow cone rising above the cloud sea!)
-            float hill = fbm2(gp * 16.0 + vec2(4.2, 1.9));
-            gCol = mix(vec3(0.20, 0.27, 0.34), vec3(0.38, 0.46, 0.44), smoothstep(0.28, 0.78, hill));
-            // Subtle forested volcanic lava ridges radiating from the northern flank
-            float radRidge = 0.5 + 0.5 * sin(atan(gp.y + 0.14, gp.x) * 18.0 + hill * 3.0);
-            gCol *= (0.86 + 0.24 * radRidge);
-            // Miniature silver Lake Kawaguchi gleaming softly through the lower cloud rift
-            vec2 lk = gp - vec2(0.024, 0.012);
-            float lkShape = length(lk * vec2(0.68, 1.45)) + 0.014 * sin(atan(lk.y, lk.x) * 3.0 + 0.8);
-            float inLk = smoothstep(0.056, 0.042, lkShape);
-            vec3 lkCol = mix(vec3(0.46, 0.62, 0.76), vec3(0.96, 0.94, 0.86), 0.48 + 0.42 * exp(-pow(lk.x / 0.028, 2.0)));
-            gCol = mix(gCol, lkCol, inLk);
+            // D2) Fuji foothills and Lake Kawaguchi: wooded ridges in sun and shadow, a lake with bays, a lakeside town
+            vec2 q = gp + (vec2(vnoise(gp * 14.0), vnoise(gp * 14.0 + 7.3)) - 0.5) * 0.05;
+            float hill = fbm2(q * 13.0 + vec2(4.2, 1.9));
+            float sunSide = fbm2((q - vec2(0.006, 0.006)) * 13.0 + vec2(4.2, 1.9));
+            float shade = clamp((hill - sunSide) * 7.0 + 0.5, 0.0, 1.0);
+            vec3 wood = mix(vec3(0.13, 0.22, 0.21), vec3(0.34, 0.45, 0.30), shade) * (0.82 + 0.36 * vnoise(q * 150.0));
+            vec2 fg = floor(q * vec2(70.0, 90.0));
+            gCol = mix(wood, mix(vec3(0.42, 0.50, 0.30), vec3(0.62, 0.56, 0.40), h21(fg)), smoothstep(0.50, 0.38, hill) * 0.75);
+            vec2 lk = (q - vec2(0.03, 0.02)) * vec2(0.62, 1.35);
+            float shore = length(lk) + (fbm2(q * 24.0 + 3.0) - 0.5) * 0.075;
+            float inLk = smoothstep(0.075, 0.068, shore);
+            float town = smoothstep(0.104, 0.084, shore) * (1.0 - inLk) * smoothstep(0.40, 0.60, vnoise(q * 30.0));
+            vec2 hg = floor(q * 330.0);
+            gCol = mix(gCol, mix(vec3(0.86, 0.84, 0.80), vec3(0.62, 0.36, 0.30), step(0.75, h21(hg))), town * step(0.60, h21(hg + 3.0)) * smoothstep(0.52, 0.28, length(fract(q * 330.0) - 0.5)) * 0.8);
+            vec3 water = mix(vec3(0.13, 0.30, 0.47), vec3(0.42, 0.60, 0.74), 0.45 * vnoise(q * vec2(22.0, 60.0) + ph * 0.05));
+            gCol = mix(gCol, water, inLk);
+            gCol += vec3(0.50, 0.50, 0.46) * inLk * smoothstep(0.62, 0.86, vnoise(q * vec2(40.0, 190.0) - ph * 0.1)) * glw(lk.x + 0.02, 0.03);
+            gCol += vec3(0.24, 0.24, 0.20) * smoothstep(0.005, 0.0, abs(shore - 0.072));
           } else if (winSlot < 3.5) {
             // D3) GRAND CANYON & HORSESHOE BEND — Layered terracotta canyon walls & emerald-turquoise Colorado River hairpin!
             float strat = fbm2(gp * 18.0 + vec2(2.1, 5.4));
@@ -4455,10 +4467,12 @@ vec3 cloudSea(vec2 uv, float aspect, float ph, float en, float br, float day) {
         // Subtle high-altitude aerial haze over the ground below + organic wispy cloud blending
         vec3 aerialHaze = mix(vec3(0.032, 0.052, 0.095), vec3(0.66, 0.76, 0.86), day);
         gCol = mix(gCol, aerialHaze, mix(0.16, 0.12, day));
+        // the clouds above throw soft shadows on the land and sea below
+        gCol *= 1.0 - mix(0.14, 0.30, day) * smoothstep(0.44, 0.70, fbm2((cp + vec2(0.20, -0.15)) * 0.75));
         cloudCol = mix(cloudCol, gCol, holeVis);
       }
-      // Gentle moonlit/sunlit highlight only on billowing cloud crests bordering the rift
-      cloudCol += mix(vec3(0.58, 0.72, 0.92), vec3(1.0, 0.95, 0.84), day) * crestRim * (0.24 + 0.20 * illum);
+      // thin cloud at the edge of a gap catches the light
+      cloudCol += mix(vec3(0.30, 0.42, 0.62), vec3(0.98, 0.95, 0.88), day) * holeVis * (1.0 - holeVis) * clearing * (0.20 + 0.16 * illum);
     }
 
     col = mix(col, cloudCol, smoothstep(0.004, 0.032, dy));
@@ -6050,7 +6064,103 @@ vec3 desertHighway(vec2 uv, float aspect, float ph, float en, float br, float da
   }
   return col;
 }`, 'venetianCanal'],
-  39: [`vec3 abyssalObs(vec2 uv, float aspect, float ph, float en, float br, float day) {
+  39: [`// One jellyfish. q is in bell half-widths with y down. kind: 0 moon, 1 sea nettle, 2 crystal, 3 deep red.
+// c is how far the bell is squeezed. Returns the light it gives (rgb) and how much it veils what is behind (a).
+vec4 svJelly(vec2 q, float kind, float ph, float seed, float c, vec3 colA, vec3 colB, float lw) {
+  vec3 e = vec3(0.0);
+  float a = 0.0;
+  if (kind < 0.5) {
+    // moon jelly seen from below: a clear disc, a four-leaf centre, a short fringe
+    vec2 m = q / vec2(1.0 - 0.07 * c, (1.0 - 0.07 * c) * (0.80 + 0.16 * sin(ph * 0.045 + seed)));
+    float d = length(m), th = atan(m.y, m.x);
+    float body = smoothstep(1.03, 0.95, d);
+    float rim = glw(d - 0.95, 0.055);
+    float canals = pow(abs(cos(th * 16.0)), 22.0) * smoothstep(0.3, 0.9, d) * body;
+    float clover = 0.0;
+    for (int k = 0; k < 4; k++) {
+      float an = 1.570796 * float(k) + 0.25 * sin(seed);
+      vec2 dir = vec2(cos(an), sin(an));
+      vec2 petal = vec2((dot(m, dir) - 0.23) / 0.21, dot(m, vec2(-dir.y, dir.x)) / 0.145);   // a loop reaching out from the middle
+      clover += glw(length(petal) - 0.90, 0.24);
+    }
+    float fringe = glw(d - 1.08, 0.08) * pow(abs(sin(th * 30.0 + sin(ph * 0.6 + d * 9.0))), 3.0);
+    e = colA * (body * (0.10 + 0.22 * d * d) + rim * 0.62 + canals * 0.16 + fringe * 0.22) + mix(colA, vec3(1.0), 0.6) * clover * 0.55;
+    a = body * 0.26;
+  } else {
+    // the bell: a dome that narrows and stands taller as it beats
+    vec2 b = vec2(q.x / (1.0 - 0.14 * c), q.y / (0.82 + 0.16 * c));
+    float d = length(b);
+    float under = 0.17 * sqrt(max(0.0, 1.0 - b.x * b.x)) * (kind > 2.5 ? 1.7 : 1.0) + 0.035 * abs(sin(b.x * 12.0));
+    float cut = smoothstep(under + 0.05, under - 0.04, b.y);
+    float body = smoothstep(1.03, 0.95, d) * cut;
+    float rim = glw(d - 0.95, 0.07) * cut;
+    float lip = glw(b.y - under, 0.05) * smoothstep(1.02, 0.82, abs(b.x));
+    vec2 sh = b - vec2(-0.34, -0.55);
+    float shine = exp(-dot(sh, sh) * 14.0) * body;
+    float ang = atan(b.x, 0.35 - b.y);
+    if (kind < 1.5) {
+      float stripe = pow(abs(cos(ang * 9.0)), 10.0) * smoothstep(0.15, 0.75, d);
+      vec3 skin = mix(colA, colB, smoothstep(-0.70, 0.12, b.y));
+      vec2 g = b * 13.0;
+      float speck = smoothstep(0.34, 0.14, length(fract(g) - 0.5)) * step(0.55, h21(floor(g) + seed)) * smoothstep(-0.1, -0.7, b.y);
+      e = skin * body * (0.26 + 0.28 * d * d + 0.28 * stripe + 0.30 * speck) + mix(skin, vec3(1.0), 0.45) * (rim * 0.40 + lip * 0.36 + shine * 0.22);
+      a = body * 0.62;
+    } else if (kind < 2.5) {
+      float ribs = pow(abs(cos(ang * 7.0)), 30.0) * smoothstep(0.2, 0.9, d);
+      vec2 cq = b - vec2(0.0, -0.3);
+      float core = exp(-dot(cq, cq) * 6.0);
+      e = colA * body * (0.07 + 0.32 * d * d * d + 0.24 * ribs) + colB * core * body * 0.30 + vec3(0.85, 0.95, 1.0) * (rim * 0.52 + lip * 0.40 + shine * 0.28);
+      a = body * 0.20;
+    } else {
+      float core = smoothstep(0.76, 0.50, length(vec2(b.x, b.y + 0.2)));
+      float lobes = core * pow(0.5 + 0.5 * cos(b.x * 13.0), 2.0);
+      e = colA * (core * 0.46 + lobes * 0.55) + vec3(0.62, 0.78, 0.95) * (body * (0.06 + 0.22 * d * d * d) + rim * 0.50 + lip * 0.45 + shine * 0.24);
+      a = max(body * 0.36, core * 0.72);
+      // fine golden threads standing out all round
+      vec2 o2 = q - vec2(0.0, 0.05);
+      float ro = length(o2), th = atan(o2.y, o2.x);
+      float wob = th + 0.07 * sin(ro * 2.6 - ph * 0.55 + th * 5.0) + 0.045 * sin(th * 13.0 + seed);
+      float ray = pow(abs(cos(wob * 21.0)), 26.0);
+      float len = 1.9 + 1.3 * h21(vec2(floor(wob * 6.6845 + 0.5), seed));
+      float each = 0.45 + 0.55 * h21(vec2(floor(wob * 6.6845 + 0.5), seed + 4.0));
+      e += colB * ray * each * smoothstep(0.90, 1.12, ro) * smoothstep(len + 0.5, len - 0.7, ro) * 0.60;
+    }
+    // long threads and frilled arms trail under the nettle and the crystal
+    if (kind < 2.5 && q.y > 0.0 && q.y < 5.2 && abs(q.x) < 1.8) {
+      float thread = 0.0;
+      for (int i = 0; i < 7; i++) {
+        float fi = float(i) - 3.0;
+        float len = 3.2 + 1.8 * h21(vec2(float(i), seed));
+        float k = q.y / len;
+        if (k < 1.0) {
+          float x = fi * 0.30 * (1.0 - 0.34 * c - 0.30 * k) + 0.34 * sin(q.y * 1.5 - ph * 0.42 + fi * 1.9 + seed) * k;
+          thread += glw(q.x - x, lw) * (1.0 - k) * smoothstep(0.02, 0.2, q.y);
+        }
+      }
+      float arm = 0.0, edge = 0.0;
+      for (int i = 0; i < 3; i++) {
+        float fi = float(i) - 1.0;
+        float len = (kind < 1.5 ? 3.4 : 2.8) + 0.5 * sin(seed + float(i) * 2.0);
+        float k = q.y / len;
+        if (k < 1.0) {
+          float x = fi * 0.24 + 0.30 * sin(q.y * 1.35 - ph * 0.36 + fi * 2.4 + seed) * min(1.0, q.y * 0.7);
+          float hw = 0.19 * (1.0 - k) * (0.66 + 0.34 * sin(q.y * 10.0 - ph * 0.7 + fi * 3.0)) + 0.012;
+          float dx = abs(q.x - x);
+          float vis = smoothstep(0.05, 0.3, q.y) * (1.0 - k * k);
+          arm += smoothstep(hw + 0.03, hw - 0.03, dx) * vis;
+          edge += glw(dx - hw, max(0.04, lw)) * vis;
+        }
+      }
+      vec3 armCol = kind < 1.5 ? colB : vec3(0.78, 0.90, 1.0);
+      vec3 thrCol = kind < 1.5 ? mix(colA, vec3(1.0), 0.35) : colA;
+      e += armCol * (min(arm, 1.5) * 0.18 + min(edge, 1.6) * 0.24) + thrCol * thread * 0.42;
+      a = max(a, min(arm, 1.0) * 0.28);
+    }
+  }
+  return vec4(e, a);
+}
+
+vec3 abyssalObs(vec2 uv, float aspect, float ph, float en, float br, float day) {
   // Abyssal Observatory (20,000 Leagues Calm): warm brushed-brass bathysphere porthole
   // looking into deep pelagic indigo water with pulsing bioluminescent jellyfish, marine snow & gliding manta ray!
   vec2 p = (uv - 0.5) * vec2(aspect, 1.0);
@@ -6072,40 +6182,47 @@ vec3 desertHighway(vec2 uv, float aspect, float ph, float en, float br, float da
     vec2 dm = p - mPos;
     float flap = 0.018 * sin(ph * 1.6 - abs(dm.x) * 18.0) * abs(dm.x) * 8.0;
     float wing = smoothstep(0.095, 0.01, abs(dm.x)) * smoothstep(0.016, 0.004, abs(dm.y - flap - abs(dm.x) * 0.18));
-    float tail = exp(-pow((dm.y - 0.005 * sin(ph * 2.4 + dm.x * 28.0)) / 0.0022, 2.0)) * smoothstep(0.16, 0.02, -dm.x) * step(0.0, -dm.x);
+    float tail = glw(dm.y - 0.005 * sin(ph * 2.4 + dm.x * 28.0), 0.0022) * smoothstep(0.16, 0.02, -dm.x) * step(0.0, -dm.x);
     col = mix(col, vec3(0.006, 0.014, 0.032), clamp(wing + tail * 0.8, 0.0, 1.0) * 0.72 * mFade);
   }
 
-  // 3) Four translucent bioluminescent jellyfish pulsing gently to music energy & breath!
-  for (int j = 0; j < 4; j++) {
-    float fj = float(j);
-    float jSpd = 0.026 + 0.009 * mod(fj, 2.0);
-    float jy = fract(0.18 + fj * 0.27 - ph * jSpd) * 1.15 - 0.58;
-    float jx = (fj - 1.5) * 0.18 + 0.045 * sin(ph * 0.22 + fj * 2.3);
-    float pulse = sin(ph * (1.15 + 0.18 * fj) + fj * 1.7);
-    float jSc = 0.78 + 0.26 * mod(fj + 1.0, 2.0);
-    vec2 jp = (p - vec2(jx, jy)) / jSc;
-    // Soft bell dome expanding and contracting organically
-    float bellW = 0.056 * (1.0 + 0.14 * pulse + 0.10 * en);
-    float bellH = 0.044 * (1.0 - 0.10 * pulse);
-    float bellD = length(vec2(jp.x / bellW, (jp.y + 0.012) / bellH));
-    float inBell = smoothstep(1.06, 0.78, bellD) * smoothstep(0.016, -0.006, jp.y);
-    float bellRim = exp(-pow((bellD - 0.92) / 0.14, 2.0)) * smoothstep(0.016, -0.006, jp.y);
-    vec3 jCol = fj < 0.5 ? vec3(0.28, 0.86, 1.0)
-              : fj < 1.5 ? vec3(0.74, 0.44, 1.0)
-              : fj < 2.5 ? vec3(1.0, 0.68, 0.42)
-              :            vec3(0.32, 0.96, 0.78);
-    // Undulating gossamer trailing tentacles beneath the bell
-    float tent = 0.0;
-    if (jp.y > -0.005 && jp.y < 0.19 && abs(jp.x) < 0.065) {
-      for (int t = -2; t <= 2; t++) {
-        float ft = float(t);
-        float tx = ft * 0.014 + 0.009 * sin(jp.y * 34.0 - ph * 1.8 + ft * 1.3 + fj);
-        tent += exp(-pow((jp.x - tx) / 0.0022, 2.0)) * smoothstep(0.18, 0.01, jp.y) * smoothstep(-0.004, 0.015, jp.y);
-      }
+  // 3) Jellyfish of four kinds, tiny to very large, each rising and sinking very slowly and beating as it goes
+  {
+    // x, y, size, kind   (far and large ones first, so the nearer ones pass in front)
+    const vec4 J[9] = vec4[9](
+      vec4(-0.17, -0.13, 0.150, 2.0), vec4( 0.30, -0.24, 0.017, 2.0), vec4(-0.31,  0.23, 0.015, 0.0),
+      vec4( 0.13, -0.15, 0.080, 1.0), vec4(-0.14,  0.15, 0.064, 0.0), vec4( 0.19,  0.17, 0.040, 3.0),
+      vec4( 0.30,  0.00, 0.030, 1.0), vec4(-0.27, -0.01, 0.032, 0.0), vec4( 0.02,  0.25, 0.026, 1.0));
+    const vec3 CA[9] = vec3[9](
+      vec3(0.46, 0.70, 1.0), vec3(0.60, 0.86, 1.0), vec3(0.50, 0.72, 1.0),
+      vec3(0.92, 0.20, 0.52), vec3(0.30, 0.58, 1.0), vec3(1.0, 0.27, 0.05),
+      vec3(1.0, 0.56, 0.16), vec3(0.70, 0.44, 1.0), vec3(0.20, 0.95, 0.72));
+    const vec3 CB[9] = vec3[9](
+      vec3(0.55, 0.80, 1.0), vec3(0.70, 0.90, 1.0), vec3(0.60, 0.80, 1.0),
+      vec3(0.22, 0.80, 1.0), vec3(0.55, 0.80, 1.0), vec3(0.90, 0.82, 0.42),
+      vec3(1.0, 0.86, 0.56), vec3(0.86, 0.70, 1.0), vec3(0.62, 1.0, 0.92));
+    // how far up and down, how fast (radians a second), how bright
+    const vec3 M[9] = vec3[9](
+      vec3(0.055, 0.031, 0.46), vec3(0.085, 0.050, 0.55), vec3(0.070, 0.044, 0.55),
+      vec3(0.095, 0.042, 1.00), vec3(0.080, 0.050, 0.95), vec3(0.085, 0.046, 1.00),
+      vec3(0.115, 0.038, 0.92), vec3(0.105, 0.052, 0.90), vec3(0.065, 0.058, 0.88));
+    float xk = clamp(aspect * 1.1, 0.62, 1.25);          // closer together on a tall screen, spread on a wide one
+    float bio = 0.84 + 0.20 * en + 0.14 * br + 0.30 * uWeather.w;
+    for (int j = 0; j < 9; j++) {
+      float fj = float(j), R = J[j].z;
+      float seed = fj * 2.39 + 0.7;
+      float beat = ph * (0.96 - R * 2.2) + seed * 1.7;
+      float c = pow(0.5 + 0.5 * sin(beat), 1.6);
+      vec2 pos = vec2(J[j].x * xk + 0.020 * sin(ph * 0.029 + seed),
+                      J[j].y + M[j].x * sin(ph * M[j].y + seed) - 0.10 * R * pow(0.5 + 0.5 * sin(beat - 0.9), 1.6));
+      vec2 q = (p - pos) / R;
+      float tl = 0.15 * sin(ph * 0.037 + seed * 2.0);
+      q = mat2(cos(tl), -sin(tl), sin(tl), cos(tl)) * q;
+      if (q.y < -3.6 || q.y > 5.4 || abs(q.x) > 3.6) continue;
+      vec4 jl = svJelly(q, J[j].w, ph, seed, c, CA[j], CB[j], max(0.030, 0.0017 / R));
+      col = col * (1.0 - clamp(jl.a, 0.0, 1.0) * M[j].z * 0.8) + jl.rgb * M[j].z * bio;
+      col += CA[j] * exp(-dot(q, q) * 0.42) * (0.050 + 0.04 * en) * M[j].z;
     }
-    float bio = (inBell * 0.36 + bellRim * 0.85 + tent * 0.38) * (0.72 + 0.35 * en + 0.25 * br + 0.45 * uWeather.w);
-    col += jCol * bio + jCol * exp(-dot(jp, jp) / 0.0085) * (0.14 + 0.10 * en);
   }
 
   // 4) Drifting marine snow & bioluminescent plankton motes (3 parallax layers)
@@ -6120,7 +6237,7 @@ vec3 desertHighway(vec2 uv, float aspect, float ph, float en, float br, float da
   }
 
   // 5) Warm Brushed-Brass Bathysphere Porthole Frame (rivets, machined bevel, curved thick-glass specular!)
-  float glassSpec = exp(-pow((r - (portR - 0.022)) / 0.018, 2.0)) * smoothstep(0.25, -0.75, p.x + p.y) * 0.14;
+  float glassSpec = glw(r - (portR - 0.022), 0.018) * smoothstep(0.25, -0.75, p.x + p.y) * 0.14;
   col += vec3(0.74, 0.90, 1.0) * glassSpec * step(r, portR);
   float inFrame = smoothstep(portR - 0.006, portR + 0.006, r);
   if (inFrame > 0.001) {
@@ -6131,7 +6248,7 @@ vec3 desertHighway(vec2 uv, float aspect, float ph, float en, float br, float da
     vec3 brass = mix(vec3(0.14, 0.10, 0.045), vec3(0.72, 0.56, 0.28), pow(lightDir, 1.25)) * mix(0.75, 1.08, day);
     // Subtle concentric machined brass grooves + 12 recessed porthole hex rivets
     brass *= (0.92 + 0.08 * sin(r * 420.0));
-    float lip = exp(-pow((r - (portR + 0.014)) / 0.0055, 2.0));
+    float lip = glw(r - (portR + 0.014), 0.0055);
     brass += vec3(0.98, 0.84, 0.50) * lip * (0.35 + 0.45 * lightDir);
     float segA = mod(ang + 3.1415926, 0.5235988) - 0.2617994;
     vec2 rivP = vec2(r - (portR + 0.056), segA * (portR + 0.056));
@@ -6502,118 +6619,373 @@ vec3 desertHighway(vec2 uv, float aspect, float ph, float en, float br, float da
   }
   return col;
 }`, 'medSuperyacht'],
-  43: [`vec3 medSchooner(vec2 uv, float aspect, float ph, float en, float br, float day) {
-  // Aegean Grand Schooner: forward view from a classic luxury two-masted sailing schooner under full canvas
-  // (two towering Mainsails + sweeping Jib billowing gently with the wind!) past sunlit Greek/Italian islands & white-sand beaches!
-  float heel = 0.024 + 0.012 * sin(ph * 0.30) * (1.0 + 0.35 * uWeather.y);
-  vec2 wuv = vec2(0.5) + (rot2(heel) * ((uv - 0.5) * vec2(aspect, 1.0))) / vec2(aspect, 1.0);
-  float cx = (wuv.x - 0.5) * aspect;
-  float hz = 0.51;
-  float nightMul = 1.0 - 0.55 * day;
-  float illum = 0.5 - 0.5 * cos(uAstro.x * 6.2831853);
-  vec3 skyN = mix(vec3(0.008, 0.018, 0.046), vec3(0.044, 0.068, 0.125), pow(clamp(wuv.y / hz, 0.0, 1.0), 1.4));
-  vec3 skyD = mix(vec3(0.14, 0.48, 0.84), vec3(0.84, 0.92, 0.96), pow(clamp(wuv.y / hz, 0.0, 1.0), 1.3));
-  vec3 col = mix(skyN, skyD, day);
-  col += mix(vec3(0.80, 0.50, 0.26), vec3(1.0, 0.92, 0.74), day) * exp(-pow((wuv.y - hz) / 0.085, 2.0)) * (0.36 + 0.16 * en);
+  43: [`// ---- Aegean schooner: a small 3D model (sea at y = 0, bow toward +x) seen by a camera that slowly circles it
+vec3 schCam; vec2 schF, schR; float schFoc, schAA;
+// world point -> (screen x, screen height above the horizon, depth)
+vec3 schPr(vec3 P) {
+  vec2 d = P.xz - schCam.xz;
+  float z = dot(d, schF);
+  return vec3(dot(d, schR), P.y - schCam.y, 0.0) * (schFoc / max(z, 0.2)) + vec3(0.0, 0.0, z);
+}
+float schSeg(vec2 p, vec2 a, vec2 b) {
+  vec2 pa = p - a, ba = b - a;
+  return length(pa - ba * clamp(dot(pa, ba) / max(dot(ba, ba), 1e-7), 0.0, 1.0));
+}
+float schTri(vec2 p, vec2 a, vec2 b, vec2 c) {
+  vec2 e0 = b - a, e1 = c - b, e2 = a - c, v0 = p - a, v1 = p - b, v2 = p - c;
+  vec2 q0 = v0 - e0 * clamp(dot(v0, e0) / max(dot(e0, e0), 1e-7), 0.0, 1.0);
+  vec2 q1 = v1 - e1 * clamp(dot(v1, e1) / max(dot(e1, e1), 1e-7), 0.0, 1.0);
+  vec2 q2 = v2 - e2 * clamp(dot(v2, e2) / max(dot(e2, e2), 1e-7), 0.0, 1.0);
+  float s = sign(e0.x * e2.y - e0.y * e2.x);
+  vec2 d = min(min(vec2(dot(q0, q0), s * (v0.x * e0.y - v0.y * e0.x)), vec2(dot(q1, q1), s * (v1.x * e1.y - v1.y * e1.x))), vec2(dot(q2, q2), s * (v2.x * e2.y - v2.y * e2.x)));
+  return -sqrt(d.x) * sign(d.y);
+}
+void schOver(inout vec4 acc, vec3 c, float a) { acc.rgb = acc.rgb * (1.0 - a) + c * a; acc.a = acc.a * (1.0 - a) + a; }
+float schQuad(vec2 s, vec3 a, vec3 b, vec3 c, vec3 d) {
+  return min(schTri(s, schPr(a).xy, schPr(b).xy, schPr(c).xy), schTri(s, schPr(a).xy, schPr(c).xy, schPr(d).xy)) - schAA;
+}
+const float SCH_X[7] = float[7](-2.00, -1.60, -0.80, 0.10, 1.00, 1.70, 2.22);   // deck stations, stern to bow
+const float SCH_W[7] = float[7](-1.70, -1.48, -0.80, 0.10, 1.00, 1.54, 1.86);   // the same stations at the waterline
+const float SCH_B[7] = float[7](0.27, 0.39, 0.47, 0.48, 0.39, 0.21, 0.015);     // half beam
+const float SCH_D[7] = float[7](0.58, 0.50, 0.43, 0.43, 0.48, 0.56, 0.66);      // deck height (the sheer)
 
-  if (wuv.y < hz) {
-    col += celestialSky(wuv, aspect, day, vec2(clamp(0.24 + uAstro.w * 0.18, 0.14, 0.42), 0.19), vec2(clamp(0.34 + uAstro.z * 0.18, 0.18, 0.48), 0.21), 0.032, 0.94);
-    col += seasonalConstellation(wuv, aspect, day, ph, uAstro2.x);
-    col += shootingStar(wuv, aspect, ph, day, uAstro2.y);
+// one topside of the hull, panel by panel from the far end: white, a gilt line, red below
+void schSide(inout vec4 acc, vec2 s, float px, float sg, vec3 sun, vec3 ambient, vec3 key) {
+  for (int n = 0; n < 6; n++) {
+    int i = schCam.x >= 0.0 ? n : 5 - n;
+    vec2 a = schPr(vec3(SCH_X[i], SCH_D[i], sg * SCH_B[i])).xy, b = schPr(vec3(SCH_X[i + 1], SCH_D[i + 1], sg * SCH_B[i + 1])).xy;
+    vec2 wa = schPr(vec3(SCH_W[i], 0.0, sg * SCH_B[i] * 0.72)).xy, wb = schPr(vec3(SCH_W[i + 1], 0.0, sg * SCH_B[i + 1] * 0.72)).xy;
+    float sd = min(schTri(s, a, b, wb), schTri(s, a, wb, wa)) - px * 0.7;
+    float cov = smoothstep(px, -px, sd);
+    if (cov <= 0.0) continue;
+    float dl = schSeg(s, a, b), wl = schSeg(s, wa, wb);
+    float t = wl / max(wl + dl, 1e-6);
+    vec3 nrm = normalize(vec3(-(SCH_B[i + 1] - SCH_B[i]) / (SCH_X[i + 1] - SCH_X[i]), 0.25, sg));
+    vec3 lit = ambient + key * clamp(dot(nrm, sun), 0.0, 1.0);
+    vec3 c = vec3(0.93, 0.91, 0.86);
+    c = mix(c, vec3(0.78, 0.60, 0.26), smoothstep(0.040, 0.012, abs(t - 0.84)));
+    c = mix(c, vec3(0.44, 0.07, 0.06), smoothstep(0.34, 0.27, t));
+    c = mix(c, vec3(0.34, 0.20, 0.10), smoothstep(0.92, 0.95, t));
+    schOver(acc, c * lit * (0.82 + 0.18 * t), cov);
   }
+}
 
-  // Sun-drenched Cycladic / Ionian / Balearic Island & White Sand Cove gliding serenely past the port bow!
-  float islU = fract(ph / 95.0 + 0.25);
-  float islFade = smoothstep(0.0, 0.14, islU) * smoothstep(1.0, 0.86, islU);
-  float islX = mix(0.22, -0.78, islU);
-  float dx = cx - islX;
-  if (wuv.y < hz + 0.01 && abs(dx) < 0.55 && islFade > 0.01) {
-    float islH = (0.115 + 0.034 * sin(dx * 6.5 + 0.8)) * smoothstep(0.46, 0.16, abs(dx));
-    float inIsl = smoothstep(hz - islH - 0.003, hz - islH + 0.003, wuv.y);
-    if (inIsl > 0.01) {
-      vec3 iCol = mix(vec3(0.024, 0.034, 0.044), vec3(0.42, 0.46, 0.34), day);
-      // Sparkling white-sand cove beach ribbon along the island waterline!
-      float sand = smoothstep(0.016, 0.003, hz - wuv.y) * smoothstep(0.28, 0.10, abs(dx));
-      iCol = mix(iCol, mix(vec3(0.28, 0.27, 0.26), vec3(0.99, 0.96, 0.88), day), sand);
-      // Distant whitewashed harbour village lights glowing warmly on the headland
-      vec2 vg = vec2(dx * 55.0, (hz - wuv.y) * 75.0);
-      float vh = h21(floor(vg) + 6.3);
-      iCol += vec3(1.0, 0.80, 0.42) * exp(-dot(fract(vg) - 0.5, fract(vg) - 0.5) * 18.0) * step(0.74, vh) * 1.15 * nightMul;
-      col = mix(col, iCol, inIsl * islFade);
-    }
-    // Iconic white Cycladic Windmill silhouette crowning the island bluff!
-    vec2 wm = vec2(dx + 0.08, hz - wuv.y - 0.088);
-    if (abs(wm.x) < 0.04 && abs(wm.y) < 0.04) {
-      float body = smoothstep(0.011, 0.008, abs(wm.x)) * step(-0.020, wm.y) * step(wm.y, 0.010);
-      vec2 vr = rot2(ph * 0.45) * (wm - vec2(0.0, 0.006));
-      float vane = (smoothstep(0.0022, 0.0008, abs(vr.x)) + smoothstep(0.0022, 0.0008, abs(vr.y))) * step(length(vr), 0.024);
-      col = mix(col, mix(vec3(0.22, 0.24, 0.30), vec3(0.98, 0.96, 0.92), day), clamp(max(body, vane), 0.0, 1.0) * islFade);
-    }
+// her name, lettered on both sides of the hull so it reads the right way from either
+void schName(inout vec4 acc, vec2 s, float px, float sg, float day) {
+  const vec4 L[18] = vec4[18](
+    vec4(1.0,1.0,0.0,1.0), vec4(0.0,1.0,0.0,0.52), vec4(0.0,0.52,1.0,0.52), vec4(1.0,0.52,1.0,0.0), vec4(1.0,0.0,0.0,0.0),   // S
+    vec4(0.0,1.0,0.5,0.0), vec4(0.5,0.0,1.0,1.0),                                                                          // V
+    vec4(0.0,0.0,0.5,1.0), vec4(0.5,1.0,1.0,0.0), vec4(0.2,0.36,0.8,0.36),                                                  // A
+    vec4(0.0,0.0,0.0,1.0), vec4(0.0,1.0,1.0,1.0), vec4(1.0,1.0,1.0,0.50), vec4(1.0,0.50,0.0,0.50), vec4(0.35,0.50,1.0,0.0),   // R
+    vec4(0.0,0.0,0.5,1.0), vec4(0.5,1.0,1.0,0.0), vec4(0.2,0.36,0.8,0.36));                                                 // A
+  const float at[18] = float[18](0.0,0.0,0.0,0.0,0.0, 1.0,1.0, 2.0,2.0,2.0, 3.0,3.0,3.0,3.0,3.0, 4.0,4.0,4.0);
+  vec3 mid = schPr(vec3(0.0, 0.25, sg * 0.42));
+  float k = schFoc / max(mid.z, 0.5);
+  if (length((s - mid.xy) * vec2(1.0, 2.5)) > 0.95 * k) return;
+  float d = 1e3;
+  for (int i = 0; i < 18; i++) {
+    float x0 = -0.50 + 0.215 * at[i];
+    vec2 p0 = vec2(x0 + 0.14 * L[i].x, 0.155 + 0.175 * L[i].y), p1 = vec2(x0 + 0.14 * L[i].z, 0.155 + 0.175 * L[i].w);
+    vec3 a = schPr(vec3(sg * p0.x, p0.y, sg * mix(0.345, 0.478, p0.y / 0.43))), b = schPr(vec3(sg * p1.x, p1.y, sg * mix(0.345, 0.478, p1.y / 0.43)));
+    d = min(d, schSeg(s, a.xy, b.xy));
   }
+  float w = max(px * 0.55, 0.017 * k);
+  float facing = smoothstep(0.16, 0.36, sg * schCam.z / length(schCam.xz));
+  schOver(acc, mix(vec3(1.0, 0.76, 0.30), vec3(0.05, 0.09, 0.26), day), smoothstep(w + px * 0.6, w - px * 0.6, d) * facing);
+}
 
-  // Sparkling Aegean Turquoise-Sapphire Swells + Bioluminescent Night Bow Wave!
-  if (wuv.y >= hz) {
-    float dy = max(wuv.y - hz, 0.003);
-    float z = 0.22 / dy;
-    float wave = sin(cx * z * 4.8 + z * 3.4 + ph * 1.35) * 0.55 + cos(cx * z * 7.6 - z * 4.0 + ph * 0.95) * 0.45;
-    float shallow = exp(-dy * 8.5) * smoothstep(0.42, 0.08, abs(dx)) * islFade;
-    vec3 seaN = mix(vec3(0.007, 0.022, 0.054), vec3(0.020, 0.054, 0.102), 0.5 + 0.5 * wave);
-    vec3 seaD = mix(vec3(0.03, 0.28, 0.48), vec3(0.16, 0.74, 0.76), clamp(shallow * 0.90 + (0.38 + 0.32 * wave) * 0.42, 0.0, 1.0));
-    col = mix(seaN, seaD, day);
-    float glit = exp(-pow((cx + 0.20) / (0.07 + dy * 0.34), 2.0)) * pow(max(0.0, wave), 3.0);
-    col += mix(vec3(0.76, 0.86, 1.0) * (0.30 + 0.44 * illum), vec3(1.0, 0.96, 0.82) * 0.76, day) * glit;
-    // Silky white bow spray curving gracefully off the schooner's forward bow + bioluminescent turquoise night glow!
-    float bowX = 0.16 - dy * 0.95;
-    float spray = exp(-pow((cx - bowX) / (0.025 + dy * 0.12), 2.0)) * smoothstep(0.08, 0.28, dy) * smoothstep(0.32, 0.76, fbm2(vec2(cx * 26.0, dy * 38.0 + ph * 1.6)));
-    col += mix(vec3(0.24, 0.86, 0.96) * 0.55, vec3(0.95, 0.98, 1.0) * 0.82, day) * spray;
-  }
-
-  // CLASSIC TWO-MASTED SUPER-SCHOONER RIGGING: Two Main Sails (Main + Fore) + Sweeping Jib billowing cleanly in the wind!
+// the whole vessel as colour and cover
+vec4 schShip(vec2 s, float px, float ph, float day, vec3 sun) {
+  vec4 acc = vec4(0.0);
+  schAA = px;
+  float night = 1.0 - day;
+  float nearZ = schCam.z >= 0.0 ? 1.0 : -1.0;
+  vec3 ambient = mix(vec3(0.17, 0.20, 0.32), vec3(0.70, 0.74, 0.84), day);
+  vec3 key = mix(vec3(0.34, 0.38, 0.52), vec3(0.42, 0.36, 0.24), day);
+  vec3 litNear = ambient + key * clamp(dot(vec3(0.0, 0.25, nearZ), sun), 0.0, 1.0);
+  bool astern = schCam.x < -2.0;
+  float transom = smoothstep(px, -px, schQuad(s, vec3(-2.0, 0.58, 0.27), vec3(-2.0, 0.58, -0.27), vec3(-1.70, 0.0, -0.19), vec3(-1.70, 0.0, 0.19)));
+  vec3 transomC = vec3(0.86, 0.84, 0.80) * (ambient + key * clamp(dot(vec3(-1.0, 0.2, 0.0), sun), 0.0, 1.0));
+  if (!astern) schOver(acc, transomC, transom);
+  schSide(acc, s, px, -nearZ, sun, ambient, key);
+  // deck
   {
-    float billow = (0.018 + 0.014 * uWeather.y) * sin(ph * 0.65 + uv.y * 4.0);
-    vec3 sailN = vec3(0.16, 0.17, 0.22);
-    vec3 sailD = vec3(0.97, 0.94, 0.87);
-    // Helper inline rendering for the 3 sails (0=Sweeping Forward Jib, 1=Tall Fore Main Sail, 2=Towering Aft Main Sail)
-    for (int s = 0; s < 3; s++) {
-      float fs = float(s);
-      float mastX = s == 0 ? 0.53 : (s == 1 ? 0.67 : 0.84);
-      float topY  = s == 0 ? 0.16 : (s == 1 ? 0.09 : 0.05);
-      float botY  = s == 0 ? 0.68 : (s == 1 ? 0.73 : 0.78);
-      float footW = s == 0 ? 0.24 : (s == 1 ? 0.20 : 0.23);
-      if (uv.y >= topY && uv.y <= botY) {
-        float su = (uv.y - topY) / max(botY - topY, 0.01);
-        // Graceful wind-filled sail leech curve (sweeping left for jib, billowing smoothly right/left for both mainsails!)
-        float leftE  = s == 0 ? (mastX - footW * pow(su, 1.12) - billow * sin(su * 3.14159)) : (mastX - footW * pow(su, 0.92) - billow * sin(su * 3.14159));
-        float rightE = s == 0 ? (mastX - 0.015 * su + billow * 0.4 * sin(su * 3.14159)) : (mastX + 0.004);
-        float inSail = smoothstep(leftE - 0.003, leftE + 0.003, uv.x) * smoothstep(rightE + 0.003, rightE - 0.003, uv.x);
-        if (inSail > 0.01) {
-          float sFrac = clamp((uv.x - leftE) / max(rightE - leftE, 0.01), 0.0, 1.0);
-          // Warm sunlit canvas shading + horizontal sail-panel batten seams!
-          float shade = 0.72 + 0.28 * sin(sFrac * 3.14159) + 0.12 * (1.0 - su);
-          float batten = smoothstep(0.03, 0.01, abs(fract(su * 6.0) - 0.5)) * 0.06;
-          vec3 sc = mix(sailN, sailD, day) * (shade - batten);
-          // Warm amber spreader uplights illuminating both schooner masts & canvas softly at night!
-          float upLit = exp(-pow((uv.x - mastX) / 0.10, 2.0)) * exp(-pow((uv.y - (botY - 0.18)) / 0.26, 2.0));
-          sc += vec3(1.0, 0.78, 0.42) * upLit * (0.42 + 0.14 * en) * nightMul;
-          col = mix(col, sc, inSail * 0.96);
-        }
-      }
-      // Slender tapered mahogany/graphite schooner masts (Fore Mast + Main Mast) + forestay wire
-      if (s > 0) {
-        float mLine = smoothstep(0.0048, 0.0018, abs(uv.x - mastX)) * step(topY - 0.02, uv.y) * step(uv.y, 0.86);
-        col = mix(col, mix(vec3(0.08, 0.06, 0.05), vec3(0.32, 0.22, 0.14), day), mLine * 0.98);
-      }
+    float sd = 1e3;
+    for (int i = 0; i < 6; i++) sd = min(sd, schQuad(s, vec3(SCH_X[i], SCH_D[i], SCH_B[i]), vec3(SCH_X[i + 1], SCH_D[i + 1], SCH_B[i + 1]), vec3(SCH_X[i + 1], SCH_D[i + 1], -SCH_B[i + 1]), vec3(SCH_X[i], SCH_D[i], -SCH_B[i])));
+    schOver(acc, vec3(0.52, 0.35, 0.19) * (ambient + key * 0.6), smoothstep(px, -px, sd));
+  }
+  schSide(acc, s, px, nearZ, sun, ambient, key);
+  schName(acc, s, px, nearZ, day);
+  if (astern) schOver(acc, transomC, transom);
+  // deckhouse with lamplit ports
+  {
+    float zc = nearZ * 0.20;
+    float side = smoothstep(px, -px, schQuad(s, vec3(-1.42, 0.45, zc), vec3(-0.92, 0.45, zc), vec3(-0.96, 0.70, zc), vec3(-1.38, 0.70, zc)));
+    float endx = schCam.x > -1.17 ? -0.92 : -1.42;
+    float end = smoothstep(px, -px, schQuad(s, vec3(endx, 0.45, 0.20), vec3(endx, 0.45, -0.20), vec3(endx, 0.70, -0.20), vec3(endx, 0.70, 0.20)));
+    float roof = smoothstep(px, -px, schQuad(s, vec3(-1.40, 0.70, 0.21), vec3(-0.94, 0.70, 0.21), vec3(-0.94, 0.70, -0.21), vec3(-1.40, 0.70, -0.21)));
+    schOver(acc, vec3(0.45, 0.28, 0.14) * ambient, end);
+    schOver(acc, vec3(0.56, 0.36, 0.18) * litNear, side);
+    schOver(acc, vec3(0.80, 0.78, 0.72) * (ambient + key * 0.7), roof);
+    for (int i = 0; i < 3; i++) {
+      vec3 w = schPr(vec3(-1.30 + 0.14 * float(i), 0.575, zc));
+      float r = 0.030 * schFoc / max(w.z, 0.5);
+      schOver(acc, mix(vec3(1.0, 0.76, 0.40), vec3(0.14, 0.18, 0.24), day), smoothstep(r + px, r - px, length(s - w.xy)) * step(0.0, side - 0.5));
     }
-    // Sweeping varnished teak foredeck, polished brass bow railing & forward bowsprit (lower-right foreground!)
-    float deckEdge = 0.80 + (uv.x - 0.68) * -0.26;
-    float inBow = smoothstep(deckEdge - 0.005, deckEdge + 0.005, uv.y) * smoothstep(0.24, 0.34, uv.x);
-    if (inBow > 0.01) {
-      float plank = smoothstep(0.07, 0.15, abs(fract((uv.x - 0.62) * 34.0) - 0.5));
-      vec3 teak = mix(mix(vec3(0.05, 0.032, 0.018), vec3(0.12, 0.078, 0.044), plank), mix(vec3(0.32, 0.20, 0.11), vec3(0.62, 0.42, 0.24), plank), day);
-      float toeRail = exp(-pow((uv.y - deckEdge) / 0.006, 2.0));
-      teak += vec3(0.96, 0.82, 0.52) * toeRail * (0.35 + 0.25 * day);
-      col = mix(col, teak, inBow * 0.98);
+  }
+  // bowsprit
+  {
+    vec3 a = schPr(vec3(2.05, 0.60, 0.0)), b = schPr(vec3(3.00, 0.86, 0.0));
+    schOver(acc, vec3(0.36, 0.22, 0.11) * (ambient + key), smoothstep(px, -px, schSeg(s, a.xy, b.xy) - max(px * 0.7, 0.022 * schFoc / b.z)));
+  }
+  // sails and masts, the farthest first. Corners: tack, clew, peak, head of the luff
+  const vec3 V[20] = vec3[20](
+    vec3(-0.72, 0.76, 0.0), vec3(-2.12, 0.82, 0.46), vec3(-1.68, 2.98, 0.37), vec3(-0.72, 2.55, 0.0),     // mainsail
+    vec3( 0.62, 0.74, 0.0), vec3(-0.50, 0.78, 0.36), vec3(-0.26, 2.56, 0.29), vec3( 0.62, 2.22, 0.0),     // foresail
+    vec3(-0.72, 2.64, 0.0), vec3(-1.62, 3.03, 0.36), vec3(-0.70, 3.40, 0.0), vec3(-0.70, 3.40, 0.0),      // main topsail
+    vec3( 2.14, 0.72, 0.0), vec3( 0.86, 0.80, 0.26), vec3( 0.70, 2.68, 0.0), vec3( 0.70, 2.68, 0.0),      // staysail
+    vec3( 2.96, 0.88, 0.0), vec3( 1.58, 0.98, 0.22), vec3( 0.70, 3.00, 0.0), vec3( 0.70, 3.00, 0.0));     // flying jib
+  float dep[7]; int ord[7];
+  for (int i = 0; i < 5; i++) dep[i] = dot((V[i * 4] + V[i * 4 + 1] + V[i * 4 + 2] + V[i * 4 + 3]).xz * 0.25 - schCam.xz, schF);
+  dep[5] = dot(vec2(-0.70, 0.0) - schCam.xz, schF) - 0.03;   // main mast
+  dep[6] = dot(vec2( 0.66, 0.0) - schCam.xz, schF) - 0.03;   // fore mast
+  for (int i = 0; i < 7; i++) {
+    int j = i - 1;
+    for (; j >= 0; j--) { if (dep[ord[j]] >= dep[i]) break; ord[j + 1] = ord[j]; }
+    ord[j + 1] = i;
+  }
+  for (int k = 0; k < 7; k++) {
+    int i = ord[k];
+    if (i >= 5) {
+      float mx = i == 5 ? -0.70 : 0.66;
+      vec3 a = schPr(vec3(mx, 0.45, 0.0)), b = schPr(vec3(mx, i == 5 ? 3.55 : 3.10, 0.0));
+      schOver(acc, vec3(0.42, 0.26, 0.13) * (ambient + key * 0.8), smoothstep(px, -px, schSeg(s, a.xy, b.xy) - max(px * 0.8, 0.030 * schFoc / a.z)));
+      continue;
     }
+    vec3 A = V[i * 4], B = V[i * 4 + 1], C = V[i * 4 + 2], D = V[i * 4 + 3];
+    vec2 a = schPr(A).xy, b = schPr(B).xy, c = schPr(C).xy, d = schPr(D).xy;
+    float sd = min(schTri(s, a, b, c), schTri(s, a, c, d)) - px;
+    float cov = smoothstep(px, -px, sd);
+    if (cov > 0.0) {
+      vec3 n = normalize(cross(B - A, D - A));
+      if (dot(n.xz, schCam.xz) < 0.0) n = -n;                          // the face we see
+      float lam = dot(n, sun);
+      float through = max(-lam, 0.0);                                   // light coming through the canvas from behind
+      float du = schSeg(s, a, d), dv = schSeg(s, a, b);
+      float u = du / max(du + schSeg(s, b, c), 1e-6), v = dv / max(dv + schSeg(s, d, c), 1e-6);
+      vec3 canvas = mix(vec3(0.90, 0.86, 0.76), vec3(0.98, 0.95, 0.88), day);
+      vec3 col = canvas * (ambient + key * max(lam, 0.0) * 0.9 + vec3(0.30, 0.22, 0.12) * through);
+      col *= 0.84 + 0.22 * sin(u * 3.14159);
+      col *= 1.0 - 0.09 * smoothstep(0.06, 0.0, abs(fract(v * 7.0) - 0.5));
+      col += vec3(1.0, 0.70, 0.34) * night * 0.26 * exp(-v * 3.2);        // deck lamps on the foot of the sail
+      schOver(acc, col, cov * 0.97);
+    }
+    float lw = max(px * 0.6, 0.016 * schFoc / max(dep[i], 0.5));
+    vec3 wood = vec3(0.38, 0.23, 0.12) * (ambient + key);
+    if (i < 2) schOver(acc, wood, smoothstep(px, -px, min(schSeg(s, a, b), schSeg(s, d, c)) - lw));   // boom and gaff
+  }
+  // standing rigging
+  {
+    float r = 1e3;
+    r = min(r, schSeg(s, schPr(vec3(0.66, 3.10, 0.0)).xy, schPr(vec3(3.00, 0.86, 0.0)).xy));
+    r = min(r, schSeg(s, schPr(vec3(0.66, 3.10, 0.0)).xy, schPr(vec3(-0.70, 3.55, 0.0)).xy));
+    r = min(r, schSeg(s, schPr(vec3(-0.70, 3.55, 0.0)).xy, schPr(vec3(-2.02, 0.60, 0.0)).xy));
+    for (int k = 0; k < 2; k++) {
+      float sg = k == 0 ? 1.0 : -1.0;
+      r = min(r, schSeg(s, schPr(vec3(-0.70, 3.30, 0.0)).xy, schPr(vec3(-0.86, 0.45, sg * 0.46)).xy));
+      r = min(r, schSeg(s, schPr(vec3(0.66, 2.90, 0.0)).xy, schPr(vec3(0.50, 0.46, sg * 0.45)).xy));
+    }
+    schOver(acc, vec3(0.20, 0.17, 0.15) * (ambient + key), smoothstep(px * 1.4, 0.0, r) * 0.55);
+  }
+  // ensign at the stern
+  {
+    float fl = 0.05 * sin(ph * 2.2);
+    vec3 a = schPr(vec3(-2.00, 1.10, 0.0)), b = schPr(vec3(-2.00, 0.88, 0.0)), c = schPr(vec3(-2.48, 0.96 + fl, 0.10 + fl));
+    schOver(acc, vec3(0.62, 0.08, 0.08) * (ambient + key), smoothstep(px, -px, schTri(s, a.xy, b.xy, c.xy)));
+    vec3 p0 = schPr(vec3(-2.00, 0.55, 0.0));
+    schOver(acc, vec3(0.3, 0.2, 0.12), smoothstep(px, -px, schSeg(s, p0.xy, a.xy) - px * 0.6));
+  }
+  return acc;
+}
+
+vec3 medSchooner(vec2 uv, float aspect, float ph, float en, float br, float day) {
+  // Aegean Grand Schooner: the camera circles a two-masted schooner under sail, now close, now far off,
+  // past islands, a mainland coast, a lighthouse and other boats
+  float hzS = 0.60;
+  float px = 1.15 / uRes.y;
+  vec2 s = rot2(0.007 * sin(ph * 0.31)) * vec2((uv.x - 0.5) * aspect, hzS - uv.y);
+  float az = 0.80 + ph * 0.024;                                   // once round in a little over four minutes
+  float R = 10.2 - 3.6 * cos(ph * 0.0165);                        // 6.6 units off at the closest, 13.8 at the farthest
+  schCam = vec3(R * sin(az), 1.20 + 0.40 * sin(ph * 0.011 + 0.4), R * cos(az));
+  schF = -vec2(sin(az), cos(az));
+  schR = vec2(-schF.y, schF.x);
+  schFoc = 1.20 * clamp(aspect * 1.20, 0.60, 1.0);
+  float head = atan(schF.x, schF.y);
+  float a = head - atan(s.x / schFoc);                            // the compass bearing this pixel looks along
+  float night = 1.0 - day;
+  float illum = 0.5 - 0.5 * cos(uAstro.x * 6.2831853);
+  float moonAz = 3.9;
+  vec3 sun = normalize(vec3(sin(moonAz), 0.62, cos(moonAz)));
+  float el = s.y / schFoc;
+  vec2 ring = vec2(cos(a), sin(a));
+  vec3 horizonC = mix(vec3(0.20, 0.13, 0.13), vec3(0.86, 0.90, 0.93), day);
+  horizonC += mix(vec3(0.34, 0.16, 0.04), vec3(0.12, 0.06, -0.02), day) * pow(0.5 + 0.5 * cos(a - 5.4), 3.0);
+  vec3 col;
+
+  if (s.y > 0.0) {
+    vec3 zen = mix(vec3(0.006, 0.012, 0.034), vec3(0.16, 0.45, 0.80), day);
+    vec3 mid = mix(vec3(0.030, 0.050, 0.108), vec3(0.50, 0.72, 0.92), day);
+    col = mix(horizonC, mid, smoothstep(0.0, 0.16, el));
+    col = mix(col, zen, smoothstep(0.14, 0.55, el));
+    // stars that wheel past as the camera goes round
+    vec2 sg = vec2(a * 46.0, el * 52.0);
+    vec2 si = floor(sg), sf = fract(sg) - 0.5;
+    float sh = h21(si + 3.1);
+    vec2 so = (vec2(h21(si + 8.7), h21(si + 1.9)) - 0.5) * 0.6;
+    col += vec3(0.82, 0.88, 1.0) * exp(-dot(sf - so, sf - so) * 140.0) * step(0.80, sh) * (0.55 + 0.45 * sin(ph * 1.3 + sh * 40.0)) * night * smoothstep(0.02, 0.12, el);
+    col += vec3(0.20, 0.16, 0.36) * smoothstep(0.45, 0.85, fbm2(ring * 2.3 + vec2(el * 5.0, -el * 3.0))) * smoothstep(0.08, 0.30, el) * night * 0.34;
+    col += shootingStar(uv, aspect, ph, day, uAstro2.y);
+    // soft cloud bank low on the horizon
+    col = mix(col, mix(vec3(0.05, 0.07, 0.13), vec3(0.97, 0.97, 0.98), day), smoothstep(0.52, 0.80, fbm2(ring * 5.0 + vec2(0.0, el * 26.0))) * glw(el - 0.10, 0.05) * 0.55);
+  } else {
+    col = horizonC;
+  }
+  // the moon, fixed in the sky while we go round
+  float md = atan(sin(head - moonAz), cos(head - moonAz));
+  if (abs(md) < 1.2 && s.y > 0.0) {
+    vec2 mc = vec2(tan(md), 0.34 / cos(md)) * schFoc;
+    vec2 mq = (s - mc) / 0.030;
+    float disc = smoothstep(1.03, 0.95, length(mq));
+    float dark = smoothstep(1.06, 0.92, length(mq - vec2((uAstro.x < 0.5 ? -1.0 : 1.0) * 2.1 * illum, 0.0)));
+    vec3 moonC = vec3(0.93, 0.93, 0.88) * (0.88 + 0.12 * vnoise(mq * 3.0 + 4.0));
+    col = mix(col, moonC, disc * max(1.0 - dark, 0.07) * mix(1.0, 0.5, day));
+    col += vec3(0.40, 0.48, 0.66) * exp(-dot(mq, mq) / 18.0) * 0.22 * illum * night;
+  }
+
+  // ---- the sea
+  if (s.y <= 0.0) {
+    float zc = schCam.y * schFoc / max(-s.y, 0.0012);
+    vec2 W = schCam.xz + schF * zc + schR * (s.x * zc / schFoc);
+    float fade = 1.0 / (1.0 + zc * 0.045);
+    float w1 = vnoise(W * 1.25 + vec2(ph * 0.34, ph * 0.10));
+    float w2 = vnoise(W * 3.4 - vec2(ph * 0.22, ph * 0.46));
+    float wave = (w1 * 0.62 + w2 * 0.38 - 0.5) * fade;
+    vec3 seaN = mix(vec3(0.006, 0.018, 0.040), vec3(0.040, 0.085, 0.140), clamp(0.45 + wave * 1.6, 0.0, 1.0));
+    vec3 seaD = mix(vec3(0.02, 0.19, 0.36), vec3(0.15, 0.52, 0.64), clamp(0.45 + wave * 1.6, 0.0, 1.0));
+    col = mix(seaN, seaD, day);
+    col = mix(col, horizonC * 0.82, exp(s.y * 30.0) * 0.85);       // the far water takes the sky's colour
+    float dm = atan(sin(a - moonAz), cos(a - moonAz));
+    float path = glw(dm, 0.045 - s.y * 0.30);
+    col += mix(vec3(0.62, 0.72, 0.94) * (0.25 + 0.55 * illum), vec3(1.0, 0.96, 0.82) * 0.55, day) * path * smoothstep(0.58, 0.92, w2 * 0.7 + w1 * 0.4);
+    // wake astern and the bow wave
+    float behind = -W.x - 1.75;
+    float foam = vnoise(vec2(W.x * 4.5 + ph * 1.5, W.y * 8.0));
+    float wake = step(0.0, behind) * glw(W.y, 0.24 + max(behind, 0.0) * 0.14) * exp(-max(behind, 0.0) * 0.20) * smoothstep(0.36, 0.78, foam) * fade;
+    float along = 2.05 - W.x;
+    float bow = step(0.0, along) * glw(abs(W.y) - 0.10 - max(along, 0.0) * 0.27, 0.07 + max(along, 0.0) * 0.025) * exp(-max(along, 0.0) * 0.42) * smoothstep(0.30, 0.75, foam) * fade;
+    col += mix(vec3(0.20, 0.72, 0.84) * 0.60, vec3(0.92, 0.96, 1.0) * 0.72, day) * clamp(wake + bow, 0.0, 1.0);
+  }
+
+  // ---- mainland along one side of the compass, with town lights
+  {
+    float env = smoothstep(-0.15, 0.70, cos(a - 2.3));
+    float ridge = env * (0.010 + 0.040 * vnoise(ring * 4.0 + 7.0) + 0.016 * vnoise(ring * 14.0 + 2.0)) * schFoc;
+    float m = smoothstep(px, -px, s.y - ridge) * step(-px, s.y) * env;
+    vec3 land = mix(vec3(0.030, 0.040, 0.072), vec3(0.45, 0.55, 0.62), day);
+    col = mix(col, land, clamp(m * 1.4, 0.0, 1.0));
+    vec2 lg = vec2(a * 210.0, s.y * 240.0);
+    vec2 li = floor(lg), lf = fract(lg) - 0.5 - (vec2(h21(li + 2.0), h21(li + 5.0)) - 0.5) * 0.7;
+    float town = smoothstep(0.42, 0.74, vnoise(ring * 11.0 + 31.0));
+    col += vec3(1.0, 0.76, 0.40) * exp(-dot(lf, lf) * 20.0) * step(1.0 - 0.42 * town, h21(li + 11.0)) * step(s.y, ridge * 0.55) * step(0.0, s.y) * env * night * (0.55 + 0.45 * h21(li));
+  }
+  // ---- islands: position (x, z), radius, height
+  {
+    const vec4 IS[5] = vec4[5](vec4(34.0, 14.0, 8.0, 3.0), vec4(-28.0, 27.0, 6.0, 2.3), vec4(-44.0, -22.0, 12.0, 4.6), vec4(6.0, -46.0, 7.0, 1.8), vec4(24.0, -28.0, 2.6, 0.9));
+    for (int i = 0; i < 5; i++) {
+      vec3 v = schPr(vec3(IS[i].x, 0.0, IS[i].y));
+      if (v.z < 3.0) continue;
+      float half_ = IS[i].z * schFoc / v.z;
+      float u = (s.x - v.x) / half_;
+      if (abs(u) >= 1.0) continue;
+      float tall = IS[i].w * schFoc / v.z * pow(1.0 - u * u, 0.75) * (0.55 + 0.70 * vnoise(vec2(u * 2.6 + float(i) * 7.0, 1.3))) * (1.0 + 0.10 * vnoise(vec2(u * 22.0, float(i))));
+      float up = s.y - v.y;
+      float inI = smoothstep(px, -px, up - tall) * smoothstep(-px, px, up);
+      float haze = smoothstep(15.0, 75.0, v.z);
+      vec3 rock = mix(vec3(0.016, 0.024, 0.038), mix(vec3(0.26, 0.31, 0.20), vec3(0.58, 0.50, 0.38), vnoise(vec2(u * 7.0, up * 120.0))), day);
+      rock = mix(rock, horizonC * 0.75, haze * 0.55);
+      rock = mix(rock, mix(vec3(0.10, 0.11, 0.13), vec3(0.95, 0.90, 0.78), day), smoothstep(px * 4.0, px, up) * step(abs(u), 0.7));   // beach
+      col = mix(col, rock, inI);
+      // whitewashed village and its lamps
+      if (i == 0 || i == 2) {
+        vec2 vg = vec2(u * 16.0, up / max(half_, 0.001) * 46.0);
+        float vh = h21(floor(vg) + float(i) * 5.0);
+        vec2 vf = fract(vg) - 0.5 - (vec2(h21(floor(vg) + 2.0), vh) - 0.5) * 0.6;
+        float dot_ = exp(-dot(vf, vf) * 16.0) * step(0.66, h21(floor(vg) + 9.0)) * step(abs(u - 0.15), 0.45) * step(up, tall * 0.55);
+        float house = smoothstep(0.30, 0.20, max(abs(vf.x), abs(vf.y) * 1.3)) * step(0.66, h21(floor(vg) + 9.0)) * step(abs(u - 0.15), 0.45) * step(up, tall * 0.55);
+        col = mix(col, vec3(0.93, 0.89, 0.82), house * day * inI * 0.85);
+        col += vec3(1.0, 0.78, 0.40) * dot_ * night * inI * 1.1;
+      }
+      // the island's reflection
+      if (up < 0.0) col *= 1.0 - 0.40 * exp(up * 90.0) * (1.0 - u * u);
+    }
+    // lighthouse on the small island, its beam sweeping round
+    vec3 b0 = schPr(vec3(24.0, 0.55, -28.0));
+    if (b0.z > 3.0) {
+      vec3 b1 = schPr(vec3(24.0, 2.6, -28.0));
+      col = mix(col, mix(vec3(0.24, 0.24, 0.28), vec3(0.97, 0.96, 0.93), day), smoothstep(px, -px, schSeg(s, b0.xy, b1.xy) - max(px, 0.14 * schFoc / b0.z)));
+      float turn = pow(max(0.0, cos(ph * 0.55)), 30.0);
+      float dl = dot(s - b1.xy, s - b1.xy);
+      col += vec3(1.0, 0.92, 0.66) * night * (exp(-dl / 0.000030) * (0.55 + 1.1 * turn) + exp(-dl / 0.0011) * 0.45 * turn);
+    }
+  }
+  // ---- other boats: two under sail, two fishing with a lamp
+  for (int i = 0; i < 4; i++) {
+    float fi = float(i);
+    vec2 at = i == 0 ? vec2(17.0, 5.0) : (i == 1 ? vec2(-15.0, -13.0) : (i == 2 ? vec2(-5.0, 22.0) : vec2(13.0, -19.0)));
+    at += vec2(sin(ph * 0.011 + fi * 2.0), cos(ph * 0.009 + fi * 3.0)) * 2.2;
+    vec3 v = schPr(vec3(at.x, 0.0, at.y));
+    if (v.z < 4.0) continue;
+    float k = schFoc / v.z;
+    vec2 q = (s - v.xy) / k;                       // back in world units, standing on the water
+    if (abs(q.x) > 2.0 || q.y > 2.6 || q.y < -0.9) continue;
+    float wpx = px / k;
+    float hull = max(abs(q.x) - 0.72 + max(0.0, 0.22 - q.y) * 0.8, max(q.y - 0.22, -q.y));
+    vec3 hc = mix(vec3(0.020, 0.028, 0.050), i < 2 ? vec3(0.92, 0.92, 0.90) : vec3(0.16, 0.34, 0.52), day);
+    col = mix(col, hc, smoothstep(wpx, -wpx, hull));
+    if (i < 2) {
+      float sail = min(schTri(q, vec2(-0.03, 0.32), vec2(-0.03, 2.05), vec2(-0.78, 0.38)), schTri(q, vec2(0.05, 0.32), vec2(0.05, 1.80), vec2(0.66, 0.34)));
+      col = mix(col, mix(vec3(0.20, 0.23, 0.33), vec3(0.98, 0.95, 0.88), day), smoothstep(wpx, -wpx, sail));
+      col += vec3(1.0, 0.90, 0.66) * exp(-dot(q - vec2(0.0, 2.15), q - vec2(0.0, 2.15)) / 0.012) * night * 0.9;
+    } else {
+      col = mix(col, hc * 1.3, smoothstep(wpx, -wpx, max(abs(q.x + 0.15) - 0.24, abs(q.y - 0.36) - 0.15)));
+      vec2 lq = q - vec2(0.38, 0.62);
+      col += vec3(1.0, 0.72, 0.32) * (exp(-dot(lq, lq) / 0.014) * 1.2 + exp(-dot(lq, lq) / 0.22) * 0.22) * night;
+      col += vec3(1.0, 0.68, 0.30) * glw(q.x - 0.38, 0.12) * smoothstep(-0.9, -0.05, q.y) * step(q.y, -0.02) * smoothstep(0.4, 0.8, vnoise(vec2(q.x * 9.0, q.y * 22.0 + ph * 2.0))) * night * 0.7;
+    }
+  }
+
+  // ---- the schooner and her reflection
+  {
+    float bob = 0.022 * sin(ph * 0.62);
+    vec2 bs = s - vec2(0.0, bob * schFoc / R);
+    vec3 mid = schPr(vec3(0.2, 1.7, 0.0));
+    float reach = 3.6 * schFoc / max(mid.z, 1.0);
+    if (s.y < 0.0 && abs(s.x - mid.x) < reach) {
+      float ripple = (vnoise(vec2(s.x * 90.0, s.y * 260.0 - ph * 1.6)) - 0.5) * 0.016;
+      vec4 r = schShip(vec2(s.x + ripple, -s.y - 2.0 * schCam.y * schFoc / mid.z), px * 2.5, ph, day, sun);
+      col = mix(col, r.rgb / max(r.a, 0.001) * mix(0.45, 0.65, day), r.a * 0.46 * exp(s.y * 4.0));
+    }
+    if (abs(bs.x - mid.x) < reach && abs(bs.y - mid.y) < reach) {
+      vec4 sh = schShip(bs, px, ph, day, sun);
+      col = col * (1.0 - sh.a) + sh.rgb;
+    }
+    // lamps: masthead, stern lantern, side lights
+    vec3 lm = schPr(vec3(-0.70, 3.58, 0.0)), ls = schPr(vec3(-1.95, 0.78, 0.0));
+    float glow = night * (0.85 + 0.15 * en);
+    col += vec3(1.0, 0.92, 0.70) * exp(-dot(bs - lm.xy, bs - lm.xy) / 0.000022) * glow;
+    col += vec3(1.0, 0.70, 0.30) * (exp(-dot(bs - ls.xy, bs - ls.xy) / 0.000030) * 1.2 + exp(-dot(bs - ls.xy, bs - ls.xy) / 0.0012) * 0.18) * glow;
+    if (schCam.z > 0.0) { vec3 g = schPr(vec3(1.55, 0.66, 0.28)); col += vec3(0.20, 1.0, 0.45) * exp(-dot(bs - g.xy, bs - g.xy) / 0.000016) * glow; }
+    else { vec3 g = schPr(vec3(1.55, 0.66, -0.28)); col += vec3(1.0, 0.24, 0.18) * exp(-dot(bs - g.xy, bs - g.xy) / 0.000016) * glow; }
   }
   return col;
 }`, 'medSchooner'],
@@ -6949,11 +7321,11 @@ export class SandPlate {
     }
   }
 
-  /* How visible the SVARA mark is: it rises for about 14 s every 80 s, slowly in and slowly out. markForce (0..1) overrides it, for video making. */
+  /* How visible the SVARA mark is: every 80 s it takes 12 s to rise, stays 8 s and takes 12 s to fade. markForce (0..1) overrides it, for video making. */
   _markEnv() {
     if (this.markForce != null) return this.markForce;
     const t = this.time % 80, sm = (a, b, x) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
-    return sm(18, 22, t) * (1 - sm(30, 34, t));
+    return sm(14, 26, t) * (1 - sm(34, 46, t));
   }
   _ensureAtelierTex(url, unit) {
     const gl = this.gl;

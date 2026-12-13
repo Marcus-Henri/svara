@@ -3255,7 +3255,7 @@ function frameTick(dt) {
     if (plate.wishTap && plate.wishTap[3] > 0 && plate.wishTap[2] < 13) plate.wishTap[2] += dt;
     if (plate._figB === 32 && audio.ready && !S.paused) {
       const isDayV = (plate._day || 0) >= 0.35;
-      const autoSlot = Math.floor((plate.time * (plate.motion || 0)) / 26.0);
+      const autoSlot = Math.floor((plate.time * (plate.motion || 0)) / 48.0);
       if (S.cloudAutoSlot != null && autoSlot !== S.cloudAutoSlot && !(plate.wishTap && plate.wishTap[3] >= 2.5 && plate.wishTap[2] < 12)) {
         audio.playCloudEcho(autoSlot % (isDayV ? 8 : 5), isDayV);
       }
@@ -3559,7 +3559,7 @@ const FIG_INFO = {
   40: { n: 'Sahara Nomad', lore: 'Four wind-sculpted twilight erg dune ridges stretching edge-to-edge beneath the blazing real-date Milky Way arch, seasonal constellations, live Moon, and a lone glowing brass camp lantern by a nomad tent.', c: 2, m: 13 },
   41: { n: 'Shinkansen Sakura', lore: 'Misty Japanese mountain valley at twilight with distant Mount Fuji, an arched viaduct carrying a quiet glowing bullet train over river reflections, silhouette sakura branches, and weightless falling cherry-blossom petals.', c: 3, m: 35 },
   42: { n: 'Mediterranean Superyacht', lore: 'Serene aft-deck vantage from a varnished teak & glass motor superyacht cruising effortlessly past Santorini’s whitewashed caldera & cobalt domes, Capri’s Faraglioni sea-arch, Côte d’Azur pines, and Sardinia’s emerald white-sand coves.', c: 4, m: 21 },
-  43: { n: 'Aegean Grand Schooner', lore: 'Varnished teak foredeck & bowsprit of a grand two-masted luxury sailing schooner under two towering billowing mainsails and a sweeping jib, gliding across turquoise Aegean swells past sunlit island coves and a turning Cycladic windmill.', c: 4, m: 17 },
+  43: { n: 'Aegean Grand Schooner', lore: 'The two-masted schooner Svara under full sail on Aegean swells. You circle her slowly, now close and now far off, past island villages, a turning lighthouse, a mainland coast and the lamps of small fishing boats.', c: 4, m: 17 },
   12: { n: 'Girih star', lore: 'Ten-pointed stars nested and counter-turning, as in the tilework of Islamic architecture, made for contemplation without images.', c: 4 },
   3: { n: 'Infinity streams', lore: 'One unbroken loop, with no start and no end.', c: 3 },
   4: { n: 'Golden tunnel', lore: 'A corridor of light that draws the eye to a still point.', c: 5 },
@@ -3840,6 +3840,17 @@ const NP_SEGS = [
   { id: 'beat', cat: 'Binaural beat', icon: () => ico('focus'), opts: [[0, 'Off'], [1, 'Delta'], [2, 'Theta'], [3, 'Alpha']],
     name: (v) => ['Off · use headphones for a beat', 'Delta · 2 Hz, deep rest', 'Theta · 4 Hz, drifting', 'Alpha · 10 Hz, calm focus'][v] },
 ];
+// Volume sliders inside Now playing. Each one moves the same control as its slider in Controls, so limits and saving behave alike.
+const NP_VOL = { music: 'vol', scape: 'scapevol', om: 'om', rain: 'rain', wind: 'wind', sand: 'sand', drops: 'drops' };
+function npSlider(id, label) {
+  const src = ctl[id].el, s = el('input', 'np-vol'); s.type = 'range';
+  s.min = id === 'vol' || id === 'scapevol' || id === 'amp' ? src.min : '0.02';   // a texture stays listed; its switch turns it off
+  s.max = src.max; s.step = src.step; s.value = src.value; s.setAttribute('aria-label', label);
+  const fill = () => s.style.setProperty('--p', ((s.value - s.min) / (s.max - s.min) * 100) + '%');
+  s.addEventListener('input', () => { src.value = s.value; src.dispatchEvent(new Event('input')); s.value = src.value; fill(); });
+  s.addEventListener('pointerup', () => s.blur());   // so the list can refresh again after a drag
+  fill(); return s;
+}
 let npKey = '';
 function npRender(force) {
   if (!npEl || npEl.hidden) return;
@@ -3853,7 +3864,9 @@ function npRender(force) {
   const hz = S.free ? Math.round(S.freq) + ' Hz' : `${chakraName(S.chakra)} · ${Math.round(S.freq * 10) / 10} Hz`;
   const scene = S.sceneNow != null && SCENES[S.sceneNow] ? `<span class="np-scene">Soundscape: ${escHtml(SCENES[S.sceneNow].name)}</span>` : '';
   const list = npEl.querySelector('.np-list'); list.innerHTML = '';
-  list.appendChild(el('div', 'np-tone', `${ico('tone')}<div><span class="np-cat">Tone</span><span class="np-name">${escHtml(hz)}</span>${scene}</div>`));
+  const tone = el('div', 'np-tone', `${ico('tone')}<div><span class="np-cat">Tone</span><span class="np-name">${escHtml(hz)}</span>${scene}</div>`);
+  if (ctl.amp) tone.appendChild(npSlider('amp', 'Tone volume'));
+  list.appendChild(tone);
   // Quiet astronomical micro-readout (real UTC lunar phase, constellation & active celestial events — never shown in Zen)
   const ai = computeAstroInfo();
   const illumPct = Math.round(ai.illum <= 1 ? ai.illum * 100 : ai.illum);
@@ -3872,7 +3885,10 @@ function npRender(force) {
     const sw = el('button', 'np-sw'); sw.type = 'button'; sw.setAttribute('role', 'switch'); sw.setAttribute('aria-checked', on ? 'true' : 'false');
     sw.setAttribute('aria-label', `${L.cat}: ${L.name()}`);
     sw.addEventListener('click', () => { if (L.active()) L.off(); else L.on(); syncLooks(); setTimeout(() => npRender(true), 60); });
-    r.appendChild(sw); list.appendChild(r);
+    r.appendChild(sw);
+    const vol = NP_VOL[L.key];
+    if (on && vol && ctl[vol]) r.appendChild(npSlider(vol, `${L.cat} volume: ${L.name()}`));
+    list.appendChild(r);
   });
   // pick-one rows: the plate (round, square or off) and the binaural beat between the ears
   NP_SEGS.forEach((G) => {
