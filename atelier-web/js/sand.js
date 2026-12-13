@@ -6470,152 +6470,432 @@ vec3 abyssalObs(vec2 uv, float aspect, float ph, float en, float br, float day) 
   }
   return col;
 }`, 'sakuraDusk'],
-  42: [`vec3 medSuperyacht(vec2 uv, float aspect, float ph, float en, float br, float day) {
-  // Mediterranean Superyacht Aft Deck: serene ±0.8-deg swell roll from the teak-and-glass stern deck of a bespoke motor superyacht
-  // cruising slowly past 4 iconic Mediterranean vistas (Santorini Oia -> Capri Faraglioni & Amalfi -> Cap d'Antibes Riviera -> Sardinia Emerald Cove)!
-  float roll = 0.014 * sin(ph * 0.34) * (1.0 + 0.35 * uWeather.z);
-  vec2 wuv = vec2(0.5) + (rot2(roll) * ((uv - 0.5) * vec2(aspect, 1.0))) / vec2(aspect, 1.0);
-  float cx = (wuv.x - 0.5) * aspect;
-  float hz = 0.49;
-  float nightMul = 1.0 - 0.55 * day;
-  float illum = 0.5 - 0.5 * cos(uAstro.x * 6.2831853);
-  // Rich Mediterranean azure-gold daylight sky <-> deep velvet Aegean night sky
-  vec3 skyN = mix(vec3(0.008, 0.016, 0.042), vec3(0.045, 0.065, 0.115), pow(clamp(wuv.y / hz, 0.0, 1.0), 1.45));
-  vec3 skyD = mix(vec3(0.16, 0.48, 0.82), vec3(0.84, 0.90, 0.94), pow(clamp(wuv.y / hz, 0.0, 1.0), 1.3));
-  vec3 col = mix(skyN, skyD, day);
-  // Warm golden-hour Mediterranean horizon glow
-  col += mix(vec3(0.76, 0.46, 0.24), vec3(1.0, 0.90, 0.72), day) * exp(-pow((wuv.y - hz) / 0.085, 2.0)) * (0.34 + 0.18 * en);
+  42: [`// ---- M/Y SVARA: a small 3D model of a motor yacht (sea at y = 0, bow toward +x, one unit is about five metres),
+// seen from a helicopter that circles her and, every three minutes, lands on her foredeck and lifts off again.
+float sySeg(vec2 p, vec2 a, vec2 b) { vec2 pa = p - a, ba = b - a; return length(pa - ba * clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0)); }
+float syEase(float a, float b, float x) { float k = clamp((x - a) / (b - a), 0.0, 1.0); return k * k * k * (k * (k * 6.0 - 15.0) + 10.0); }
 
-  if (wuv.y < hz) {
-    col += celestialSky(wuv, aspect, day, vec2(clamp(0.32 + uAstro.w * 0.22, 0.18, 0.50), 0.19), vec2(clamp(0.74 + uAstro.z * 0.20, 0.56, 0.88), 0.20), 0.032, 0.94);
-    col += seasonalConstellation(wuv, aspect, day, ph, uAstro2.x);
-    col += shootingStar(wuv, aspect, ph, day, uAstro2.y);
+// ---- hull and decks
+float syTip(float y) { return 11.1 + 0.9 * clamp(y / 1.3, 0.0, 1.1); }
+float syHullW(float x, float y) {
+  float k = clamp((x - 3.0) / (syTip(y) - 3.0), 0.0, 1.0);
+  float w = 1.75 * (1.0 - pow(k, 2.1));
+  w *= 0.90 + 0.10 * smoothstep(-12.0, -8.0, x);
+  return w * (0.82 + 0.18 * clamp(y, 0.0, 1.0));
+}
+float syDeckY(float x) { return 1.15 + 0.20 * smoothstep(3.0, 6.3, x); }
+// a deck outline seen from above: rounded nose and tail, gently waving sides
+float syPlan(vec2 q, float xa, float xf, float w, float nose, float tail, float wav, float seed) {
+  float ww = w * (1.0 + wav * sin(q.x * 1.15 + seed));
+  float a = xf - nose, b = xa + tail;
+  float ex = q.x > a ? (q.x - a) / nose : (q.x < b ? (b - q.x) / tail : 0.0);
+  float k = q.x > a ? min(ww, nose) : (q.x < b ? min(ww, tail) : ww);
+  return (length(vec2(ex, q.y / ww)) - 1.0) * k;
+}
+float syPrism(float plan, float y, float y0, float y1, float r) {
+  vec2 d = vec2(plan + r, abs(y - 0.5 * (y0 + y1)) - 0.5 * (y1 - y0) + r);
+  return min(max(d.x, d.y), 0.0) + length(max(d, 0.0)) - r;
+}
+float syBox(vec3 p, vec3 c, vec3 b, float r) { vec3 d = abs(p - c) - b + r; return length(max(d, 0.0)) + min(max(d.x, max(d.y, d.z)), 0.0) - r; }
+float syCap(vec3 p, vec3 a, vec3 b, float r) { vec3 pa = p - a, ba = b - a; return length(pa - ba * clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0)) - r; }
+
+// x = distance, y = material: 1 hull, 2 deck, 3 glass, 4 silver-blue roofs, 5 white fittings, 6 dark, 7 ensign
+vec2 syMap(vec3 p, float ph) {
+  float hull = max(max(abs(p.z) - syHullW(p.x, p.y), p.y - syDeckY(p.x)), max(-p.y - 0.2, max(-12.0 + 0.30 * clamp(1.0 - p.y, 0.0, 1.0) - p.x, p.x - syTip(p.y))));
+  vec2 res = vec2(hull * 0.85, (p.y > syDeckY(p.x) - 0.03 && abs(p.z) < syHullW(p.x, p.y) - 0.07) ? 2.0 : 1.0);
+  vec2 q = p.xz;
+  float d;
+  if (p.y > 1.0 && p.y < 3.2 && p.x < 6.4 && p.x > -9.4) {
+    float lift = 0.055 * sin(p.x * 0.75 + 0.6);
+    // three tiers: a raked band of dark glass under a flowing roof
+    d = syPrism(syPlan(q, -7.6, 5.35, 1.59, 3.4, 0.9, 0.045, 1.9) + (p.y - 1.15) * 0.22, p.y, 1.10, 1.60, 0.02);
+    if (d < res.x) res = vec2(d, 3.0);
+    d = syPrism(syPlan(q, -8.8, 5.8, 1.66, 3.6, 1.6, 0.055, 1.9), p.y - lift, 1.58, 1.71, 0.055);
+    if (d < res.x) res = vec2(d, 4.0);
+    d = syPrism(syPlan(q, -5.9, 3.45, 1.31, 2.8, 0.8, 0.055, 3.6) + (p.y - 1.70) * 0.22, p.y - lift, 1.68, 2.09, 0.02);
+    if (d < res.x) res = vec2(d, 3.0);
+    d = syPrism(syPlan(q, -6.8, 3.9, 1.38, 3.0, 1.4, 0.065, 3.6), p.y - lift * 1.3, 2.07, 2.20, 0.055);
+    if (d < res.x) res = vec2(d, 4.0);
+    d = syPrism(syPlan(q, -4.3, 1.55, 1.03, 2.1, 0.7, 0.06, 5.3) + (p.y - 2.19) * 0.24, p.y - lift, 2.17, 2.54, 0.02);
+    if (d < res.x) res = vec2(d, 3.0);
+    d = syPrism(syPlan(q, -5.0, 2.0, 1.10, 2.2, 1.1, 0.07, 5.3), p.y - lift * 1.6, 2.51, 2.63, 0.05);
+    if (d < res.x) res = vec2(d, 4.0);
   }
+  if (p.y > 2.4 && p.x < 0.4 && p.x > -5.0) {
+    d = syPrism(syPlan(q, -3.4, -0.7, 0.55, 1.1, 0.4, 0.0, 0.0) + (p.y - 2.62) * 0.35, p.y, 2.55, 2.92, 0.03);
+    if (d < res.x) res = vec2(d, 5.0);
+    d = syPrism(syPlan(q, -3.7, -0.3, 0.70, 1.3, 0.5, 0.0, 0.0), p.y, 2.90, 3.02, 0.05);
+    if (d < res.x) res = vec2(d, 5.0);
+    // mast, spreaders and radar domes
+    d = syCap(p, vec3(-2.0, 2.9, 0.0), vec3(-2.55, 4.45, 0.0), 0.085);
+    d = min(d, syBox(p, vec3(-2.22, 3.55, 0.0), vec3(0.07, 0.030, 0.56), 0.02));
+    d = min(d, syBox(p, vec3(-2.38, 3.98, 0.0), vec3(0.05, 0.026, 0.36), 0.02));
+    d = min(d, length(p - vec3(-2.58, 4.52, 0.0)) - 0.09);
+    d = min(d, length(vec3(p.x + 1.35, p.y - 3.27, abs(p.z) - 0.40)) - 0.23);
+    d = min(d, length(p - vec3(-3.05, 3.20, 0.0)) - 0.18);
+    if (d < res.x) res = vec2(d, 5.0);
+    d = syBox(p, vec3(-3.25, 3.22, 0.0), vec3(0.13, 0.24, 0.30), 0.05);
+    d = max(d, -(p.y - 3.05));
+    if (d < res.x) res = vec2(d, 6.0);
+  }
+  d = syCap(p, vec3(-5.3, 2.2, 0.55), vec3(-5.55, 4.1, 0.55), 0.018);
+  if (d < res.x) res = vec2(d, 6.0);
+  if (p.x < -7.8) {
+    // aft deck: rail, loungers, ensign
+    d = length(vec2(abs(p.z) - (syHullW(p.x, 1.15) - 0.06), p.y - 1.44)) - 0.018;
+    d = max(d, max(-11.9 - p.x, p.x + 8.6));
+    d = min(d, syCap(p, vec3(-11.9, 1.44, -1.45), vec3(-11.9, 1.44, 1.45), 0.018));
+    d = min(d, syBox(p, vec3(-8.95, 1.24, 0.55), vec3(0.28, 0.08, 0.20), 0.07));
+    d = min(d, syBox(p, vec3(-8.95, 1.24, -0.55), vec3(0.28, 0.08, 0.20), 0.07));
+    if (d < res.x) res = vec2(d, 5.0);
+    d = syCap(p, vec3(-11.5, 1.15, 0.0), vec3(-11.72, 2.05, 0.0), 0.025);
+    if (d < res.x) res = vec2(d, 6.0);
+    d = syBox(p, vec3(-11.98, 1.86, 0.07 * sin(p.x * 9.0 + ph * 3.0) * (-11.7 - p.x)), vec3(0.26, 0.15, 0.012), 0.008) * 0.8;
+    if (d < res.x) res = vec2(d, 7.0);
+  }
+  return res;
+}
 
-  // Continuous 4-Chapter Mediterranean Voyage (240 s seamless cycle: 0=Santorini, 1=Capri/Amalfi, 2=Riviera, 3=Sardinia Cove)
-  float voy = fract(ph / 240.0) * 4.0;
-  float chap = floor(voy);
-  float cu = fract(voy);
-  float islFade = smoothstep(0.0, 0.12, cu) * smoothstep(1.0, 0.88, cu);
-  float islX = mix(0.58, -0.58, cu);
-  float dx = cx - islX;
+// ---- lettering, drawn stroke by stroke in units of letter height
+float syGlyph(vec2 q, int c) {
+  float d = 1e3;
+  if (c == 0) { d = min(sySeg(q, vec2(0.0, 0.0), vec2(0.0, 1.0)), sySeg(q, vec2(0.0, 1.0), vec2(0.33, 0.42))); d = min(d, sySeg(q, vec2(0.33, 0.42), vec2(0.66, 1.0))); d = min(d, sySeg(q, vec2(0.66, 1.0), vec2(0.66, 0.0))); }
+  else if (c == 1) d = sySeg(q, vec2(0.06, 0.0), vec2(0.52, 1.0));
+  else if (c == 2) { d = min(sySeg(q, vec2(0.0, 1.0), vec2(0.33, 0.50)), sySeg(q, vec2(0.66, 1.0), vec2(0.33, 0.50))); d = min(d, sySeg(q, vec2(0.33, 0.50), vec2(0.33, 0.0))); }
+  else if (c == 3) {
+    d = min(sySeg(q, vec2(0.62, 0.86), vec2(0.46, 1.0)), sySeg(q, vec2(0.46, 1.0), vec2(0.17, 1.0))); d = min(d, sySeg(q, vec2(0.17, 1.0), vec2(0.0, 0.80)));
+    d = min(d, sySeg(q, vec2(0.0, 0.80), vec2(0.12, 0.58))); d = min(d, sySeg(q, vec2(0.12, 0.58), vec2(0.52, 0.46))); d = min(d, sySeg(q, vec2(0.52, 0.46), vec2(0.66, 0.23)));
+    d = min(d, sySeg(q, vec2(0.66, 0.23), vec2(0.48, 0.0))); d = min(d, sySeg(q, vec2(0.48, 0.0), vec2(0.18, 0.0))); d = min(d, sySeg(q, vec2(0.18, 0.0), vec2(0.02, 0.15)));
+  }
+  else if (c == 4) d = min(sySeg(q, vec2(0.0, 1.0), vec2(0.33, 0.0)), sySeg(q, vec2(0.33, 0.0), vec2(0.66, 1.0)));
+  else if (c == 5) { d = min(sySeg(q, vec2(0.0, 0.0), vec2(0.33, 1.0)), sySeg(q, vec2(0.33, 1.0), vec2(0.66, 0.0))); d = min(d, sySeg(q, vec2(0.12, 0.34), vec2(0.54, 0.34))); }
+  else {
+    d = min(sySeg(q, vec2(0.0, 0.0), vec2(0.0, 1.0)), sySeg(q, vec2(0.0, 1.0), vec2(0.48, 1.0))); d = min(d, sySeg(q, vec2(0.48, 1.0), vec2(0.64, 0.80)));
+    d = min(d, sySeg(q, vec2(0.64, 0.80), vec2(0.48, 0.54))); d = min(d, sySeg(q, vec2(0.48, 0.54), vec2(0.0, 0.54))); d = min(d, sySeg(q, vec2(0.28, 0.54), vec2(0.66, 0.0)));
+  }
+  return d;
+}
+// "M/Y SVARA" from x = 0 to about 7.6 letter heights
+float syMotorName(vec2 q) {
+  if (q.y < -0.3 || q.y > 1.3 || q.x < -0.3 || q.x > 7.9) return 1e3;
+  float d = min(syGlyph(q, 0), syGlyph(q - vec2(0.92, 0.0), 1));
+  d = min(d, syGlyph(q - vec2(1.68, 0.0), 2));
+  d = min(d, min(syGlyph(q - vec2(3.0, 0.0), 3), syGlyph(q - vec2(3.92, 0.0), 4)));
+  d = min(d, min(syGlyph(q - vec2(4.84, 0.0), 5), syGlyph(q - vec2(5.76, 0.0), 6)));
+  return min(d, syGlyph(q - vec2(6.68, 0.0), 5));
+}
+// "SVARA" from x = 0 to about 4.3 letter heights
+float syShortName(vec2 q) {
+  if (q.y < -0.3 || q.y > 1.3 || q.x < -0.3 || q.x > 4.6) return 1e3;
+  float d = min(syGlyph(q, 3), syGlyph(q - vec2(0.92, 0.0), 4));
+  d = min(d, min(syGlyph(q - vec2(1.84, 0.0), 5), syGlyph(q - vec2(2.76, 0.0), 6)));
+  return min(d, syGlyph(q - vec2(3.68, 0.0), 5));
+}
 
-  // 1) Exotic Mediterranean Islands, White Sand Beaches & Cliffside Villages along the Horizon!
-  if (wuv.y < hz + 0.015 && abs(dx) < 0.72 && islFade > 0.01) {
-    if (chap < 0.5) {
-      // CHAPTER 0: SANTORINI (OIA, GREECE) — Terracotta volcanic caldera cliff, whitewashed villas & cobalt-blue domes!
-      float cliffH = (0.145 + 0.042 * sin(dx * 5.2 + 0.6) + 0.018 * cos(dx * 13.0)) * smoothstep(0.58, 0.26, abs(dx));
-      float cTop = hz - cliffH;
-      float inCl = smoothstep(cTop - 0.003, cTop + 0.003, wuv.y);
-      if (inCl > 0.01) {
-        vec3 clCol = mix(vec3(0.038, 0.026, 0.034), vec3(0.46, 0.34, 0.28), day);
-        // Cascading whitewashed Cycladic village terrace crowning the top 36% of the caldera!
-        float inVil = smoothstep(cTop + cliffH * 0.38, cTop + cliffH * 0.22, wuv.y) * smoothstep(0.36, 0.14, abs(dx));
-        vec3 vilCol = mix(vec3(0.14, 0.15, 0.20), vec3(0.96, 0.95, 0.92), day);
-        // Warm golden cliffside terrace lights twinkling at night
-        vec2 vg = vec2(dx * 58.0, (wuv.y - cTop) * 85.0);
-        float vh = h21(floor(vg) + 3.7);
-        vilCol += vec3(1.0, 0.78, 0.38) * exp(-dot(fract(vg) - 0.5, fract(vg) - 0.5) * 18.0) * step(0.58, vh) * 1.15 * nightMul;
-        clCol = mix(clCol, vilCol, inVil);
-        col = mix(col, clCol, inCl * islFade);
-      }
-      // Three iconic Santorini cobalt-blue church domes rising along the caldera crest!
-      for (int dm = 0; dm < 3; dm++) {
-        float dmx = -0.11 + float(dm) * 0.11;
-        float dmy = hz - (0.145 + 0.042 * sin(dmx * 5.2 + 0.6)) - 0.005;
-        vec2 dd = vec2(dx - dmx, wuv.y - dmy);
-        float dome = smoothstep(0.018, 0.014, length(dd * vec2(0.95, 1.25))) * step(dd.y, 0.003);
-        col = mix(col, mix(vec3(0.08, 0.26, 0.56), vec3(0.10, 0.42, 0.86), day), dome * islFade);
-      }
-    } else if (chap < 1.5) {
-      // CHAPTER 1: CAPRI FARAGLIONI & AMALFI COAST (ITALY) — Dramatic sea-arch stacks & terraced lemon-grove cliffs!
-      float islH = (0.125 + 0.036 * sin(dx * 6.0)) * smoothstep(0.52, 0.20, abs(dx + 0.14));
-      float inAm = smoothstep(hz - islH - 0.003, hz - islH + 0.003, wuv.y);
-      if (inAm > 0.01) {
-        vec3 amCol = mix(vec3(0.026, 0.034, 0.042), vec3(0.32, 0.42, 0.28), day);
-        // Pastel Amalfi cliffside harbour lights & terracotta villas
-        vec2 ag = vec2(dx * 52.0, (hz - wuv.y) * 70.0);
-        float ah = h21(floor(ag) + 9.2);
-        amCol += mix(vec3(1.0, 0.78, 0.40), vec3(0.96, 0.62, 0.44), day) * exp(-dot(fract(ag) - 0.5, fract(ag) - 0.5) * 16.0) * step(0.66, ah) * (0.95 * nightMul + 0.25 * day);
-        col = mix(col, amCol, inAm * islFade);
-      }
-      // Iconic Capri Faraglioni limestone sea stack with natural sea arch on the right!
-      vec2 fa = vec2(dx - 0.24, hz - wuv.y);
-      float stackH = 0.095 * smoothstep(0.072, 0.015, abs(fa.x));
-      float archHole = smoothstep(0.022, 0.016, length(vec2(fa.x, fa.y - 0.008) * vec2(1.0, 0.75)));
-      float inStack = step(0.0, fa.y) * smoothstep(stackH + 0.003, stackH - 0.003, fa.y) * (1.0 - archHole);
-      col = mix(col, mix(vec3(0.032, 0.036, 0.046), vec3(0.70, 0.66, 0.58), day), inStack * islFade);
-    } else if (chap < 2.5) {
-      // CHAPTER 2: CÔTE D'AZUR / CAP D'ANTIBES (FRANCE) — Pine headlands, Belle Époque villas & crescent white-sand beach!
-      float headH = (0.095 + 0.032 * sin(dx * 4.5 + 1.1)) * smoothstep(0.60, 0.22, abs(dx));
-      float inRiv = smoothstep(hz - headH - 0.003, hz - headH + 0.003, wuv.y);
-      if (inRiv > 0.01) {
-        vec3 rvCol = mix(vec3(0.022, 0.034, 0.036), vec3(0.22, 0.36, 0.24), day);
-        // Warm golden Belle Époque Riviera villa windows nestled among the coastal pines
-        vec2 rg = vec2(dx * 42.0, (hz - wuv.y) * 65.0);
-        float rh = h21(floor(rg) + 5.4);
-        rvCol += vec3(1.0, 0.80, 0.44) * exp(-dot(fract(rg) - 0.5, fract(rg) - 0.5) * 18.0) * step(0.72, rh) * 1.1 * nightMul;
-        // Ivory-white Riviera crescent sand beach ribbon right at the waterline!
-        float beach = smoothstep(0.014, 0.003, hz - wuv.y) * smoothstep(0.32, 0.14, abs(dx));
-        rvCol = mix(rvCol, mix(vec3(0.26, 0.25, 0.24), vec3(0.96, 0.92, 0.82), day), beach);
-        col = mix(col, rvCol, inRiv * islFade);
-      }
+// ---- sky, far coast and sea
+vec3 syHorizonC(float a, float day) {
+  vec3 c = mix(vec3(0.15, 0.13, 0.19), vec3(0.72, 0.81, 0.90), day);
+  return c + mix(vec3(0.34, 0.15, 0.05), vec3(0.16, 0.09, 0.0), day) * pow(0.5 + 0.5 * cos(a - 4.2), 3.0);
+}
+vec3 sySky(vec3 rd, float ph, float day) {
+  float a = atan(rd.z, rd.x), el = max(rd.y / max(length(rd.xz), 0.001), 0.0);
+  vec3 col = mix(syHorizonC(a, day), mix(vec3(0.030, 0.055, 0.125), vec3(0.42, 0.64, 0.88), day), smoothstep(0.0, 0.14, el));
+  col = mix(col, mix(vec3(0.006, 0.012, 0.036), vec3(0.14, 0.40, 0.76), day), smoothstep(0.12, 0.60, el));
+  vec2 sg = vec2(a * 70.0, el * 76.0);
+  vec2 sf = fract(sg) - 0.5 - (vec2(h21(floor(sg) + 8.7), h21(floor(sg) + 1.9)) - 0.5) * 0.6;
+  float sh = h21(floor(sg) + 3.1);
+  col += vec3(0.82, 0.88, 1.0) * exp(-dot(sf, sf) * 130.0) * step(0.80, sh) * (0.6 + 0.4 * sin(ph * 1.2 + sh * 40.0)) * (1.0 - day) * smoothstep(0.015, 0.08, el);
+  return col;
+}
+
+vec3 syWorld(vec3 ro, vec3 rd, float ph, float day, float illum, out float dist) {
+  float night = 1.0 - day;
+  vec3 sun = normalize(vec3(-0.35, 0.72, 0.56));
+  float a = atan(rd.z, rd.x);
+  float el = rd.y / max(length(rd.xz), 0.001);
+  vec3 horizonC = syHorizonC(a, day);
+  vec3 col;
+  dist = 1e4;
+  if (rd.y >= 0.0) col = sySky(rd, ph, day);
+  else {
+    float t = -ro.y / rd.y;
+    dist = t;
+    vec2 P = ro.xz + rd.xz * t;
+    float fade = 1.0 / (1.0 + t * 0.022);
+    // the sea runs aft past her as she goes
+    vec2 Q = P + vec2(ph * 0.90, ph * 0.12);
+    vec2 g = vec2(0.0);
+    float e = 0.12;
+    float n0 = vnoise(Q * 0.85), m0 = vnoise(Q * 2.6 + vec2(0.0, ph * 0.5)), k0 = vnoise(Q * 0.23 + 3.0);
+    g += vec2(vnoise((Q + vec2(e, 0.0)) * 0.85) - n0, vnoise((Q + vec2(0.0, e)) * 0.85) - n0) / e * 0.34;
+    g += vec2(vnoise((Q + vec2(e, 0.0)) * 2.6 + vec2(0.0, ph * 0.5)) - m0, vnoise((Q + vec2(0.0, e)) * 2.6 + vec2(0.0, ph * 0.5)) - m0) / e * 0.11;
+    vec3 n = normalize(vec3(-g.x * fade, 1.0, -g.y * fade));
+    vec3 rr = reflect(rd, n);
+    rr.y = abs(rr.y);
+    float fres = 0.02 + 0.98 * pow(1.0 - clamp(dot(-rd, n), 0.0, 1.0), 5.0);
+    vec3 deep = mix(vec3(0.004, 0.015, 0.036), vec3(0.005, 0.066, 0.155), day) * (0.78 + 0.44 * k0) * (0.86 + 0.28 * n0);
+    col = mix(deep, sySky(rr, ph, day), clamp(fres * 0.85, 0.0, 0.8));
+    col += mix(vec3(0.55, 0.66, 0.95) * (0.25 + 0.6 * illum), vec3(1.0, 0.93, 0.76), day) * pow(max(dot(rr, sun), 0.0), 160.0) * 1.1;
+    col = mix(horizonC * 0.80, col, exp(-t * 0.0042));
+    // white water: along both sides, the bow wave, and the wake
+    float fine = vnoise(vec2(P.x * 2.2 + ph * 2.0, P.y * 3.4)), coarse = vnoise(vec2(P.x * 0.9 + ph * 0.8, P.y * 1.4 + 7.0));
+    float tex = smoothstep(0.30, 0.78, fine * 0.55 + coarse * 0.45);
+    float foam = 0.0;
+    float along = 11.0 - P.x;
+    if (along > 0.0 && P.x > -12.3) {
+      float off = abs(P.y) - syHullW(P.x, 0.0);
+      foam += glw(max(off, 0.0), 0.30 + along * 0.048) * exp(-along * 0.012) * (0.55 + 0.90 * tex) * smoothstep(0.0, 1.2, along);
+      foam += glw(abs(P.y) - 0.30 - along * 0.23, 0.20 + along * 0.045) * exp(-along * 0.055) * tex * 1.7;
+      col *= 1.0 - 0.30 * exp(-max(off, 0.0) * 2.4) * day;
+    }
+    float aft = -12.0 - P.x;
+    if (aft > -0.4) {
+      float back = max(aft, 0.0);
+      float wide = 1.45 + back * 0.11;
+      foam += glw(P.y, wide) * exp(-back * 0.045) * (0.25 + 1.0 * tex);
+      foam += glw(abs(P.y) - 2.2 - back * 0.30, 0.28 + back * 0.025) * exp(-back * 0.035) * tex * 0.65;
+    }
+    col = mix(col, mix(vec3(0.16, 0.30, 0.42), vec3(0.90, 0.95, 0.98), day), clamp(foam, 0.0, 1.0) * 0.92);
+    // lights under the transom at night
+    col += vec3(0.05, 0.55, 0.70) * exp(-dot((P - vec2(-12.7, 0.0)) * vec2(0.55, 0.45), (P - vec2(-12.7, 0.0)) * vec2(0.55, 0.45))) * night * 0.55;
+    // a few small boats going their own way
+    for (int i = 0; i < 4; i++) {
+      float fi = float(i);
+      vec2 at = i == 0 ? vec2(34.0, -26.0) : (i == 1 ? vec2(-30.0, 34.0) : (i == 2 ? vec2(-52.0, -20.0) : vec2(44.0, 30.0)));
+      vec2 dir = normalize(i == 0 ? vec2(-1.0, 0.35) : (i == 1 ? vec2(1.0, 0.2) : (i == 2 ? vec2(0.4, 1.0) : vec2(-0.6, -1.0))));
+      at += dir * 7.0 * sin(ph * 0.022 + fi * 1.7);
+      vec2 b = P - at;
+      if (dot(b, b) > 100.0) continue;
+      float s = cos(ph * 0.022 + fi * 1.7) >= 0.0 ? 1.0 : -1.0;
+      vec2 l = vec2(dot(b, dir), dot(b, vec2(-dir.y, dir.x))) * vec2(s, 1.0);
+      float hb = length(l * vec2(1.0, 3.0)) - 0.9;
+      float wk = step(l.x, -0.6) * glw(l.y, 0.16 - l.x * 0.07) * exp(l.x * 0.32) * (0.4 + 0.8 * tex);
+      col = mix(col, mix(vec3(0.20, 0.30, 0.42), vec3(0.88, 0.94, 0.98), day), clamp(wk, 0.0, 1.0));
+      col = mix(col, mix(vec3(0.10, 0.11, 0.16), vec3(0.96, 0.96, 0.94), day), smoothstep(0.05, -0.05, hb));
+      col += vec3(1.0, 0.82, 0.48) * exp(-dot(l, l) * 7.0) * night;
+    }
+  }
+  // the coast to one side and two far islands, with their houses and lamps
+  if (el > -0.006 && el < 0.09) {
+    vec2 ring = vec2(cos(a), sin(a));
+    float coast = smoothstep(0.10, 0.80, cos(a + 2.0));
+    float isl = max(glw(atan(sin(a - 1.1), cos(a - 1.1)), 0.11), glw(atan(sin(a - 2.9), cos(a - 2.9)), 0.07) * 0.7);
+    float ridge = coast * (0.012 + 0.034 * vnoise(ring * 5.0 + 7.0) + 0.012 * vnoise(ring * 17.0)) + isl * (0.016 + 0.012 * vnoise(ring * 24.0 + 3.0));
+    if (ridge > 0.002 && el < ridge) {
+      vec3 land = mix(vec3(0.022, 0.030, 0.058), mix(vec3(0.24, 0.32, 0.36), vec3(0.46, 0.45, 0.40), vnoise(vec2(a * 60.0, el * 300.0))), day);
+      land = mix(land, horizonC, 0.30);
+      vec2 lg = vec2(a * 260.0, el * 320.0);
+      vec2 lf = fract(lg) - 0.5 - (vec2(h21(floor(lg) + 2.0), h21(floor(lg) + 5.0)) - 0.5) * 0.6;
+      float town = step(1.0 - 0.55 * smoothstep(0.42, 0.74, vnoise(ring * 13.0 + 31.0)), h21(floor(lg) + 11.0)) * step(el, ridge * 0.5);
+      land = mix(land, vec3(0.94, 0.90, 0.84), town * smoothstep(0.42, 0.22, max(abs(lf.x), abs(lf.y))) * day);
+      land += vec3(1.0, 0.76, 0.40) * town * exp(-dot(lf, lf) * 18.0) * night;
+      col = land;
+      dist = 500.0;
+    }
+  }
+  return col;
+}
+
+// ---- shading a point of the yacht
+float syShadow(vec3 p, vec3 l, float ph) {
+  float r = 1.0, t = 0.04;
+  for (int i = 0; i < 18; i++) {
+    float d = syMap(p + l * t, ph).x;
+    r = min(r, 7.0 * d / t);
+    t += clamp(d, 0.05, 0.5);
+    if (r < 0.01 || t > 4.0) break;
+  }
+  return clamp(r, 0.0, 1.0);
+}
+vec3 syShade(vec3 p, vec3 rd, float m, float ph, float day, float px, float illum, float land) {
+  float night = 1.0 - day;
+  vec3 sun = normalize(vec3(-0.35, 0.72, 0.56));
+  vec2 k = vec2(1.0, -1.0) * 0.012;
+  vec3 n = normalize(k.xyy * syMap(p + k.xyy, ph).x + k.yyx * syMap(p + k.yyx, ph).x + k.yxy * syMap(p + k.yxy, ph).x + k.xxx * syMap(p + k.xxx, ph).x);
+  float aa = max(px, 0.006);
+  vec3 alb = vec3(0.92, 0.92, 0.91), glow = vec3(0.0);
+  float shine = 0.06;
+  if (m < 1.5) {
+    // hull: two dark sheer lines, a boot stripe, a row of ports and her name on both sides
+    float side = smoothstep(0.35, 0.6, abs(n.z));
+    float run = smoothstep(-11.4, -10.2, p.x) * (1.0 - smoothstep(8.6, 10.2, p.x));
+    alb = mix(alb, vec3(0.05, 0.08, 0.12), smoothstep(aa, -aa, abs(p.y - 0.93) - 0.030) * run);
+    alb = mix(alb, vec3(0.05, 0.08, 0.12), smoothstep(aa, -aa, abs(p.y - 0.25) - 0.022) * run);
+    alb = mix(alb, vec3(0.03, 0.05, 0.09), smoothstep(aa, -aa, p.y - 0.11));
+    float port = max(abs(fract(p.x * 1.35) - 0.5) / 1.35 - 0.20, abs(p.y - 0.58) - 0.075);
+    float ports = smoothstep(aa, -aa, port) * step(-8.0, p.x) * step(p.x, 2.9) * side;
+    alb = mix(alb, vec3(0.03, 0.04, 0.06), ports);
+    glow += vec3(1.0, 0.74, 0.40) * ports * night * 0.85 * step(0.35, h21(vec2(floor(p.x * 1.35), 3.0)));
+    float h = 0.40;
+    vec2 q = vec2(p.z > 0.0 ? p.x - 4.1 : 4.1 + 7.34 * h - p.x, p.y - 0.40) / h;
+    float nd = syMotorName(q) * h - 0.030;
+    float nm = smoothstep(aa, -aa, nd) * side;
+    alb = mix(alb, vec3(0.04, 0.10, 0.24), nm * day);
+    glow += vec3(1.0, 0.76, 0.32) * nm * night;
+    // "SVARA" across the transom
+    if (p.x < -11.4 && n.x < -0.5) {
+      float t = smoothstep(aa, -aa, syShortName(vec2(p.z + 0.66, p.y - 0.55) / 0.30) * 0.30 - 0.022);
+      alb = mix(alb, vec3(0.04, 0.10, 0.24), t * day);
+      glow += vec3(1.0, 0.76, 0.32) * t * night;
+    }
+    shine = 0.14;
+  } else if (m < 2.5) {
+    if (p.x < -6.0) {
+      // teak aft deck with its pool
+      alb = vec3(0.62, 0.45, 0.28) * (0.90 + 0.14 * vnoise(vec2(p.x * 2.0, floor(p.z * 11.0) * 7.0))) * (1.0 - 0.25 * smoothstep(0.40, 0.50, abs(fract(p.z * 11.0) - 0.5)) * (1.0 - smoothstep(0.004, 0.02, px)));
+      float pool = max(abs(p.x + 10.3) - 0.75, abs(p.z) - 0.55);
+      alb = mix(alb, vec3(0.93, 0.93, 0.91), smoothstep(aa, -aa, pool - 0.09));
+      alb = mix(alb, vec3(0.16, 0.66, 0.74), smoothstep(aa, -aa, pool));
+      glow += vec3(0.08, 0.62, 0.72) * smoothstep(aa, -aa, pool) * night * 0.75;
     } else {
-      // CHAPTER 3: SARDINIA COSTA SMERALDA / BALEARIC EMERALD COVE — White sand beach & granite coves!
-      float covH = (0.082 + 0.028 * cos(dx * 5.8)) * smoothstep(0.56, 0.20, abs(dx));
-      float inCov = smoothstep(hz - covH - 0.003, hz - covH + 0.003, wuv.y);
-      if (inCov > 0.01) {
-        vec3 cvCol = mix(vec3(0.026, 0.032, 0.040), vec3(0.54, 0.50, 0.44), day);
-        float whiteSand = smoothstep(0.018, 0.004, hz - wuv.y) * smoothstep(0.38, 0.14, abs(dx));
-        cvCol = mix(cvCol, mix(vec3(0.30, 0.29, 0.28), vec3(0.99, 0.96, 0.88), day), whiteSand);
-        col = mix(col, cvCol, inCov * islFade);
-      }
+      // foredeck: the helicopter pad, ring and H, and her name ahead of it
+      alb = vec3(0.86, 0.87, 0.87) * (0.96 + 0.07 * vnoise(p.xz * 9.0));
+      vec2 q = p.xz - vec2(7.75, 0.0);
+      float r = length(q);
+      alb = mix(alb, vec3(0.70, 0.73, 0.75), smoothstep(aa, -aa, r - 1.02));
+      float ring = abs(r - 0.90) - 0.055;
+      float hh = min(max(abs(abs(q.y) - 0.27) - 0.060, abs(q.x) - 0.40), max(abs(q.x) - 0.060, abs(q.y) - 0.27));
+      alb = mix(alb, vec3(0.50, 0.27, 0.17), smoothstep(aa, -aa, ring));
+      alb = mix(alb, vec3(0.16, 0.14, 0.14), smoothstep(aa, -aa, hh));
+      float t = smoothstep(aa, -aa, syShortName(vec2(p.z + 0.57, p.x - 9.25) / 0.265) * 0.265 - 0.022);
+      alb = mix(alb, vec3(0.50, 0.27, 0.17), t);
+      // ring of pad lamps, and the helicopter's own light as it comes down
+      float la = atan(q.y, q.x) / 0.5236;
+      float ld = length(vec2((fract(la) - 0.5) * 0.5236 * r, r - 1.14));
+      glow += vec3(0.30, 1.0, 0.55) * (smoothstep(aa + 0.02, -aa, ld - 0.026) + glw(ld, 0.09) * 0.25) * mix(1.0, 0.0, day);
+      glow += alb * vec3(1.0, 0.96, 0.86) * land * night * glw(r, 1.5) * 0.40;
+    }
+  } else if (m < 3.5) {
+    // glass: dark, mirroring the sky; lit from inside at night
+    alb = vec3(0.012, 0.022, 0.038);
+    shine = 0.30;
+    float bay = floor(p.x * 1.7);
+    float pane = smoothstep(0.05 + aa, 0.05 - aa, abs(fract(p.x * 1.7) - 0.5) / 1.7 - 0.20);
+    float tier = p.y < 1.66 ? 0.0 : (p.y < 2.16 ? 1.0 : 2.0);
+    glow += vec3(1.0, 0.70, 0.36) * pane * night * (0.20 + 0.75 * step(0.30, h21(vec2(bay, tier)))) * smoothstep(0.75, 0.35, abs(n.y)) * 0.80;
+    alb = mix(alb, vec3(0.30, 0.34, 0.38), (1.0 - pane) * 0.35 * day);
+  } else if (m < 4.5) {
+    alb = mix(vec3(0.46, 0.61, 0.74), vec3(0.93, 0.94, 0.95), smoothstep(0.90, 0.995, n.y) * 0.25);
+    shine = 0.30;
+  } else if (m < 5.5) {
+    alb = vec3(0.93, 0.93, 0.92);
+    shine = 0.12;
+  } else if (m < 6.5) {
+    alb = vec3(0.07, 0.08, 0.10);
+  } else {
+    alb = vec3(0.70, 0.07, 0.07);
+  }
+  float dif = clamp(dot(n, sun), 0.0, 1.0);
+  float sh = dif > 0.0 ? syShadow(p + n * 0.03, sun, ph) : 0.0;
+  vec3 amb = mix(vec3(0.17, 0.22, 0.34), vec3(0.42, 0.52, 0.66), day) * (0.72 + 0.28 * n.y);
+  vec3 key = mix(vec3(0.20, 0.26, 0.42) * (0.55 + 0.45 * illum), vec3(0.74, 0.66, 0.54), day);
+  vec3 col = alb * (amb + key * dif * sh);
+  vec3 rr = reflect(rd, n);
+  vec3 env = rr.y > 0.0 ? sySky(rr, ph, day) : mix(vec3(0.005, 0.016, 0.034), vec3(0.01, 0.09, 0.18), day);
+  float fres = 0.04 + 0.96 * pow(1.0 - clamp(dot(-rd, n), 0.0, 1.0), 5.0);
+  col = mix(col, env, clamp(shine * (0.35 + fres), 0.0, 0.85));
+  col += key * pow(max(dot(rr, sun), 0.0), 60.0) * shine * sh * 1.4;
+  // warm deck lighting under each roof at night
+  if (m > 3.5 && m < 4.5) col += vec3(1.0, 0.66, 0.34) * night * smoothstep(-0.3, -0.9, n.y) * 0.45;
+  return col + glow;
+}
+
+vec3 medSuperyacht(vec2 uv, float aspect, float ph, float en, float br, float day) {
+  // M/Y SVARA from the pilot's seat: circle her, near and far, then set down on the bow and lift away
+  float night = 1.0 - day;
+  float illum = 0.5 - 0.5 * cos(uAstro.x * 6.2831853);
+  vec2 s = vec2((uv.x - 0.5) * aspect, 0.5 - uv.y);
+  float px = 1.0 / uRes.y;
+  float T = mod(ph, 180.0);
+  float w1 = syEase(92.0, 122.0, T) * (1.0 - syEase(157.0, 180.0, T));   // 0 circling, 1 hovering over the pad
+  float w2 = syEase(119.0, 138.0, T) * (1.0 - syEase(149.0, 163.0, T));  // 0 hovering, 1 on deck
+  float narrow = 1.0 - clamp(aspect, 0.0, 1.0);
+  float az = 1.02 + ph * 0.030;
+  float R = (27.0 - 10.0 * cos(ph * 0.043 + 1.2)) * (1.0 + 0.75 * narrow);
+  float H = (9.0 + 3.2 * sin(ph * 0.027 + 0.5)) * (1.0 + 0.45 * narrow);
+  // fly round a point that slides from mid-ship to the pad, curving in the short way so the view never flips
+  float cyc = ph - T;
+  float azR = 1.02 + (cyc + (T < 140.0 ? 92.0 : 180.0)) * 0.030;
+  float turn = mod(2.855 - azR + 3.14159265, 6.2831853) - 3.14159265;
+  float th = az + (turn - (az - azR)) * w1;
+  th = mix(th, th + mod(3.14159265 - th + 3.14159265, 6.2831853) - 3.14159265, w2);
+  float rad = mix(mix(R, 5.32, w1), 3.65, w2);
+  vec3 ta = mix(mix(vec3(0.0, 1.0, 0.0), vec3(8.4, 1.3, 0.0), w1), vec3(9.1, 1.35, 0.0), w2);
+  vec3 ro = ta + vec3(rad * cos(th), mix(mix(H - 1.0, 3.6, w1), 1.27, w2), rad * sin(th));
+  // a hovering machine is never quite still
+  ro += vec3(sin(ph * 0.71), sin(ph * 0.93), cos(ph * 0.57)) * 0.035 * (1.0 - w2 * w2);
+  float roll = 0.012 * sin(ph * 0.37) * (1.0 - w2) + 0.035 * (1.0 - w1) * sin(ph * 0.043 + 1.2);
+  float foc = 1.55 * clamp(aspect * 0.95, 0.46, 1.0);
+  vec3 f = normalize(ta - ro);
+  vec3 r = normalize(cross(f, vec3(0.0, 1.0, 0.0)));
+  vec3 u = cross(r, f);
+  vec2 sv = rot2(roll) * s;
+  vec3 rd = normalize(f * foc + r * sv.x + u * (sv.y + 0.085 * (1.0 - w1)));
+
+  float behind;
+  vec3 col = syWorld(ro, rd, ph, day, illum, behind);
+  col += shootingStar(uv, aspect, ph, day, uAstro2.y) * step(0.0, rd.y);
+
+  // ---- the yacht: march the ray, keeping the nearest miss so thin parts and edges stay smooth
+  vec3 inv = 1.0 / (rd + vec3(1e-5));
+  vec3 t0 = (vec3(-12.4, -0.2, -2.0) - ro) * inv, t1 = (vec3(12.3, 4.7, 2.0) - ro) * inv;
+  vec3 lo = min(t0, t1), hi = max(t0, t1);
+  float tn = max(max(lo.x, lo.y), max(lo.z, 0.0)), tf = min(min(hi.x, hi.y), hi.z);
+  if (tf > tn) {
+    float cone = px / foc;
+    float t = tn, bestT = 0.0, best = 1e3, mat = 0.0, hitT = -1.0;
+    for (int i = 0; i < 110; i++) {
+      vec2 h = syMap(ro + rd * t, ph);
+      float rel = h.x / max(cone * t, 1e-5);
+      if (rel < best) { best = rel; bestT = t; }
+      if (h.x < cone * t * 0.35) { hitT = t; mat = h.y; break; }
+      t += max(h.x * 0.85, cone * t * 0.35);
+      if (t > tf) break;
+    }
+    float alpha = 1.0;
+    if (hitT < 0.0) {
+      alpha = clamp(1.3 - best, 0.0, 1.0);
+      hitT = bestT;
+      if (alpha > 0.0) mat = syMap(ro + rd * bestT, ph).y;
+    }
+    if (alpha > 0.0 && hitT < behind) {
+      vec3 c = syShade(ro + rd * hitT, rd, mat, ph, day, cone * hitT, illum, w1);
+      col = mix(col, c, alpha);
     }
   }
-
-  // 2) Sparkling Turquoise-Cobalt Mediterranean Sea + Silky Foaming Superyacht Stern Wake!
-  if (wuv.y >= hz) {
-    float dy = max(wuv.y - hz, 0.003);
-    float z = 0.20 / dy;
-    float swBoost = 1.0 + uWeather.z * 0.65;
-    float w1 = sin(cx * z * 4.5 + z * 3.0 - ph * 1.15 * swBoost);
-    float w2 = cos(cx * z * 7.2 - z * 4.2 + ph * 0.85 * swBoost);
-    float wave = (w1 * 0.55 + w2 * 0.45);
-    // Luminous turquoise shallows hugging the exotic white-sand islands!
-    float shallow = exp(-dy * 9.5) * smoothstep(0.45, 0.08, abs(dx)) * islFade;
-    vec3 seaN = mix(vec3(0.008, 0.024, 0.056), vec3(0.022, 0.058, 0.105), 0.5 + 0.5 * wave);
-    vec3 seaD = mix(vec3(0.03, 0.26, 0.46), vec3(0.14, 0.68, 0.72), clamp(shallow * 0.85 + (0.35 + 0.35 * wave) * 0.45, 0.0, 1.0));
-    col = mix(seaN, seaD, day);
-    // Shimmering Mediterranean sun / moon glitter path across the ripples
-    float glit = exp(-pow((cx - 0.12) / (0.06 + dy * 0.36), 2.0)) * pow(max(0.0, wave), 3.0);
-    col += mix(vec3(0.76, 0.84, 0.98) * (0.32 + 0.45 * illum), vec3(1.0, 0.96, 0.84) * 0.75, day) * glit;
-    // Silky white superyacht stern wake fanning cleanly astern from the deck!
-    float wakeW = 0.045 + dy * 0.32;
-    float inWake = exp(-pow(cx / wakeW, 2.0)) * smoothstep(0.02, 0.14, dy);
-    float foam = fbm2(vec2(cx * 28.0, z * 1.8 - ph * 1.4));
-    col = mix(col, mix(vec3(0.32, 0.44, 0.58), vec3(0.92, 0.97, 0.99), day), inWake * smoothstep(0.36, 0.76, foam) * 0.58);
+  // lamps: masthead, side lights and the ensign staff
+  float facing = 0.0;
+  for (int i = 0; i < 3; i++) {
+    vec3 lp = i == 0 ? vec3(-2.6, 4.66, 0.0) : (i == 1 ? vec3(0.6, 2.75, 1.05) : vec3(0.6, 2.75, -1.05));
+    vec3 v = lp - ro;
+    float z = dot(v, f);
+    if (z < 1.0) continue;
+    if (i > 0 && (ro.z - lp.z) * (i == 1 ? 1.0 : -1.0) < 0.0) continue;
+    vec2 sc = vec2(dot(v, r), dot(v, u)) * foc / z - vec2(0.0, 0.085 * (1.0 - w1));
+    vec2 dv = sv - sc;
+    vec3 lc = i == 0 ? vec3(1.0, 0.92, 0.74) : (i == 1 ? vec3(0.20, 1.0, 0.45) : vec3(1.0, 0.24, 0.18));
+    col += lc * (exp(-dot(dv, dv) / 0.000018) + exp(-dot(dv, dv) / 0.0006) * 0.10) * night;
   }
 
-  // 3) Luxury Motor Superyacht Aft Infinity Deck (varnished teak planks, frameless glass transom rail & warm recessed courtesy lights!)
-  if (uv.y > 0.76) {
-    // Glass transom balustrade (uv.y 0.76..0.84) with gleaming brushed stainless top handrail!
-    float railBar = smoothstep(0.0055, 0.0020, abs(uv.y - 0.768));
-    float inGlass = step(0.772, uv.y) * step(uv.y, 0.848);
-    col = mix(col, col * 0.78 + vec3(0.14, 0.22, 0.28) * (0.20 + 0.25 * day), inGlass * 0.55);
-    col = mix(col, mix(vec3(0.55, 0.56, 0.62), vec3(0.96, 0.95, 0.92), day), railBar * 0.95);
-    // Varnished honey-teak yacht aft deck with dark caulking seams (uv.y >= 0.848)
-    float inDeck = smoothstep(0.845, 0.852, uv.y);
-    if (inDeck > 0.01) {
-      float dyD = max(uv.y - 0.848, 0.001);
-      float plank = smoothstep(0.06, 0.14, abs(fract((uv.x - 0.5) * (18.0 + dyD * 45.0)) - 0.5));
-      vec3 teakN = mix(vec3(0.045, 0.030, 0.018), vec3(0.11, 0.072, 0.042), plank);
-      vec3 teakD = mix(vec3(0.28, 0.18, 0.10), vec3(0.58, 0.40, 0.24), plank);
-      vec3 dCol = mix(teakN, teakD, day);
-      // Warm champagne-gold recessed LED courtesy light strip glowing softly beneath the glass rail!
-      float led = exp(-pow((uv.y - 0.854) / 0.0085, 2.0));
-      dCol += vec3(1.0, 0.80, 0.44) * led * (0.72 + 0.25 * uWeather.w) * (0.35 + 0.65 * nightMul);
-      col = mix(col, dCol, inDeck);
-    }
+  // ---- the cockpit around the pilot: glare shield, window posts, a few dim instrument lamps
+  float cab = mix(0.55, 1.0, w1);
+  float shake = 0.0016 * sin(ph * 2.3) * (1.0 - 0.6 * w2);
+  float halfW = aspect * 0.5;
+  float hump = 0.070 * clamp(aspect * 0.9, 0.3, 1.0);
+  float brow = -0.470 + hump * glw(s.x, halfW * 0.55) + shake + 0.018 * w1;
+  float dash = smoothstep(px * 2.0, -px * 2.0, s.y - brow);
+  float post = 1e3;
+  for (int i = 0; i < 2; i++) {
+    float sg = i == 0 ? -1.0 : 1.0;
+    post = min(post, sySeg(vec2(s.x, s.y - shake), vec2(sg * halfW * 0.80, -0.50), vec2(sg * (halfW + 0.035), 0.56)) - 0.010);
+  }
+  float frame = max(dash, smoothstep(px * 2.0, -px * 2.0, post));
+  vec3 cabC = mix(vec3(0.008, 0.010, 0.014), vec3(0.055, 0.062, 0.072), day) + vec3(0.05) * glw(s.y - brow + 0.006, 0.006) * dash;
+  col = mix(col, cabC, frame * mix(cab, 1.0, dash * 0.6));
+  for (int i = 0; i < 5; i++) {
+    float fi = float(i) - 2.0;
+    vec2 d = s - vec2(fi * 0.042, -0.480 + hump * 0.55 * glw(fi * 0.042, halfW * 0.55) + shake);
+    col += (abs(fi) < 1.5 ? vec3(0.20, 0.85, 0.55) : vec3(1.0, 0.66, 0.22)) * exp(-dot(d, d) / 0.000010) * (0.45 + 0.25 * night);
   }
   return col;
 }`, 'medSuperyacht'],
