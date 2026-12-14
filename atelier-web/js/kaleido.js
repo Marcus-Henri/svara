@@ -1,5 +1,7 @@
-// Svara kaleidoscopes: slow mirrored mandalas, one for every tone. All drawn live on the graphics card; no video, no images.
+// Svara kaleidoscopes: slow mirrored mandalas, one for every tone. All drawn live on the graphics card.
 // Everything moves slowly on purpose: a full turn takes about fifteen minutes and a ring takes over a minute to drift outward.
+
+import { Fog } from './fog.js';
 
 // hz null: follow the chakra tone of the chosen tuning. fold: mirrored sectors. weave/lace/petals/beads: how much of each layer.
 export const KALEIDOS = [
@@ -28,6 +30,9 @@ export const RAINS = [
   { id: 'r-drop', kind: 'rain', words: 'heart', name: 'Droplet Mandala', chakra: 3, fold: 16, drift: 0.3, style: 2, scape: 13, vol: 0.45, col: ['#02100f', '#0b4a48', '#3fc2a8', '#eafff2', '#f08fb0'], with: 'Rain of Notes and crystal cave drips' },
   { id: 'r-pearl', kind: 'rain', words: 'rose', name: 'Pearl Lanterns', hz: 432, fold: 6, drift: 0.35, style: 33, scape: 12, vol: 0.35, col: ['#10070c', '#4a1f38', '#c77fa4', '#ffe9d0', '#8d9be8'], with: 'Clair de Lune and garden wind chimes' },
 ];
+
+// your own photo behind the wet glass; the photo is kept on this device and never sent anywhere
+export const PHOTO_WINDOW = { id: 'r-photo', kind: 'rain', photo: true, words: 'peace', name: 'Your Window', hz: 174, fold: 0, drift: 0, style: 19, scape: 9, vol: 0.5, col: ['#0a0c12', '#2a3242', '#8fa8c8', '#f2e6cc', '#d9a06a'], with: 'your own photo behind the glass · soft rain' };
 
 // Fractal Journey: an endless slow glide through gates of ornament. Six chapters; each new one arrives from the distance.
 // orn: which three ornaments the chapter uses, and how many times they repeat around the circle.
@@ -100,8 +105,34 @@ vec3 finish(vec3 col){
 `;
 
 const RAIN = HEAD + `
-uniform float uFold, uDrift;
+uniform float uFold, uDrift, uPhotoAsp;
 uniform vec3 uCA[5];
+uniform sampler2D uMask, uPhoto;       // where the glass is wiped (red) or breathed on (green), and your photo
+
+// your own photo, seen through the glass: the mistier, the softer
+vec3 photo(vec2 st, float soft){
+  float asp = uRes.x / uRes.y;
+  vec2 q = st - 0.5;
+  if (uPhotoAsp > asp) q.x *= asp / uPhotoAsp; else q.y *= uPhotoAsp / asp;
+  q = q * 0.96 + 0.5;
+  float lod = clamp(log2(max(1.0, soft * 90.0)), 0.0, 7.0), spread = soft * 0.09;
+  vec3 col = textureLod(uPhoto, q, lod).rgb * 2.0;
+  for (int i = 0; i < 8; i++){
+    float a = float(i) * 0.785398;
+    col += textureLod(uPhoto, q + spread * vec2(cos(a), sin(a)) * (mod(float(i), 2.0) < 0.5 ? 1.0 : 0.55), lod).rgb;
+  }
+  return col / 10.0;
+}
+
+// small far lamps that only come into view where the glass is clear
+vec3 sparks(vec2 p){
+  vec2 q = p * 13.0, id = floor(q), f = fract(q) - 0.5;
+  float h = h21(id + 31.0);
+  if (h < 0.8) return vec3(0.0);
+  vec2 d = f - (vec2(h21(id + 2.0), h21(id + 5.0)) - 0.5) * 0.7;
+  float tw = 0.75 + 0.25 * sin(uT * (0.2 + h) + h * 50.0);
+  return (h > 0.93 ? uCA[4] : uCA[3]) * (exp(-dot(d, d) * 380.0) * 1.3 + exp(-dot(d, d) * 50.0) * 0.22) * tw * smoothstep(1.1, -0.3, p.y);
+}
 
 // city lights far behind the glass, out of focus. soft is how misted the glass is here.
 vec3 lights(vec2 p, float soft){
@@ -185,20 +216,30 @@ void main(){
     drop.z *= 1.0 - tr;                                  // the sliding drop sweeps the small ones away
     if (d.z > 0.0) drop = d;
   }
+  vec2 st = gl_FragCoord.xy / uRes, mk = texture(uMask, st).rg;
+  float wiped = smoothstep(0.07, 0.7, mk.r), breath = smoothstep(0.03, 0.8, mk.g) * (1.0 - wiped);
+  drop.z *= 1.0 - wiped;                                 // a finger takes the drops with it
   float cover = drop.z;
   vec2 off = -drop.xy * drop.w * 2.8 * cover;            // each drop is a small lens: it turns the view upside down
   if (uFold > 0.5) off = vec2(-off.y, off.x);
   float soft = mix(mix(0.2, 0.09, trail), 0.035, cover);
-  vec3 col = lights(p + off, soft);
-  float mist = (1.0 - cover) * (1.0 - trail * 0.8);
-  col = mix(col, vec3(dot(col, vec3(0.33))) * 0.55 + uCA[1] * 0.16, mist * 0.16);
+  soft = mix(soft + breath * 0.06, 0.008, wiped);
+  vec3 col;
+  if (uPhotoAsp > 0.0) col = photo(st + off * m * 0.5 / uRes, soft);
+  else col = lights(p + off, soft) + sparks(p + off) * wiped;
+  float mist = (1.0 - cover) * (1.0 - trail * 0.8) * (1.0 - wiped);
+  vec3 fog = uPhotoAsp > 0.0 ? mix(vec3(dot(col, vec3(0.33))), col, 0.45) * 0.72 + 0.07 : vec3(dot(col, vec3(0.33))) * 0.55 + uCA[1] * 0.16;
+  col = mix(col, fog, mist * (uPhotoAsp > 0.0 ? 0.6 : (uFold > 0.5 ? 0.16 : 0.34)));
+  col = mix(col, fog * 0.7 + 0.17 + uCA[3] * 0.07, breath * 0.8 * (1.0 - cover));
+  // what the finger cleared is brighter, with a thin line of light where the water was pushed aside
+  col = col * (1.0 + wiped * 0.3) + uCA[3] * (wiped * (1.0 - wiped) * 0.95 + wiped * 0.05);
   col += uCA[3] * h21(floor(gl_FragCoord.xy / 2.0)) * 0.012 * mist;      // the grain of a fogged pane
   float l = length(drop.xy);
   col *= 1.0 + cover * (0.28 - 0.8 * smoothstep(0.55, 1.0, l));
   col += cover * uCA[3] * ((1.0 - smoothstep(0.0, 0.34, length(drop.xy - vec2(-0.34, 0.42)))) * 0.75
          + smoothstep(0.55, 0.9, l) * smoothstep(0.1, -0.9, drop.y) * 0.3);
   col *= 1.0 - 0.5 * smoothstep(0.8, 2.3, length(uv));
-  col = col * 1.35 / (1.0 + col * 0.55) + touched(at, max(1.0, uFold));
+  col = (uPhotoAsp > 0.0 ? col * 1.08 / (1.0 + col * 0.12) : col * 1.35 / (1.0 + col * 0.55)) + touched(at, max(1.0, uFold));
   O = vec4(finish(col), 1.0);
 }`;
 
@@ -270,7 +311,7 @@ void main(){
   vec2 at = uv;
   uv *= uZoom * (1.0 - 0.01 * sin(uT / 1.9));
   float R = length(uv);
-  const int N = 7;
+  const int N = 5;                                         // five gates in view: enough to hold the eye, few enough to rest it
   float come = clamp(uSince / float(N), 0.0, 1.0);          // how far the new chapter has arrived
   vec3 c0 = mix(uCA[0], uCB[0], come), c1 = mix(uCA[1], uCB[1], come), c2 = mix(uCA[2], uCB[2], come), c4 = mix(uCA[4], uCB[4], come);
 
@@ -290,7 +331,7 @@ void main(){
     float z = fract(ph), cyc = floor(ph);                    // z: 0 far away, 1 passing us
     float seed = h21(vec2(float(i) * 7.13 + 1.0, mod(cyc, 289.0)));
     float s = 0.1 * exp(z * 3.3);
-    float al = smoothstep(0.0, 0.3, z) * (1.0 - smoothstep(0.7, 1.0, z));
+    float al = smoothstep(0.08, 0.5, z) * (1.0 - smoothstep(0.7, 1.0, z));   // the far, crowded ones stay faint
     float r = R / s;
     if (r < 0.34 || r > 1.34 || al < 0.002) continue;
     bool fresh = z * float(N) < uSince;
@@ -299,13 +340,13 @@ void main(){
     vec2 p = rot(seed * TAU + dir * (uT * 0.006 + z * 0.5)) * uv / s;
     float pick = fract(seed * 7.0);
     int kind = int(pick < 0.34 ? o.x : (pick < 0.67 ? o.y : o.z));
-    float n = o.w * (fract(seed * 13.0) > 0.7 ? 2.0 : 1.0);
+    float n = o.w;
     float d = gate(p, kind, n, seed) * s;                    // back to screen measure
     float lw = px * (0.7 + 1.6 * z);
     float ink = 1.0 - smoothstep(lw * 0.6, lw * 2.0, d);
     float halo = exp(-d / (lw * 8.0));
     vec3 c = pal(seed * 0.9 + r * 0.45 + cyc * 0.13, fresh);
-    col += (c * (ink * 0.85 + halo * 0.3) + pal(seed + 0.5, fresh) * 0.035) * al;
+    col += (c * (ink * 0.85 + halo * 0.24) + pal(seed + 0.5, fresh) * 0.035) * al;
   }
   col *= 1.0 - 0.5 * smoothstep(0.85, 2.3, R);
   col = col * 1.3 / (1.0 + col * 0.7) + touched(at, 8.0);
@@ -451,12 +492,13 @@ export class Kaleido {
     this.on = false; this.current = null; this.from = null; this.mix = 1; this.t = Math.random() * 3000; this.glow = 0;
     this.travel = 7 + Math.random() * 50; this.changedAt = -100;
     this.dusk = 0; this.zoom = 1; this.touch = null; this.melt = 6; this.mirror = null; this.overlay = null;
+    this.swell = null; this.fog = new Fog(); this.photo = null; this.tex = {};
     const cv = document.createElement('canvas');
     cv.id = 'kaleido'; cv.setAttribute('aria-hidden', 'true');
     cv.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;opacity:0;visibility:hidden;transition:opacity 4s ease,visibility 0s linear 4s';
     after.insertAdjacentElement('afterend', cv);
     this.cv = cv; this.gl = null; this.progs = {};
-    cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.gl = null; this.progs = {}; });
+    cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.gl = null; this.progs = {}; this.tex = {}; });
     cv.addEventListener('webglcontextrestored', () => this._init());
   }
 
@@ -466,6 +508,28 @@ export class Kaleido {
     gl.bindVertexArray(gl.createVertexArray());
     this.gl = gl;
     return true;
+  }
+
+  // a picture handed to the graphics card; made once, filled again when its source changes
+  _texture(name, unit, source, fill, mipmaps) {
+    const gl = this.gl;
+    let t = this.tex[name];
+    gl.activeTexture(gl.TEXTURE0 + unit);
+    if (!t) {
+      t = this.tex[name] = { id: gl.createTexture(), of: null };
+      gl.bindTexture(gl.TEXTURE_2D, t.id);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mipmaps ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      fill = true;
+    } else gl.bindTexture(gl.TEXTURE_2D, t.id);
+    if (fill || t.of !== source) {
+      t.of = source;
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+      if (source) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
+      else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, 255]));
+      if (mipmaps) gl.generateMipmap(gl.TEXTURE_2D);
+    }
   }
 
   // each family has its own program, made the first time it is asked for
@@ -481,7 +545,7 @@ export class Kaleido {
     gl.attachShader(pg, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(pg, sh(gl.FRAGMENT_SHADER, { mandala: FS, rain: RAIN, journey: GLIDE }[kind])); gl.linkProgram(pg);
     if (!gl.getProgramParameter(pg, gl.LINK_STATUS)) { console.warn('kaleidoscope link', kind, gl.getProgramInfoLog(pg)); return (this.progs[kind] = null); }
     const u = {};
-    ['uRes', 'uT', 'uGlow', 'uA', 'uLayA', 'uShA', 'uCA', 'uCB', 'uFold', 'uDrift', 'uTravel', 'uSince', 'uOA', 'uOB', 'uDusk', 'uZoom', 'uTouch'].forEach((k) => { u[k] = gl.getUniformLocation(pg, k); });
+    ['uRes', 'uT', 'uGlow', 'uA', 'uLayA', 'uShA', 'uCA', 'uCB', 'uFold', 'uDrift', 'uTravel', 'uSince', 'uOA', 'uOB', 'uDusk', 'uZoom', 'uTouch', 'uMask', 'uPhoto', 'uPhotoAsp'].forEach((k) => { u[k] = gl.getUniformLocation(pg, k); });
     return (this.progs[kind] = { pg, u });
   }
 
@@ -529,6 +593,10 @@ export class Kaleido {
       gl.uniform3fv(u.uCA, k.col.flatMap(rgb));
     } else if (k.kind === 'rain') {
       gl.uniform1f(u.uFold, k.fold); gl.uniform1f(u.uDrift, k.drift);
+      const pic = k.photo ? this.photo : null;
+      this._texture('mask', 0, this.fog.cv, this.fog.dirty); this.fog.dirty = false;
+      this._texture('photo', 1, pic, false, true);
+      gl.uniform1i(u.uMask, 0); gl.uniform1i(u.uPhoto, 1); gl.uniform1f(u.uPhotoAsp, pic ? pic.width / pic.height : 0);
       gl.uniform3fv(u.uCA, k.col.flatMap(rgb));
     } else {
       const a = this.from && this.from.kind === 'journey' ? this.from : k;
@@ -546,10 +614,12 @@ export class Kaleido {
     const step = Math.min(this._acc, 0.1); this._acc = 0;
     const pace = calm ? 0.35 : 1;
     this.t += step * pace;
-    this.travel += step * pace / 6.5;                               // a new gate every six and a half seconds
+    const sw = this.swell;                                          // breathing with you: quicker as the breath fills, slower as it leaves
+    this.travel += step * pace / 9 * (sw == null ? 1 : 0.45 + 1.1 * sw);   // a new gate every nine seconds
+    if (this.current.kind === 'rain') { this.fog.fit(); this.fog.step(step); }
     this.mix = Math.min(1, this.mix + step / this.melt);
     if (this.touch && (this.touch.age += step) > 9) this.touch = null;
-    this.glow += (Math.min(1, level) - this.glow) * Math.min(1, step * 0.8);
+    this.glow += (Math.min(1, level + (sw || 0) * 0.5) - this.glow) * Math.min(1, step * 0.8);
     const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
     let w = Math.round(this.cv.clientWidth * dpr), h = Math.round(this.cv.clientHeight * dpr);
     const shrink = Math.min(1, Math.sqrt(1700000 / Math.max(1, w * h)));

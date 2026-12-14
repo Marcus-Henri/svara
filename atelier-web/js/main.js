@@ -6,7 +6,7 @@ import { chakraSVG, ORB_FACTS } from './symbols.js';
 import { detectPitch, noteName } from './voice.js';
 import { countEvent } from './insights.js';
 import { ICONS } from './icons.js';
-import { Kaleido, KALEIDOS, RAINS, JOURNEY, CHAPTER_SECONDS, ASCENT_SECONDS, todayMandala } from './kaleido.js';
+import { Kaleido, KALEIDOS, RAINS, PHOTO_WINDOW, JOURNEY, CHAPTER_SECONDS, ASCENT_SECONDS, todayMandala } from './kaleido.js';
 import { KalWords } from './words.js';
 import { STYLE_INFO, STYLE_GROUPS, SCENE_INFO, SCENE_GROUPS } from './sound-info.js';
 
@@ -2708,7 +2708,7 @@ $('#q-lore').addEventListener('click', () => openLore());
 $('#q-zen').addEventListener('click', () => toggleZen());
 addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT' && (e.target.type === 'text' || e.target.type === 'email' || e.target.type === 'number')) return;
-  if (e.target.tagName === 'SELECT') return;
+  if (e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA') return;
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.key === 'Escape') { hideLoreCard(); if (S.galleryMode) { toggleGalleryMode(false); return; } if (npEl && !npEl.hidden) { npOpen(false); npBtn.focus(); } else if (!$('#safety').hidden) binauralDecline(); else if (!$('#pro').hidden) closeModal($('#pro')); else if (!$('#about').hidden) closeAbout(); else if (!$('#join').hidden) closeJoin(); else if (!$('#lore').hidden) closeLore(); else if (!gal.hidden || !$('#mrail').hidden || !$('#scenes').hidden) closeDrawers(); else if (S.zen) toggleZen(false); return; }
   if (modalStack.length > 0 || S.noKeys) return;
@@ -2989,6 +2989,7 @@ function bindCanvas(cv) {
       return;
     }
     _zenWasSleeping = false;
+    if (kal && kal.on && kal.current.kind === 'rain') return;              // a finger on a rainy window wipes it instead
     // Double-tap / double-click directly on the visible Sandglass flips it immediately!
     if (e.button === 0 && hitSandglass(e.clientX, e.clientY)) {
       const nowMs = performance.now();
@@ -3678,12 +3679,56 @@ const kalHz = (k) => (k.hz == null ? tuningHz(k.chakra) : k.hz);
 const kalPref = (name) => { try { return localStorage.getItem(name) !== '0'; } catch (e) { return true; } };
 const kalKeep = (name, on) => { try { localStorage.setItem(name, on ? '1' : '0'); } catch (e) { /* private mode */ } };
 const kalOpt = { words: kalPref('svara.kalwords'), symbols: kalPref('svara.kalsymbols') };
+// your own words (names of people you love, say): kept on this device only
+const kalMine = () => { try { const a = JSON.parse(localStorage.getItem('svara.mywords') || '[]'); return Array.isArray(a) ? a.filter((w) => typeof w === 'string').slice(0, 40) : []; } catch (e) { return []; } };
+const kalWrite = (w) => { if (kal) { kal.fog.safe = kal.mirror ? kal.safe : 0; kal.fog.write(w); } };
+// your own photo behind the glass: shrunk, then kept in this browser's own store. It is never sent anywhere.
+const kalStore = (mode, act) => new Promise((done, fail) => {
+  const open = indexedDB.open('svara-photo', 1);
+  open.onupgradeneeded = () => open.result.createObjectStore('p');
+  open.onerror = () => fail(open.error);
+  open.onsuccess = () => {
+    const db = open.result, tx = db.transaction('p', mode), req = act(tx.objectStore('p'));
+    tx.oncomplete = () => { db.close(); done(req.result); };
+    tx.onerror = tx.onabort = () => { db.close(); fail(tx.error); };
+  };
+});
+const kalCanvasOf = async (blob) => {
+  const pic = await createImageBitmap(blob), k = Math.min(1, 2048 / Math.max(pic.width, pic.height)), c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(pic.width * k)); c.height = Math.max(1, Math.round(pic.height * k));
+  c.getContext('2d').drawImage(pic, 0, 0, c.width, c.height); pic.close();
+  return c;
+};
+const kalFile = document.createElement('input'); kalFile.type = 'file'; kalFile.accept = 'image/*';
+kalFile.addEventListener('change', async () => {
+  const f = kalFile.files && kalFile.files[0]; kalFile.value = '';
+  if (!f) return;
+  let c;
+  try { c = await kalCanvasOf(f); } catch (e) { toast('That picture could not be opened. Try a JPG or PNG.', 4000); return; }
+  pickKaleido(PHOTO_WINDOW); if (kal) kal.photo = c;
+  try { const blob = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.9)); await kalStore('readwrite', (s) => s.put(blob, 'window')); }
+  catch (e) { toast('Your photo is showing, but this browser would not keep it', 4000); }
+});
+async function kalPhotoWindow() {
+  if (!can('figures')) { gate('figures'); return; }
+  if (kal && kal.photo) { pickKaleido(PHOTO_WINDOW); return; }
+  let blob = null;
+  try { blob = await kalStore('readonly', (s) => s.get('window')); } catch (e) { /* private mode */ }
+  if (!blob) { kalFile.click(); return; }
+  try { const c = await kalCanvasOf(blob); pickKaleido(PHOTO_WINDOW); if (kal) kal.photo = c; } catch (e) { kalFile.click(); }
+}
+async function kalPhotoForget() {
+  try { await kalStore('readwrite', (s) => s.delete('window')); } catch (e) { /* nothing kept */ }
+  if (kal) { kal.photo = null; if (kal.on && kal.current === PHOTO_WINDOW) pickKaleido(RAINS[0]); }
+  toast('Your photo has been removed from this device', 3200);
+}
 // kind words, sacred figures and crystals over the picture: rings round a mirrored one, only the middle over a window or the journey
 function kalSpeak() {
   if (!kal || !kal.on) { if (kalWords) kalWords.hide(); return; }
-  const k = kal.current;
-  if (!kalWords) kalWords = new KalWords(kal.cv);
-  kalWords.show(k.words, k.col[3], { rings: !k.kind || k.fold > 0, words: kalOpt.words, symbols: kalOpt.symbols });
+  const k = kal.current, pane = k.kind === 'rain' && !k.fold;                 // a plain window: words are written in the mist
+  if (!kalWords) { kalWords = new KalWords(kal.cv); kalWords.setMine(kalMine()); }
+  kal.fog.clear();
+  kalWords.show(k.words, k.col[3], { rings: !k.kind || k.fold > 0, words: kalOpt.words, symbols: kalOpt.symbols && !pane, write: pane && kalOpt.words ? kalWrite : null });
 }
 const kalChips = [];
 function kalSync() {
@@ -3693,7 +3738,7 @@ function kalSync() {
 }
 function kaleidoOff() {
   if (!kal || !kal.on) return;
-  kalStopVoice(); kalStopTimer(); S.tour = null; S.playMins = 0;
+  kalStopVoice(); kalStopTimer(); kalUnfade(); S.tour = null; S.playMins = 0;
   kal.touch = null; kal.zoom = 1; kal.dusk = 0;
   if (S.kalRefA != null) { audio.refA = S.kalRefA; S.kalRefA = null; }
   kal.hide(); kalSpeak(); kalSync();
@@ -3730,6 +3775,7 @@ function pickKaleido(k, opts = {}) {
   if (!k.free && k.id !== 'heart' && !can('figures')) { gate('figures'); return; }
   if (!kal) { kal = new Kaleido($('#stage')); kal.overlay = (g, w, h, safe) => { if (kalWords) kalWords.paint(g, w, h, safe); }; }
   if (!opts.keepTour) {
+    kalUnfade();
     S.tour = k.kind === 'journey' ? { list: JOURNEY, secs: CHAPTER_SECONDS, loop: true, t: 0, i: JOURNEY.indexOf(k) } : null;
     kalStopVoice();
   }
@@ -3741,6 +3787,10 @@ function pickKaleido(k, opts = {}) {
   kalSpeak(); kalSync();
   if (!opts.silent) toast(`${k.name} · ${Math.round(kalHz(k) * 10) / 10} Hz`, 2600);
 }
+// the journey can end in sleep: the last chapter warms, darkens and falls quiet
+const kalEnds = () => { try { return localStorage.getItem('svara.journeyend') !== '0'; } catch (e) { return true; } };
+const kalUnfade = () => { if (S.tour && S.tour.fading) audio.setFade(1, 1); };
+const kalGoodNight = () => { keepAwake(false); togglePause(true); setTimeout(() => audio.setFade(1), 2300); toast('Good night', 6000); kal.dusk = 1; kalSync(); };
 // root to crown: the seven chakra mandalas, each melting into the next
 function kalAscent() {
   if (!can('figures')) { gate('figures'); return; }
@@ -3801,12 +3851,18 @@ function kalPlayFor(mins) {
 function kalTick(dt) {
   if (!kal || !kal.on || S.paused) return;
   const tour = S.tour;
+  const ending = tour && tour.list === JOURNEY && tour.i === JOURNEY.length - 1 && !S.playFor && !S.sleep && !S.sit && !S.sess && kalEnds();
   if (tour && (tour.t += dt) >= tour.secs) {
     const next = tour.i + 1 < tour.list.length ? tour.i + 1 : (tour.loop ? 0 : -1);
-    if (next < 0) { S.tour = null; toast('Rest here as long as you like', 4000); }
+    if (ending) { S.tour = null; kalGoodNight(); return; }
+    else if (next < 0) { S.tour = null; toast('Rest here as long as you like', 4000); }
     else { tour.i = next; tour.t = 0; pickKaleido(tour.list[next], { gently: true, keepTour: true }); }
   }
   let dim = 0;
+  if (ending && S.tour === tour) {
+    const x = clamp((tour.t - 30) / (tour.secs - 40), 0, 1), left = tour.secs - tour.t; dim = x * x * (3 - 2 * x);
+    if (left < 60) { tour.fading = true; audio.setFade(clamp(left / 60, 0.001, 1)); }
+  } else if (tour && tour.fading) { tour.fading = false; audio.setFade(1, 1); }
   const p = S.playFor;
   if (p && !S.sleep && !S.sit && !S.sess) {
     p.t += dt;
@@ -3814,7 +3870,7 @@ function kalTick(dt) {
     const x = clamp((p.t - dark * 0.5) / (dark * 0.5), 0, 1); dim = x * x * (3 - 2 * x);
     const fade = Math.min(180, p.total * 0.1);
     if (left < fade) { p.fading = true; audio.setFade(clamp(left / fade, 0.001, 1)); }
-    if (left <= 0) { S.playFor = null; S.playMins = 0; keepAwake(false); togglePause(true); setTimeout(() => audio.setFade(1), 2300); toast('Good night', 6000); kal.dusk = 1; kalSync(); return; }
+    if (left <= 0) { S.playFor = null; S.playMins = 0; kalGoodNight(); return; }
   }
   if (S.kalPeek > 0) { S.kalPeek -= dt; dim = Math.min(dim, 0.2); }
   if (!S.kalVoice) kal.dusk += (dim - kal.dusk) * Math.min(1, dt * 1.5);
@@ -3823,6 +3879,7 @@ function kalTick(dt) {
 function kalFrame(dt) {
   const b = BREATHS[S.breath];
   kal.zoom = b && b.ph ? 1.09 - 0.2 * S.breathLevel : 1;
+  kal.swell = b && b.ph && !S.reduce ? S.breathLevel : null;
   const v = S.kalVoice;
   if (v) {
     if (V.on) v.heard = true;
@@ -3843,10 +3900,14 @@ function kalFrame(dt) {
   if (kal.dusk < 0.985 || kal.mirror) kal.frame(dt, false, v ? (V.lvl || 0) : (S.kick || 0) * 0.6, S.reduce);
 }
 // a touch on the picture sends a soft light through the mirrors (and lifts the dimming for a moment)
+let kalFinger = null;
+addEventListener('pointermove', (e) => { if (e.pointerId === kalFinger && kal && kal.on) { kal.fog.wipe(e.clientX, e.clientY); if (S.playFor) S.kalPeek = 12; } });
+['pointerup', 'pointercancel'].forEach((ev) => addEventListener(ev, (e) => { if (e.pointerId === kalFinger) { kalFinger = null; if (kal) kal.fog.wipe(null); } }));
 addEventListener('pointerdown', (e) => {
   if (!kal || !kal.on) return;
   if (S.playFor) S.kalPeek = 12;
   if (e.target !== canvas && e.target !== document.body && e.target !== document.documentElement) return;
+  if (kal.current.kind === 'rain') { kalFinger = e.pointerId; kal.fog.wipe(null); kal.fog.wipe(e.clientX, e.clientY); return; }
   const m = Math.min(innerWidth, innerHeight);
   kal.touch = { x: (e.clientX - innerWidth / 2) / m * 2, y: (innerHeight / 2 - e.clientY) / m * 2, age: 0 };
 });
@@ -3876,15 +3937,33 @@ addEventListener('pointerdown', (e) => {
   make('repeating-radial-gradient(circle, #e9c46a 0 2px, #3b1f4f 3px 6px)', 'Voice mandala', { voice: true }, kalVoice, 'Hum, and a pattern forms round your note');
   section('kal-tones', 'One for every tone', 'Chakra and traditional frequencies');
   KALEIDOS.forEach((k) => make(`repeating-conic-gradient(from 0deg, ${k.col[1]} 0 12deg, ${k.col[2]} 12deg 24deg, ${k.col[3]} 24deg 30deg, ${k.col[1]} 30deg 45deg)`, k.name, k, () => pickKaleido(k)));
-  section('kal-rain', 'Rain on glass', 'Soft lights behind a wet window');
+  section('kal-rain', 'Rain on glass', 'Wipe the mist with your finger');
   RAINS.forEach((k) => make(`radial-gradient(circle at 32% 34%, ${k.col[3]} 0 14%, transparent 24%), radial-gradient(circle at 68% 66%, ${k.col[4]} 0 10%, transparent 20%), radial-gradient(circle at 60% 30%, ${k.col[2]} 0 18%, ${k.col[1]} 42%, ${k.col[0]} 100%)`, k.name, k, () => pickKaleido(k)));
-  section('kal-journey', 'Fractal Journey', 'Six chapters · 21 minutes, gliding slowly on');
+  make('linear-gradient(135deg, #8fa8c8, #2a3242 60%, #d9a06a)', 'Your own photo', PHOTO_WINDOW, kalPhotoWindow);
+  make('#2a2a2e', 'Choose another photo', null, () => { if (!can('figures')) { gate('figures'); return; } kalFile.click(); }, 'It stays on this device');
+  make('#2a2a2e', 'Remove my photo', null, kalPhotoForget, 'Delete it from this device');
+  section('kal-journey', 'Fractal Journey', 'Six chapters · 21 minutes · it breathes with you when “Breathe with it” is on');
+  chips('After the last chapter', [['Drift to sleep', true], ['Go round again', false]], kalEnds, (v) => { try { localStorage.setItem('svara.journeyend', v ? '1' : '0'); } catch (e) { /* private mode */ } kalSync(); });
   JOURNEY.forEach((k) => make(`repeating-radial-gradient(circle, ${k.col[0]} 0 3px, ${k.col[2]} 3px 4px, ${k.col[1]} 4px 7px, ${k.col[3]} 7px 8px)`, k.name, k, () => pickKaleido(k)));
   section('kal-more', 'And also', 'Words, figures, video and the way back');
   const toggle = (name, key, store, on, off) => {
     const line = make('#2a2a2e', name, null, () => { kalOpt[key] = !kalOpt[key]; kalKeep(store, kalOpt[key]); line.textContent = kalOpt[key] ? on : off; kalSpeak(); }, kalOpt[key] ? on : off);
+    return line;
   };
-  toggle('Kind words', 'words', 'svara.kalwords', 'On · from 30 languages', 'Off');
+  const mine = el('div', 'kal-mine', '<b>Your own words</b><span>Names of people you love, or any words. One per line. They stay on this device.</span>');
+  const box = el('textarea'); box.rows = 3; box.maxLength = 900; box.setAttribute('aria-label', 'Your own words'); box.value = kalMine().join('\n');
+  const keep = el('div', 'kal-chips'), save = el('button', '', 'Keep my words'); save.type = 'button';
+  save.addEventListener('click', () => {
+    const list = box.value.split(/[\n,;]+/).map((w) => w.trim().slice(0, 24)).filter(Boolean).slice(0, 40);
+    try { localStorage.setItem('svara.mywords', JSON.stringify(list)); } catch (e) { /* private mode */ }
+    box.value = list.join('\n');
+    if (list.length && !kalOpt.words) { kalOpt.words = true; kalKeep('svara.kalwords', true); wordsLine.textContent = 'On · from 30 languages'; }
+    if (kalWords) kalWords.setMine(list);
+    kalSpeak();
+    toast(list.length ? `Your ${list.length === 1 ? 'word is' : list.length + ' words are'} woven in` : 'Your words have been removed', 3000);
+  });
+  keep.appendChild(save); mine.append(box, keep); kalEl.appendChild(mine);
+  const wordsLine = toggle('Kind words', 'words', 'svara.kalwords', 'On · from 30 languages', 'Off');
   toggle('Sacred figures and crystals', 'symbols', 'svara.kalsymbols', 'On · a figure for each tone, a crystal for each word', 'Off');
   make('#2a2a2e', 'Save a 15-second video', null, () => { closeDrawers(); captureReel(); }, 'Upright, with sound, for sharing');
   make('#2a2a2e', 'Close the kaleidoscope', null, () => { kaleidoOff(); toast('Back to worlds and symbols'); }, 'Return to worlds and symbols');

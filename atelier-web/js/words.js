@@ -109,19 +109,26 @@ export class KalWords {
     [this.sym, this.ice, this.a, this.b] = box.querySelectorAll('canvas');
     this.word = box.querySelector('.kw-word');
     this.theme = null; this.opt = {}; this.on = false; this.queue = []; this.seen = null;
+    this.mine = []; this.mineQueue = []; this.turn = false;
     addEventListener('resize', () => { if (this.on) { clearTimeout(this._rz); this._rz = setTimeout(() => this._draw(), 300); } });
   }
 
-  // opt: rings (mirrored pictures), words, symbols
+  // your own words take every other turn, and lead the rings
+  setMine(list) {
+    this.mine = list; this.mineQueue = []; this.turn = false;
+    if (this.on) this._draw();
+  }
+
+  // opt: rings (mirrored pictures), words, symbols, write (a window: the word is written in the mist instead)
   show(theme, tint, opt) {
     const list = WORDS[theme]; if (!list || !(opt.words || opt.symbols)) { this.hide(); return; }
-    const fresh = theme !== this.theme || !this.on || opt.words !== this.opt.words;
+    const fresh = theme !== this.theme || !this.on || opt.words !== this.opt.words || !!opt.write !== !!this.opt.write;
     this.theme = theme; this.tint = tint; this.opt = opt; this.on = true;
-    this.box.classList.add('on'); this.box.classList.toggle('well', !!opt.symbols);
+    this.box.classList.add('on'); this.box.classList.toggle('well', !!opt.symbols); this.box.classList.toggle('writing', !!opt.write);
     this._draw();
     if (fresh) {
       clearTimeout(this._t); this.queue = []; this.word.classList.remove('show'); this.ice.classList.remove('show'); this.sym.classList.remove('quiet');
-      if (opt.words) this._t = setTimeout(() => this._next(), 5000);
+      if (opt.words) this._t = setTimeout(() => this._next(), opt.write ? 3500 : 5000);
     }
   }
 
@@ -132,11 +139,29 @@ export class KalWords {
 
   _next() {
     if (!this.on) return;
-    if (!this.queue.length) this.queue = [...WORDS[this.theme]].sort(() => Math.random() - 0.5);
-    const [w, lang, meaning] = this.queue.pop();
+    const shuffled = (list) => [...list].sort(() => Math.random() - 0.5);
+    this.turn = !this.turn;
+    let entry;
+    if (this.mine.length && this.turn) {
+      if (!this.mineQueue.length) this.mineQueue = shuffled(this.mine);
+      entry = [this.mineQueue.pop(), '', ''];
+    } else {
+      if (!this.queue.length) this.queue = shuffled(WORDS[this.theme]);
+      entry = this.queue.pop();
+    }
+    const [w, lang, meaning] = entry;
     const b = this.word.querySelector('b'), i = this.word.querySelector('i');
-    b.textContent = w; b.dir = 'auto';
-    i.textContent = lang === 'English' ? lang : `${lang} · ${meaning}`;
+    const write = this.opt.write;
+    b.textContent = write ? '' : w; b.dir = 'auto';
+    i.textContent = !lang ? '' : (lang === 'English' ? lang : `${lang} · ${meaning}`);
+    if (write) {                                    // the finger writes it; the meaning follows once it is there
+      write(w);
+      this._t = setTimeout(() => {
+        this.word.classList.add('show');
+        this._t = setTimeout(() => { this.word.classList.remove('show'); this._t = setTimeout(() => this._next(), 9000); }, 11000);
+      }, 8200);
+      return;
+    }
     this.word.classList.add('show'); this.sym.classList.add('quiet');      // the figure steps back while a word is here
     if (this.opt.symbols) this._grow(w);
     this._t = setTimeout(() => {
@@ -186,7 +211,7 @@ export class KalWords {
       g.font = `italic ${size}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle';
       g.fillStyle = this.tint || '#fff3d0'; g.shadowColor = '#000'; g.shadowBlur = 7;
       // as many words as fit once round the circle, spread evenly; each stays whole so every script joins properly
-      const list = WORDS[this.theme], gap = size * 2.1, picked = [];
+      const list = [...this.mine.map((w) => [w]), ...WORDS[this.theme]], gap = size * 2.1, picked = [];
       let used = 0;
       for (let n = 0; n < list.length * 3; n++) {
         const w = list[(n + from) % list.length][0], wide = g.measureText(w).width;
@@ -227,7 +252,7 @@ export class KalWords {
     if (o < 0.01) return;
     const b = this.word.querySelector('b'), i = this.word.querySelector('i');
     const big = parseFloat(getComputedStyle(b).fontSize) * fit, small = parseFloat(getComputedStyle(i).fontSize) * fit;
-    g.save(); g.globalAlpha = o; g.translate(W / 2, H / 2);
+    g.save(); g.globalAlpha = o; g.translate(W / 2, H / 2 + (this.opt.write ? Math.min(W, H) * 0.2 : 0));
     const shade = g.createRadialGradient(0, 0, 0, 0, 0, big * 3.4); shade.addColorStop(0, 'rgba(0,0,0,.62)'); shade.addColorStop(1, 'rgba(0,0,0,0)');
     g.fillStyle = shade; g.fillRect(-big * 3.4, -big * 3.4, big * 6.8, big * 6.8);
     g.textAlign = 'center'; g.textBaseline = 'middle'; g.shadowColor = '#000'; g.shadowBlur = 12;
