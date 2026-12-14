@@ -39,7 +39,49 @@ export const JOURNEY = [
   { id: 'j-stars', kind: 'journey', words: 'om', name: 'V · Ocean of Stars', hz: 432, style: 22, scape: 7, vol: 0.45, col: ['#03030c', '#191047', '#5236a0', '#c08ae0', '#ffe9c0'], orn: [5, 0, 4, 9], with: 'Orbital Drift and a deep night hum' },
   { id: 'j-home', kind: 'journey', words: 'peace', name: 'VI · Coming Home', hz: 136.1, style: 27, scape: 9, vol: 0.45, col: ['#0c0503', '#3d1a0c', '#a85a2c', '#e8b060', '#ffedc8'], orn: [0, 1, 5, 7], with: 'Nine Quiet Rooms and soft rain' },
 ];
-export const CHAPTER_SECONDS = 210;     // three and a half minutes each, twenty-one for the whole journey
+export const CHAPTER_SECONDS = 210;
+export const ASCENT_SECONDS = 180;       // root to crown: seven of the mandalas, three minutes each
+
+export const MOON_NAMES = ['New Moon', 'Waxing Crescent', 'First Quarter', 'Waxing Gibbous', 'Full Moon', 'Waning Gibbous', 'Last Quarter', 'Waning Crescent'];
+// how far through its cycle the moon is, 0 new, 0.5 full (to within about half a day)
+export const moonPhase = (date) => { const days = (date.getTime() - Date.UTC(2000, 0, 6, 18, 14)) / 86400000; return ((days / 29.530588853) % 1 + 1) % 1; };
+// the same date always gives the same mandala, so a shared link opens the very one that was shared
+export function todayMandala(iso) {
+  const day = new Date(`${iso}T12:00:00Z`);
+  let h = 2166136261;
+  for (const ch of iso) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+  const rnd = () => { h = Math.imul(h ^ (h >>> 15), 2246822519); h ^= h >>> 13; return ((h >>> 0) % 10000) / 10000; };
+  const pick = (a) => a[Math.floor(rnd() * a.length)];
+  const moon = Math.round(moonPhase(day) * 8) % 8, week = day.getUTCDay();
+  const base = pick(KALEIDOS), accent = pick(KALEIDOS);
+  return {
+    id: 'today', free: true, iso, moon: MOON_NAMES[moon], words: ['solar', 'moon', 'root', 'throat', 'brow', 'heart', 'om'][week],
+    name: `Today · ${MOON_NAMES[moon]}`, hz: [136.1, 174, 285, 396, 210.42, 417, 528, 639][moon],
+    fold: pick([6, 7, 8, 9, 10, 12, 14, 16, 18]), scale: 3.3 + rnd() * 2, seed: rnd(),
+    weave: 0.7 + rnd() * 0.3, lace: 0.45 + rnd() * 0.5, petals: 0.5 + rnd() * 0.5, beads: 0.5 + rnd() * 0.5,
+    shape: [0.04 + rnd() * 0.24, rnd(), 0.2 + rnd() * 0.7, rnd() - 0.5],
+    style: [22, 15, 26, 16, 21, 25, 8][week], scape: pick([11, 12, 13, 9, 6, 3, 2]), vol: 0.48,
+    col: [base.col[0], base.col[1], base.col[2], base.col[3], accent.col[4] === base.col[4] ? accent.col[2] : accent.col[4]],
+    with: `drawn from the date and the moon · free`,
+  };
+}     // three and a half minutes each, twenty-one for the whole journey
+
+// shared by every picture: breathing (uZoom), the light where you touched (uTouch), and the warm dimming for sleep (uDusk)
+const EXTRA = `
+uniform float uDusk, uZoom;
+uniform vec3 uTouch;      // where (x, y) and how long ago in seconds (below zero: nowhere)
+vec3 touched(vec2 uv, float n){
+  if (uTouch.z < 0.0) return vec3(0.0);
+  float a = wedge(atan(uv.y, uv.x), n), ta = wedge(atan(uTouch.y, uTouch.x + 1e-5), n);
+  float d = distance(length(uv) * vec2(cos(a), sin(a)), length(uTouch.xy) * vec2(cos(ta), sin(ta)));   // mirrored with the glass
+  float ring = exp(-pow((d - uTouch.z * 0.15) * 12.0, 2.0)) * 0.6 + exp(-d * d * 70.0);
+  return vec3(1.0, 0.84, 0.58) * ring * smoothstep(0.0, 0.45, uTouch.z) * exp(-uTouch.z * 0.42) * 0.75;
+}
+vec3 dusk(vec3 col){
+  col = mix(col, col * vec3(1.0, 0.62, 0.32), smoothstep(0.0, 0.65, uDusk));
+  return col * (1.0 - smoothstep(0.08, 1.0, uDusk));
+}
+`;
 
 const HEAD = `#version 300 es
 precision highp float;
@@ -50,8 +92,9 @@ uniform float uT, uGlow;
 mat2 rot(float a){ float c = cos(a), s = sin(a); return mat2(c, -s, s, c); }
 float wedge(float a, float n){ float s = TAU / n; return abs(mod(a, s) - s * 0.5); }
 float h21(vec2 p){ p = fract(p * vec2(123.34, 345.45)); p += dot(p, p + 34.345); return fract(p.x * p.y); }
+` + EXTRA + `
 vec3 finish(vec3 col){
-  col *= 0.96 + uGlow * 0.12;
+  col = dusk(col * (0.96 + uGlow * 0.12));
   return col + (h21(gl_FragCoord.xy * 0.731) - 0.5) / 255.0;
 }
 `;
@@ -122,7 +165,7 @@ vec4 slide(vec2 g, float sc, float top, out float trail){
 
 void main(){
   float m = min(uRes.x, uRes.y);
-  vec2 uv = (gl_FragCoord.xy - 0.5 * uRes) / m * 2.0;
+  vec2 at = (gl_FragCoord.xy - 0.5 * uRes) / m * 2.0, uv = at * uZoom;
   vec2 p = uv, g = uv;
   float top = uRes.y / m;
   if (uFold > 0.5){
@@ -155,7 +198,7 @@ void main(){
   col += cover * uCA[3] * ((1.0 - smoothstep(0.0, 0.34, length(drop.xy - vec2(-0.34, 0.42)))) * 0.75
          + smoothstep(0.55, 0.9, l) * smoothstep(0.1, -0.9, drop.y) * 0.3);
   col *= 1.0 - 0.5 * smoothstep(0.8, 2.3, length(uv));
-  col = col * 1.35 / (1.0 + col * 0.55);
+  col = col * 1.35 / (1.0 + col * 0.55) + touched(at, max(1.0, uFold));
   O = vec4(finish(col), 1.0);
 }`;
 
@@ -224,7 +267,8 @@ void main(){
   float m = min(uRes.x, uRes.y);
   vec2 uv = (gl_FragCoord.xy - 0.5 * uRes) / m * 2.0;
   float px = 2.0 / m;
-  uv *= 1.0 - 0.01 * sin(uT / 1.9);
+  vec2 at = uv;
+  uv *= uZoom * (1.0 - 0.01 * sin(uT / 1.9));
   float R = length(uv);
   const int N = 7;
   float come = clamp(uSince / float(N), 0.0, 1.0);          // how far the new chapter has arrived
@@ -264,7 +308,7 @@ void main(){
     col += (c * (ink * 0.85 + halo * 0.3) + pal(seed + 0.5, fresh) * 0.035) * al;
   }
   col *= 1.0 - 0.5 * smoothstep(0.85, 2.3, R);
-  col = col * 1.3 / (1.0 + col * 0.7);
+  col = col * 1.3 / (1.0 + col * 0.7) + touched(at, 8.0);
   O = vec4(finish(col), 1.0);
 }`;
 
@@ -288,6 +332,7 @@ vec3 ramp(vec3 C[5], float x){
 }
 mat2 rot(float a){ float c = cos(a), s = sin(a); return mat2(c, -s, s, c); }
 float wedge(float a, float n){ float s = TAU / n; return abs(mod(a, s) - s * 0.5); }
+` + EXTRA + `
 float ink(float d, float w, float px){ return 1.0 - smoothstep(w, w + px * 1.5, abs(d)); }
 
 vec3 mandala(vec2 uv, vec4 cfg, vec4 lay, vec4 sh, vec3 C[5], float px){
@@ -387,13 +432,14 @@ void main(){
   float m = min(uRes.x, uRes.y);
   vec2 uv = (gl_FragCoord.xy - 0.5 * uRes) / m * 2.0;
   float px = 2.0 / m;
-  uv *= 1.0 - 0.012 * sin(uT / 1.9);                             // a slow breath
+  vec2 at = uv;
+  uv *= uZoom * (1.0 - 0.012 * sin(uT / 1.9));                   // a slow breath, or yours
   vec3 col = mandala(uv, uA, uLayA, uShA, uCA, px);
   float r = length(uv);
   col *= 1.0 - 0.55 * smoothstep(0.75, 2.0, r);                  // soft dark edges
   col = col * 1.45 / (1.0 + col * 0.55);
   col = max(mix(vec3(dot(col, vec3(0.3, 0.6, 0.1))), col, 1.22), 0.0);   // jewel colours, still soft
-  col *= 0.96 + uGlow * 0.12;
+  col = dusk(col * (0.96 + uGlow * 0.12) + touched(at, uA.x));
   col += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0;   // no banding
   O = vec4(col, 1.0);
 }`;
@@ -404,6 +450,7 @@ export class Kaleido {
   constructor(after) {
     this.on = false; this.current = null; this.from = null; this.mix = 1; this.t = Math.random() * 3000; this.glow = 0;
     this.travel = 7 + Math.random() * 50; this.changedAt = -100;
+    this.dusk = 0; this.zoom = 1; this.touch = null; this.melt = 6; this.mirror = null; this.overlay = null;
     const cv = document.createElement('canvas');
     cv.id = 'kaleido'; cv.setAttribute('aria-hidden', 'true');
     cv.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;opacity:0;visibility:hidden;transition:opacity 4s ease,visibility 0s linear 4s';
@@ -434,7 +481,7 @@ export class Kaleido {
     gl.attachShader(pg, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(pg, sh(gl.FRAGMENT_SHADER, { mandala: FS, rain: RAIN, journey: GLIDE }[kind])); gl.linkProgram(pg);
     if (!gl.getProgramParameter(pg, gl.LINK_STATUS)) { console.warn('kaleidoscope link', kind, gl.getProgramInfoLog(pg)); return (this.progs[kind] = null); }
     const u = {};
-    ['uRes', 'uT', 'uGlow', 'uA', 'uLayA', 'uShA', 'uCA', 'uCB', 'uFold', 'uDrift', 'uTravel', 'uSince', 'uOA', 'uOB'].forEach((k) => { u[k] = gl.getUniformLocation(pg, k); });
+    ['uRes', 'uT', 'uGlow', 'uA', 'uLayA', 'uShA', 'uCA', 'uCB', 'uFold', 'uDrift', 'uTravel', 'uSince', 'uOA', 'uOB', 'uDusk', 'uZoom', 'uTouch'].forEach((k) => { u[k] = gl.getUniformLocation(pg, k); });
     return (this.progs[kind] = { pg, u });
   }
 
@@ -473,8 +520,10 @@ export class Kaleido {
     const gl = this.gl, u = P.u;
     gl.useProgram(P.pg);
     gl.uniform2f(u.uRes, w, h); gl.uniform1f(u.uT, this.t); gl.uniform1f(u.uGlow, this.glow);
+    gl.uniform1f(u.uDusk, this.dusk); gl.uniform1f(u.uZoom, this.zoom);
+    const tc = this.touch; gl.uniform3f(u.uTouch, tc ? tc.x : 0, tc ? tc.y : 0, tc ? tc.age : -1);
     if (!k.kind) {
-      gl.uniform4f(u.uA, k.fold, k.scale, (KALEIDOS.indexOf(k) * 0.173) % 1, 0);
+      gl.uniform4f(u.uA, k.fold, k.scale, k.seed ?? (Math.max(0, KALEIDOS.indexOf(k)) * 0.173) % 1, 0);
       gl.uniform4f(u.uLayA, k.weave, k.lace, k.petals, k.beads);
       gl.uniform4fv(u.uShA, k.shape);
       gl.uniform3fv(u.uCA, k.col.flatMap(rgb));
@@ -498,7 +547,8 @@ export class Kaleido {
     const pace = calm ? 0.35 : 1;
     this.t += step * pace;
     this.travel += step * pace / 6.5;                               // a new gate every six and a half seconds
-    this.mix = Math.min(1, this.mix + step / 6);
+    this.mix = Math.min(1, this.mix + step / this.melt);
+    if (this.touch && (this.touch.age += step) > 9) this.touch = null;
     this.glow += (Math.min(1, level) - this.glow) * Math.min(1, step * 0.8);
     const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
     let w = Math.round(this.cv.clientWidth * dpr), h = Math.round(this.cv.clientHeight * dpr);
@@ -507,9 +557,25 @@ export class Kaleido {
     if (this.cv.width !== w || this.cv.height !== h) { this.cv.width = w; this.cv.height = h; }
     gl.viewport(0, 0, w, h);
     gl.disable(gl.BLEND);
-    if (this.mix >= 1 || this.from === this.current) { this._draw(this.current, w, h); return; }
-    this._draw(this.from, w, h);
-    gl.enable(gl.BLEND); gl.blendColor(0, 0, 0, this.mix); gl.blendFunc(gl.CONSTANT_ALPHA, gl.ONE_MINUS_CONSTANT_ALPHA);
-    this._draw(this.current, w, h);
+    if (this.mix >= 1 || this.from === this.current) this._draw(this.current, w, h);
+    else {
+      this._draw(this.from, w, h);
+      gl.enable(gl.BLEND); gl.blendColor(0, 0, 0, this.mix); gl.blendFunc(gl.CONSTANT_ALPHA, gl.ONE_MINUS_CONSTANT_ALPHA);
+      this._draw(this.current, w, h);
+    }
+    if (this.mirror) {                                              // copied at once, while the drawing is still there
+      const m = this.mirror;
+      if (m.width !== w || m.height !== h) { m.width = w; m.height = h; }
+      const g = m.getContext('2d'); g.drawImage(this.cv, 0, 0);
+      if (this.overlay) this.overlay(g, w, h, this.safe);
+    }
+  }
+
+  // a second canvas that carries the picture and its words, for saving videos
+  record(on, safe) {
+    this.safe = safe;
+    this.mirror = on ? document.createElement('canvas') : null;
+    if (on) this.frame(0.05, true);
+    return this.mirror;
   }
 }
