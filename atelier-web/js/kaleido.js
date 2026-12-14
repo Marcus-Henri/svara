@@ -3,19 +3,270 @@
 
 // hz null: follow the chakra tone of the chosen tuning. fold: mirrored sectors. weave/lace/petals/beads: how much of each layer.
 export const KALEIDOS = [
-  { id: 'root', name: 'Root Ember', chakra: 0, fold: 8, weave: 1.0, lace: 0.55, petals: 0.8, beads: 0.6, scale: 4.2, style: 26, scape: 7, vol: 0.5, col: ['#14060a', '#7d1f2b', '#e0663a', '#f2cf8a', '#1f8f86'], shape: [0.1, 1.0, 0.95, 0.0], with: 'Chamber of Dusk and a deep night hum' },
-  { id: 'sacral', name: 'Sacral Tide', chakra: 1, fold: 12, weave: 0.9, lace: 0.8, petals: 0.7, beads: 0.8, scale: 5.0, style: 7, scape: 6, vol: 0.45, col: ['#160a16', '#8a3b12', '#f0933d', '#ffe0b0', '#2e4fa8'], shape: [0.07, 0.0, 0.45, 0.55], with: 'bowl swells and a gentle stream' },
-  { id: 'solar', name: 'Solar Bloom', chakra: 2, fold: 10, weave: 1.0, lace: 0.5, petals: 1.0, beads: 0.7, scale: 4.6, style: 3, scape: 3, vol: 0.5, col: ['#16110a', '#8a6414', '#efc94a', '#fff3c4', '#7a3fa0'], shape: [0.22, 0.35, 0.3, 0.0], with: 'slow chords and a quiet forest' },
-  { id: 'heart', name: 'Heart Lotus', chakra: 3, fold: 12, weave: 0.85, lace: 0.65, petals: 1.0, beads: 0.6, scale: 3.8, style: 21, scape: 11, vol: 0.55, col: ['#04120f', '#11634a', '#5fc98f', '#f4d4c8', '#d9618a'], shape: [0.13, 0.0, 0.25, 0.0], with: 'Mirror Plateaux and the lake at dusk' },
-  { id: 'throat', name: 'Sky Voice', chakra: 4, fold: 16, weave: 0.9, lace: 0.9, petals: 0.55, beads: 0.8, scale: 5.4, style: 16, scape: 2, vol: 0.45, col: ['#050c1c', '#12467e', '#4ba3e6', '#dff1ff', '#e2a94e'], shape: [0.05, 0.75, 0.85, 0.35], with: 'Airports Drift and ocean waves' },
-  { id: 'brow', name: 'Indigo Eye', chakra: 5, fold: 6, weave: 1.0, lace: 0.9, petals: 0.7, beads: 0.5, scale: 4.4, style: 25, scape: 9, vol: 0.45, col: ['#08061a', '#2f2a7a', '#7a6ae0', '#cfc6ff', '#e08a3c'], shape: [0.28, 1.0, 0.6, -0.5], with: 'Lucid Stillness and soft rain' },
-  { id: 'crown', name: 'Thousand Petals', chakra: 6, fold: 24, weave: 0.8, lace: 0.7, petals: 1.0, beads: 0.9, scale: 3.4, style: 22, scape: 12, vol: 0.5, col: ['#100819', '#5a2f86', '#b48ae8', '#fdeeff', '#e9c46a'], shape: [0.06, 0.2, 0.2, 0.25], with: 'Orbital Drift and garden wind chimes' },
-  { id: 'om', name: 'Om · Earth Year', hz: 136.1, fold: 9, weave: 0.7, lace: 0.5, petals: 0.9, beads: 1.0, scale: 3.2, style: 8, scape: 10, vol: 0.4, col: ['#0f0a06', '#5a3418', '#b9793a', '#ecd9b0', '#2f7a6b'], shape: [0.04, 0.5, 0.7, 0.0], with: 'a tanpura drone and brown noise' },
-  { id: 'deep', name: 'Deep Well', hz: 174, fold: 7, weave: 1.0, lace: 0.8, petals: 0.5, beads: 0.5, scale: 3.6, style: 27, scape: 13, vol: 0.5, col: ['#02080c', '#0d3d4a', '#2f8f95', '#b9e6dc', '#5b52b8'], shape: [0.18, 0.0, 0.5, 0.8], with: 'Nine Quiet Rooms and crystal cave drips' },
-  { id: 'moon', name: 'Moon Silver', hz: 210.42, fold: 14, weave: 0.75, lace: 0.95, petals: 0.65, beads: 0.9, scale: 4.8, style: 15, scape: 11, vol: 0.5, col: ['#060913', '#34456e', '#9db2d8', '#f4f1e6', '#8a6fc0'], shape: [0.12, 0.85, 0.4, -0.3], with: 'Piano Nocturne and the lake at dusk' },
-  { id: 'moss', name: 'Moss Temple', hz: 285, fold: 5, weave: 1.0, lace: 0.6, petals: 0.9, beads: 0.7, scale: 4.0, style: 24, scape: 8, vol: 0.6, col: ['#080f09', '#2f5233', '#8fae5a', '#eadfae', '#c2673a'], shape: [0.3, 0.6, 0.55, 0.0], with: 'Arctic Stillness and a slow rainstick' },
-  { id: 'rose', name: 'Rose Gold 432', hz: 432, fold: 18, weave: 0.9, lace: 0.55, petals: 0.95, beads: 0.8, scale: 4.3, style: 32, scape: 12, vol: 0.45, col: ['#140a0d', '#7a3a4c', '#d98c92', '#ffe6cf', '#3f8f9f'], shape: [0.09, 0.3, 0.75, 0.2], with: 'Gymnopédie and garden wind chimes' },
+  { id: 'root', words: 'root', name: 'Root Ember', chakra: 0, fold: 8, weave: 1.0, lace: 0.55, petals: 0.8, beads: 0.6, scale: 4.2, style: 26, scape: 7, vol: 0.5, col: ['#14060a', '#7d1f2b', '#e0663a', '#f2cf8a', '#1f8f86'], shape: [0.1, 1.0, 0.95, 0.0], with: 'Chamber of Dusk and a deep night hum' },
+  { id: 'sacral', words: 'sacral', name: 'Sacral Tide', chakra: 1, fold: 12, weave: 0.9, lace: 0.8, petals: 0.7, beads: 0.8, scale: 5.0, style: 7, scape: 6, vol: 0.45, col: ['#160a16', '#8a3b12', '#f0933d', '#ffe0b0', '#2e4fa8'], shape: [0.07, 0.0, 0.45, 0.55], with: 'bowl swells and a gentle stream' },
+  { id: 'solar', words: 'solar', name: 'Solar Bloom', chakra: 2, fold: 10, weave: 1.0, lace: 0.5, petals: 1.0, beads: 0.7, scale: 4.6, style: 3, scape: 3, vol: 0.5, col: ['#16110a', '#8a6414', '#efc94a', '#fff3c4', '#7a3fa0'], shape: [0.22, 0.35, 0.3, 0.0], with: 'slow chords and a quiet forest' },
+  { id: 'heart', words: 'heart', name: 'Heart Lotus', chakra: 3, fold: 12, weave: 0.85, lace: 0.65, petals: 1.0, beads: 0.6, scale: 3.8, style: 21, scape: 11, vol: 0.55, col: ['#04120f', '#11634a', '#5fc98f', '#f4d4c8', '#d9618a'], shape: [0.13, 0.0, 0.25, 0.0], with: 'Mirror Plateaux and the lake at dusk' },
+  { id: 'throat', words: 'throat', name: 'Sky Voice', chakra: 4, fold: 16, weave: 0.9, lace: 0.9, petals: 0.55, beads: 0.8, scale: 5.4, style: 16, scape: 2, vol: 0.45, col: ['#050c1c', '#12467e', '#4ba3e6', '#dff1ff', '#e2a94e'], shape: [0.05, 0.75, 0.85, 0.35], with: 'Airports Drift and ocean waves' },
+  { id: 'brow', words: 'brow', name: 'Indigo Eye', chakra: 5, fold: 6, weave: 1.0, lace: 0.9, petals: 0.7, beads: 0.5, scale: 4.4, style: 25, scape: 9, vol: 0.45, col: ['#08061a', '#2f2a7a', '#7a6ae0', '#cfc6ff', '#e08a3c'], shape: [0.28, 1.0, 0.6, -0.5], with: 'Lucid Stillness and soft rain' },
+  { id: 'crown', words: 'crown', name: 'Thousand Petals', chakra: 6, fold: 24, weave: 0.8, lace: 0.7, petals: 1.0, beads: 0.9, scale: 3.4, style: 22, scape: 12, vol: 0.5, col: ['#100819', '#5a2f86', '#b48ae8', '#fdeeff', '#e9c46a'], shape: [0.06, 0.2, 0.2, 0.25], with: 'Orbital Drift and garden wind chimes' },
+  { id: 'om', words: 'om', name: 'Om · Earth Year', hz: 136.1, fold: 9, weave: 0.7, lace: 0.5, petals: 0.9, beads: 1.0, scale: 3.2, style: 8, scape: 10, vol: 0.4, col: ['#0f0a06', '#5a3418', '#b9793a', '#ecd9b0', '#2f7a6b'], shape: [0.04, 0.5, 0.7, 0.0], with: 'a tanpura drone and brown noise' },
+  { id: 'deep', words: 'deep', name: 'Deep Well', hz: 174, fold: 7, weave: 1.0, lace: 0.8, petals: 0.5, beads: 0.5, scale: 3.6, style: 27, scape: 13, vol: 0.5, col: ['#02080c', '#0d3d4a', '#2f8f95', '#b9e6dc', '#5b52b8'], shape: [0.18, 0.0, 0.5, 0.8], with: 'Nine Quiet Rooms and crystal cave drips' },
+  { id: 'moon', words: 'moon', name: 'Moon Silver', hz: 210.42, fold: 14, weave: 0.75, lace: 0.95, petals: 0.65, beads: 0.9, scale: 4.8, style: 15, scape: 11, vol: 0.5, col: ['#060913', '#34456e', '#9db2d8', '#f4f1e6', '#8a6fc0'], shape: [0.12, 0.85, 0.4, -0.3], with: 'Piano Nocturne and the lake at dusk' },
+  { id: 'moss', words: 'moss', name: 'Moss Temple', hz: 285, fold: 5, weave: 1.0, lace: 0.6, petals: 0.9, beads: 0.7, scale: 4.0, style: 24, scape: 8, vol: 0.6, col: ['#080f09', '#2f5233', '#8fae5a', '#eadfae', '#c2673a'], shape: [0.3, 0.6, 0.55, 0.0], with: 'Arctic Stillness and a slow rainstick' },
+  { id: 'rose', words: 'rose', name: 'Rose Gold 432', hz: 432, fold: 18, weave: 0.9, lace: 0.55, petals: 0.95, beads: 0.8, scale: 4.3, style: 32, scape: 12, vol: 0.45, col: ['#140a0d', '#7a3a4c', '#d98c92', '#ffe6cf', '#3f8f9f'], shape: [0.09, 0.3, 0.75, 0.2], with: 'Gymnopédie and garden wind chimes' },
 ];
+
+// Rain on glass: out-of-focus lights behind a wet window. fold 0 is a plain window, otherwise the pane is mirrored
+// into a mandala and the drops run outward from the centre.
+export const RAINS = [
+  { id: 'r-harbour', kind: 'rain', words: 'moon', name: 'Midnight Window', hz: 210.42, fold: 0, drift: 0.4, style: 17, scape: 9, vol: 0.55, col: ['#050914', '#16335c', '#5b8fd6', '#ffd9a0', '#ff8a5c'], with: 'Harbour Nocturne and soft rain' },
+  { id: 'r-hearth', kind: 'rain', words: 'root', name: 'Café Glow', chakra: 0, fold: 0, drift: 0.25, style: 19, scape: 9, vol: 0.5, col: ['#120a06', '#5a2e12', '#e89a45', '#ffd9a0', '#c8503c'], with: 'Winter Hearth and soft rain' },
+  { id: 'r-train', kind: 'rain', words: 'deep', name: 'Night Train Window', hz: 174, fold: 0, drift: 5.0, style: 20, scape: 9, vol: 0.45, col: ['#04070c', '#10283a', '#3f8f9f', '#f4e2b0', '#d7704a'], with: 'Night Train and soft rain' },
+  { id: 'r-neon', kind: 'rain', words: 'sacral', name: 'Neon Rain Bloom', chakra: 1, fold: 8, drift: 0.5, style: 18, scape: 1, vol: 0.4, col: ['#0c0414', '#3b0f52', '#d9479a', '#59d8e8', '#ffb35c'], with: 'Tears in Rain with gentle thunder' },
+  { id: 'r-forest', kind: 'rain', words: 'moss', name: 'Forest Pane', hz: 285, fold: 12, drift: 0.3, style: 28, scape: 3, vol: 0.5, col: ['#040c07', '#13442a', '#57b56e', '#e8f0b0', '#d9a045'], with: 'Black Forest Mist and a quiet forest' },
+  { id: 'r-drop', kind: 'rain', words: 'heart', name: 'Droplet Mandala', chakra: 3, fold: 16, drift: 0.3, style: 2, scape: 13, vol: 0.45, col: ['#02100f', '#0b4a48', '#3fc2a8', '#eafff2', '#f08fb0'], with: 'Rain of Notes and crystal cave drips' },
+  { id: 'r-pearl', kind: 'rain', words: 'rose', name: 'Pearl Lanterns', hz: 432, fold: 6, drift: 0.35, style: 33, scape: 12, vol: 0.35, col: ['#10070c', '#4a1f38', '#c77fa4', '#ffe9d0', '#8d9be8'], with: 'Clair de Lune and garden wind chimes' },
+];
+
+// Fractal Journey: an endless slow glide through gates of ornament. Six chapters; each new one arrives from the distance.
+// orn: which three ornaments the chapter uses, and how many times they repeat around the circle.
+export const JOURNEY = [
+  { id: 'j-threshold', kind: 'journey', words: 'deep', name: 'I · The Threshold', hz: 174, style: 16, scape: 2, vol: 0.4, col: ['#02060f', '#0a2647', '#2f7fa8', '#8fd8d2', '#e8f4ff'], orn: [0, 3, 1, 8], with: 'Airports Drift and ocean waves' },
+  { id: 'j-garden', kind: 'journey', words: 'moss', name: 'II · Garden of Light', hz: 285, style: 21, scape: 6, vol: 0.45, col: ['#030d07', '#123d24', '#4f9e58', '#d8d46a', '#f6f2c8'], orn: [1, 3, 0, 10], with: 'Mirror Plateaux and a gentle stream' },
+  { id: 'j-heart', kind: 'journey', words: 'heart', name: 'III · The Heart Gate', hz: 528, style: 25, scape: 11, vol: 0.5, col: ['#0e0410', '#451238', '#b8457c', '#5fc9a0', '#ffe2e8'], orn: [1, 0, 4, 12], with: 'Lucid Stillness and the lake at dusk' },
+  { id: 'j-crystal', kind: 'journey', words: 'brow', name: 'IV · Crystal Halls', hz: 741, style: 24, scape: 13, vol: 0.45, col: ['#05061a', '#1d2266', '#6a72d8', '#9fe0f0', '#f4f6ff'], orn: [2, 4, 3, 6], with: 'Arctic Stillness and crystal cave drips' },
+  { id: 'j-stars', kind: 'journey', words: 'om', name: 'V · Ocean of Stars', hz: 432, style: 22, scape: 7, vol: 0.45, col: ['#03030c', '#191047', '#5236a0', '#c08ae0', '#ffe9c0'], orn: [5, 0, 4, 9], with: 'Orbital Drift and a deep night hum' },
+  { id: 'j-home', kind: 'journey', words: 'peace', name: 'VI · Coming Home', hz: 136.1, style: 27, scape: 9, vol: 0.45, col: ['#0c0503', '#3d1a0c', '#a85a2c', '#e8b060', '#ffedc8'], orn: [0, 1, 5, 7], with: 'Nine Quiet Rooms and soft rain' },
+];
+export const CHAPTER_SECONDS = 210;     // three and a half minutes each, twenty-one for the whole journey
+
+const HEAD = `#version 300 es
+precision highp float;
+out vec4 O;
+uniform vec2 uRes;
+uniform float uT, uGlow;
+#define TAU 6.28318530718
+mat2 rot(float a){ float c = cos(a), s = sin(a); return mat2(c, -s, s, c); }
+float wedge(float a, float n){ float s = TAU / n; return abs(mod(a, s) - s * 0.5); }
+float h21(vec2 p){ p = fract(p * vec2(123.34, 345.45)); p += dot(p, p + 34.345); return fract(p.x * p.y); }
+vec3 finish(vec3 col){
+  col *= 0.96 + uGlow * 0.12;
+  return col + (h21(gl_FragCoord.xy * 0.731) - 0.5) / 255.0;
+}
+`;
+
+const RAIN = HEAD + `
+uniform float uFold, uDrift;
+uniform vec3 uCA[5];
+
+// city lights far behind the glass, out of focus. soft is how misted the glass is here.
+vec3 lights(vec2 p, float soft){
+  vec3 col = mix(uCA[0] * 1.2, uCA[1] * 0.5, smoothstep(1.1, -1.2, p.y)) + uCA[1] * 0.22 * exp(-abs(p.y + 0.35) * 2.2);
+  for (int L = 0; L < 3; L++){
+    float k = float(L), sc = 1.6 + k * 1.2;
+    vec2 q = p * sc + vec2(k * 7.31 + uT * 0.006 * (k + 1.0) * uDrift, k * 3.17);
+    vec2 id = floor(q);
+    for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++){
+      vec2 c = id + vec2(i, j);
+      float h = h21(c + k * 19.7);
+      if (h < 0.5) continue;
+      float rad = 0.16 + 0.32 * h21(c + 9.2);
+      float d = length(q - c - vec2(h21(c + 3.1), h21(c + 5.7)));
+      float disc = 1.0 - smoothstep(rad - soft * 0.6, rad + soft, d);
+      float rim = smoothstep(rad * 0.45, rad * 0.95, d);
+      float pick = h21(c + 13.3);
+      vec3 lc = pick > 0.78 ? uCA[4] : (pick > 0.45 ? uCA[3] : uCA[2]);
+      col += lc * disc * (0.17 + 0.2 * rim) * (0.72 + 0.28 * sin(uT * (0.05 + 0.12 * h) + h * 40.0));
+    }
+  }
+  return col;
+}
+
+// drops resting on the glass; each gathers and dries very slowly. returns (position in the drop, cover, radius)
+vec4 still(vec2 g, float sc, float keep){
+  vec2 q = g * sc, id = floor(q), f = fract(q) - 0.5;
+  if (h21(id + sc) > keep) return vec4(0.0);
+  float life = fract(uT / (80.0 + 110.0 * h21(id + 1.7)) + h21(id + 8.8));
+  float rad = (0.11 + 0.17 * h21(id + 4.4)) * smoothstep(0.0, 0.1, life) * smoothstep(1.0, 0.82, life);
+  if (rad < 0.01) return vec4(0.0);
+  vec2 d = f - (vec2(h21(id + 2.3), h21(id + 7.9)) - 0.5) * 0.4;
+  vec2 n = d / rad;
+  return vec4(n, 1.0 - smoothstep(0.86, 1.02, length(n)), rad / sc);
+}
+
+// a drop that slides, hesitates, and slides again, leaving beads and a clear streak behind it
+vec4 slide(vec2 g, float sc, float top, out float trail){
+  float c = floor(g.x * sc);
+  trail = 0.0;
+  float h = h21(vec2(c, sc));
+  if (h < 0.3) return vec4(0.0);
+  float t = uT / (30.0 + 45.0 * h21(vec2(c, sc + 3.0))) + h * 7.0;
+  float run = floor(t); t = fract(t);
+  t += sin(t * 37.7) / 46.0;
+  float y = top + 0.25 - (2.0 * top + 0.6) * t;
+  float x = (fract(g.x * sc) - 0.5) / sc - (h21(vec2(c, run)) - 0.5) * 0.45 / sc - sin(g.y * 8.0 + h * 20.0) * 0.013;
+  float rad = 0.030 + 0.024 * h21(vec2(c, run + 9.0));
+  float above = g.y - y;
+  trail = (1.0 - smoothstep(rad * 0.3, rad * 0.8, abs(x))) * smoothstep(0.0, rad, above) * (1.0 - smoothstep(0.1, 0.9, above));
+  vec2 n = vec2(x, above * 0.8) / rad;
+  float m = 1.0 - smoothstep(0.86, 1.02, length(n));
+  float br = rad * 0.38 * (1.0 - smoothstep(0.0, 0.8, above)) * step(rad * 1.3, above);
+  if (br > 0.002){
+    vec2 b = vec2(x, (fract(g.y * 13.0 + h * 3.0) - 0.5) / 13.0) / br;
+    float bm = 1.0 - smoothstep(0.75, 1.05, length(b));
+    if (bm > m) return vec4(b, bm, br);
+  }
+  return vec4(n, m, rad);
+}
+
+void main(){
+  float m = min(uRes.x, uRes.y);
+  vec2 uv = (gl_FragCoord.xy - 0.5 * uRes) / m * 2.0;
+  vec2 p = uv, g = uv;
+  float top = uRes.y / m;
+  if (uFold > 0.5){
+    float r = length(uv), a = wedge(atan(uv.y, uv.x) + uT * TAU / 1100.0, uFold);
+    p = r * vec2(cos(a), sin(a));
+    g = vec2(p.y + 0.02, 0.9 - p.x);                   // in the mirrored panes "down" means outward
+    p += vec2(0.15, 0.2);
+    top = 1.5;
+  }
+  vec4 drop = vec4(0.0); float trail = 0.0;
+  vec4 d = still(g, 23.0, 0.55); if (d.z > drop.z) drop = d;
+  d = still(g + 3.7, 12.0, 0.4); if (d.z > 0.0) drop = d;
+  d = still(g + 9.1, 6.5, 0.22); if (d.z > 0.0) drop = d;
+  for (int i = 0; i < 2; i++){
+    float tr; d = slide(g + float(i) * 0.137, i == 0 ? 3.1 : 5.3, top, tr);
+    trail = max(trail, tr);
+    drop.z *= 1.0 - tr;                                  // the sliding drop sweeps the small ones away
+    if (d.z > 0.0) drop = d;
+  }
+  float cover = drop.z;
+  vec2 off = -drop.xy * drop.w * 2.8 * cover;            // each drop is a small lens: it turns the view upside down
+  if (uFold > 0.5) off = vec2(-off.y, off.x);
+  float soft = mix(mix(0.2, 0.09, trail), 0.035, cover);
+  vec3 col = lights(p + off, soft);
+  float mist = (1.0 - cover) * (1.0 - trail * 0.8);
+  col = mix(col, vec3(dot(col, vec3(0.33))) * 0.55 + uCA[1] * 0.16, mist * 0.16);
+  col += uCA[3] * h21(floor(gl_FragCoord.xy / 2.0)) * 0.012 * mist;      // the grain of a fogged pane
+  float l = length(drop.xy);
+  col *= 1.0 + cover * (0.28 - 0.8 * smoothstep(0.55, 1.0, l));
+  col += cover * uCA[3] * ((1.0 - smoothstep(0.0, 0.34, length(drop.xy - vec2(-0.34, 0.42)))) * 0.75
+         + smoothstep(0.55, 0.9, l) * smoothstep(0.1, -0.9, drop.y) * 0.3);
+  col *= 1.0 - 0.5 * smoothstep(0.8, 2.3, length(uv));
+  col = col * 1.35 / (1.0 + col * 0.55);
+  O = vec4(finish(col), 1.0);
+}`;
+
+const GLIDE = HEAD + `
+uniform float uTravel, uSince;
+uniform vec3 uCA[5], uCB[5];
+uniform vec4 uOA, uOB;
+
+vec3 pal(float x, bool fresh){
+  x = fract(x) * 6.0; if (x > 3.0) x = 6.0 - x;
+  int i = int(min(floor(x), 2.0)); float f = smoothstep(0.0, 1.0, x - float(i));
+  vec3 a, b;
+  if (fresh){ a = i == 0 ? uCB[1] : (i == 1 ? uCB[2] : uCB[3]); b = i == 0 ? uCB[2] : (i == 1 ? uCB[3] : uCB[4]); }
+  else { a = i == 0 ? uCA[1] : (i == 1 ? uCA[2] : uCA[3]); b = i == 0 ? uCA[2] : (i == 1 ? uCA[3] : uCA[4]); }
+  return mix(a, b, f);
+}
+
+// distance to the drawn lines of one gate; it lives in a ring between 0.45 and 1.25 so the far gates show through
+float gate(vec2 p, int kind, float n, float seed){
+  float r = length(p), a = atan(p.y, p.x), half_ = 3.14159265 / n;
+  float f = wedge(a, n);
+  vec2 q = r * vec2(cos(f), sin(f));
+  float d = abs(r - 1.16);
+  if (kind == 0){                                          // circles inside circles
+    d = min(d, abs(length(q - vec2(0.84, 0.0)) - 0.25));
+    d = min(d, abs(length(q - 0.68 * vec2(cos(half_), sin(half_))) - 0.14));
+    d = min(d, abs(r - 0.56));
+  } else if (kind == 1){                                   // petals
+    float t = f / half_;
+    d = min(d, abs(r - (0.78 + 0.3 * pow(max(1.0 - t * t, 0.0), 0.6))));
+    d = min(d, abs(r - (0.7 + 0.24 * pow(abs(1.0 - t), 1.6))));
+    d = min(d, abs(r - (0.54 + 0.06 * cos(a * n * 2.0))));
+  } else if (kind == 2){                                   // woven lattice
+    float u = r * 6.0, v = a * n / TAU;
+    float w = min(abs(fract(u + v) - 0.5), abs(fract(u - v) - 0.5)) / 7.0;
+    d = min(d, max(w, max(0.68 - r, r - 1.0)));
+    d = min(d, min(abs(r - 0.68), abs(r - 1.0)));
+  } else if (kind == 3){                                   // folding filigree
+    vec2 z = q * 1.55;
+    float best = 1.0;
+    for (int i = 0; i < 5; i++){
+      z = abs(z) / clamp(dot(z, z), 0.25, 3.0) - vec2(0.86 + 0.08 * sin(seed * 31.0 + uT / 90.0), 0.6 + 0.06 * sin(seed * 17.0));
+      best = min(best, abs(length(z) - 0.62) * (0.26 + 0.05 * float(i)));
+    }
+    d = min(d, max(best, max(0.6 - r, r - 1.12)));
+  } else if (kind == 4){                                   // star polygons
+    float c1 = abs(q.x * cos(half_ * 2.0) + q.y * sin(half_ * 2.0) - 0.7);
+    float c2 = abs(q.x * cos(half_ * 3.0) + q.y * sin(half_ * 3.0) - 0.5);
+    d = min(d, max(min(c1, c2), r - 1.16));
+  } else {                                                 // strings of pearls
+    for (int i = 0; i < 4; i++){
+      float k = float(i), rr = 0.56 + 0.17 * k, s = TAU / (n * (2.0 + k));
+      float ang = mod(a + k * 0.4 + sin(uT / 29.0 + k) * 0.05, s) - s * 0.5;
+      d = min(d, max(length(vec2(ang * rr, r - rr)) - (0.014 + 0.004 * k), 0.0));
+    }
+  }
+  return d;
+}
+
+float noise(vec2 p){
+  vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y);
+}
+
+void main(){
+  float m = min(uRes.x, uRes.y);
+  vec2 uv = (gl_FragCoord.xy - 0.5 * uRes) / m * 2.0;
+  float px = 2.0 / m;
+  uv *= 1.0 - 0.01 * sin(uT / 1.9);
+  float R = length(uv);
+  const int N = 7;
+  float come = clamp(uSince / float(N), 0.0, 1.0);          // how far the new chapter has arrived
+  vec3 c0 = mix(uCA[0], uCB[0], come), c1 = mix(uCA[1], uCB[1], come), c2 = mix(uCA[2], uCB[2], come), c4 = mix(uCA[4], uCB[4], come);
+
+  vec3 col = c0 + c1 * 0.34 * exp(-R * 1.1) + c2 * 0.2 * exp(-R * 4.5) + c4 * 0.22 * exp(-R * R * 90.0);
+  vec2 w = rot(uT * 0.004) * uv * 1.7;
+  float cloud = noise(w + noise(w * 2.1 + uT * 0.008)) * 0.65 + noise(w * 3.3 - uT * 0.006) * 0.35;
+  col += mix(c1, c2, noise(w * 0.8 + 4.0)) * smoothstep(0.42, 0.9, cloud) * 0.34;
+  for (int i = 0; i < 2; i++){                             // two depths of small stars
+    float k = float(i);
+    vec2 s = rot(uT * 0.002 * (k + 1.0)) * uv * (14.0 + 12.0 * k), id = floor(s), f = fract(s) - 0.5;
+    float h = h21(id + k * 57.0);
+    if (h > 0.9) col += c4 * exp(-dot(f, f) * 90.0) * (0.25 + 0.2 * sin(uT * 0.15 + h * 90.0));
+  }
+
+  for (int i = 0; i < N; i++){
+    float ph = (float(i) + uTravel) / float(N);
+    float z = fract(ph), cyc = floor(ph);                    // z: 0 far away, 1 passing us
+    float seed = h21(vec2(float(i) * 7.13 + 1.0, mod(cyc, 289.0)));
+    float s = 0.1 * exp(z * 3.3);
+    float al = smoothstep(0.0, 0.3, z) * (1.0 - smoothstep(0.7, 1.0, z));
+    float r = R / s;
+    if (r < 0.34 || r > 1.34 || al < 0.002) continue;
+    bool fresh = z * float(N) < uSince;
+    vec4 o = fresh ? uOB : uOA;
+    float dir = seed > 0.5 ? 1.0 : -1.0;
+    vec2 p = rot(seed * TAU + dir * (uT * 0.006 + z * 0.5)) * uv / s;
+    float pick = fract(seed * 7.0);
+    int kind = int(pick < 0.34 ? o.x : (pick < 0.67 ? o.y : o.z));
+    float n = o.w * (fract(seed * 13.0) > 0.7 ? 2.0 : 1.0);
+    float d = gate(p, kind, n, seed) * s;                    // back to screen measure
+    float lw = px * (0.7 + 1.6 * z);
+    float ink = 1.0 - smoothstep(lw * 0.6, lw * 2.0, d);
+    float halo = exp(-d / (lw * 8.0));
+    vec3 c = pal(seed * 0.9 + r * 0.45 + cyc * 0.13, fresh);
+    col += (c * (ink * 0.85 + halo * 0.3) + pal(seed + 0.5, fresh) * 0.035) * al;
+  }
+  col *= 1.0 - 0.5 * smoothstep(0.85, 2.3, R);
+  col = col * 1.3 / (1.0 + col * 0.7);
+  O = vec4(finish(col), 1.0);
+}`;
 
 const VS = `#version 300 es
 void main(){ vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }`;
@@ -24,9 +275,9 @@ const FS = `#version 300 es
 precision highp float;
 out vec4 O;
 uniform vec2 uRes;
-uniform float uT, uGlow, uMix;
-uniform vec4 uA, uB, uLayA, uLayB, uShA, uShB;   // (fold, scale, seed), (weave, lace, petals, beads), (lobes, point, facets, twist)
-uniform vec3 uCA[5], uCB[5];
+uniform float uT, uGlow;
+uniform vec4 uA, uLayA, uShA;   // (fold, scale, seed), (weave, lace, petals, beads), (lobes, point, facets, twist)
+uniform vec3 uCA[5];
 #define TAU 6.28318530718
 
 vec3 ramp(vec3 C[5], float x){
@@ -137,9 +388,7 @@ void main(){
   vec2 uv = (gl_FragCoord.xy - 0.5 * uRes) / m * 2.0;
   float px = 2.0 / m;
   uv *= 1.0 - 0.012 * sin(uT / 1.9);                             // a slow breath
-  vec3 col = vec3(0.0);
-  if (uMix < 0.999) col += mandala(uv, uA, uLayA, uShA, uCA, px) * (1.0 - uMix);
-  if (uMix > 0.001) col += mandala(uv, uB, uLayB, uShB, uCB, px) * uMix;
+  vec3 col = mandala(uv, uA, uLayA, uShA, uCA, px);
   float r = length(uv);
   col *= 1.0 - 0.55 * smoothstep(0.75, 2.0, r);                  // soft dark edges
   col = col * 1.45 / (1.0 + col * 0.55);
@@ -154,41 +403,53 @@ const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
 export class Kaleido {
   constructor(after) {
     this.on = false; this.current = null; this.from = null; this.mix = 1; this.t = Math.random() * 3000; this.glow = 0;
+    this.travel = 7 + Math.random() * 50; this.changedAt = -100;
     const cv = document.createElement('canvas');
     cv.id = 'kaleido'; cv.setAttribute('aria-hidden', 'true');
     cv.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;opacity:0;visibility:hidden;transition:opacity 4s ease,visibility 0s linear 4s';
     after.insertAdjacentElement('afterend', cv);
-    this.cv = cv; this.gl = null;
-    cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.gl = null; });
+    this.cv = cv; this.gl = null; this.progs = {};
+    cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.gl = null; this.progs = {}; });
     cv.addEventListener('webglcontextrestored', () => this._init());
   }
 
   _init() {
     const gl = this.cv.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'low-power' });
     if (!gl) return false;
-    const sh = (type, src) => {
-      const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
-      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.warn('kaleidoscope shader', gl.getShaderInfoLog(s));
-      return s;
-    };
-    const pg = gl.createProgram();
-    gl.attachShader(pg, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(pg, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(pg);
-    if (!gl.getProgramParameter(pg, gl.LINK_STATUS)) { console.warn('kaleidoscope link', gl.getProgramInfoLog(pg)); return false; }
-    gl.useProgram(pg); gl.bindVertexArray(gl.createVertexArray());
-    this.u = {};
-    ['uRes', 'uT', 'uGlow', 'uMix', 'uA', 'uB', 'uLayA', 'uLayB', 'uShA', 'uShB', 'uCA', 'uCB'].forEach((k) => { this.u[k] = gl.getUniformLocation(pg, k); });
+    gl.bindVertexArray(gl.createVertexArray());
     this.gl = gl;
     return true;
   }
 
-  // k is one of KALEIDOS; returns false where the device cannot draw it
-  show(k) {
+  // each family has its own program, made the first time it is asked for
+  _program(kind) {
+    if (kind in this.progs) return this.progs[kind];
+    const gl = this.gl;
+    const sh = (type, src) => {
+      const x = gl.createShader(type); gl.shaderSource(x, src); gl.compileShader(x);
+      if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) console.warn('kaleidoscope shader', kind, gl.getShaderInfoLog(x));
+      return x;
+    };
+    const pg = gl.createProgram();
+    gl.attachShader(pg, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(pg, sh(gl.FRAGMENT_SHADER, { mandala: FS, rain: RAIN, journey: GLIDE }[kind])); gl.linkProgram(pg);
+    if (!gl.getProgramParameter(pg, gl.LINK_STATUS)) { console.warn('kaleidoscope link', kind, gl.getProgramInfoLog(pg)); return (this.progs[kind] = null); }
+    const u = {};
+    ['uRes', 'uT', 'uGlow', 'uA', 'uLayA', 'uShA', 'uCA', 'uCB', 'uFold', 'uDrift', 'uTravel', 'uSince', 'uOA', 'uOB'].forEach((k) => { u[k] = gl.getUniformLocation(pg, k); });
+    return (this.progs[kind] = { pg, u });
+  }
+
+  // k is one of KALEIDOS, RAINS or JOURNEY; returns false where the device cannot draw it
+  show(k, arrive) {
     if (!this.gl && !this._init()) return false;
+    const kind = k.kind || 'mandala';
+    if (!this._program(kind)) return false;
     if (this.current !== k) {
-      this.from = this.on && this.current ? this.current : k;
-      this.current = k; this.mix = this.from === k ? 1 : 0;        // one melts into the next
+      const was = this.on && this.current ? this.current : k;
+      this.from = was; this.current = k;
+      if (arrive && kind === 'journey' && was.kind === 'journey' && was !== k) { this.mix = 1; this.changedAt = this.travel; }   // moving on by itself: the new chapter arrives from the distance
+      else { this.mix = was === k ? 1 : 0; this.changedAt = -100; }                                                              // chosen by hand: one melts into the next
     }
-    if (!this.on) { this.on = true; this.shownAt = performance.now(); this._last = 0; }
+    if (!this.on) { this.on = true; this.shownAt = performance.now(); }
     clearTimeout(this._off);
     this.cv.style.transition = 'opacity 4s ease';
     this.cv.style.visibility = 'visible';
@@ -207,12 +468,36 @@ export class Kaleido {
   // true once it fully covers what is underneath, so that need not be drawn
   get covering() { return this.on && performance.now() - this.shownAt > 4200; }
 
+  _draw(k, w, h) {
+    const P = this._program(k.kind || 'mandala'); if (!P) return;
+    const gl = this.gl, u = P.u;
+    gl.useProgram(P.pg);
+    gl.uniform2f(u.uRes, w, h); gl.uniform1f(u.uT, this.t); gl.uniform1f(u.uGlow, this.glow);
+    if (!k.kind) {
+      gl.uniform4f(u.uA, k.fold, k.scale, (KALEIDOS.indexOf(k) * 0.173) % 1, 0);
+      gl.uniform4f(u.uLayA, k.weave, k.lace, k.petals, k.beads);
+      gl.uniform4fv(u.uShA, k.shape);
+      gl.uniform3fv(u.uCA, k.col.flatMap(rgb));
+    } else if (k.kind === 'rain') {
+      gl.uniform1f(u.uFold, k.fold); gl.uniform1f(u.uDrift, k.drift);
+      gl.uniform3fv(u.uCA, k.col.flatMap(rgb));
+    } else {
+      const a = this.from && this.from.kind === 'journey' ? this.from : k;
+      gl.uniform1f(u.uTravel, this.travel % 14000); gl.uniform1f(u.uSince, Math.min(100, this.travel - this.changedAt));
+      gl.uniform3fv(u.uCA, a.col.flatMap(rgb)); gl.uniform3fv(u.uCB, k.col.flatMap(rgb));
+      gl.uniform4fv(u.uOA, a.orn); gl.uniform4fv(u.uOB, k.orn);
+    }
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+
   frame(dt, force, level = 0, calm = false) {
     const gl = this.gl; if (!gl || !this.current) return;
     this._acc = (this._acc || 0) + dt;
     if (!force && this._acc < 1 / 31) return;                       // thirty frames a second is plenty for something this slow
     const step = Math.min(this._acc, 0.1); this._acc = 0;
-    this.t += step * (calm ? 0.35 : 1);
+    const pace = calm ? 0.35 : 1;
+    this.t += step * pace;
+    this.travel += step * pace / 6.5;                               // a new gate every six and a half seconds
     this.mix = Math.min(1, this.mix + step / 6);
     this.glow += (Math.min(1, level) - this.glow) * Math.min(1, step * 0.8);
     const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
@@ -221,13 +506,10 @@ export class Kaleido {
     w = Math.max(2, Math.round(w * shrink)); h = Math.max(2, Math.round(h * shrink));
     if (this.cv.width !== w || this.cv.height !== h) { this.cv.width = w; this.cv.height = h; }
     gl.viewport(0, 0, w, h);
-    const u = this.u, a = this.from || this.current, b = this.current;
-    const seed = (k) => (KALEIDOS.indexOf(k) * 0.173) % 1;
-    gl.uniform2f(u.uRes, w, h); gl.uniform1f(u.uT, this.t); gl.uniform1f(u.uGlow, this.glow); gl.uniform1f(u.uMix, this.mix);
-    gl.uniform4f(u.uA, a.fold, a.scale, seed(a), 0); gl.uniform4f(u.uB, b.fold, b.scale, seed(b), 0);
-    gl.uniform4f(u.uLayA, a.weave, a.lace, a.petals, a.beads); gl.uniform4f(u.uLayB, b.weave, b.lace, b.petals, b.beads);
-    gl.uniform4fv(u.uShA, a.shape); gl.uniform4fv(u.uShB, b.shape);
-    gl.uniform3fv(u.uCA, a.col.flatMap(rgb)); gl.uniform3fv(u.uCB, b.col.flatMap(rgb));
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.disable(gl.BLEND);
+    if (this.mix >= 1 || this.from === this.current) { this._draw(this.current, w, h); return; }
+    this._draw(this.from, w, h);
+    gl.enable(gl.BLEND); gl.blendColor(0, 0, 0, this.mix); gl.blendFunc(gl.CONSTANT_ALPHA, gl.ONE_MINUS_CONSTANT_ALPHA);
+    this._draw(this.current, w, h);
   }
 }

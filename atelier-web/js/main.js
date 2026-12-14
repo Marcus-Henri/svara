@@ -6,7 +6,8 @@ import { chakraSVG, ORB_FACTS } from './symbols.js';
 import { detectPitch, noteName } from './voice.js';
 import { countEvent } from './insights.js';
 import { ICONS } from './icons.js';
-import { Kaleido, KALEIDOS } from './kaleido.js';
+import { Kaleido, KALEIDOS, RAINS, JOURNEY, CHAPTER_SECONDS } from './kaleido.js';
+import { KalWords } from './words.js';
 import { STYLE_INFO, STYLE_GROUPS, SCENE_INFO, SCENE_GROUPS } from './sound-info.js';
 
 /* ================================================================== data */
@@ -335,7 +336,7 @@ const S = {
 };
 let canvas = $('#stage');
 let plate = null;
-let kal = null, kalEl = null;                       // the kaleidoscope and its picker (declared early: several things close it)
+let kal = null, kalEl = null, kalWords = null;                       // the kaleidoscope and its picker (declared early: several things close it)
 const audio = new AudioEngine();
 const ctl = {};
 const SELECT_LABELS = {
@@ -497,7 +498,7 @@ function selectChakra(i, silent) {
   S.chakra = i; S.free = false;
   if (!silent) {
     if (S.kalRefA != null) { audio.refA = S.kalRefA; S.kalRefA = null; }
-    if (kal && kal.on && (can('figures') || KALEIDOS[i].id === 'heart')) { pickKaleido(KALEIDOS[i]); return; }     // the dots travel between kaleidoscopes
+    if (kal && kal.on && !kal.current.kind && (can('figures') || KALEIDOS[i].id === 'heart')) { pickKaleido(KALEIDOS[i]); return; }     // the dots travel between kaleidoscopes
   }
   let hz;
   if (audio.style !== 0) {                              // music keeps playing: move it into this chakra's key
@@ -2470,6 +2471,11 @@ $('#safety-no').addEventListener('click', binauralDecline);
 function toggleFullscreen() {
   if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.();
 }
+if (document.documentElement.requestFullscreen && matchMedia('(pointer: coarse)').matches) document.body.classList.add('can-fs');
+$('#fsbtn').addEventListener('click', () => {
+  if (document.fullscreenElement) { zenOwnsFullscreen = false; document.exitFullscreen().catch(() => {}); }
+  else document.documentElement.requestFullscreen({ navigationUI: 'hide' }).then(() => { zenOwnsFullscreen = true; }).catch(() => {});
+});
 
 /* ================================================================== lore overlay */
 function buildLore() {
@@ -3347,7 +3353,7 @@ function frameTick(dt) {
   if (S.recT0 && audio._rec) { const s = (performance.now() - S.recT0) / 1000; $('#recstat').textContent = `Recording ${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`; }
   // Skip GPU draw when Sleep veil is nearly opaque (saves battery overnight)
   if (S.sleep && parseFloat($('#sleepveil').style.opacity || '0') >= 0.89) return;
-  if (kal && kal.on) { kal.frame(dt, false, (S.kick || 0) * 0.6, S.reduce); if (kal.covering) return; }
+  if (kal && kal.on) { fractalTick(dt); kal.frame(dt, false, (S.kick || 0) * 0.6, S.reduce); if (kal.covering) return; }
   plate.frame(dt);
 }
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -3440,6 +3446,7 @@ const LOOKS = [
   { fig: 43, label: 'Aegean Grand Schooner', svg: '' },
   { gallery: true, label: 'Worlds and symbols', svg: ICON('<rect x="4" y="4" width="6.4" height="6.4" rx="1.3"/><rect x="13.6" y="4" width="6.4" height="6.4" rx="1.3"/><rect x="4" y="13.6" width="6.4" height="6.4" rx="1.3"/><rect x="13.6" y="13.6" width="6.4" height="6.4" rx="1.3"/>') },
   { sep: true },
+  { kal: 'journey', label: 'Fractal Journey', svg: ICON('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5" stroke-opacity=".7"/><circle cx="12" cy="12" r="1.6"/>') },
   { kal: true, label: 'Kaleidoscopes', svg: ICON('<circle cx="12" cy="12" r="9"/><path d="M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9" stroke-opacity=".55"/><path d="M12 7.5l3.9 2.25v4.5L12 16.5l-3.9-2.25v-4.5Z"/>') },
   { mrail: true, label: 'Music styles', svg: ICON('<path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/>') },
   { scenes: true, label: 'Soundscapes', svg: ICON('<path d="M3 13c2-3.2 4-3.2 6 0s4 3.2 6 0 4-3.2 6 0"/><path d="M3 18c2-3.2 4-3.2 6 0s4 3.2 6 0 4-3.2 6 0" stroke-opacity=".6"/><path d="M12 4v3M8.5 5.5l1.5 1.8M15.5 5.5 14 7.3"/>') },
@@ -3480,11 +3487,12 @@ LOOKS.forEach((L) => {
   if (L.gallery) b.setAttribute('aria-controls', 'figgal');
   if (L.mrail) b.setAttribute('aria-controls', 'mrail');
   if (L.scenes) b.setAttribute('aria-controls', 'scenes');
+  if (L.kal) b.classList.add('look-kal');
   let lp = 0, fired = false;
   b.addEventListener('click', () => {
     if (fired) { fired = false; return; }
     if (L.gallery) { toggleGallery(); return; }
-    if (L.kal) { if (kalEl) toggleDrawer(kalEl); return; }
+    if (L.kal) { if (kalEl) { toggleDrawer(kalEl); if (!kalEl.hidden) { const at = L.kal === 'journey' ? kalEl.querySelector('.kal-journey') : null; kalEl.scrollTop = at ? at.offsetTop - 8 : 0; } } return; }
     if (L.mrail) { toggleDrawer(mrailEl); return; }
     if (L.scenes) { toggleDrawer(scenesEl); return; }
     if (L.plate) { cyclePlate(); return; }
@@ -3528,7 +3536,7 @@ function syncLooks() {
     if (L.mrail) { const open = mrailEl && !mrailEl.hidden; b.setAttribute('aria-pressed', open ? 'true' : 'false'); b.setAttribute('aria-expanded', open ? 'true' : 'false'); return; }
     if (L.scenes) { const open = scenesEl && !scenesEl.hidden; b.setAttribute('aria-pressed', open ? 'true' : 'false'); b.setAttribute('aria-expanded', open ? 'true' : 'false'); return; }
     if (L.focus) { b.setAttribute('aria-pressed', S.focus ? 'true' : 'false'); return; }
-    if (L.kal) { b.setAttribute('aria-pressed', kal && kal.on ? 'true' : 'false'); return; }
+    if (L.kal) { b.setAttribute('aria-pressed', kal && kal.on && (kal.current.kind === 'journey') === (L.kal === 'journey') ? 'true' : 'false'); return; }
     const active = L.plate ? on : L.fig === f;
     b.setAttribute('aria-pressed', active ? 'true' : 'false');
     if (L.plate) { const sq = plateShown === 1; if (b.dataset.sq !== String(sq)) { b.dataset.sq = String(sq); b.innerHTML = sq ? L.svgSquare : L.svg; } }
@@ -3664,6 +3672,14 @@ document.addEventListener('pointerdown', (e) => {
 kalEl = el('div', 'figgal soundgal'); kalEl.id = 'kalgal'; kalEl.hidden = true; kalEl.setAttribute('role', 'dialog'); kalEl.setAttribute('aria-label', 'Kaleidoscopes');
 const kalCards = [];
 const kalHz = (k) => (k.hz == null ? tuningHz(k.chakra) : k.hz);
+let kalWordsWanted = (() => { try { return localStorage.getItem('svara.kalwords') !== '0'; } catch (e) { return true; } })();
+// kind words over the picture: rings round a mirrored one, only the word in the middle over a window or the journey
+function kalSpeak() {
+  if (!kal || !kal.on || !kalWordsWanted) { if (kalWords) kalWords.hide(); return; }
+  const k = kal.current;
+  if (!kalWords) kalWords = new KalWords(kal.cv);
+  kalWords.show(k.words, k.col[3], !k.kind || k.fold > 0);
+}
 function kalSync() {
   kalCards.forEach(([card, k, line]) => { card.classList.toggle('on', !!kal && kal.on && kal.current === k); if (k) line.textContent = `${Math.round(kalHz(k) * 10) / 10} Hz · ${k.with}`; });
   syncLooks();
@@ -3671,9 +3687,9 @@ function kalSync() {
 function kaleidoOff() {
   if (!kal || !kal.on) return;
   if (S.kalRefA != null) { audio.refA = S.kalRefA; S.kalRefA = null; }
-  kal.hide(); kalSync();
+  kal.hide(); kalSpeak(); kalSync();
 }
-function kaleidoSound(k) {
+function kaleidoSound(k, gently) {
   const run = () => {
     ctl.style.set(k.style, true); audio.setStyle(k.style); startMusicMode();
     ctl.inst.set(0, true); audio.instrument = 0;
@@ -3692,19 +3708,27 @@ function kaleidoSound(k) {
     audio.dropSlowChange();
     if (k.hz == null) { S.chakra = k.chakra; S.free = false; } else S.free = true;
     ctl.freq.set(hz, true); applyFrequency(hz, false);
-    setReadout(hz, k.hz == null ? chakraName(k.chakra) : k.name, k.hz == null ? TUNINGS[TUNING_NAMES[S.tuning]].themes[k.chakra] : 'Traditional tone');
+    const sub = k.kind === 'journey' ? 'Fractal Journey' : (k.kind === 'rain' ? 'Rain on glass' : null);
+    setReadout(hz, sub || k.hz != null ? k.name : chakraName(k.chakra), sub || (k.hz == null ? TUNINGS[TUNING_NAMES[S.tuning]].themes[k.chakra] : 'Traditional tone'));
     setOrbs();
   };
   S.wander = false; ctl.wander.set(false, true); S.sceneDrift = false; S.wanderT = 0;
-  if (audio.ready) audio.crossfadeMusic(run, { fadeOut: 4, hold: 0.5, fadeIn: 6 });
+  if (audio.ready) audio.crossfadeMusic(run, gently ? { fadeOut: 10, hold: 1, fadeIn: 12 } : { fadeOut: 4, hold: 0.5, fadeIn: 6 });
   else run();
 }
-function pickKaleido(k) {
+function pickKaleido(k, onItsOwn) {
   if (k.id !== 'heart' && !can('figures')) { gate('figures'); return; }
   if (!kal) kal = new Kaleido($('#stage'));
-  if (!kal.show(k)) { toast('This device cannot draw the kaleidoscopes'); return; }
-  kaleidoSound(k); kalSync();
+  if (!kal.show(k, onItsOwn)) { toast('This device cannot draw this one'); return; }
+  S.journeyClock = 0;
+  kaleidoSound(k, onItsOwn); kalSpeak(); kalSync();
   toast(`${k.name} · ${Math.round(kalHz(k) * 10) / 10} Hz`, 2600);
+}
+// the journey moves on by itself, one chapter every few minutes of listening, and comes round again
+function fractalTick(dt) {
+  if (!kal || !kal.on || !kal.current || kal.current.kind !== 'journey' || document.body.classList.contains('paused')) return;
+  S.journeyClock = (S.journeyClock || 0) + dt;
+  if (S.journeyClock >= CHAPTER_SECONDS) pickKaleido(JOURNEY[(JOURNEY.indexOf(kal.current) + 1) % JOURNEY.length], true);
 }
 (() => {
   const head = el('div', 'fg-head', '<b>Kaleidoscopes</b><span>One for every tone · slow and quiet</span>');
@@ -3716,9 +3740,23 @@ function pickKaleido(k) {
     main.addEventListener('click', act);
     card.appendChild(main); kalEl.appendChild(card);
     kalCards.push([card, k, main.querySelector('i')]);
+    return card;
   };
+  const section = (cls, title, line) => kalEl.appendChild(el('div', `kal-sec ${cls}`, `<b>${title}</b><span>${line}</span>`));
   KALEIDOS.forEach((k) => make(`repeating-conic-gradient(from 0deg, ${k.col[1]} 0 12deg, ${k.col[2]} 12deg 24deg, ${k.col[3]} 24deg 30deg, ${k.col[1]} 30deg 45deg)`, k.name, k, () => pickKaleido(k)));
+  section('kal-rain', 'Rain on glass', 'Soft lights behind a wet window');
+  RAINS.forEach((k) => make(`radial-gradient(circle at 32% 34%, ${k.col[3]} 0 14%, transparent 24%), radial-gradient(circle at 68% 66%, ${k.col[4]} 0 10%, transparent 20%), radial-gradient(circle at 60% 30%, ${k.col[2]} 0 18%, ${k.col[1]} 42%, ${k.col[0]} 100%)`, k.name, k, () => pickKaleido(k)));
+  section('kal-journey', 'Fractal Journey', 'Six chapters · 21 minutes, gliding slowly on');
+  JOURNEY.forEach((k) => make(`repeating-radial-gradient(circle, ${k.col[0]} 0 3px, ${k.col[2]} 3px 4px, ${k.col[1]} 4px 7px, ${k.col[3]} 7px 8px)`, k.name, k, () => pickKaleido(k)));
+  section('kal-more', 'And also', 'Words and the way back');
+  const words = make('#2a2a2e', 'Kind words', null, () => {
+    kalWordsWanted = !kalWordsWanted;
+    try { localStorage.setItem('svara.kalwords', kalWordsWanted ? '1' : '0'); } catch (e) { /* private mode */ }
+    words.querySelector('i').textContent = kalWordsWanted ? 'On · from 30 languages' : 'Off';
+    kalSpeak();
+  });
   make('#2a2a2e', 'Close the kaleidoscope', null, () => { kaleidoOff(); toast('Back to worlds and symbols'); });
+  words.querySelector('i').textContent = kalWordsWanted ? 'On · from 30 languages' : 'Off';
   kalCards[kalCards.length - 1][2].textContent = 'Return to worlds and symbols';
   document.body.appendChild(kalEl);
 })();
