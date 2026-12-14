@@ -662,7 +662,7 @@ function scapeDriftStart() {       // Drift is on from the start: begin with a s
   });
   slider(f, 'rev', 'Room', 0, 0.9, 0.01, 0.35, (v) => v.toFixed(2), (v) => audio.setReverb(v));
   select(f, 'revkind', 'Room sound', ['Classic', 'Plate (smooth and long)'], 1, (v) => audio.setReverbKind(v));
-  select(f, 'space', 'Ambience around you (headphones)', ['Off', 'On'], 0, (v) => audio.setSpatial(!!v));
+  select(f, 'space', 'Sound around you (headphones)', ['Off', 'Gentle drift', 'Slow circle (8D)'], 0, (v) => audio.setSpatial(v));
   toggle(f, 'mute', 'Mute audio', false, (v) => audio.setMuted(v));
 
   f = fold(p, 'Scale, key and feel', false, 'Scale, key, tempo, density');
@@ -3081,7 +3081,7 @@ function watchSmoothness(now) {
   _wsDone = true;
   let changed = false;
   if (ctl.lowpower && !ctl.lowpower.get()) { ctl.lowpower.set(true); changed = true; }
-  if (ctl.space && ctl.space.get() === 1) { ctl.space.set(0); changed = true; }
+  if (ctl.space && ctl.space.get() > 0) { ctl.space.set(0); changed = true; }
   if (changed) toast('Svara eased its visuals to keep the sound smooth. You can change this in the settings panel.', 6500);
 }
 function loop(now) {

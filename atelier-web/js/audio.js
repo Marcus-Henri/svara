@@ -144,7 +144,9 @@ export class AudioEngine {
     this.musicGain = ctx.createGain(); this.musicGain.gain.value = this.volume;
     this.musicXfade = ctx.createGain(); this.musicXfade.gain.value = 1;
     this.styleTrim = ctx.createGain(); this.styleTrim.gain.value = STYLE_TRIM[this.style] || 1;
-    this.musicLP.connect(this.musicXfade); this.musicXfade.connect(this.styleTrim); this.styleTrim.connect(this.musicGain); this.musicGain.connect(this.master);
+    this.musicLP.connect(this.musicXfade); this.musicXfade.connect(this.styleTrim); this.styleTrim.connect(this.musicGain);
+    // music and ambience meet here, so that both can circle the listener when that is chosen
+    this.around = ctx.createGain(); this.aroundDry = ctx.createGain(); this.musicGain.connect(this.around); this.around.connect(this.aroundDry); this.aroundDry.connect(this.master);
     this.physNode = physNode;
     if (physNode) { physNode.connect(this.musicLP); }
     this.musicSend = ctx.createGain(); this.musicSend.gain.value = 0.55;
@@ -155,7 +157,7 @@ export class AudioEngine {
     this.ambBus = ctx.createGain(); this.ambBus.gain.value = 1;
     this.ambLP = ctx.createBiquadFilter(); this.ambLP.type = 'lowpass'; this.ambLP.frequency.value = 18000; this.ambLP.Q.value = 0.45;
     this.ambBus.connect(this.ambLP);
-    this.ambLP.connect(this.master);
+    this.ambLP.connect(this.around);
     this.ambSend = ctx.createGain(); this.ambSend.gain.value = 0.12;
     this.ambLP.connect(this.ambSend); this.ambSend.connect(this.verbIn);
 
@@ -163,6 +165,7 @@ export class AudioEngine {
     this._buildOm();
     this._buildBeds(sr);
     this._placeBeds();
+    this._applyCircle();
 
     this._timer = setInterval(() => this._schedule(), 25);
     // recording tap
@@ -445,7 +448,7 @@ export class AudioEngine {
   _placeBeds() {
     const ctx = this.ctx;
     this._spat = [];
-    this.spatialOn = this._wantSpatial !== false && typeof ctx.createPanner === 'function';
+    this.spatialOn = !!this._wantSpatial && typeof ctx.createPanner === 'function';
     if (ctx.listener && ctx.listener.positionX) {
       try {
         ctx.listener.positionX.value = 0; ctx.listener.positionY.value = 0; ctx.listener.positionZ.value = 0;
@@ -481,8 +484,11 @@ export class AudioEngine {
       });
     }, 240);
   }
-  setSpatial(on) {
-    this._wantSpatial = on;
+  // 0 off, 1 the ambience drifts gently around you, 2 everything but the steady tone makes a slow full circle
+  setSpatial(mode) {
+    const m = Number(mode) || 0, on = m === 1;
+    this._wantSpatial = on; this._wantCircle = m === 2;
+    this._applyCircle();
     if (!this._spat || !this._spat.length || on === this.spatialOn) return;
     this.spatialOn = on;
     const t = this.ctx.currentTime;
@@ -492,6 +498,35 @@ export class AudioEngine {
       if (this.ambSend) this.ambSend.gain.setTargetAtTime(on ? 0.04 : 0.14, this.ctx.currentTime, 0.2);
       this.ambBus.gain.setTargetAtTime(1, this.ctx.currentTime, 0.4);
     }, 450);
+  }
+  _applyCircle() {
+    const ctx = this.ctx; if (!ctx || !this.around) return;
+    const want = !!this._wantCircle && typeof ctx.createPanner === 'function';
+    if (want && !this._circle) {
+      const pan = ctx.createPanner(); if (!pan.positionX) return;
+      pan.panningModel = 'HRTF'; pan.rolloffFactor = 0;
+      const wet = ctx.createGain(); wet.gain.value = 0;
+      const sway = ctx.createStereoPanner();     // adds a clear left-to-right travel to the sense of front and back
+      this.around.connect(pan); pan.connect(sway); sway.connect(wet); wet.connect(this.master);
+      // driven on the audio clock, so it stays smooth with the screen off. One turn takes 40 seconds, starting in front.
+      const spin = (param, re, size) => {
+        const o = ctx.createOscillator(); o.setPeriodicWave(ctx.createPeriodicWave(new Float32Array([0, re]), new Float32Array([0, 1 - re])));
+        o.frequency.value = 1 / 40; const g = ctx.createGain(); g.gain.value = size; o.connect(g); g.connect(param); return o;
+      };
+      const osc = [spin(pan.positionX, 0, 2), spin(pan.positionZ, 1, -2), spin(sway.pan, 0, 0.45)], t0 = ctx.currentTime + 0.05;
+      osc.forEach((o) => o.start(t0));
+      this._circle = { pan, wet, osc };
+    }
+    if (!this._circle) return;
+    clearTimeout(this._circleTO);
+    const t = ctx.currentTime;
+    this._circle.wet.gain.setTargetAtTime(want ? 1 : 0, t, 1);
+    this.aroundDry.gain.setTargetAtTime(want ? 0.08 : 1, t, 1);
+    if (!want) this._circleTO = setTimeout(() => {
+      const c = this._circle; if (!c || this._wantCircle) return;
+      this._circle = null; c.osc.forEach((o) => o.stop());
+      try { this.around.disconnect(c.pan); c.wet.disconnect(); } catch (e) { /* already gone */ }
+    }, 7000);
   }
   _cosineCurve(from, to, n = 48) {
     const out = new Float32Array(n);
