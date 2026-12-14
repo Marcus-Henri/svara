@@ -17,7 +17,7 @@ export const SCALES = [
 ];
 export const KEYS = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
 // level of each music style (by number) so that changing style never feels like the volume was turned
-const STYLE_TRIM = [1, 0.67, 1.05, 0.72, 0.73, 0.73, 0.76, 1.03, 1, 1.02, 0.7, 1.25, 0.4, 0.58, 1.09, 1.02, 1.48, 1.12, 1.51, 1.03, 1, 1.35, 2.06, 1.57, 1.82, 2.12, 1.71, 2.48, 2.04, 0.47, 0.75, 1.46, 1.04, 1.09, 1.2, 1.11];
+const STYLE_TRIM = [1, 0.67, 1.05, 0.72, 0.56, 0.53, 0.95, 0.88, 1, 1.02, 0.7, 1.25, 0.4, 0.72, 1.09, 1.02, 1.48, 1.12, 1.51, 1.03, 1, 1.84, 2.06, 1.57, 1.82, 2.12, 1.71, 2.48, 2.04, 0.47, 0.75, 1.46, 1.28, 1.09, 1.2, 1.11];
 export const STYLES = ['Off (drone only)', 'Arpeggio Garden', 'Rain of Notes', 'Chord Pads', 'Melody Drift', 'Euclidean Pulse',
   'Wind Chimes', 'Bowl Swells', 'Tanpura Drone', 'Lullaby Box', 'Gamelan Dream', 'Gregorian Chant', 'Raga Dawn', 'Nile Evening', 'Neon Nocturne',
   'Piano Nocturne', 'Airports Drift', 'Harbour Nocturne', 'Tears in Rain', 'Winter Hearth', 'Night Train',
@@ -1345,7 +1345,9 @@ export class AudioEngine {
       this.lakeG.gain.setTargetAtTime(k === 11 ? 1.5 * L : 0, t, 1.6 * x);
       this.leafG.gain.setTargetAtTime(k === 3 ? 0.45 * L : 0, t, 1.6 * x);
       this.chimeG.gain.setTargetAtTime(k === 12 ? 2.4 * L : 0, t, 1.6 * x);
-      this.caveG.gain.setTargetAtTime(k === 13 ? 2.8 * L : 0, t, 1.6 * x);
+      // cave drips too: a tenth of full at the usual slider setting, still full at the top
+      const cave = L <= 0.6 ? L * (0.1 / 0.6) : 0.1 + (L - 0.6) * (0.9 / 0.4);
+      this.caveG.gain.setTargetAtTime(k === 13 ? 2.8 * cave : 0, t, 1.6 * x);
     }
   }
   setFlow(v) {

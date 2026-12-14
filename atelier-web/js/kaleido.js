@@ -392,17 +392,19 @@ void main(){
   vec2 at = (gl_FragCoord.xy - 0.5 * uRes) / min(uRes.x, uRes.y) * 2.0;
 
   // as painted: all of the canvas, still, its colours untouched, on a quiet wall
-  if (uLive < 0.5){
+  vec2 pStill; vec3 wall, asPainted;
+  {
     vec2 q = st - 0.5;
     if (screen > uAsp) q.x *= screen / uAsp; else q.y *= uAsp / screen;
     vec2 p = q * 1.035 + 0.5;
     vec2 e = min(p, 1.0 - p) * vec2(uAsp, 1.0);
     float out_ = max(0.0, -min(e.x, e.y));
-    vec3 wall = vec3(0.052, 0.047, 0.044) * (1.0 + 0.35 * exp(-dot(at, at) * 0.5)) * (1.0 - 0.45 * exp(-out_ * 55.0));
-    vec3 col = mix(wall, texture(uPic, clamp(p, 0.0, 1.0)).rgb, smoothstep(-0.0015, 0.0015, min(e.x, e.y)));
-    O = vec4(dusk(col) + (h21(gl_FragCoord.xy * 0.731) - 0.5) / 255.0, 1.0);
-    return;
+    wall = vec3(0.052, 0.047, 0.044) * (1.0 + 0.35 * exp(-dot(at, at) * 0.5)) * (1.0 - 0.45 * exp(-out_ * 55.0));
+    asPainted = mix(wall, texture(uPic, clamp(p, 0.0, 1.0)).rgb, smoothstep(-0.0015, 0.0015, min(e.x, e.y)));
+    pStill = p;
   }
+  float a = clamp(uLive, 0.0, 1.0);                                     // 0 as painted, 1 alive; between, it wakes
+  if (a < 0.001){ O = vec4(dusk(asPainted) + (h21(gl_FragCoord.xy * 0.731) - 0.5) / 255.0, 1.0); return; }
 
   // living: fill the frame if little would be cut away, otherwise show the whole canvas on a soft ground of its own colours
   float ratio = screen / uAsp;
@@ -435,6 +437,7 @@ void main(){
     p = mix(q0, p, smoothstep(0.0, 0.11, min(min(q0.x, 1.0 - q0.x), min(q0.y, 1.0 - q0.y))));
     depth = texture(uDepth, clamp(p, 0.0, 1.0)).r;
   } else p -= drift * (depth - 0.3) * 0.9 + (p - 0.5) * depth * go * 0.035;
+  p = mix(pStill, p, a);                                               // the view moves over from the hung picture
 
   vec2 bend = vec2(0.0);
   vec3 c = textureLod(uPic, clamp(p, 0.0, 1.0), 2.5).rgb;              // the colour round about, to tell water and leaves
@@ -451,16 +454,18 @@ void main(){
     if (uDeep > 0.5) sky *= 1.0 - smoothstep(0.04, 0.16, depth);        // only what is truly far off drifts as cloud
     bend += (vec2(noise(p * vec2(3.0, 6.0) + vec2(uT * 0.045, 0.0)), noise(p * vec2(5.0, 7.0) - uT * 0.03)) - 0.5) * vec2(0.011, 0.004) * sky;
   }
-  vec2 s = clamp(p + bend, 0.001, 0.999);
+  vec2 s = clamp(p + bend * a, 0.001, 0.999);
   vec3 col = texture(uPic, s).rgb;
-  float inside = step(0.0, p.x) * step(p.x, 1.0) * step(0.0, p.y) * step(p.y, 1.0);
+  vec2 e = min(p, 1.0 - p) * vec2(uAsp, 1.0);
+  float inside = smoothstep(-0.0015, 0.0015, min(e.x, e.y));
+  vec3 outside = wall;
   if (!fill){
-    vec2 e = min(p, 1.0 - p) * vec2(uAsp, 1.0);
-    inside = smoothstep(-0.001, 0.004, min(e.x, e.y));
     vec3 ground = textureLod(uPic, clamp((st - 0.5) * 0.55 + 0.5 + drift, 0.0, 1.0), 6.0).rgb;
     float shadow = exp(-max(0.0, -min(e.x, e.y)) * 26.0) * (1.0 - inside);
-    col = mix(ground * 0.34 * (1.0 - 0.6 * shadow), col, inside);
+    outside = mix(wall, ground * 0.34 * (1.0 - 0.6 * shadow), a);
   }
+  col = mix(outside, col, inside);
+  vec3 plain = col;                                                     // before light, snow and the rest
 
   // light moving over it, as through passing cloud or leaves
   float light = noise(st * vec2(screen, 1.0) * 1.7 + vec2(uT * 0.035, -uT * 0.012)) * 0.65 + noise(st * vec2(screen, 1.0) * 4.3 - uT * 0.04) * 0.35;
@@ -478,11 +483,12 @@ void main(){
   else if (uMood == 8) col += vec3(1.0, 0.82, 0.4) * motes(air, -0.05, 1.2, 0.05, 0.86) * 0.5;                     // fireflies
   else col += vec3(1.0, 0.93, 0.75) * motes(air, -0.035, 0.7, 0.032, outdoor ? 0.86 : 0.9) * 0.28;                 // dust in the light
 
-  if (any(lessThan(st, vec2(0.0))) || any(greaterThan(st, vec2(1.0)))) col = vec3(0.052, 0.047, 0.044);
   col *= 1.0 - 0.14 * smoothstep(0.9, 2.2, length(at));
+  col = mix(plain, col, a);
+  if (any(lessThan(st, vec2(0.0))) || any(greaterThan(st, vec2(1.0)))) col = mix(col, wall, a);
   float ring = 0.0;
   if (uTouch.z >= 0.0){ float d = distance(at, uTouch.xy); ring = exp(-pow((d - uTouch.z * 0.15) * 10.0, 2.0)) * smoothstep(0.0, 0.4, uTouch.z) * exp(-uTouch.z * 0.6); }
-  col += vec3(1.0, 0.86, 0.6) * ring * 0.2;
+  col += vec3(1.0, 0.86, 0.6) * ring * 0.2 * a;
   col = dusk(col);
   O = vec4(col + (h21(gl_FragCoord.xy * 0.731) - 0.5) / 255.0, 1.0);
 }`;
@@ -760,7 +766,7 @@ export class Kaleido {
       gl.uniform1i(u.uDepth, 3); gl.uniform1f(u.uDeep, k.depth ? 1 : 0);
       gl.uniform1f(u.uAge, (performance.now() - k.since) / 1000); gl.uniform1f(u.uSeed, k.seed);
       gl.uniform1f(u.uHorizon, k.horizon); gl.uniform1i(u.uMood, MOODS.indexOf(k.mood));
-      gl.uniform1f(u.uLive, this.live ? 1 : 0); gl.uniform4f(u.uBox, this.box.l, this.box.b, this.box.r, this.box.t);
+      gl.uniform1f(u.uLive, +this.live || 0); gl.uniform4f(u.uBox, this.box.l, this.box.b, this.box.r, this.box.t);
     } else if (k.kind === 'rain') {
       gl.uniform1f(u.uFold, k.fold); gl.uniform1f(u.uDrift, k.drift);
       const pic = k.photo ? this.photo : null;

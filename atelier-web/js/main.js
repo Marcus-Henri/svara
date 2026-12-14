@@ -3740,7 +3740,21 @@ function paintLoad(k) {
 let paintCard = null, paintShown = null, paintQuoteAt = 0, paintBoxAt = 0, paintBoxWant = { l: 0, b: 0, r: 0, t: 0 };
 const paintPref = (name, fallback) => { try { const v = localStorage.getItem(name); return v == null ? fallback : v === '1'; } catch (e) { return fallback; } };
 const paintKeep = (name, on) => { try { localStorage.setItem(name, on ? '1' : '0'); } catch (e) { /* private mode */ } };
-let paintLive = paintPref('svara.living', false), paintQuotes = paintPref('svara.paintquotes', true);     // as painted unless asked
+let paintQuotes = paintPref('svara.paintquotes', true);
+// how every painting is viewed: 'still' as painted (the default), 'live' as a living scene, 'turns' the one and then the other
+const paintText = (name, fallback) => { try { return localStorage.getItem(name) || fallback; } catch (e) { return fallback; } };
+const paintWrite = (name, value) => { try { localStorage.setItem(name, String(value)); } catch (e) { /* private mode */ } };
+let paintView = paintText('svara.paintview', paintPref('svara.living', false) ? 'live' : 'still'), paintTurnSecs = +paintText('svara.paintturn', '10') || 10;
+let paintMix = 0, paintTurnAt = 0, paintMixAt = 0, paintTurnRow = null;
+// how alive the picture is this moment, from 0 to 1: it wakes and settles over two and a half seconds
+function paintAlive() {
+  const now = performance.now(), dt = Math.min(0.1, (now - paintMixAt) / 1000); paintMixAt = now;
+  const want = paintView === 'live' ? 1 : paintView === 'turns' ? Math.floor((now - paintTurnAt) / (paintTurnSecs * 1000)) % 2 : 0;
+  paintMix += Math.max(-dt / 2.5, Math.min(dt / 2.5, want - paintMix));
+  kal.live = paintMix * paintMix * (3 - 2 * paintMix);
+}
+// a painting just hung: living ones are already awake, the others start still
+function paintHang() { paintTurnAt = paintMixAt = performance.now(); paintMix = paintView === 'live' ? 1 : 0; kal.live = paintMix; }
 const paintNow = () => (kal && kal.on && kal.current.kind === 'painting' ? kal.current : null);
 const paintOwner = (k) => (k.commons ? `${k.credit} · picture: Wikimedia Commons` : `National Gallery of Art, Washington${k.credit ? ' · ' + k.credit : ''}`);
 function paintLabel() {
@@ -3748,8 +3762,8 @@ function paintLabel() {
   document.body.classList.toggle('painting', !!k);
   if (!k) { if (paintCard) paintCard.classList.remove('show'); paintShown = null; return; }
   if (!paintCard) {
-    paintCard = el('div', '', '<blockquote></blockquote><cite></cite><b></b><i></i><small></small><button type="button"></button>'); paintCard.id = 'plabel'; paintCard.setAttribute('aria-live', 'polite');
-    paintCard.querySelector('button').addEventListener('click', () => paintSetLive(!paintLive));
+    paintCard = el('div', '', '<blockquote></blockquote><cite></cite><b></b><i></i><small></small><span class="views" role="group" aria-label="How the painting is shown"><button type="button" data-view="still">Original</button><button type="button" data-view="live">Living</button><button type="button" data-view="turns">Both</button></span>'); paintCard.id = 'plabel'; paintCard.setAttribute('aria-live', 'polite');
+    paintCard.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => paintSetView(b.dataset.view)));
     kal.cv.insertAdjacentElement('afterend', paintCard);
   }
   const at = (sel) => paintCard.querySelector(sel);
@@ -3759,16 +3773,17 @@ function paintLabel() {
   at('b').textContent = k.name;
   at('i').textContent = [`${k.artist}${k.year ? ', ' + k.year : ''}`, k.medium, k.size].filter(Boolean).join(' · ');
   at('small').textContent = paintOwner(k);
-  at('button').textContent = paintLive ? 'Show as painted' : '✦ Bring it to life';
+  paintCard.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.view === paintView ? 'true' : 'false'));
   paintCard.classList.add('show');
   if (paintShown !== k) { paintShown = k; paintQuoteAt = performance.now(); }
   paintBoxAt = 0;
 }
-function paintSetLive(on) {
-  paintLive = on; paintKeep('svara.living', on);
-  if (kal) kal.live = on;
+function paintSetView(view) {
+  paintView = view; paintWrite('svara.paintview', view);
+  paintTurnAt = performance.now();                            // taking turns begins with the painting as it is
   paintLabel(); paintSync();
-  toast(on ? 'The scene is alive: water, leaves and light move gently' : 'Shown as it was painted', 2600);
+  toast(view === 'live' ? 'The scene is alive: water, leaves and light move gently'
+    : view === 'turns' ? `As painted for ${paintTurnSecs} seconds, then alive for ${paintTurnSecs}, in turn` : 'Shown as it was painted', 3000);
 }
 // The painting hangs clear of the controls and above its label, so nothing covers it.
 function paintFrame() {
@@ -3776,7 +3791,7 @@ function paintFrame() {
   if (!k || !paintCard) return;
   const now = performance.now();
   if (paintQuotes && now - paintQuoteAt > 80000) { paintQuoteAt = now; k.turn = (k.turn || 0) + 1; paintLabel(); }
-  kal.live = paintLive;
+  paintAlive();
   paintCard.style.filter = kal.dusk > 0.01 ? `brightness(${(1 - kal.dusk).toFixed(3)})` : '';
   if (now - paintBoxAt > 250) {
     paintBoxAt = now;
@@ -3846,7 +3861,7 @@ async function showPainting(k, opts = {}) {
   if (S.tour && S.tour.paint) { S.tour.i = Math.max(0, S.tour.list.indexOf(k)); S.tour.t = 0; S.tour.waiting = false; }
   if (sheetMQ.matches && sheetState > 0 && !(from && from.kind === 'painting')) applySheet(0);   // on a phone, give the picture the room
   k.turn = (k.turn ?? -1) + 1;                                       // a second visit reads another line
-  kal.live = paintLive; paintLabel();
+  paintHang(); paintLabel();
   for (const o of paintAll) if (o.img && o !== k && o !== from) { o.img = null; o.depth = null; }     // keep the memory small
   paintOpenWorld();
   return true;
@@ -3892,6 +3907,7 @@ let paintShownTo = 0;
 paintMore.type = 'button'; paintMore.addEventListener('click', () => paintPage());
 function paintSync() {
   paintChips.forEach(([btn, on]) => btn.setAttribute('aria-pressed', on() ? 'true' : 'false'));
+  if (paintTurnRow) paintTurnRow.hidden = paintView !== 'turns';
   paintCards.forEach(([b, k]) => { b.classList.toggle('on', !!kal && kal.on && kal.current === k); b.classList.toggle('locked', !k.free && !can('figures')); });
 }
 function paintCardFor(k) {
@@ -3953,6 +3969,8 @@ function paintStock() {
   button('Next ›', () => paintStep(1));
   button('Close the painting', () => { kaleidoOff(); closeDrawers(); toast('Back to worlds and symbols'); });
   paintEl.appendChild(acts);
+  chips('View every painting', [['Original', 'still'], ['Living', 'live'], ['Both in turn', 'turns']], () => paintView, paintSetView);
+  paintTurnRow = chips('Change every', [['10 s', 10], ['20 s', 20], ['30 s', 30], ['1 min', 60]], () => paintTurnSecs, (v) => { paintTurnSecs = v; paintWrite('svara.paintturn', v); paintTurnAt = performance.now(); });
   const find = el('div', 'paint-find');
   const box = document.createElement('input'); box.type = 'text'; box.placeholder = 'Find a title, painter or museum'; box.setAttribute('aria-label', 'Find a painting'); box.autocomplete = 'off';
   let soon = 0;
@@ -3963,9 +3981,8 @@ function paintStock() {
   chips('', [['All', 'All'], ...PAINT_MOODS.map((m) => [m[0], m[0]])], () => paintPick, paintFilter).classList.add('paint-filter');
   paintEl.appendChild(paintGrid);
   if ('IntersectionObserver' in window) new IntersectionObserver((seen) => { if (seen.some((e) => e.isIntersecting) && !paintMore.hidden && !paintEl.hidden) paintPage(); }, { root: paintGrid, rootMargin: '200px' }).observe(paintMore);
-  chips('Shown', [['As painted', false], ['Living scene', true]], () => paintLive, paintSetLive);
   chips('Words beside it', [['On', true], ['Off', false]], () => paintQuotes, (v) => { paintQuotes = v; paintKeep('svara.paintquotes', v); paintLabel(); });
-  chips('Each painting stays', [['1 min', 60], ['3 min', 180], ['10 min', 600]], () => paintEvery, (v) => { paintEvery = v; if (S.tour && S.tour.paint) { S.tour.secs = v; S.tour.t = 0; } });
+  chips('Each painting stays', [['20 s', 20], ['1 min', 60], ['3 min', 180], ['10 min', 600]], () => paintEvery, (v) => { paintEvery = v; if (S.tour && S.tour.paint) { S.tour.secs = v; S.tour.t = 0; } });
   chips('Play for', [['No end', 0], ['30 min', 30], ['1 hour', 60], ['2 hours', 120], ['8 hours', 480]], () => S.playMins || 0, kalPlayFor);
   chips('Breathe with it', [['Off', 0], ['Calm', 3], ['4-7-8', 2]], () => S.breath || 0, (i) => { ctl.breath.set(i, true); S.breath = i; S.breathT = 0; kalSync(); });
   document.body.appendChild(paintEl);
@@ -4743,7 +4760,7 @@ function installApp() {
 }
 addEventListener('offline', () => toast('You are offline \u00B7 Svara keeps working', 4000));
 addEventListener('online', () => toast('Back online', 2000));
-const APP_VERSION = 'v5.0';
+const APP_VERSION = 'v5.1';
 $('#appver').textContent = APP_VERSION;
 if (planName() === 'pro') { const bt = $('.brand-title'); if (bt && bt.firstChild) { bt.firstChild.textContent = 'SVARA '; const pr = el('span', 'brand-pro', 'Pro'); bt.insertBefore(pr, $('#appver')); } }
 $('#planchip').addEventListener('click', () => openPro());
