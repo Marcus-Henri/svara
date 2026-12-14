@@ -1092,6 +1092,14 @@ export class AudioEngine {
       gust.connect(pan); pan.connect(this.leafG); src.start(0, rnd(0, 18));
       lfo(a1, 0.26, gust.gain); lfo(a2, 0.2, gust.gain);
     });
+    // garden wind chimes and cave drips: nothing sounds until they are chosen
+    this.chimeG = mkG(0); this.chimeG.connect(this.ambBus);
+    const chimeRoom = mkG(0.55); this.chimeG.connect(chimeRoom); chimeRoom.connect(this.verbIn);
+    this.caveG = mkG(0); this.caveG.connect(this.ambBus);
+    const caveRoom = mkG(0.6); this.caveG.connect(caveRoom); caveRoom.connect(this.verbIn);
+    this.caveIn = mkG(1); this.caveIn.connect(this.caveG);
+    const ce = ctx.createDelay(1); ce.delayTime.value = 0.47; const cf = mkG(0.36);
+    this.caveIn.connect(ce); ce.connect(bq('lowpass', 2000, 0.5)).connect(cf); cf.connect(ce); cf.connect(this.caveG);
     // lake at dusk: still water underneath; _tickLake() adds the laps and, now and then, a loon or a dove
     this.lakeG = mkG(0); this.lakeG.connect(this.ambBus);
     const lakeRoom = mkG(0.35); this.lakeG.connect(lakeRoom); lakeRoom.connect(this.verbIn);
@@ -1131,12 +1139,12 @@ export class AudioEngine {
      5 fireplace (retired), 6 gentle stream, 7 deep night hum, 8 rainstick, 9 soft rain, 10 brown noise, 11 lake at dusk */
   setScape(i, level) {
     if (!this._slow) this._slowUntil = 0;                       // your own choice answers at the usual speed
-    if (i !== undefined && i !== this.scape) { this._stickAt = 0; this._lapAt = 0; this._callAt = 0; }
+    if (i !== undefined && i !== this.scape) { this._stickAt = 0; this._lapAt = 0; this._callAt = 0; this._gustT = 0; this._dripT = 0; }
     if (i !== undefined) this.scape = i;
     if (level !== undefined) this.scapeLevel = level;
     const L = this.scapeLevel, k = this.scape;
     const A = this._ambLevel(L);
-    this._sc = { rain: k === 1 ? 0.75 * A : 0, wind: k === 1 ? 0.4 * A : k === 2 ? 0.12 * A : k === 3 ? 0.16 * L : k === 4 ? 0.08 * L : k === 6 ? 0.04 * L : 0 };
+    this._sc = { rain: k === 1 ? 0.75 * A : 0, wind: k === 1 ? 0.4 * A : k === 2 ? 0.12 * A : k === 3 ? 0.16 * L : k === 4 ? 0.08 * L : k === 6 ? 0.04 * L : k === 12 ? 0.1 * L : 0 };
     this._thunderAt = 0; this._birdAt = 0; this._bubAt = 0;
     this._bedLevels();
   }
@@ -1205,6 +1213,43 @@ export class AudioEngine {
     }
   }
   /* Lake at dusk: water laps every few seconds; a loon or a dove calls now and then, never both at once */
+  // a breeze now and then stirs a few chimes, tuned to the current tone, and leaves a long quiet
+  _tickChimes(now) {
+    if (this.scape !== 12 || !this.chimeG) return;
+    if (!this._gustT) { this._gustT = now + 1.2; return; }
+    if (now < this._gustT) return;
+    let f = this.freq || 528; while (f >= 1320) f /= 2; while (f < 660) f *= 2;
+    let at = now + 0.05;
+    const count = 2 + Math.floor(Math.random() * 4);
+    for (let i = 0; i < count; i++) {
+      this._playChime(at, f * pick([1, 9 / 8, 5 / 4, 3 / 2, 5 / 3, 2]), rnd(0.03, 0.065), rnd(-0.8, 0.8));
+      at += rnd(0.12, 0.8);
+    }
+    this._gustT = at + rnd(6, 13);
+  }
+  _playChime(at, hz, level, pan) {
+    const ctx = this.ctx, p = ctx.createStereoPanner(); p.pan.value = pan; p.connect(this.chimeG);
+    [[1, 1, 3.6], [2.76, 0.22, 1.4], [5.4, 0.06, 0.6]].forEach(([r, amp, dec]) => {
+      if (hz * r > 7000) return;
+      const o = ctx.createOscillator(); o.frequency.value = hz * r;
+      const e = ctx.createGain(); e.gain.setValueAtTime(0, at); e.gain.linearRampToValueAtTime(level * amp, at + 0.008); e.gain.setTargetAtTime(0, at + 0.008, dec / 4);
+      o.connect(e); e.connect(p); o.start(at); o.stop(at + dec * 1.75);
+    });
+  }
+  // water finding its way down in a cave: single tuned drops with a long echo
+  _tickCave(now) {
+    if (this.scape !== 13 || !this.caveG) return;
+    if (!this._dripT) { this._dripT = now + 0.8; return; }
+    if (now < this._dripT) return;
+    const ctx = this.ctx, at = now + 0.05;
+    let f = this.freq || 440; while (f >= 880) f /= 2; while (f < 440) f *= 2;
+    f *= pick([1, 9 / 8, 5 / 4, 3 / 2, 5 / 3]) * (Math.random() < 0.25 ? 2 : 1);
+    const o = ctx.createOscillator(); o.frequency.setValueAtTime(f * 0.82, at); o.frequency.exponentialRampToValueAtTime(f * 1.18, at + 0.07);
+    const e = ctx.createGain(); e.gain.setValueAtTime(0, at); e.gain.linearRampToValueAtTime(rnd(0.06, 0.13), at + 0.006); e.gain.exponentialRampToValueAtTime(0.0002, at + 0.42);
+    const p = ctx.createStereoPanner(); p.pan.value = rnd(-0.75, 0.75);
+    o.connect(e); e.connect(p); p.connect(this.caveIn); o.start(at); o.stop(at + 0.45);
+    this._dripT = at + rnd(1.3, 4.6);
+  }
   _tickLake(now) {
     if (this.scape !== 11 || !this.lakeG) { this._lapAt = 0; this._callAt = 0; return; }
     if (!this._lapAt) this._lapAt = now + 0.4;
@@ -1287,6 +1332,8 @@ export class AudioEngine {
       this.brownG.gain.setTargetAtTime(k === 10 ? 0.8 * L : 0, t, 1.8 * x);
       this.lakeG.gain.setTargetAtTime(k === 11 ? 1.5 * L : 0, t, 1.6 * x);
       this.leafG.gain.setTargetAtTime(k === 3 ? 0.45 * L : 0, t, 1.6 * x);
+      this.chimeG.gain.setTargetAtTime(k === 12 ? 2.4 * L : 0, t, 1.6 * x);
+      this.caveG.gain.setTargetAtTime(k === 13 ? 2.8 * L : 0, t, 1.6 * x);
     }
   }
   setFlow(v) {
@@ -1553,6 +1600,8 @@ export class AudioEngine {
     if (this.scape === 3 && now > (this._birdAt || 0)) { if (this._birdAt) this.playBird(); this._birdAt = now + rnd(0.7, 5.5) / (0.5 + this.scapeLevel); }
     this._tickRainstick(now);
     this._tickLake(now);
+    this._tickChimes(now);
+    this._tickCave(now);
     this._tickHorizonSfx(now);
     this.energy *= 0.99;
     if (this.style === 0 || this._transitioning) return;

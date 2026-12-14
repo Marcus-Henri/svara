@@ -6,12 +6,13 @@ import { chakraSVG, ORB_FACTS } from './symbols.js';
 import { detectPitch, noteName } from './voice.js';
 import { countEvent } from './insights.js';
 import { ICONS } from './icons.js';
+import { Kaleido, KALEIDOS } from './kaleido.js';
 import { STYLE_INFO, STYLE_GROUPS, SCENE_INFO, SCENE_GROUPS } from './sound-info.js';
 
 /* ================================================================== data */
 const PETALS = [4, 6, 10, 12, 16, 2, 24];
 const SCAPES = ['Off', 'Rain and thunderstorm', 'Ocean waves', 'Quiet forest', 'Summer night crickets', 'Warm fireplace', 'Gentle stream', 'Deep night hum',
-  'Rainstick, slowly turning', 'Soft rain', 'Brown noise', 'Lake at dusk'];
+  'Rainstick, slowly turning', 'Soft rain', 'Brown noise', 'Lake at dusk', 'Garden wind chimes', 'Crystal cave drips'];
 // Retired sounds: they keep their numbers so old share links and saved scenes still read, but they are never offered or played.
 // The fireplace and the crickets crackled; the Tanpura Drone style and the tanpura voice were not loved.
 const PASSABLE = ['style', 'inst', 'scape', 'fig'];     // a shared link may show a friend these, for this visit only
@@ -334,6 +335,7 @@ const S = {
 };
 let canvas = $('#stage');
 let plate = null;
+let kal = null, kalEl = null;                       // the kaleidoscope and its picker (declared early: several things close it)
 const audio = new AudioEngine();
 const ctl = {};
 const SELECT_LABELS = {
@@ -493,6 +495,10 @@ function selectChakra(i, silent) {
   stopJourney(); if (S.sess && !silent) sessionStop(false);
   if (!silent) audio.dropSlowChange();
   S.chakra = i; S.free = false;
+  if (!silent) {
+    if (S.kalRefA != null) { audio.refA = S.kalRefA; S.kalRefA = null; }
+    if (kal && kal.on && (can('figures') || KALEIDOS[i].id === 'heart')) { pickKaleido(KALEIDOS[i]); return; }     // the dots travel between kaleidoscopes
+  }
   let hz;
   if (audio.style !== 0) {                              // music keeps playing: move it into this chakra's key
     const k = KEY_OF_CHAKRA[i]; ctl.key.set(k, true); audio.keyIdx = k; hz = audio.rootHz();
@@ -522,10 +528,10 @@ const DRIFT_POOL = [1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 
 const REDUCE_EXCLUDE = new Set([4, 22, 24]);                                                                      // high-contrast radial / horizon figures omitted under Reduce motion
 const driftPoolNow = () => (S.reduce ? DRIFT_POOL.filter((id) => !REDUCE_EXCLUDE.has(id)) : DRIFT_POOL);
 const MOODS = {
-  morning: { styles: [1, 4, 6, 9, 2, 10, 12, 16, 17, 19, 21, 27, 34, 35], insts: [2, 5, 6, 1], scapes: [3, 6, 8, 11], bpm: [54, 64], den: [0.42, 0.6], hush: false },
+  morning: { styles: [1, 4, 6, 9, 2, 10, 12, 16, 17, 19, 21, 27, 34, 35], insts: [2, 5, 6, 1], scapes: [3, 6, 8, 11, 12], bpm: [54, 64], den: [0.42, 0.6], hush: false },
   day: { styles: [1, 4, 2, 5, 6, 3, 10, 12, 15, 16, 17, 19, 20, 21, 22, 26, 27, 32, 34, 35], insts: [1, 6, 7, 0, 2], scapes: [6, 3, 2, 8], bpm: [48, 58], den: [0.35, 0.5], hush: false },
-  evening: { styles: [3, 7, 4, 2, 9, 10, 11, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 32, 33, 34, 35], insts: [0, 4, 7, 5, 6], scapes: [2, 1, 6, 8, 9, 11], bpm: [40, 48], den: [0.25, 0.38], hush: false },
-  night: { styles: [7, 3, 9, 6, 10, 11, 13, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 32, 33, 34, 35], insts: [0, 4, 5, 7, 6], scapes: [2, 7, 9, 11], bpm: [34, 42], den: [0.18, 0.3], hush: true },
+  evening: { styles: [3, 7, 4, 2, 9, 10, 11, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 32, 33, 34, 35], insts: [0, 4, 7, 5, 6], scapes: [2, 1, 6, 8, 9, 11, 12], bpm: [40, 48], den: [0.25, 0.38], hush: false },
+  night: { styles: [7, 3, 9, 6, 10, 11, 13, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 32, 33, 34, 35], insts: [0, 4, 5, 7, 6], scapes: [2, 7, 9, 11, 13], bpm: [34, 42], den: [0.18, 0.3], hush: true },
 };
 const ATMOSPHERES = [
   { name: 'Morning Clarity', sub: 'A flute raga beside a stream', style: 12, inst: 6, scale: 0, chakra: 4, bpm: 54, den: 0.42, scape: 6, scapevol: 0.48, fig: 7, hush: false },
@@ -694,6 +700,7 @@ function scapeDriftStart() {       // Drift is on from the start: begin with a s
   select(f, 'scenemin', null, ['Change soundscape every 3 minutes', 'Every 5 minutes', 'Every 10 minutes', 'Every 20 minutes'], 1, () => { S.sdT = 0; });
 }
 function applyScene(sc, quiet, xfOpts) {
+  kaleidoOff();
   const idx = SCENES.indexOf(sc);
   const run = () => {
     ctl.style.set(sc.style, true); audio.setStyle(sc.style); startMusicMode();
@@ -928,6 +935,7 @@ document.addEventListener('visibilitychange', () => {
   if (audio.ready && !S.paused) audio.ensureRunning();
 });
 function sessionStart(idx) {
+  kaleidoOff();
   focusStop(false);
   if (idx > 0 && !SESSIONS[idx].free && !gate(SESSIONS[idx].chakraSession ? 'chakraSessions' : 'sessions')) { toast('This session is part of Svara Pro'); return; }
   stopJourney(); sitStop(false);
@@ -986,6 +994,7 @@ function sessionCaption() {
 /* ---------- Calm page */
 const JOURNEY_SECS = [30, 60, 180];
 function startJourney() {
+  kaleidoOff();
   sessionStop(false);
   if (audio.style !== 0) { ctl.style.set(0, true); audio.setStyle(0); }
   const dur = JOURNEY_SECS[ctl.jdur.get()];
@@ -2398,9 +2407,14 @@ async function toggleRecord() {
 /* On a phone or tablet, Zen also takes the whole screen, so the browser's address bar and toolbar go away. Leaving Zen
    brings them back. A browser without fullscreen (Safari on iPhone) simply stays as it is. */
 let zenOwnsFullscreen = false;
+// The first five visits to zen explain it. After that it is known: no hint, and no full screen on phones, because
+// full screen is what makes the phone put its own notice across the top.
+const ZEN_LESSONS = 5;
+let zenVisits = (() => { try { return +localStorage.getItem('svara.zenVisits') || 0; } catch (e) { return 0; } })();
 function zenFullscreen(on) {
   const root = document.documentElement;
   if (on) {
+    if (zenVisits > ZEN_LESSONS) return;
     if (!matchMedia('(pointer: coarse)').matches || document.fullscreenElement || !root.requestFullscreen) return;
     root.requestFullscreen({ navigationUI: 'hide' }).then(() => { zenOwnsFullscreen = true; }).catch(() => {});
   } else if (zenOwnsFullscreen) {
@@ -2410,15 +2424,18 @@ function zenFullscreen(on) {
 }
 document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) zenOwnsFullscreen = false; });
 function toggleZen(force) {
+  const was = !!S.zen;
   S.zen = force != null ? force : !S.zen; document.body.classList.toggle('zen', S.zen);
+  if (S.zen && !was) { zenVisits++; try { localStorage.setItem('svara.zenVisits', String(zenVisits)); } catch (e) { /* private mode */ } }
   zenFullscreen(S.zen);
   clearTimeout(zenPeekT); document.body.classList.remove('zen-peek');
   $('#panel-toggle').textContent = S.zen ? 'Controls' : 'Zen';
-  const h = $('#zenhint'); if (S.zen) { h.classList.add('show'); setTimeout(() => h.classList.remove('show'), 5000); }
+  const h = $('#zenhint'); clearTimeout(zenHintT); h.classList.remove('show');
+  if (S.zen && zenVisits <= ZEN_LESSONS) { $('#toast').classList.remove('on'); h.classList.add('show'); zenHintT = setTimeout(() => h.classList.remove('show'), 5000); }
 }
 /* In zen there are no buttons on the screen. One touch (or click, or key) anywhere brings back Pause, Day and night, Now playing
    and the way out of zen for a few seconds, then they fade again. */
-let zenPeekT = 0;
+let zenPeekT = 0, zenHintT = 0;
 function zenPeek(e) {
   if (!S.zen || document.body.classList.contains('on-splash')) return;
   if (e && e.target && e.target.closest && e.target.closest('#np, .overlay, .lore, .about')) return;
@@ -3330,6 +3347,7 @@ function frameTick(dt) {
   if (S.recT0 && audio._rec) { const s = (performance.now() - S.recT0) / 1000; $('#recstat').textContent = `Recording ${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`; }
   // Skip GPU draw when Sleep veil is nearly opaque (saves battery overnight)
   if (S.sleep && parseFloat($('#sleepveil').style.opacity || '0') >= 0.89) return;
+  if (kal && kal.on) { kal.frame(dt, false, (S.kick || 0) * 0.6, S.reduce); if (kal.covering) return; }
   plate.frame(dt);
 }
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -3422,6 +3440,7 @@ const LOOKS = [
   { fig: 43, label: 'Aegean Grand Schooner', svg: '' },
   { gallery: true, label: 'Worlds and symbols', svg: ICON('<rect x="4" y="4" width="6.4" height="6.4" rx="1.3"/><rect x="13.6" y="4" width="6.4" height="6.4" rx="1.3"/><rect x="4" y="13.6" width="6.4" height="6.4" rx="1.3"/><rect x="13.6" y="13.6" width="6.4" height="6.4" rx="1.3"/>') },
   { sep: true },
+  { kal: true, label: 'Kaleidoscopes', svg: ICON('<circle cx="12" cy="12" r="9"/><path d="M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9" stroke-opacity=".55"/><path d="M12 7.5l3.9 2.25v4.5L12 16.5l-3.9-2.25v-4.5Z"/>') },
   { mrail: true, label: 'Music styles', svg: ICON('<path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/>') },
   { scenes: true, label: 'Soundscapes', svg: ICON('<path d="M3 13c2-3.2 4-3.2 6 0s4 3.2 6 0 4-3.2 6 0"/><path d="M3 18c2-3.2 4-3.2 6 0s4 3.2 6 0 4-3.2 6 0" stroke-opacity=".6"/><path d="M12 4v3M8.5 5.5l1.5 1.8M15.5 5.5 14 7.3"/>') },
   { focus: true, label: 'Focus: binaural beats', svg: '' },
@@ -3444,12 +3463,14 @@ function closeDrawers(except) {
   if (except !== gal && !gal.hidden) gal.hidden = true;
   if (except !== mrailEl && !mrailEl.hidden) mrailEl.hidden = true;
   if (except !== scenesEl && !scenesEl.hidden) scenesEl.hidden = true;
+  if (kalEl && except !== kalEl && !kalEl.hidden) kalEl.hidden = true;
   syncLooks();
 }
 function toggleDrawer(drawer) {
   const open = drawer.hidden;
   closeDrawers(open ? drawer : null);
   drawer.hidden = !open;
+  if (open && drawer === kalEl) kalSync();
   if (open && drawer === gal) renderGallery();
   syncLooks();
 }
@@ -3463,13 +3484,14 @@ LOOKS.forEach((L) => {
   b.addEventListener('click', () => {
     if (fired) { fired = false; return; }
     if (L.gallery) { toggleGallery(); return; }
+    if (L.kal) { if (kalEl) toggleDrawer(kalEl); return; }
     if (L.mrail) { toggleDrawer(mrailEl); return; }
     if (L.scenes) { toggleDrawer(scenesEl); return; }
     if (L.plate) { cyclePlate(); return; }
     if (L.focus) { openFocus(); return; }
     chooseFigure(L.fig);
   });
-  if (!L.plate && !L.gallery && !L.mrail && !L.scenes && !L.focus) {                       // right-click or long-press: pin to, or unpin from, the rail
+  if (!L.plate && !L.gallery && !L.kal && !L.mrail && !L.scenes && !L.focus) {                       // right-click or long-press: pin to, or unpin from, the rail
     b.addEventListener('contextmenu', (e) => { e.preventDefault(); togglePin(L.fig); });
     b.addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse') return; fired = false; lp = setTimeout(() => { fired = true; togglePin(L.fig); }, 600); });
     ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => b.addEventListener(ev, () => clearTimeout(lp)));
@@ -3478,6 +3500,7 @@ LOOKS.forEach((L) => {
 });
 function chooseFigure(fig) {
   const g = GATES.fig; if (!can(g.f) && !g.ok(fig)) { gate(g.f); return false; }
+  kaleidoOff();
   ctl.fig.set(fig, false);
   const info = FIG_INFO[fig];
   if (info && info.m != null && ctl.figmusic && ctl.figmusic.get() && (can('music') || GATES.style.ok(info.m)) && audio.style !== info.m) ctl.style.set(info.m, false);
@@ -3505,6 +3528,7 @@ function syncLooks() {
     if (L.mrail) { const open = mrailEl && !mrailEl.hidden; b.setAttribute('aria-pressed', open ? 'true' : 'false'); b.setAttribute('aria-expanded', open ? 'true' : 'false'); return; }
     if (L.scenes) { const open = scenesEl && !scenesEl.hidden; b.setAttribute('aria-pressed', open ? 'true' : 'false'); b.setAttribute('aria-expanded', open ? 'true' : 'false'); return; }
     if (L.focus) { b.setAttribute('aria-pressed', S.focus ? 'true' : 'false'); return; }
+    if (L.kal) { b.setAttribute('aria-pressed', kal && kal.on ? 'true' : 'false'); return; }
     const active = L.plate ? on : L.fig === f;
     b.setAttribute('aria-pressed', active ? 'true' : 'false');
     if (L.plate) { const sq = plateShown === 1; if (b.dataset.sq !== String(sq)) { b.dataset.sq = String(sq); b.innerHTML = sq ? L.svgSquare : L.svg; } }
@@ -3633,7 +3657,71 @@ document.addEventListener('pointerdown', (e) => {
   if (!gal.hidden && !gal.contains(e.target) && !looksEl.contains(e.target)) closeDrawers();
   else if (!mrailEl.hidden && !mrailEl.contains(e.target) && !looksEl.contains(e.target)) closeDrawers();
   else if (!scenesEl.hidden && !scenesEl.contains(e.target) && !looksEl.contains(e.target)) closeDrawers();
+  else if (kalEl && !kalEl.hidden && !kalEl.contains(e.target) && !looksEl.contains(e.target)) closeDrawers();
 });
+
+/* ---------- kaleidoscopes: one for every tone, each with its own quiet sound */
+kalEl = el('div', 'figgal soundgal'); kalEl.id = 'kalgal'; kalEl.hidden = true; kalEl.setAttribute('role', 'dialog'); kalEl.setAttribute('aria-label', 'Kaleidoscopes');
+const kalCards = [];
+const kalHz = (k) => (k.hz == null ? tuningHz(k.chakra) : k.hz);
+function kalSync() {
+  kalCards.forEach(([card, k, line]) => { card.classList.toggle('on', !!kal && kal.on && kal.current === k); if (k) line.textContent = `${Math.round(kalHz(k) * 10) / 10} Hz · ${k.with}`; });
+  syncLooks();
+}
+function kaleidoOff() {
+  if (!kal || !kal.on) return;
+  if (S.kalRefA != null) { audio.refA = S.kalRefA; S.kalRefA = null; }
+  kal.hide(); kalSync();
+}
+function kaleidoSound(k) {
+  const run = () => {
+    ctl.style.set(k.style, true); audio.setStyle(k.style); startMusicMode();
+    ctl.inst.set(0, true); audio.instrument = 0;
+    ctl.mscale.set(0, true); audio.scaleIdx = 0;
+    ctl.bpm.set(44, true); audio.bpm = 44;
+    ctl.den.set(0.28, true); audio.density = 0.28;
+    ['rain', 'wind', 'sand', 'drops'].forEach((n) => ctl[n].set(0, true)); audio.setBeds(0, 0, 0); audio.setDrops(0);
+    S.asmrAuto = false; ctl.asmrauto.set(false, true);
+    ctl.scape.set(k.scape, true); audio.setScape(k.scape, k.vol); ctl.scapevol.set(k.vol, true);
+    if (S.kalRefA != null) { audio.refA = S.kalRefA; S.kalRefA = null; }
+    const hz = kalHz(k);                                                   // exactly the frequency on the card
+    let root = hz; while (root < 254.2) root *= 2; while (root >= 508.3) root /= 2;          // the music sits in the same octave as usual
+    const semi = Math.round(12 * Math.log2(root / 261.63));
+    S.kalRefA = audio.refA; audio.refA = root / Math.pow(2, (60 + semi - 69) / 12);
+    ctl.key.set(semi, true); audio.keyIdx = semi;
+    audio.dropSlowChange();
+    if (k.hz == null) { S.chakra = k.chakra; S.free = false; } else S.free = true;
+    ctl.freq.set(hz, true); applyFrequency(hz, false);
+    setReadout(hz, k.hz == null ? chakraName(k.chakra) : k.name, k.hz == null ? TUNINGS[TUNING_NAMES[S.tuning]].themes[k.chakra] : 'Traditional tone');
+    setOrbs();
+  };
+  S.wander = false; ctl.wander.set(false, true); S.sceneDrift = false; S.wanderT = 0;
+  if (audio.ready) audio.crossfadeMusic(run, { fadeOut: 4, hold: 0.5, fadeIn: 6 });
+  else run();
+}
+function pickKaleido(k) {
+  if (k.id !== 'heart' && !can('figures')) { gate('figures'); return; }
+  if (!kal) kal = new Kaleido($('#stage'));
+  if (!kal.show(k)) { toast('This device cannot draw the kaleidoscopes'); return; }
+  kaleidoSound(k); kalSync();
+  toast(`${k.name} · ${Math.round(kalHz(k) * 10) / 10} Hz`, 2600);
+}
+(() => {
+  const head = el('div', 'fg-head', '<b>Kaleidoscopes</b><span>One for every tone · slow and quiet</span>');
+  const x = el('button', 'fg-x', '×'); x.type = 'button'; x.setAttribute('aria-label', 'Close'); x.addEventListener('click', () => closeDrawers());
+  head.appendChild(x); kalEl.appendChild(head);
+  const make = (swatch, name, k, act) => {
+    const card = el('div', 'fg-card');
+    const main = el('button', 'fg-main', `<span class="fg-ic"><span style="display:block;width:30px;height:30px;border-radius:50%;background:${swatch}"></span></span><span class="fg-t"><b>${name}</b><i></i></span>`); main.type = 'button';
+    main.addEventListener('click', act);
+    card.appendChild(main); kalEl.appendChild(card);
+    kalCards.push([card, k, main.querySelector('i')]);
+  };
+  KALEIDOS.forEach((k) => make(`repeating-conic-gradient(from 0deg, ${k.col[1]} 0 12deg, ${k.col[2]} 12deg 24deg, ${k.col[3]} 24deg 30deg, ${k.col[1]} 30deg 45deg)`, k.name, k, () => pickKaleido(k)));
+  make('#2a2a2e', 'Close the kaleidoscope', null, () => { kaleidoOff(); toast('Back to worlds and symbols'); });
+  kalCards[kalCards.length - 1][2].textContent = 'Return to worlds and symbols';
+  document.body.appendChild(kalEl);
+})();
 
 /* ================================================================== scene and music rails: the sounds, always one tap away */
 const SCENE_FIG = [1, 2, 5, 3, 0, 4, 2, 3, 1, 0, 5, 4, 1, 0, 2, 4, 3, 5, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 28, 30, 33, 35, 36, 35, 29, 37, 28, 36, 33, 43];     // the sacred figure each scene brings with it

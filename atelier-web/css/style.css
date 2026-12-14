@@ -183,10 +183,10 @@ body.day .quote .qb { color: var(--gold-bright); }
 .toast { position: fixed; left: var(--stage-cx); transform: translate(-50%, 10px); top: auto; bottom: 84px; padding: 9px 18px; border-radius: 999px; background: rgba(8,9,12,.9); border: 1px solid var(--line); font-size: .85rem; opacity: 0; pointer-events: none; transition: opacity .35s, transform .35s; z-index: 8; box-shadow: 0 10px 30px rgba(0,0,0,.35); max-width: min(560px, 86vw); text-align: center; }
 .toast.on { opacity: 1; transform: translate(-50%, 0); }
 body.zen .toast { left: 50%; bottom: 48px; }
-.zenhint { position: fixed; left: 50%; transform: translateX(-50%); bottom: 24px; font-size: .75rem; color: var(--gold); opacity: 0; transition: opacity .5s ease; pointer-events: none; z-index: 4; }
+.zenhint { position: fixed; left: 50%; transform: translateX(-50%); bottom: 24px; font-family: 'Cormorant Garamond', Georgia, serif; font-style: italic; font-size: 1.05rem; letter-spacing: .03em; white-space: nowrap; color: #f3e3bd; background: rgba(12,11,16,.62); border: 1px solid rgba(214,178,94,.38); border-radius: 999px; padding: 9px 22px; box-shadow: 0 6px 30px rgba(0,0,0,.35); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); opacity: 0; transition: opacity 1.4s ease; pointer-events: none; z-index: 4; }
 .zenhint .zh-touch { display: none; }
 @media (pointer: coarse), (max-width: 860px) { .zenhint .zh-desk { display: none; } .zenhint .zh-touch { display: inline; } }
-body.zen .zenhint.show { opacity: .78; transition-delay: .22s; }
+body.zen .zenhint.show { opacity: .96; transition-delay: .22s; }
 
 /* ---------- splash and overlays */
 #splash { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; overflow-y: auto; padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); background: radial-gradient(ellipse at 50% 45%, #16130d 0%, #07080b 72%); transition: opacity .9s ease, visibility .9s ease, background .7s ease; }
@@ -294,7 +294,7 @@ button, .orb, .tab, select { touch-action: manipulation; }
   .caption { left: 50%; width: 88vw; bottom: calc(var(--sheet-h) + 14px); font-size: 20px; transition: bottom .38s cubic-bezier(.2,.8,.2,1); }
   .toast { left: 50%; top: auto; bottom: calc(var(--sheet-h) + 12px); transform: translate(-50%, 10px); max-width: 90vw; text-align: center; }
   .toast.on { transform: translate(-50%, 0); }
-  .zenhint { bottom: calc(18px + env(safe-area-inset-bottom)); font-size: 11px; width: 90vw; text-align: center; }
+  .zenhint { bottom: calc(22px + env(safe-area-inset-bottom)); font-size: 1rem; max-width: 92vw; text-align: center; }
   #splash h1 { font-size: 36px; letter-spacing: .3em; } .splash-deva { font-size: 30px; }
   .splash-copy { font-size: 14.5px; }
   /* lore: full-screen reader with a swipeable chip row */
