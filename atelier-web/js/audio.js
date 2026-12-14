@@ -16,6 +16,8 @@ export const SCALES = [
   { name: 'Slendro (Gamelan)', steps: [0, 2.4, 4.8, 7.2, 9.6] },
 ];
 export const KEYS = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
+// level of each music style (by number) so that changing style never feels like the volume was turned
+const STYLE_TRIM = [1, 0.67, 1.05, 0.72, 0.73, 0.73, 0.76, 1.03, 1, 1.02, 0.7, 1.25, 0.4, 0.58, 1.09, 1.02, 1.48, 1.12, 1.51, 1.03, 1, 1.35, 2.06, 1.57, 1.82, 2.12, 1.71, 2.48, 2.04, 0.47, 0.75, 1.46, 1.04, 1.09, 1.2, 1.11];
 export const STYLES = ['Off (drone only)', 'Arpeggio Garden', 'Rain of Notes', 'Chord Pads', 'Melody Drift', 'Euclidean Pulse',
   'Wind Chimes', 'Bowl Swells', 'Tanpura Drone', 'Lullaby Box', 'Gamelan Dream', 'Gregorian Chant', 'Raga Dawn', 'Nile Evening', 'Neon Nocturne',
   'Piano Nocturne', 'Airports Drift', 'Harbour Nocturne', 'Tears in Rain', 'Winter Hearth', 'Night Train',
@@ -109,7 +111,7 @@ export class AudioEngine {
     this.ctx = ctx;
 
     this.master = ctx.createGain(); this.master.gain.value = 0.9;
-    this.pauseGain = ctx.createGain(); this.pauseGain.gain.value = 1;
+    this.pauseGain = ctx.createGain(); this.pauseGain.gain.setValueAtTime(0, ctx.currentTime); this.pauseGain.gain.linearRampToValueAtTime(1, ctx.currentTime + 5);     // the app opens softly
     this.fade = ctx.createGain(); this.fade.gain.value = 1;
     this.comp = ctx.createDynamicsCompressor();
     this.comp.threshold.value = -14; this.comp.knee.value = 18; this.comp.ratio.value = 5; this.comp.attack.value = 0.01; this.comp.release.value = 0.3;
@@ -141,7 +143,8 @@ export class AudioEngine {
     this.musicLP = ctx.createBiquadFilter(); this.musicLP.type = 'lowpass'; this.musicLP.frequency.value = SOFT_TOP; this.musicLP.Q.value = 0.3;
     this.musicGain = ctx.createGain(); this.musicGain.gain.value = this.volume;
     this.musicXfade = ctx.createGain(); this.musicXfade.gain.value = 1;
-    this.musicLP.connect(this.musicXfade); this.musicXfade.connect(this.musicGain); this.musicGain.connect(this.master);
+    this.styleTrim = ctx.createGain(); this.styleTrim.gain.value = STYLE_TRIM[this.style] || 1;
+    this.musicLP.connect(this.musicXfade); this.musicXfade.connect(this.styleTrim); this.styleTrim.connect(this.musicGain); this.musicGain.connect(this.master);
     this.physNode = physNode;
     if (physNode) { physNode.connect(this.musicLP); }
     this.musicSend = ctx.createGain(); this.musicSend.gain.value = 0.55;
@@ -164,7 +167,7 @@ export class AudioEngine {
     this._timer = setInterval(() => this._schedule(), 25);
     // recording tap
     this.recDest = ctx.createMediaStreamDestination();
-    this.comp.connect(this.recDest);
+    this.recGain = ctx.createGain(); this.comp.connect(this.recGain); this.recGain.connect(this.recDest);
     this.setFrequency(this.freq, true);
     if (this.omLevel > 0) this.setOm(this.omLevel);
   }
@@ -173,16 +176,18 @@ export class AudioEngine {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
     if (on) {
-      this.pauseGain.gain.cancelScheduledValues(t);
-      this.pauseGain.gain.setTargetAtTime(0, t, 0.025);
+      const now = this.pauseGain.gain.value;
+      this.pauseGain.gain.cancelScheduledValues(t); this.pauseGain.gain.setValueAtTime(now, t);
+      this.pauseGain.gain.setTargetAtTime(0, t, 0.35);
       clearTimeout(this._suspTO);
-      this._suspTO = setTimeout(() => { if (this.ctx && this.ctx.state === 'running') this.ctx.suspend().catch(() => {}); }, 110);
+      this._suspTO = setTimeout(() => { if (this.ctx && this.ctx.state === 'running') this.ctx.suspend().catch(() => {}); }, 1900);
     } else {
       clearTimeout(this._suspTO);
       await this.ensureRunning();
       const t2 = this.ctx.currentTime;
-      this.pauseGain.gain.cancelScheduledValues(t2);
-      this.pauseGain.gain.setTargetAtTime(1, t2, 0.035);
+      const from = this.pauseGain.gain.value;
+      this.pauseGain.gain.cancelScheduledValues(t2); this.pauseGain.gain.setValueAtTime(from, t2);
+      this.pauseGain.gain.linearRampToValueAtTime(1, t2 + 2.5);
     }
   }
 
@@ -421,7 +426,7 @@ export class AudioEngine {
     this.droneOut.gain.setTargetAtTime(target, this.ctx.currentTime, 0.12);
   }
   setAmp(a) { this.amp = a; this._applyDroneLevel(); }
-  setMuted(m) { this.muted = m; if (this.ctx) this.master.gain.setTargetAtTime(m ? 0 : 0.9, this.ctx.currentTime, 0.05); this.setOm(this.omLevel); }
+  setMuted(m) { this.muted = m; if (this.ctx) this.master.gain.setTargetAtTime(m ? 0 : 0.9, this.ctx.currentTime, 0.25); this.setOm(this.omLevel); }
   setReverb(v) { this.reverbMix = v; if (this.ctx) { this.droneSend.gain.setTargetAtTime(this.beat > 0 ? v * 0.18 : v, this.ctx.currentTime, 0.1); this._applyVerb(); } }
   setReverbKind(k) { this._wantPlate = !!k; this.reverbKind = k; if (this.ctx) this._applyVerb(); }          // 0 classic, 1 plate
   _applyVerb() {
@@ -481,12 +486,12 @@ export class AudioEngine {
     if (!this._spat || !this._spat.length || on === this.spatialOn) return;
     this.spatialOn = on;
     const t = this.ctx.currentTime;
-    this.ambBus.gain.setTargetAtTime(0.05, t, 0.03);
+    this.ambBus.gain.setTargetAtTime(0.0001, t, 0.1);
     setTimeout(() => {
       this._spat.forEach((b) => { try { b.g.disconnect(); } catch (e) { /* ok */ } b.g.connect(on ? b.panner : this.ambBus); });
       if (this.ambSend) this.ambSend.gain.setTargetAtTime(on ? 0.04 : 0.14, this.ctx.currentTime, 0.2);
-      this.ambBus.gain.setTargetAtTime(1, this.ctx.currentTime, 0.08);
-    }, 65);
+      this.ambBus.gain.setTargetAtTime(1, this.ctx.currentTime, 0.4);
+    }, 450);
   }
   _cosineCurve(from, to, n = 48) {
     const out = new Float32Array(n);
@@ -599,7 +604,7 @@ export class AudioEngine {
     const P = [[0.5, 0.35, 5.5, 0], [1.0, 1.0, 4.8, 0.6], [2.0, 0.55, 3.4, 0.9], [2.41, 0.28, 2.6, 1.1], [3.02, 0.22, 2.0, 0], [4.18, 0.12, 1.3, 0], [5.43, 0.07, 0.8, 0]];
     const total = P.reduce((s, q) => s + q[1], 0), norm = total * 0.62 * 1.6;
     const secs = Math.max(...P.filter((q) => q[1] > total * 0.001).map((q) => q[2] * Math.log(q[1] / (total * 0.001)))) + 0.5;
-    const out = ctx.createGain(); out.gain.value = Math.max(0.05, Math.min(1, vol)) * 0.85; out.connect(this.master);
+    const out = ctx.createGain(); out.gain.value = Math.max(0.05, Math.min(1, vol)) * 0.3; out.connect(this.master);
     P.forEach(([r, amp, dec, dt]) => {
       (dt ? [[base * r, amp], [base * r + dt, amp * 0.6]] : [[base * r, amp]]).forEach(([f, am]) => {
         const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = f;
@@ -612,7 +617,7 @@ export class AudioEngine {
   setVolume(v) { this.volume = v; if (this.ctx) this.musicGain.gain.setTargetAtTime(v, this.ctx.currentTime, 0.1); }
   setHush(on) { this.hushed = on; this._applyMusicFilter(); }
   setDroneBed(v) { this.droneBed = v; this._applyDroneLevel(); }
-  setFade(g) { if (this.ctx) this.fade.gain.setTargetAtTime(g, this.ctx.currentTime, 0.2); }
+  setFade(g, tc = 0.2) { if (this.ctx) this.fade.gain.setTargetAtTime(g, this.ctx.currentTime, tc); }
 
   strike() {
     if (!this.ctx) return;
@@ -943,7 +948,7 @@ export class AudioEngine {
       const n = Math.floor(4.5 * density);
       for (let k = 0; k < n; k++) {
         const at = Math.floor(rnd(0, d.length - 400)); const g = rnd(0.2, 1);
-        for (let i = 0; i < 300; i++) d[at + i] += (rnd(-1, 1)) * g * Math.exp(-i / 40);
+        for (let i = 0; i < 300; i++) d[at + i] += (rnd(-1, 1)) * g * Math.exp(-i / 40) * Math.min(1, i / 48);     // no hard edge
       }
       return xfadeLoop(buf, 0.5);
     };
@@ -964,9 +969,9 @@ export class AudioEngine {
     const wl = ctx.createOscillator(); wl.frequency.value = 0.07; const wlg = ctx.createGain(); wlg.gain.value = 260; wl.connect(wlg); wlg.connect(this.windFilter.frequency); wl.start();
     const wl2 = ctx.createOscillator(); wl2.frequency.value = 0.043; const wlg2 = ctx.createGain(); wlg2.gain.value = 0.26; wl2.connect(wlg2); wlg2.connect(this.windMod.gain); wl2.start();
     this.sandG = mkG(0); this.sandG.connect(this.ambBus);
-    loop(crackle(180), [bq('bandpass', 5200, 0.8)], this.sandG);
+    loop(crackle(180), [bq('bandpass', 2300, 0.6), bq('lowpass', 3400, 0.5)], this.sandG);
     this.flowG = mkG(0); this.flowG.connect(this.ambBus);
-    loop(crackle(2600), [bq('bandpass', 4300, 0.6), bq('highpass', 1800)], this.flowG);
+    loop(crackle(2600), [bq('bandpass', 2600, 0.6), bq('highpass', 900), bq('lowpass', 4200, 0.5)], this.flowG);
 
     // ---- soundscapes: ocean swells (foam swells cleanly at 1x wave rate, never negative)
     this.oceanG = mkG(0); this.oceanG.connect(this.ambBus);
@@ -1043,6 +1048,15 @@ export class AudioEngine {
     const stLP = bq('lowpass', 3200, 0.5), stBody = bq('peaking', 1500, 0.8); stBody.gain.value = 3;
     stBody.connect(stLP); stLP.connect(this.stickG);
     this.stickIn = stBody; this._stickAt = 0; this._stickN = 0;
+    // quiet forest: leaves stirring overhead, a breath at a time, a little different in each ear
+    this.leafG = mkG(0); this.leafG.connect(this.ambBus);
+    [[-0.55, 0.113, 0.047], [0.55, 0.087, 0.061]].forEach(([side, a1, a2]) => {
+      const src = ctx.createBufferSource(); src.buffer = lpink; src.loop = true;
+      const gust = mkG(0.5), pan = ctx.createStereoPanner(); pan.pan.value = side;
+      src.connect(bq('highpass', 700, 0.5)).connect(bq('bandpass', 1900, 0.5)).connect(bq('lowpass', 3600, 0.5)).connect(gust);
+      gust.connect(pan); pan.connect(this.leafG); src.start(0, rnd(0, 18));
+      lfo(a1, 0.26, gust.gain); lfo(a2, 0.2, gust.gain);
+    });
     // lake at dusk: still water underneath; _tickLake() adds the laps and, now and then, a loon or a dove
     this.lakeG = mkG(0); this.lakeG.connect(this.ambBus);
     const lakeRoom = mkG(0.35); this.lakeG.connect(lakeRoom); lakeRoom.connect(this.verbIn);
@@ -1086,10 +1100,13 @@ export class AudioEngine {
     if (i !== undefined) this.scape = i;
     if (level !== undefined) this.scapeLevel = level;
     const L = this.scapeLevel, k = this.scape;
-    this._sc = { rain: k === 1 ? 0.75 * L : 0, wind: k === 1 ? 0.4 * L : k === 2 ? 0.12 * L : k === 3 ? 0.16 * L : k === 4 ? 0.08 * L : k === 6 ? 0.04 * L : 0 };
+    const A = this._ambLevel(L);
+    this._sc = { rain: k === 1 ? 0.75 * A : 0, wind: k === 1 ? 0.4 * A : k === 2 ? 0.12 * A : k === 3 ? 0.16 * L : k === 4 ? 0.08 * L : k === 6 ? 0.04 * L : 0 };
     this._thunderAt = 0; this._birdAt = 0; this._bubAt = 0;
     this._bedLevels();
   }
+  // Rain, ocean, stream, hum and soft rain play at half strength up to most of the slider; the very top is still full
+  _ambLevel(L) { return L <= 0.8 ? L * 0.5 : 0.4 + (L - 0.8) * 3; }
   /* Thunder from far away: no crack. A low roll that creeps in, swells twice and dies away. */
   playThunder(power = 1) {
     const ctx = this.ctx; if (!ctx) return;
@@ -1099,7 +1116,7 @@ export class AudioEngine {
     lp.type = lp2.type = 'lowpass'; lp.Q.value = lp2.Q.value = 0.5;
     [lp, lp2].forEach((f) => { f.frequency.setValueAtTime(260, t); f.frequency.exponentialRampToValueAtTime(90, t + 10); });
     mid.type = 'bandpass'; mid.frequency.value = 320; mid.Q.value = 0.7; midG.gain.value = 0.16;     // so small speakers can carry it too
-    const g = ctx.createGain(), a = 1.0 * power;
+    const g = ctx.createGain(), a = 0.7 * power;
     const swell = new Float32Array(64); for (let i = 0; i < 64; i++) swell[i] = a * Math.pow(i / 63, 2);
     g.gain.setValueCurveAtTime(swell, t, 2.2);
     g.gain.linearRampToValueAtTime(0.5 * a, t + 3.6);
@@ -1224,27 +1241,30 @@ export class AudioEngine {
     this.windG.gain.setTargetAtTime(Math.max(this.windLevel, sc.wind) * 0.9, t, 1.45 * x);
     this.sandG.gain.setTargetAtTime(this.sandLevel * 1.2, t, 0.8 * x);
     if (this.oceanG) {
-      this.oceanG.gain.setTargetAtTime(k === 2 ? 1.1 * L : 0, t, 1.45 * x);
-      this.streamG.gain.setTargetAtTime(k === 6 ? 1.0 * L : 0, t, 1.45 * x);
-      this.humG.gain.setTargetAtTime(k === 7 ? 0.85 * L : 0, t, 1.8 * x);
+      const A = this._ambLevel(L);
+      this.oceanG.gain.setTargetAtTime(k === 2 ? 1.1 * A : 0, t, 1.45 * x);
+      this.streamG.gain.setTargetAtTime(k === 6 ? 1.0 * A : 0, t, 1.45 * x);
+      this.humG.gain.setTargetAtTime(k === 7 ? 0.85 * A : 0, t, 1.8 * x);
       // rainstick is a background sound: a quarter of full at the usual slider setting (0.6), still full at the top
       const stick = L <= 0.6 ? L * (0.25 / 0.6) : 0.25 + (L - 0.6) * (0.75 / 0.4);
       this.stickG.gain.setTargetAtTime(k === 8 ? stick : 0, t, 1.5 * x);
-      this.softG.gain.setTargetAtTime(k === 9 ? 0.9 * L : 0, t, 1.5 * x);
+      this.softG.gain.setTargetAtTime(k === 9 ? 0.9 * A : 0, t, 1.5 * x);
       this.brownG.gain.setTargetAtTime(k === 10 ? 0.8 * L : 0, t, 1.8 * x);
       this.lakeG.gain.setTargetAtTime(k === 11 ? 1.5 * L : 0, t, 1.6 * x);
+      this.leafG.gain.setTargetAtTime(k === 3 ? 0.45 * L : 0, t, 1.6 * x);
     }
   }
   setFlow(v) {
     this.flow = v;
     if (!this.ctx || Math.abs(v - this._lastFlow) < 0.005) return;
     this._lastFlow = v;
-    this.flowG.gain.setTargetAtTime(v * 0.5, this.ctx.currentTime, 0.12);
+    this.flowG.gain.setTargetAtTime(v * 0.28, this.ctx.currentTime, 0.12);
   }
   setDrops(v) { this.drops = v; }
 
   /* -------------------------------------------------------------- composer */
   setStyle(i) {
+    if (this.styleTrim) this.styleTrim.gain.setTargetAtTime(STYLE_TRIM[i] || 1, this.ctx.currentTime, 0.8);
     this.style = i; this._step = 0; this._next = 0; this._arp = 0; this._chord = 0; this._motif = []; this._pat = null;
     this._gustAt = 0; this._swAt = 0; this._lull = null; this._gam = null; this._chn = null; this._rag = null; this._nile = null; this._neon = null; this._noc = null; this._air = null; this._harb = null; this._tears = null; this._wint = null; this._trn = null;
     this._mir = null; this._orb = null; this._dec = null; this._arc = null;
@@ -1374,7 +1394,7 @@ export class AudioEngine {
       const src = ctx.createBufferSource(); src.buffer = this.noiseBuf;
       const lp = ctx.createBiquadFilter(); lp.type = 'bandpass'; lp.frequency.value = k ? 135 : 165; lp.Q.value = 1.6;
       const g = ctx.createGain(); g.gain.setValueAtTime(0, t);
-      g.gain.linearRampToValueAtTime(k ? 0.036 : 0.048, t + 0.015);
+      g.gain.linearRampToValueAtTime(k ? 0.27 : 0.36, t + 0.015);
       g.gain.exponentialRampToValueAtTime(0.0002, t + 0.14);
       const p = ctx.createStereoPanner(); p.pan.value = k ? 0.14 : -0.14;
       src.connect(lp); lp.connect(g); g.connect(p); p.connect(this.ambBus);
@@ -1463,7 +1483,7 @@ export class AudioEngine {
     bp.frequency.setValueAtTime(rnd(260, 420), t);
     bp.frequency.exponentialRampToValueAtTime(rnd(140, 220), t + 1.4);
     const g = ctx.createGain(); g.gain.setValueAtTime(0, t);
-    g.gain.linearRampToValueAtTime(0.022 * scale, t + 0.35);
+    g.gain.linearRampToValueAtTime(0.11 * scale, t + 0.35);
     g.gain.exponentialRampToValueAtTime(0.0002, t + 1.7);
     const p = ctx.createStereoPanner(); p.pan.value = rnd(-0.75, 0.75);
     src.connect(bp); bp.connect(g); g.connect(p); p.connect(this.ambBus); p.connect(this.verbIn);
@@ -2638,11 +2658,19 @@ export class AudioEngine {
   }
 
   /* -------------------------------------------------------------- recording */
+  // fade a saved clip in, and out again if its length is known
+  recFade(total) {
+    if (!this.recGain) return;
+    const g = this.recGain.gain, t = this.ctx.currentTime;
+    g.cancelScheduledValues(t); g.setValueAtTime(0, t); g.linearRampToValueAtTime(1, t + 1.5);
+    if (total) { g.setValueAtTime(1, t + total - 2); g.linearRampToValueAtTime(0, t + total - 0.15); g.setValueAtTime(1, t + total + 0.5); }
+  }
   startRecording() {
     if (!this.ctx || this._rec || typeof window.MediaRecorder === 'undefined') return false;
     const types = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'];
     const mt = types.find((t) => MediaRecorder.isTypeSupported(t));
     this._chunks = [];
+    this.recFade();
     this._rec = new MediaRecorder(this.recDest.stream, mt ? { mimeType: mt } : undefined);
     this._rec.ondataavailable = (e) => { if (e.data.size) this._chunks.push(e.data); };
     // Avoid timeslice on Safari MP4 (fragmented timeslices corrupt iOS m4a output)
@@ -2654,7 +2682,9 @@ export class AudioEngine {
       if (!this._rec) return resolve(null);
       const r = this._rec; this._rec = null;
       r.onstop = () => resolve(new Blob(this._chunks, { type: r.mimeType || 'audio/webm' }));
-      r.stop();
+      const g = this.recGain.gain, t = this.ctx.currentTime;
+      g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(0, t + 1.5);
+      setTimeout(() => { r.stop(); g.setValueAtTime(1, this.ctx.currentTime + 0.2); }, 1600);
     });
   }
 }

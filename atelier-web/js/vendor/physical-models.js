@@ -32,7 +32,17 @@ class SvaraPhysicalProcessor extends AudioWorkletProcessor {
     const gR = Math.sin((p + 1) * Math.PI * 0.25);
     const totalSamp = Math.floor(sr * (dur + 2.4));
 
-    if (mode === 1) {
+    if (mode === 2) {
+      // Ceramic pipe: breath noise ringing four tuned resonances, so it is always in tune
+      const modes = [];
+      [[1, 1, 130], [2, 0.3, 100], [3, 0.14, 80], [4, 0.06, 70]].forEach(([ratio, amp, q]) => {
+        const mf = f * ratio; if (mf > sr * 0.42) return;
+        const w = 2 * Math.PI * mf / sr, r = Math.exp(-Math.PI * mf / (q * sr));
+        modes.push({ a1: -2 * r * Math.cos(w), a2: r * r, b0: (1 - r) * amp, y1: 0, y2: 0 });
+      });
+      this.voices.push({ mode: 2, vel, gL, gR, age: 0, total: totalSamp,
+        att: Math.floor(sr * 0.45), hold: Math.floor(sr * Math.max(0.8, dur * 0.58)), modes, lp: 0, rubPh: Math.random() * 6.28 });
+    } else if (mode === 1) {
       // Modal Singing Bowl: 7 resonant bandpass modes driven by soft leather-mallet friction
       const ratios = [1.0, 2.002, 2.758, 3.98, 5.404, 6.82, 8.93];
       const amps   = [1.0, 0.42, 0.34, 0.16, 0.11, 0.06, 0.03];
@@ -90,7 +100,7 @@ class SvaraPhysicalProcessor extends AudioWorkletProcessor {
         }
 
         let s = 0;
-        if (v.mode === 1) {
+        if (v.mode !== 0) {
           // Continuous leather-mallet rim friction excitation (slow sinusoidal rub modulation)
           v.rubPh += 2 * Math.PI * 0.35 / sr;
           const n = this._rand();
@@ -102,7 +112,7 @@ class SvaraPhysicalProcessor extends AudioWorkletProcessor {
             md.y2 = md.y1; md.y1 = y;
             s += y;
           }
-          s = Math.tanh(s * 2.2) * 0.24 * v.vel;
+          s = v.mode === 2 ? Math.tanh(s * 3) * 0.4 * v.vel : Math.tanh(s * 2.2) * 1.0 * v.vel;
         } else if (v.mode === 0) {
           // Bowed Cello/Erhu waveguide with soft Helmholtz bow-table non-linearity
           const i0 = v.idx;
@@ -122,21 +132,6 @@ class SvaraPhysicalProcessor extends AudioWorkletProcessor {
           const dc = v.lp2 - v.dcX + 0.996 * v.dcY;
           v.dcX = v.lp2; v.dcY = dc;
           s = dc * 0.42 * v.vel * Math.min(1, env * 1.8 + 0.05);
-        } else {
-          // Resonant Ceramic / Bamboo Tube waveguide with breath-jet excitation
-          const i0 = v.idx;
-          const i1 = (i0 + 1) % v.len;
-          const delayed = v.buf[i0] * (1 - v.frac) + v.buf[i1] * v.frac;
-          v.lp += (delayed - v.lp) * 0.26;
-          const breath = (0.19 + 0.035 * this._rand()) * env;
-          const jet = Math.tanh((breath - v.lp * 0.65) * 2.6) * 0.12 * env;
-          const next = Math.tanh(v.lp * 0.992 + jet);
-          v.buf[i0] = next;
-          v.idx = i1;
-          v.lp2 += (next - v.lp2) * 0.18;
-          const dc = v.lp2 - v.dcX + 0.996 * v.dcY;
-          v.dcX = v.lp2; v.dcY = dc;
-          s = dc * 0.36 * v.vel * Math.min(1, env * 1.6 + 0.05);
         }
 
         L[i] += s * v.gL;

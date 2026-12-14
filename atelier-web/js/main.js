@@ -949,11 +949,11 @@ function sessionStop(done) {
   S.breath = 0; ctl.breath.set(0, true); setCaption('', 0);
   $('#sessbtn').textContent = 'Begin session'; $('#sessstat').textContent = '';
   if (done) {
-    if (/sleep/i.test(q.def.name)) togglePause(true);
-    audio.setFade(1);
+    if (/sleep/i.test(q.def.name)) { togglePause(true); setTimeout(() => audio.setFade(1), 2300); }
+    else audio.setFade(1, 2);
     toast('Session complete · carry the stillness with you');
   } else {
-    audio.setFade(1);
+    audio.setFade(1, 1);
   }
 }
 function sessionTick(dt) {
@@ -1029,8 +1029,8 @@ function sitStop(done) {
   S.sit = null; keepAwake(false);
   $('#sitbtn').textContent = 'Begin stillness'; $('#sitstat').textContent = '';
   setCaption('', 0);
-  if (done) { togglePause(true); audio.setFade(1); toast('Session complete · carry the stillness with you'); }
-  else audio.setFade(1);
+  if (done) { togglePause(true); setTimeout(() => audio.setFade(1), 2300); toast('Session complete · carry the stillness with you'); }
+  else audio.setFade(1, 1);
 }
 function sitTick(dt) {
   const s = S.sit; s.t += dt;
@@ -1069,8 +1069,8 @@ function sleepStop(done) {
   S.sleep = null; $('#sleepveil').style.opacity = 0; keepAwake(false);
   audio.density = ctl.den.get(); audio.bpm = ctl.bpm.get();
   $('#sleepbtn').textContent = 'Begin sleep mode'; $('#sleepstat').textContent = '';
-  if (done) { togglePause(true); audio.setFade(1); toast('Good night', 6000); }
-  else audio.setFade(1);
+  if (done) { togglePause(true); setTimeout(() => audio.setFade(1), 2300); toast('Good night', 6000); }
+  else audio.setFade(1, 1);
 }
 /* ---------- sacred figures drift, and a line to read fades in and out, matched to the sounding chakra */
 const FIG_SECS = [60, 120, 180, 300, 600];
@@ -1540,7 +1540,7 @@ async function captureVideo() {
     download(blob, `svara_postcard_${Math.round(S.freq)}Hz_${Date.now()}.${ext}`);
     toast('6-second video postcard saved');
   };
-  rec.start();
+  audio.recFade(6); rec.start();
   toast('Recording 6-second postcard…', 6200);
   setTimeout(() => { if (rec.state !== 'inactive') rec.stop(); }, 6000);
 }
@@ -1613,7 +1613,7 @@ async function captureReel() {
     download(blob, `svara_reel_9x16_${Date.now()}.${ext}`);
     toast('15-second vertical reel saved (9:16)');
   };
-  rec.start();
+  audio.recFade(15); rec.start();
   toast('Recording 15-second 9:16 vertical reel…', 15200);
   setTimeout(() => { if (rec.state !== 'inactive') rec.stop(); }, 15000);
 }
