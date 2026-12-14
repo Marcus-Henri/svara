@@ -8,6 +8,7 @@ import { countEvent } from './insights.js';
 import { ICONS } from './icons.js';
 import { Kaleido, KALEIDOS, RAINS, PHOTO_WINDOW, JOURNEY, CHAPTER_SECONDS, ASCENT_SECONDS, todayMandala, horizonOf } from './kaleido.js';
 import { PAINTINGS } from './paintings-data.js';
+import { quoteFor } from './art-quotes.js';
 import { KalWords } from './words.js';
 import { STYLE_INFO, STYLE_GROUPS, SCENE_INFO, SCENE_GROUPS } from './sound-info.js';
 
@@ -1136,7 +1137,7 @@ function showQuote(q) {
 function quoteTick(dt) {
   const el = $('#quote'); if (!el) return;
   const mode = ctl.quotes ? ctl.quotes.get() : 0;
-  const hide = !mode || !S.quotes || S.sleep || S.sess || S.journey || performance.now() < S.affUntil || document.body.classList.contains('on-splash');
+  const hide = !mode || !S.quotes || S.sleep || S.sess || S.journey || (kal && kal.on && kal.current.kind === 'painting') || performance.now() < S.affUntil || document.body.classList.contains('on-splash');
   if (hide) { if (el.classList.contains('on')) { el.classList.remove('on'); S.qCur = null; } return; }
   el.classList.add('on');
   if (audio.style === 30 && S.quotes.dannyboy && S.quotes.dannyboy.length) {
@@ -3451,7 +3452,7 @@ const LOOKS = [
   { fig: 43, label: 'Aegean Grand Schooner', svg: '' },
   { gallery: true, label: 'Worlds and symbols', svg: ICON('<rect x="4" y="4" width="6.4" height="6.4" rx="1.3"/><rect x="13.6" y="4" width="6.4" height="6.4" rx="1.3"/><rect x="4" y="13.6" width="6.4" height="6.4" rx="1.3"/><rect x="13.6" y="13.6" width="6.4" height="6.4" rx="1.3"/>') },
   { sep: true },
-  { kal: 'paint', label: 'Living Paintings', svg: ICON('<rect x="3" y="4" width="18" height="16" rx="1.5"/><rect x="6" y="7" width="12" height="10" stroke-opacity=".6"/><path d="M6 15l4-3.5 3 2.5 2-1.6 3 2.6"/>') },
+  { kal: 'paint', label: 'Paintings', svg: ICON('<rect x="3" y="4" width="18" height="16" rx="1.5"/><rect x="6" y="7" width="12" height="10" stroke-opacity=".6"/><path d="M6 15l4-3.5 3 2.5 2-1.6 3 2.6"/>') },
   { kal: 'journey', label: 'Fractal Journey', svg: ICON('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5" stroke-opacity=".7"/><circle cx="12" cy="12" r="1.6"/>') },
   { kal: true, label: 'Kaleidoscopes', svg: ICON('<circle cx="12" cy="12" r="9"/><path d="M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9" stroke-opacity=".55"/><path d="M12 7.5l3.9 2.25v4.5L12 16.5l-3.9-2.25v-4.5Z"/>') },
   { mrail: true, label: 'Music styles', svg: ICON('<path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/>') },
@@ -3678,7 +3679,7 @@ document.addEventListener('pointerdown', (e) => {
   else if (paintEl && !paintEl.hidden && !paintEl.contains(e.target) && !looksEl.contains(e.target)) closeDrawers();
 });
 
-/* ---------- Living Paintings: open access works from the National Gallery of Art, brought gently to life */
+/* ---------- Paintings: open access works from the National Gallery of Art, as painted, or gently brought to life */
 const NGA = 'https://api.nga.gov/iiif/';
 const PAINT_FREE = ['0b9cefb5-1ee4-401a-8154-8d4039191a28', '99758d9d-c10b-4d02-a198-7e49afb1f3a6', 'b479275a-4f8a-4702-83c2-9dcc4cbe60ce'];
 const PAINT_SOUND = {
@@ -3689,7 +3690,8 @@ const PAINT_SOUND = {
   evening: { style: 15, scape: 11, vol: 0.45, hz: 174 },
 };
 const PAINT_HORIZON = { '0b9cefb5-1ee4-401a-8154-8d4039191a28': 0.6 };       // where the water ends, when the guess is wrong
-const paintAll = PAINTINGS.map(([id, title, artist, year, w, h, mood], i) => ({ id, kind: 'painting', name: title, artist, year, w, h, mood, words: 'peace', free: PAINT_FREE.includes(id), seed: (i * 0.618) % 1, col: ['#000000', '#000000', '#000000', '#fff3d0', '#000000'], ...PAINT_SOUND[mood] }));
+const BLAKE_SOUND = { style: 27, scape: 7, vol: 0.35, hz: 136.1 };
+const paintAll = PAINTINGS.map(([id, title, artist, year, w, h, mood, medium, size, credit], i) => ({ id, kind: 'painting', name: title, artist, year, w, h, mood, medium, size, credit, words: 'peace', free: PAINT_FREE.includes(id), seed: (i * 0.618) % 1, col: ['#000000', '#000000', '#000000', '#fff3d0', '#000000'], ...(artist === 'William Blake' ? BLAKE_SOUND : PAINT_SOUND[mood]) }));
 paintAll.sort((a, b) => (b.free ? 1 : 0) - (a.free ? 1 : 0));
 const PAINT_MOODS = [['Water', ['sea', 'river', 'rain']], ['Gardens', ['garden']], ['Landscapes', ['land', 'snow', 'evening']], ['People', ['figure']], ['Still life', ['still']]];
 const paintThumb = (k) => `${NGA}${k.id}/full/!240,240/0/default.jpg`;
@@ -3708,25 +3710,98 @@ function paintLoad(k) {
   }
   return paintLoading.get(k);
 }
-// the title card, as in a museum: it shows for a moment, and again when the picture is touched
-let paintCard = null, paintCardOff = 0;
-const paintBy = (k) => `${k.artist}${k.year ? ', ' + k.year : ''} · National Gallery of Art`;
+// The wall label: words to go with the picture, then title, year, painter, how it was made, and who holds it.
+let paintCard = null, paintShown = null, paintQuoteAt = 0, paintBoxAt = 0, paintBoxWant = { l: 0, b: 0, r: 0, t: 0 };
+const paintPref = (name, fallback) => { try { const v = localStorage.getItem(name); return v == null ? fallback : v === '1'; } catch (e) { return fallback; } };
+const paintKeep = (name, on) => { try { localStorage.setItem(name, on ? '1' : '0'); } catch (e) { /* private mode */ } };
+let paintLive = paintPref('svara.living', false), paintQuotes = paintPref('svara.paintquotes', true);     // as painted unless asked
+const paintNow = () => (kal && kal.on && kal.current.kind === 'painting' ? kal.current : null);
+const paintOwner = (k) => `National Gallery of Art, Washington${k.credit ? ' · ' + k.credit : ''}`;
 function paintLabel() {
-  const k = kal && kal.on && kal.current.kind === 'painting' ? kal.current : null;
-  if (!k) { if (paintCard) paintCard.classList.remove('show'); return; }
-  if (!paintCard) { paintCard = el('div', '', '<b></b><i></i>'); paintCard.id = 'plabel'; paintCard.setAttribute('aria-live', 'polite'); kal.cv.insertAdjacentElement('afterend', paintCard); }
-  paintCard.querySelector('b').textContent = k.name; paintCard.querySelector('i').textContent = paintBy(k);
+  const k = paintNow();
+  document.body.classList.toggle('painting', !!k);
+  if (!k) { if (paintCard) paintCard.classList.remove('show'); paintShown = null; return; }
+  if (!paintCard) {
+    paintCard = el('div', '', '<blockquote></blockquote><cite></cite><b></b><i></i><small></small><button type="button"></button>'); paintCard.id = 'plabel'; paintCard.setAttribute('aria-live', 'polite');
+    paintCard.querySelector('button').addEventListener('click', () => paintSetLive(!paintLive));
+    kal.cv.insertAdjacentElement('afterend', paintCard);
+  }
+  const at = (sel) => paintCard.querySelector(sel);
+  const [words, by] = quoteFor(k, k.turn || 0);
+  at('blockquote').textContent = `“${words}”`; at('cite').textContent = by;
+  at('blockquote').hidden = at('cite').hidden = !paintQuotes;
+  at('b').textContent = k.name;
+  at('i').textContent = [`${k.artist}${k.year ? ', ' + k.year : ''}`, k.medium, k.size].filter(Boolean).join(' · ');
+  at('small').textContent = paintOwner(k);
+  at('button').textContent = paintLive ? 'Show as painted' : '✦ Bring it to life';
   paintCard.classList.add('show');
-  clearTimeout(paintCardOff); paintCardOff = setTimeout(() => paintCard.classList.remove('show'), 12000);
+  if (paintShown !== k) { paintShown = k; paintQuoteAt = performance.now(); }
+  paintBoxAt = 0;
 }
-// the same card onto a picture being recorded
-function paintLabelOn(g, W, H) {
-  const k = kal && kal.on && kal.current.kind === 'painting' ? kal.current : null;
+function paintSetLive(on) {
+  paintLive = on; paintKeep('svara.living', on);
+  if (kal) kal.live = on;
+  paintLabel(); paintSync();
+  toast(on ? 'The scene is alive: water, leaves and light move gently' : 'Shown as it was painted', 2600);
+}
+// The painting hangs clear of the controls and above its label, so nothing covers it.
+function paintFrame() {
+  const k = paintNow();
+  if (!k || !paintCard) return;
+  const now = performance.now();
+  if (paintQuotes && now - paintQuoteAt > 80000) { paintQuoteAt = now; k.turn = (k.turn || 0) + 1; paintLabel(); }
+  kal.live = paintLive;
+  paintCard.style.filter = kal.dusk > 0.01 ? `brightness(${(1 - kal.dusk).toFixed(3)})` : '';
+  if (now - paintBoxAt > 250) {
+    paintBoxAt = now;
+    const W = innerWidth, H = innerHeight, gap = { l: 0, r: 0, t: 0, b: 0 };
+    let corner = null;                                          // the small round buttons at the top right
+    const bare = document.body.classList.contains('zen') && !document.body.classList.contains('zen-peek');
+    paintCard.classList.toggle('bare', bare);
+    if (kal.mirror) {                                           // a video shows no controls; an upright one keeps the middle
+      if (kal.safe) gap.l = gap.r = Math.max(0, (W - H * kal.safe) / 2);
+    } else if (!bare) {
+      const seen = (node) => { if (!node) return null; const s = getComputedStyle(node), r = node.getBoundingClientRect(); return s.display !== 'none' && s.visibility !== 'hidden' && +s.opacity > 0.1 && r.width > 0 && r.height > 0 && r.right > 1 && r.left < W - 1 && r.bottom > 1 && r.top < H - 1 ? r : null; };
+      const panel = seen($('#panel'));
+      if (panel) { if (panel.width < W * 0.6) { if (panel.left < W / 2) gap.l = panel.right; else gap.r = W - panel.left; } else gap.b = H - panel.top; }
+      const rail = seen(looksEl);
+      if (rail) { if (rail.height > rail.width) { if (rail.left > W / 2) gap.r = Math.max(gap.r, W - rail.left); } else if (rail.top < H / 3) gap.t = rail.bottom; }
+      const dock = seen($('#dock'));
+      if (dock && dock.top > H / 2) gap.b = Math.max(gap.b, H - dock.top);
+      for (const id of ['#pause', '#npbtn', '#themebtn', '#fsbtn']) { const b = seen($(id)); if (b && b.left > W / 2 && b.bottom < H / 4) corner = { left: Math.min(b.left, corner ? corner.left : W), bottom: Math.max(b.bottom, corner ? corner.bottom : 0) }; }
+    }
+    const wide = Math.max(220, Math.min(760, W - gap.l - gap.r - 20));
+    paintCard.style.width = `${wide}px`;
+    paintCard.style.left = `${gap.l + (W - gap.l - gap.r) / 2}px`;
+    paintCard.style.bottom = `${gap.b + 8}px`;
+    const label = Math.min(paintCard.offsetHeight + 14, (H - gap.t - gap.b) * 0.6);
+    if (corner) {                                                 // step down only if the picture would reach them
+      const roomW = W - gap.l - gap.r, wideAs = Math.min(roomW, (H - gap.t - label) * (k.w / k.h)) / 1.035;
+      if (gap.l + roomW / 2 + wideAs / 2 > corner.left) gap.t = Math.max(gap.t, corner.bottom);
+    }
+    paintBoxWant = { l: gap.l / W, r: gap.r / W, t: (gap.t + 6) / H, b: (gap.b + label) / H };
+  }
+  for (const s of ['l', 'r', 't', 'b']) kal.box[s] += (paintBoxWant[s] - kal.box[s]) * (kal.mirror ? 1 : 0.14);
+}
+// the same label onto a picture being recorded
+function paintLabelOn(g, W, H, safe) {
+  const k = paintNow();
   if (!k) return;
-  const s = Math.min(W, H) / 38;
-  g.save(); g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.shadowColor = '#000'; g.shadowBlur = s * 0.6; g.fillStyle = '#fff6dd';
-  g.font = `500 ${s * 1.25}px 'Cormorant Garamond', Georgia, serif`; g.fillText(k.name, W / 2, H - s * 4.6, W * 0.9);
-  g.font = `italic ${s * 0.85}px 'Cormorant Garamond', Georgia, serif`; g.fillText(`${k.artist} · National Gallery of Art`, W / 2, H - s * 3.2, W * 0.9);
+  const s = Math.min(W, H) / 44, wide = Math.min(W * 0.94, safe ? H * safe * 0.94 : W), serif = "'Cormorant Garamond', Georgia, serif", lines = [];
+  const wrap = (text, font, colour, lead) => {
+    g.font = font;
+    for (const part of text.split('\n')) {
+      let line = '';
+      for (const word of part.split(' ')) { const next = line ? `${line} ${word}` : word; if (line && g.measureText(next).width > wide) { lines.push([line, font, colour, lead]); line = word; } else line = next; }
+      lines.push([line, font, colour, lead]);
+    }
+  };
+  if (paintQuotes) { const [words, by] = quoteFor(k, k.turn || 0); wrap(`“${words}”`, `italic ${s * 1.2}px ${serif}`, '#fff6dd', s * 1.45); wrap(by, `${s * 0.8}px ${serif}`, '#cdb98a', s * 1.25); }
+  wrap(k.name, `600 ${s * 1.05}px ${serif}`, '#f4ead2', s * 1.35);
+  wrap(`${k.artist}${k.year ? ', ' + k.year : ''} · National Gallery of Art, Washington`, `italic ${s * 0.85}px ${serif}`, '#d9c9a3', s * 1.15);
+  let y = H - lines.reduce((a, l) => a + l[3], 0) - s * 0.6;
+  g.save(); g.textAlign = 'center'; g.textBaseline = 'top'; g.shadowColor = '#000'; g.shadowBlur = s * 0.5;
+  for (const [text, font, colour, lead] of lines) { g.font = font; g.fillStyle = colour; g.fillText(text, W / 2, y); y += lead; }
   g.restore();
 }
 // opts.tour: moved on by the gallery itself, so the music only changes with the mood, and not often
@@ -3743,7 +3818,9 @@ async function showPainting(k, opts = {}) {
   pickKaleido(k, { keepTour: !!opts.tour, gently: !!opts.tour, silent: !!quiet });
   if (!quiet) { paintSoundMood = k.mood; paintSoundAt = performance.now(); }
   if (S.tour && S.tour.paint) { S.tour.i = Math.max(0, S.tour.list.indexOf(k)); S.tour.t = 0; S.tour.waiting = false; }
-  paintLabel();
+  if (sheetMQ.matches && sheetState > 0 && !(from && from.kind === 'painting')) applySheet(0);   // on a phone, give the picture the room
+  k.turn = (k.turn ?? -1) + 1;                                       // a second visit reads another line
+  kal.live = paintLive; paintLabel();
   for (const o of paintAll) if (o.img && o !== k && o !== from) o.img = null;              // keep the memory small
   return true;
 }
@@ -3780,7 +3857,7 @@ addEventListener('pointerup', (e) => {
   if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.6) paintStep(dx < 0 ? 1 : -1);
 });
 
-paintEl = el('div', 'figgal soundgal'); paintEl.id = 'paintgal'; paintEl.hidden = true; paintEl.setAttribute('role', 'dialog'); paintEl.setAttribute('aria-label', 'Living Paintings');
+paintEl = el('div', 'figgal soundgal'); paintEl.id = 'paintgal'; paintEl.hidden = true; paintEl.setAttribute('role', 'dialog'); paintEl.setAttribute('aria-label', 'Paintings');
 const paintChips = [], paintCards = [];
 function paintSync() {
   paintChips.forEach(([btn, on]) => btn.setAttribute('aria-pressed', on() ? 'true' : 'false'));
@@ -3794,7 +3871,7 @@ function paintFilter(name) {
   paintSync();
 }
 (() => {
-  const head = el('div', 'fg-head', `<b>Living Paintings</b><span>${paintAll.length} works · National Gallery of Art</span>`);
+  const head = el('div', 'fg-head', `<b>Paintings</b><span>${paintAll.length} works · National Gallery of Art</span>`);
   const x = el('button', 'fg-x', '×'); x.type = 'button'; x.setAttribute('aria-label', 'Close'); x.addEventListener('click', () => closeDrawers());
   head.appendChild(x); paintEl.appendChild(head);
   const chips = (title, list, isOn, act) => {
@@ -3824,6 +3901,8 @@ function paintFilter(name) {
     grid.appendChild(b); paintCards.push([b, k]);
   });
   paintEl.appendChild(grid);
+  chips('Shown', [['As painted', false], ['Living scene', true]], () => paintLive, paintSetLive);
+  chips('Words beside it', [['On', true], ['Off', false]], () => paintQuotes, (v) => { paintQuotes = v; paintKeep('svara.paintquotes', v); paintLabel(); });
   chips('Each painting stays', [['1 min', 60], ['3 min', 180], ['10 min', 600]], () => paintEvery, (v) => { paintEvery = v; if (S.tour && S.tour.paint) { S.tour.secs = v; S.tour.t = 0; } });
   chips('Play for', [['No end', 0], ['30 min', 30], ['1 hour', 60], ['2 hours', 120], ['8 hours', 480]], () => S.playMins || 0, kalPlayFor);
   chips('Breathe with it', [['Off', 0], ['Calm', 3], ['4-7-8', 2]], () => S.breath || 0, (i) => { ctl.breath.set(i, true); S.breath = i; S.breathT = 0; kalSync(); });
@@ -3923,7 +4002,7 @@ function kaleidoSound(k, gently) {
     audio.dropSlowChange();
     if (k.hz == null) { S.chakra = k.chakra; S.free = false; } else S.free = true;
     ctl.freq.set(hz, true); applyFrequency(hz, false);
-    const sub = k.kind === 'painting' ? 'Living Paintings' : k.kind === 'journey' ? 'Fractal Journey' : (k.kind === 'rain' ? 'Rain on glass' : (k.id === 'today' ? `${k.moon} · today’s mandala` : null));
+    const sub = k.kind === 'painting' ? 'Paintings' : k.kind === 'journey' ? 'Fractal Journey' : (k.kind === 'rain' ? 'Rain on glass' : (k.id === 'today' ? `${k.moon} · today’s mandala` : null));
     setReadout(hz, sub || k.hz != null ? k.name : chakraName(k.chakra), sub || (k.hz == null ? TUNINGS[TUNING_NAMES[S.tuning]].themes[k.chakra] : 'Traditional tone'));
     setOrbs();
   };
@@ -3933,7 +4012,7 @@ function kaleidoSound(k, gently) {
 }
 function pickKaleido(k, opts = {}) {
   if (!k.free && k.id !== 'heart' && !can('figures')) { gate('figures'); return; }
-  if (!kal) { kal = new Kaleido($('#stage')); kal.overlay = (g, w, h, safe) => { if (kalWords) kalWords.paint(g, w, h, safe); paintLabelOn(g, w, h); }; }
+  if (!kal) { kal = new Kaleido($('#stage')); kal.overlay = (g, w, h, safe) => { if (kalWords) kalWords.paint(g, w, h, safe); paintLabelOn(g, w, h, safe); }; }
   if (!opts.keepTour) {
     kalUnfade();
     S.tour = k.kind === 'journey' ? { list: JOURNEY, secs: CHAPTER_SECONDS, loop: true, t: 0, i: JOURNEY.indexOf(k) } : null;
@@ -4063,6 +4142,7 @@ function kalFrame(dt) {
     }
   }
   if (kalWords) { kalWords.box.style.setProperty('--breath', (1 / kal.zoom).toFixed(3)); kalWords.box.style.filter = kal.dusk > 0.01 ? `brightness(${(1 - kal.dusk).toFixed(3)})` : ''; }
+  paintFrame();
   if (kal.dusk < 0.985 || kal.mirror) kal.frame(dt, false, v ? (V.lvl || 0) : (S.kick || 0) * 0.6, S.reduce);
 }
 // a touch on the picture sends a soft light through the mirrors (and lifts the dimming for a moment)
@@ -4073,7 +4153,7 @@ addEventListener('pointerdown', (e) => {
   if (!kal || !kal.on) return;
   if (S.playFor) S.kalPeek = 12;
   if (e.target !== canvas && e.target !== document.body && e.target !== document.documentElement) return;
-  if (kal.current.kind === 'painting') { paintSwipe = { id: e.pointerId, x: e.clientX, y: e.clientY }; paintLabel(); }
+  if (kal.current.kind === 'painting') { paintSwipe = { id: e.pointerId, x: e.clientX, y: e.clientY }; }
   if (kal.current.kind === 'rain') { kalFinger = e.pointerId; kal.fog.wipe(null); kal.fog.wipe(e.clientX, e.clientY); return; }
   const m = Math.min(innerWidth, innerHeight);
   kal.touch = { x: (e.clientX - innerWidth / 2) / m * 2, y: (innerHeight / 2 - e.clientY) / m * 2, age: 0 };

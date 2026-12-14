@@ -353,11 +353,13 @@ void main(){
   O = vec4(finish(col), 1.0);
 }`;
 
-// A painting that lives: the eye drifts slowly into it, with near and far parting a little, water moves, leaves stir,
-// cloud shadows pass, and small things float in the air. Where there are people, nothing on the canvas is bent.
+// A painting, shown as it was painted: whole, still and true to its colours. When asked to live, the eye drifts slowly
+// into it, near and far part a little, water moves, leaves stir, cloud shadows pass and small things float in the air.
+// Where there are people, nothing on the canvas is bent.
 const PAINT = HEAD + `
 uniform sampler2D uPic;
-uniform float uAsp, uAge, uSeed, uHorizon;
+uniform float uAsp, uAge, uSeed, uHorizon, uLive;
+uniform vec4 uBox;                 // room to leave: left, bottom, right, top, as parts of the screen
 uniform int uMood;                 // 0 figure, 1 still life, 2 land, 3 garden, 4 sea, 5 river, 6 snow, 7 rain, 8 evening
 
 float noise(vec2 p){
@@ -382,11 +384,27 @@ float motes(vec2 p, float fall, float sway, float size, float keep){
 }
 
 void main(){
-  vec2 st = gl_FragCoord.xy / uRes;
-  float screen = uRes.x / uRes.y;
-  float m = min(uRes.x, uRes.y);
-  vec2 at = (gl_FragCoord.xy - 0.5 * uRes) / m * 2.0;
-  // fill the screen if little would be cut away, otherwise show the whole canvas on a soft ground of its own colours
+  // the frame the painting hangs in, and this point's place in it
+  vec2 lo = uBox.xy, hi = 1.0 - uBox.zw, room = max((hi - lo) * uRes, vec2(1.0));
+  vec2 st = (gl_FragCoord.xy - lo * uRes) / room;
+  float screen = room.x / room.y;
+  float m = min(room.x, room.y);
+  vec2 at = (gl_FragCoord.xy - 0.5 * uRes) / min(uRes.x, uRes.y) * 2.0;
+
+  // as painted: all of the canvas, still, its colours untouched, on a quiet wall
+  if (uLive < 0.5){
+    vec2 q = st - 0.5;
+    if (screen > uAsp) q.x *= screen / uAsp; else q.y *= uAsp / screen;
+    vec2 p = q * 1.035 + 0.5;
+    vec2 e = min(p, 1.0 - p) * vec2(uAsp, 1.0);
+    float out_ = max(0.0, -min(e.x, e.y));
+    vec3 wall = vec3(0.052, 0.047, 0.044) * (1.0 + 0.35 * exp(-dot(at, at) * 0.5)) * (1.0 - 0.45 * exp(-out_ * 55.0));
+    vec3 col = mix(wall, texture(uPic, clamp(p, 0.0, 1.0)).rgb, smoothstep(-0.0015, 0.0015, min(e.x, e.y)));
+    O = vec4(dusk(col) + (h21(gl_FragCoord.xy * 0.731) - 0.5) / 255.0, 1.0);
+    return;
+  }
+
+  // living: fill the frame if little would be cut away, otherwise show the whole canvas on a soft ground of its own colours
   float ratio = screen / uAsp;
   float cut = max(ratio, 1.0 / ratio);
   bool fill = cut < 1.42;
@@ -447,6 +465,7 @@ void main(){
   else if (uMood == 8) col += vec3(1.0, 0.82, 0.4) * motes(air, -0.05, 1.2, 0.05, 0.86) * 0.5;                     // fireflies
   else col += vec3(1.0, 0.93, 0.75) * motes(air, -0.035, 0.7, 0.032, outdoor ? 0.86 : 0.9) * 0.28;                 // dust in the light
 
+  if (any(lessThan(st, vec2(0.0))) || any(greaterThan(st, vec2(1.0)))) col = vec3(0.052, 0.047, 0.044);
   col *= 1.0 - 0.14 * smoothstep(0.9, 2.2, length(at));
   float ring = 0.0;
   if (uTouch.z >= 0.0){ float d = distance(at, uTouch.xy); ring = exp(-pow((d - uTouch.z * 0.15) * 10.0, 2.0)) * smoothstep(0.0, 0.4, uTouch.z) * exp(-uTouch.z * 0.6); }
@@ -612,6 +631,7 @@ export class Kaleido {
     this.travel = 7 + Math.random() * 50; this.changedAt = -100;
     this.dusk = 0; this.zoom = 1; this.touch = null; this.melt = 6; this.mirror = null; this.overlay = null;
     this.swell = null; this.fog = new Fog(); this.photo = null; this.tex = {};
+    this.live = false; this.box = { l: 0, b: 0, r: 0, t: 0 };
     const cv = document.createElement('canvas');
     cv.id = 'kaleido'; cv.setAttribute('aria-hidden', 'true');
     cv.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;opacity:0;visibility:hidden;transition:opacity 4s ease,visibility 0s linear 4s';
@@ -664,7 +684,7 @@ export class Kaleido {
     gl.attachShader(pg, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(pg, sh(gl.FRAGMENT_SHADER, { mandala: FS, rain: RAIN, journey: GLIDE, painting: PAINT }[kind])); gl.linkProgram(pg);
     if (!gl.getProgramParameter(pg, gl.LINK_STATUS)) { console.warn('kaleidoscope link', kind, gl.getProgramInfoLog(pg)); return (this.progs[kind] = null); }
     const u = {};
-    ['uRes', 'uT', 'uGlow', 'uA', 'uLayA', 'uShA', 'uCA', 'uCB', 'uFold', 'uDrift', 'uTravel', 'uSince', 'uOA', 'uOB', 'uDusk', 'uZoom', 'uTouch', 'uMask', 'uPhoto', 'uPhotoAsp', 'uPic', 'uAsp', 'uAge', 'uSeed', 'uHorizon', 'uMood'].forEach((k) => { u[k] = gl.getUniformLocation(pg, k); });
+    ['uRes', 'uT', 'uGlow', 'uA', 'uLayA', 'uShA', 'uCA', 'uCB', 'uFold', 'uDrift', 'uTravel', 'uSince', 'uOA', 'uOB', 'uDusk', 'uZoom', 'uTouch', 'uMask', 'uPhoto', 'uPhotoAsp', 'uPic', 'uAsp', 'uAge', 'uSeed', 'uHorizon', 'uMood', 'uLive', 'uBox'].forEach((k) => { u[k] = gl.getUniformLocation(pg, k); });
     return (this.progs[kind] = { pg, u });
   }
 
@@ -725,6 +745,7 @@ export class Kaleido {
       gl.uniform1i(u.uPic, 2); gl.uniform1f(u.uAsp, k.img.width / k.img.height);
       gl.uniform1f(u.uAge, (performance.now() - k.since) / 1000); gl.uniform1f(u.uSeed, k.seed);
       gl.uniform1f(u.uHorizon, k.horizon); gl.uniform1i(u.uMood, MOODS.indexOf(k.mood));
+      gl.uniform1f(u.uLive, this.live ? 1 : 0); gl.uniform4f(u.uBox, this.box.l, this.box.b, this.box.r, this.box.t);
     } else if (k.kind === 'rain') {
       gl.uniform1f(u.uFold, k.fold); gl.uniform1f(u.uDrift, k.drift);
       const pic = k.photo ? this.photo : null;

@@ -5,7 +5,7 @@
 // remembers it on that device (see js/license.js), so Pro keeps working offline.
 //
 // To look at either edition without changing anything, open the app with ?plan=free (anyone)
-// or ?plan=pro (only on localhost or with ?debug=1, so the address cannot be used to unlock Pro).
+// or ?plan=pro (only when the app runs on this computer, so no web address can unlock Pro).
 
 import { hasLicense } from './license.js';
 
@@ -16,7 +16,7 @@ try { if (location.hostname === 'svara-sound.vercel.app') location.replace('http
 export const PREVIEW_ALL = false;
 
 const host = (() => { try { return location.hostname; } catch (e) { return ''; } })();
-const dbg = (() => { try { return new URLSearchParams(location.search).get('debug') === '1' || host === 'localhost' || host === '127.0.0.1'; } catch (e) { return false; } })();
+const dbg = (() => { try { return host === 'localhost' || host === '127.0.0.1'; } catch (e) { return false; } })();
 const q = (() => { try { return new URLSearchParams(location.search).get('plan'); } catch (e) { return null; } })();
 export const OVERRIDE = q === 'free' || (q === 'pro' && dbg) ? q : null;
 
