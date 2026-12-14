@@ -23,7 +23,7 @@ export const KALEIDOS = [
 // into a mandala and the drops run outward from the centre.
 export const RAINS = [
   { id: 'r-harbour', kind: 'rain', words: 'moon', name: 'Midnight Window', hz: 210.42, fold: 0, drift: 0.4, style: 17, scape: 9, vol: 0.55, col: ['#050914', '#16335c', '#5b8fd6', '#ffd9a0', '#ff8a5c'], with: 'Harbour Nocturne and soft rain' },
-  { id: 'r-hearth', kind: 'rain', words: 'root', name: 'Café Glow', chakra: 0, fold: 0, drift: 0.25, style: 19, scape: 9, vol: 0.5, col: ['#120a06', '#5a2e12', '#e89a45', '#ffd9a0', '#c8503c'], with: 'Winter Hearth and soft rain' },
+  { id: 'r-hearth', kind: 'rain', words: 'root', name: 'Café Glow', chakra: 0, fold: 0, drift: 0.25, style: 15, scape: 9, vol: 0.5, col: ['#120a06', '#5a2e12', '#e89a45', '#ffd9a0', '#c8503c'], with: 'Piano Nocturne and soft rain' },
   { id: 'r-train', kind: 'rain', words: 'deep', name: 'Night Train Window', hz: 174, fold: 0, drift: 5.0, style: 20, scape: 9, vol: 0.45, col: ['#04070c', '#10283a', '#3f8f9f', '#f4e2b0', '#d7704a'], with: 'Night Train and soft rain' },
   { id: 'r-neon', kind: 'rain', words: 'sacral', name: 'Neon Rain Bloom', chakra: 1, fold: 8, drift: 0.5, style: 18, scape: 1, vol: 0.4, col: ['#0c0414', '#3b0f52', '#d9479a', '#59d8e8', '#ffb35c'], with: 'Tears in Rain with gentle thunder' },
   { id: 'r-forest', kind: 'rain', words: 'moss', name: 'Forest Pane', hz: 285, fold: 12, drift: 0.3, style: 28, scape: 3, vol: 0.5, col: ['#040c07', '#13442a', '#57b56e', '#e8f0b0', '#d9a045'], with: 'Black Forest Mist and a quiet forest' },
@@ -32,7 +32,7 @@ export const RAINS = [
 ];
 
 // your own photo behind the wet glass; the photo is kept on this device and never sent anywhere
-export const PHOTO_WINDOW = { id: 'r-photo', kind: 'rain', photo: true, words: 'peace', name: 'Your Window', hz: 174, fold: 0, drift: 0, style: 19, scape: 9, vol: 0.5, col: ['#0a0c12', '#2a3242', '#8fa8c8', '#f2e6cc', '#d9a06a'], with: 'your own photo behind the glass · soft rain' };
+export const PHOTO_WINDOW = { id: 'r-photo', kind: 'rain', photo: true, words: 'peace', name: 'Your Window', hz: 174, fold: 0, drift: 0, style: 15, scape: 9, vol: 0.5, col: ['#0a0c12', '#2a3242', '#8fa8c8', '#f2e6cc', '#d9a06a'], with: 'your own photo behind the glass · soft rain' };
 
 // Fractal Journey: an endless slow glide through gates of ornament. Six chapters; each new one arrives from the distance.
 // orn: which three ornaments the chapter uses, and how many times they repeat around the circle.
@@ -357,8 +357,8 @@ void main(){
 // into it, near and far part a little, water moves, leaves stir, cloud shadows pass and small things float in the air.
 // Where there are people, nothing on the canvas is bent.
 const PAINT = HEAD + `
-uniform sampler2D uPic;
-uniform float uAsp, uAge, uSeed, uHorizon, uLive;
+uniform sampler2D uPic, uDepth;    // uDepth: how near each part is (white near), where a map has been made
+uniform float uAsp, uAge, uSeed, uHorizon, uLive, uDeep;
 uniform vec4 uBox;                 // room to leave: left, bottom, right, top, as parts of the screen
 uniform int uMood;                 // 0 figure, 1 still life, 2 land, 3 garden, 4 sea, 5 river, 6 snow, 7 rain, 8 evening
 
@@ -422,7 +422,19 @@ void main(){
   bool outdoor = uMood >= 2;
   // near and far move by different amounts
   float depth = outdoor ? smoothstep(uHorizon + 0.04, 0.0, p.y) : smoothstep(0.75, 0.1, length((p - 0.5) * vec2(1.0, 0.9))) * 0.6;
-  p -= drift * (depth - 0.3) * 0.9 + (p - 0.5) * depth * go * 0.035;
+  if (uDeep > 0.5){
+    // a real depth map: the eye sways a little from side to side, and near things slide past far ones
+    vec2 eye = vec2(sin(uAge * 0.21 + uSeed * 6.0), sin(uAge * 0.157 + uSeed * 9.0) * 0.55) * (outdoor ? 0.017 : 0.011);
+    float push = go * (outdoor ? 0.06 : 0.035);
+    vec2 q0 = p;
+    for (int i = 0; i < 3; i++){                                        // step back to the point that lands here
+      depth = texture(uDepth, clamp(p, 0.0, 1.0)).r;
+      p = mix(p, q0 - eye * (depth - 0.45) - (q0 - 0.5) * (depth - 0.2) * push, 0.8);
+    }
+    // the edges of the canvas stay straight: the depth is felt inside them
+    p = mix(q0, p, smoothstep(0.0, 0.11, min(min(q0.x, 1.0 - q0.x), min(q0.y, 1.0 - q0.y))));
+    depth = texture(uDepth, clamp(p, 0.0, 1.0)).r;
+  } else p -= drift * (depth - 0.3) * 0.9 + (p - 0.5) * depth * go * 0.035;
 
   vec2 bend = vec2(0.0);
   vec3 c = textureLod(uPic, clamp(p, 0.0, 1.0), 2.5).rgb;              // the colour round about, to tell water and leaves
@@ -436,6 +448,7 @@ void main(){
     float leaf = smoothstep(0.0, 0.09, c.g - max(c.b, c.r * 0.92)) * (1.0 - water);
     bend += (vec2(noise(p * 17.0 + uT * 0.23), noise(p * 17.0 + 9.0 - uT * 0.19)) - 0.5) * 0.0065 * leaf * (0.5 + 0.5 * sin(uT * 0.21 + p.x * 4.0));
     float sky = smoothstep(uHorizon + 0.02, uHorizon + 0.16, p.y) * smoothstep(0.34, 0.62, dot(c, vec3(0.33)));
+    if (uDeep > 0.5) sky *= 1.0 - smoothstep(0.04, 0.16, depth);        // only what is truly far off drifts as cloud
     bend += (vec2(noise(p * vec2(3.0, 6.0) + vec2(uT * 0.045, 0.0)), noise(p * vec2(5.0, 7.0) - uT * 0.03)) - 0.5) * vec2(0.011, 0.004) * sky;
   }
   vec2 s = clamp(p + bend, 0.001, 0.999);
@@ -684,13 +697,13 @@ export class Kaleido {
     gl.attachShader(pg, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(pg, sh(gl.FRAGMENT_SHADER, { mandala: FS, rain: RAIN, journey: GLIDE, painting: PAINT }[kind])); gl.linkProgram(pg);
     if (!gl.getProgramParameter(pg, gl.LINK_STATUS)) { console.warn('kaleidoscope link', kind, gl.getProgramInfoLog(pg)); return (this.progs[kind] = null); }
     const u = {};
-    ['uRes', 'uT', 'uGlow', 'uA', 'uLayA', 'uShA', 'uCA', 'uCB', 'uFold', 'uDrift', 'uTravel', 'uSince', 'uOA', 'uOB', 'uDusk', 'uZoom', 'uTouch', 'uMask', 'uPhoto', 'uPhotoAsp', 'uPic', 'uAsp', 'uAge', 'uSeed', 'uHorizon', 'uMood', 'uLive', 'uBox'].forEach((k) => { u[k] = gl.getUniformLocation(pg, k); });
+    ['uRes', 'uT', 'uGlow', 'uA', 'uLayA', 'uShA', 'uCA', 'uCB', 'uFold', 'uDrift', 'uTravel', 'uSince', 'uOA', 'uOB', 'uDusk', 'uZoom', 'uTouch', 'uMask', 'uPhoto', 'uPhotoAsp', 'uPic', 'uDepth', 'uDeep', 'uAsp', 'uAge', 'uSeed', 'uHorizon', 'uMood', 'uLive', 'uBox'].forEach((k) => { u[k] = gl.getUniformLocation(pg, k); });
     return (this.progs[kind] = { pg, u });
   }
 
   // paintings are large: hold only the one showing and the one it is melting from
   _drop(...keep) {
-    const want = keep.map((k) => `pic-${k.id}`);
+    const want = keep.flatMap((k) => [`pic-${k.id}`, `pic-${k.id}#d`]);
     for (const name of Object.keys(this.tex)) {
       if (name.startsWith('pic-') && !want.includes(name)) { this.gl.deleteTexture(this.tex[name].id); delete this.tex[name]; }
     }
@@ -743,6 +756,8 @@ export class Kaleido {
     } else if (k.kind === 'painting') {
       this._texture(`pic-${k.id}`, 2, k.img, false, true);
       gl.uniform1i(u.uPic, 2); gl.uniform1f(u.uAsp, k.img.width / k.img.height);
+      if (k.depth) this._texture(`pic-${k.id}#d`, 3, k.depth, false, false);
+      gl.uniform1i(u.uDepth, 3); gl.uniform1f(u.uDeep, k.depth ? 1 : 0);
       gl.uniform1f(u.uAge, (performance.now() - k.since) / 1000); gl.uniform1f(u.uSeed, k.seed);
       gl.uniform1f(u.uHorizon, k.horizon); gl.uniform1i(u.uMood, MOODS.indexOf(k.mood));
       gl.uniform1f(u.uLive, this.live ? 1 : 0); gl.uniform4f(u.uBox, this.box.l, this.box.b, this.box.r, this.box.t);

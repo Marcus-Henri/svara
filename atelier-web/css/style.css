@@ -725,6 +725,14 @@ body.reduce #kalwords .kw-ring, body.paused #kalwords .kw-ring { animation-play-
 #paintgal { width: min(440px, calc(100vw - 120px)); }
 #paintgal .paint-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; grid-column: 1 / -1; max-height: min(40vh, 380px); overflow-y: auto; margin-bottom: 10px; }
 #paintgal .paint-filter { grid-column: 1 / -1; flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; }
+#paintgal .paint-find { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+#paintgal .paint-find input, #paintgal .paint-find select { flex: 1 1 160px; min-width: 0; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); background: #14121a; color: inherit; font: inherit; font-size: .8rem; }
+#paintgal .paint-more { grid-column: 1 / -1; padding: 9px; border-radius: 10px; border: 1px solid var(--line); background: rgba(255,255,255,.04); color: var(--gold-bright); font-size: .78rem; cursor: pointer; }
+#paintgal .paint-more[hidden] { display: none; }
+@media (max-width: 600px) {
+  #paintgal { width: calc(100vw - 20px); }
+  #paintgal .paint-grid { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); max-height: 34vh; }
+}
 #paintgal .paint-filter button { flex: 0 0 auto; }
 #paintgal .paint-card { display: flex; flex-direction: column; gap: 4px; padding: 5px; border-radius: 10px; border: 1px solid var(--line); background: rgba(255,255,255,.04); color: inherit; cursor: pointer; min-width: 0; }
 #paintgal .paint-card[hidden] { display: none; }
@@ -849,4 +857,11 @@ body.day .hgreadout { color: rgba(62, 46, 20, .86); text-shadow: 0 1px 10px rgba
 .starwhisper .sw-lore { font-style: italic; font-size: 18px; color: rgba(245,239,224,.92); margin-top: 3px; text-shadow: 0 2px 14px rgba(0,0,0,.85); }
 .time-in { width: 100%; min-height: 38px; padding: 6px 10px; border-radius: 10px; border: 1px solid var(--line); background: rgba(255,255,255,.04); color: var(--ivory); font: inherit; font-size: 13.5px; margin: 4px 0 8px; }
 body.day .time-in { background: rgba(255,252,244,.75); color: #241f16; }
-
+@media (max-height: 500px) {                              /* a phone on its side: more of the picture, a tighter label */
+  #plabel blockquote { font-size: 12.5px; line-height: 1.25; margin-bottom: 0; }
+  #plabel cite { font-size: 10.5px; margin-bottom: 1px; }
+  #plabel b { font-size: 13px; line-height: 1.2; }
+  #plabel i { font-size: 11px; line-height: 1.2; }
+  #plabel small { font-size: 10px; }
+  #plabel button { padding: 1px 10px; margin-top: 0; font-size: .68rem; }
+}

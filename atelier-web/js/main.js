@@ -17,10 +17,10 @@ const PETALS = [4, 6, 10, 12, 16, 2, 24];
 const SCAPES = ['Off', 'Rain and thunderstorm', 'Ocean waves', 'Quiet forest', 'Summer night crickets', 'Warm fireplace', 'Gentle stream', 'Deep night hum',
   'Rainstick, slowly turning', 'Soft rain', 'Brown noise', 'Lake at dusk', 'Garden wind chimes', 'Crystal cave drips'];
 // Retired sounds: they keep their numbers so old share links and saved scenes still read, but they are never offered or played.
-// The fireplace and the crickets crackled; the Tanpura Drone style and the tanpura voice were not loved.
+// The fireplace and the crickets crackled; the Tanpura Drone and Winter Hearth styles and the tanpura voice were not loved.
 const PASSABLE = ['style', 'inst', 'scape', 'fig'];     // a shared link may show a friend these, for this visit only
-const GONE = { style: [8], inst: [9, 11, 12, 13, 14, 15, 16], scape: [4, 5] };
-const SWAP = { style: { 8: 15 }, inst: { 9: 0 }, scape: { 4: 7, 5: 9 } };     // what a retired value becomes when an old link asks for it
+const GONE = { style: [8, 19], inst: [9, 11, 12, 13, 14, 15, 16], scape: [4, 5] };
+const SWAP = { style: { 8: 15, 19: 15 }, inst: { 9: 0 }, scape: { 4: 7, 5: 9 } };     // what a retired value becomes when an old link asks for it
 const shown = (kind, list) => list.map((name, i) => (GONE[kind].includes(i) ? null : name));
 const CHAKRA_CSS = ['#d64545', '#e8893a', '#e6c84a', '#4caf78', '#3f88dd', '#6a58c9', '#a97ee0'];
 const CHAKRA_TEXT = ['#e36464', '#f09b52', '#ebd059', '#5cc48a', '#5da0ed', '#9a8af5', '#bc96f0'];
@@ -63,7 +63,7 @@ const SCENES = [
   { name: 'Midnight Harbour', style: 17, inst: 7, scale: 4, key: 2, bpm: 46, den: 0.32, rain: 0, wind: 0.08, sand: 0, drops: 0, hush: true, scape: 2, scapevol: 0.32 },
   { name: 'Tears in Rain', style: 18, inst: 4, scale: 5, key: 0, bpm: 40, den: 0.28, rain: 0.22, wind: 0.10, sand: 0, drops: 0, hush: true, scape: 9, scapevol: 0.52 },
   { name: 'Midnight Lighthouse', style: 7, inst: 0, scale: 4, key: 7, bpm: 38, den: 0.24, rain: 0, wind: 0.14, sand: 0, drops: 0, hush: true, scape: 2, scapevol: 0.58 },
-  { name: 'Alpine Cabin', style: 19, inst: 7, scale: 0, key: 2, bpm: 44, den: 0.30, rain: 0, wind: 0.12, sand: 0, drops: 0, hush: true, scape: 9, scapevol: 0.22 },
+  { name: 'Alpine Cabin', style: 15, inst: 7, scale: 0, key: 2, bpm: 44, den: 0.30, rain: 0, wind: 0.12, sand: 0, drops: 0, hush: true, scape: 9, scapevol: 0.22 },
   { name: 'Penthouse Rain', style: 16, inst: 7, scale: 4, key: 5, bpm: 50, den: 0.28, rain: 0.16, wind: 0.04, sand: 0, drops: 0.18, hush: true, scape: 9, scapevol: 0.62 },
   { name: 'Night Train', style: 20, inst: 1, scale: 5, key: 9, bpm: 54, den: 0.36, rain: 0, wind: 0.08, sand: 0, drops: 0, hush: true, scape: 10, scapevol: 0.26 },
   { name: 'Cloud Sea 35,000 ft', style: 16, inst: 4, scale: 4, key: 0, bpm: 46, den: 0.26, rain: 0, wind: 0.05, sand: 0, drops: 0, hush: true, scape: 7, scapevol: 0.38 },
@@ -131,7 +131,7 @@ const GATES = {                 // control id -> the feature it needs, and which
 for (const [id, g] of Object.entries(GATES)) { const base = g.ok; g.ok = (v) => base(v) || SHARE_PASS[id] === v; }
 const PRO_LIST = {
   free: ['Every chakra tone, free sweep and the sand plate', 'Eight music styles, including Piano Nocturne, Airports Drift and Clair de Lune', 'Six living worlds: 2049 Rain, Night Runway, Rain on Glass, Midnight Lighthouse, Kyoto Courtyard, Cloud Sea', 'Rain, thunderstorm, ocean and forest ambience', 'A 30 minute sleep session', 'Focus: Calm Mind and Earth Resonance, 25 minutes', 'Today\u2019s chakra and your listening streak', 'The full lore and the breath guide', 'Sing to the sand: the plate follows your voice', 'Share cards and share links (with a small Svara mark)', 'Grounding session'],
-  pro: ['All 35 music styles and 20 instruments', 'Wander and Drift: the music and textures move on their own', 'All 19 living worlds and every sacred symbol, with the galleries', 'Every ambience: stream, night hum, brown noise and layered textures', 'Sleep mode for the whole night, up to 8 hours', 'Every Focus goal and journey, with 50 and 90-minute sessions', 'The guided journey, every session and the seven chakra sessions', 'Pour all the sand, and the Night and Nature soundscapes', 'Loop studio with four layers, and stillness up to 60 minutes', '4K stills, audio recording, video postcards and saved settings', 'Share cards without the mark', 'One payment, yours for good'],
+  pro: ['All 33 music styles and 13 instruments', 'Wander and Drift: the music and textures move on their own', 'All 19 living worlds and every sacred symbol, with the galleries', 'Every ambience: stream, night hum, brown noise and layered textures', 'Sleep mode for the whole night, up to 8 hours', 'Every Focus goal and journey, with 50 and 90-minute sessions', 'The guided journey, every session and the seven chakra sessions', 'Pour all the sand, and the Night and Nature soundscapes', 'Loop studio with four layers, and stillness up to 60 minutes', '4K stills, audio recording, video postcards and saved settings', 'Share cards without the mark', 'One payment, yours for good'],
 };
 const FEATURE_NAME = { focus: 'Every Focus goal and longer sessions', music: 'All styles and instruments', soundscapesAll: 'More ambience', asmr: 'Texture beds and soundscapes', wander: 'Wander', drift: 'Drift', circle: 'The mandala plate', stillnessLong: 'Longer stillness sessions', sleep: 'Sleep mode', packs: 'The Night and Nature soundscapes', pour: 'Pour all the sand', journey: 'The guided journey', sessions: 'Guided sessions', chakraSessions: 'The seven chakra sessions', export: '4K stills and recording', presets: 'Saved settings', loops: 'Layered loops', figures: 'More sacred figures' };
 function gate(feature) {
@@ -531,10 +531,10 @@ const DRIFT_POOL = [1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 
 const REDUCE_EXCLUDE = new Set([4, 22, 24]);                                                                      // high-contrast radial / horizon figures omitted under Reduce motion
 const driftPoolNow = () => (S.reduce ? DRIFT_POOL.filter((id) => !REDUCE_EXCLUDE.has(id)) : DRIFT_POOL);
 const MOODS = {
-  morning: { styles: [1, 4, 6, 9, 2, 10, 12, 16, 17, 19, 21, 27, 34, 35], insts: [2, 5, 6, 1], scapes: [3, 6, 8, 11, 12], bpm: [54, 64], den: [0.42, 0.6], hush: false },
-  day: { styles: [1, 4, 2, 5, 6, 3, 10, 12, 15, 16, 17, 19, 20, 21, 22, 26, 27, 32, 34, 35], insts: [1, 6, 7, 0, 2], scapes: [6, 3, 2, 8], bpm: [48, 58], den: [0.35, 0.5], hush: false },
-  evening: { styles: [3, 7, 4, 2, 9, 10, 11, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 32, 33, 34, 35], insts: [0, 4, 7, 5, 6], scapes: [2, 1, 6, 8, 9, 11, 12], bpm: [40, 48], den: [0.25, 0.38], hush: false },
-  night: { styles: [7, 3, 9, 6, 10, 11, 13, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 32, 33, 34, 35], insts: [0, 4, 5, 7, 6], scapes: [2, 7, 9, 11, 13], bpm: [34, 42], den: [0.18, 0.3], hush: true },
+  morning: { styles: [1, 4, 6, 9, 2, 10, 12, 16, 17, 21, 27, 34, 35], insts: [2, 5, 6, 1], scapes: [3, 6, 8, 11, 12], bpm: [54, 64], den: [0.42, 0.6], hush: false },
+  day: { styles: [1, 4, 2, 5, 6, 3, 10, 12, 15, 16, 17, 20, 21, 22, 26, 27, 32, 34, 35], insts: [1, 6, 7, 0, 2], scapes: [6, 3, 2, 8], bpm: [48, 58], den: [0.35, 0.5], hush: false },
+  evening: { styles: [3, 7, 4, 2, 9, 10, 11, 13, 14, 15, 16, 17, 18, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 32, 33, 34, 35], insts: [0, 4, 7, 5, 6], scapes: [2, 1, 6, 8, 9, 11, 12], bpm: [40, 48], den: [0.25, 0.38], hush: false },
+  night: { styles: [7, 3, 9, 6, 10, 11, 13, 15, 16, 17, 18, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 32, 33, 34, 35], insts: [0, 4, 5, 7, 6], scapes: [2, 7, 9, 11, 13], bpm: [34, 42], den: [0.18, 0.3], hush: true },
 };
 const ATMOSPHERES = [
   { name: 'Morning Clarity', sub: 'A flute raga beside a stream', style: 12, inst: 6, scale: 0, chakra: 4, bpm: 54, den: 0.42, scape: 6, scapevol: 0.48, fig: 7, hush: false },
@@ -589,7 +589,7 @@ function startMusicMode() {
 const DRIFT_XF = { slow: true, fadeOut: 10, hold: 0.6, fadeIn: 12 };   // when the app changes by itself
 function wanderNext() {
   const m = moodNow();
-  const stPool = S.favs.style.length ? S.favs.style : (m ? m.styles : [1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]);
+  const stPool = S.favs.style.length ? S.favs.style : (m ? m.styles : [1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 20]);
   const st = pickAvoid(stPool, [audio.style, ...S.recent]);        // always a different style from the one playing
   S.recent = [st, ...S.recent].slice(0, 3);
   const ch = (S.chakra + pick([1, 1, 2, -1, -2, 3]) + 7) % 7;
@@ -1066,7 +1066,7 @@ function sleepStart() {
   if (!ctl.scape.get()) { ctl.scape.set(2, true); audio.setScape(2, 0.55); }
   S.wander = false; ctl.wander.set(false, true); S.asmrAuto = false; ctl.asmrauto.set(false, true);
   audio.setHush(true); ctl.hush.set(true, true);
-  const sleepy = [7, 3, 9, 10, 15, 16, 17, 18, 19, 20].filter((x) => can('music') || GATES.style.ok(x));
+  const sleepy = [7, 3, 9, 10, 15, 16, 17, 18, 20].filter((x) => can('music') || GATES.style.ok(x));
   if (!sleepy.includes(audio.style)) {
     const st = pick(sleepy);
     audio.crossfadeMusic(() => { ctl.style.set(st, true); audio.setStyle(st); startMusicMode(); selectChakra(S.chakra, true); }, { fadeOut: 1.5, hold: 0.35, fadeIn: 1.8 });
@@ -1160,7 +1160,7 @@ function quoteTick(dt) {
 }
 function sleepShift() {          // all-night variety: a gentle change every 7 to 12 minutes, never a jolt
   if (!audio.ready) return;
-  const st = pickAvoid([7, 3, 9, 2, 6, 10, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29], [audio.style]);
+  const st = pickAvoid([7, 3, 9, 2, 6, 10, 15, 16, 17, 18, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29], [audio.style]);
   audio.crossfadeMusic(() => {
     ctl.style.set(st, true); audio.setStyle(st);
     if (Math.random() < 0.6) { const ins = pickAvoid([0, 4, 5, 6, 7], [audio.instrument]); ctl.inst.set(ins, true); audio.instrument = ins; }
@@ -3146,7 +3146,7 @@ function syncRoom(force) {
   if (!force && bucket === S.roomMinute) return;
   S.roomMinute = bucket;
   const rng = mulberry32(hashStr(S.room + ':' + bucket));
-  const styles = [1, 2, 3, 4, 7, 10, 11, 12, 13, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29];
+  const styles = [1, 2, 3, 4, 7, 10, 11, 12, 13, 15, 16, 17, 18, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29];
   const st = styles[Math.floor(rng() * styles.length)];
   const ch = Math.floor(rng() * 7);
   const figs = driftPoolNow();
@@ -3501,7 +3501,7 @@ LOOKS.forEach((L) => {
   b.addEventListener('click', () => {
     if (fired) { fired = false; return; }
     if (L.gallery) { toggleGallery(); return; }
-    if (L.kal === 'paint') { if (paintEl) toggleDrawer(paintEl); return; }
+    if (L.kal === 'paint') { if (paintEl) { paintOpenWorld(); toggleDrawer(paintEl); } return; }
     if (L.kal) { if (kalEl) { toggleDrawer(kalEl); if (!kalEl.hidden) { const at = L.kal === 'journey' ? kalEl.querySelector('.kal-journey') : null; kalEl.scrollTop = at ? at.offsetTop - 8 : 0; } } return; }
     if (L.mrail) { toggleDrawer(mrailEl); return; }
     if (L.scenes) { toggleDrawer(scenesEl); return; }
@@ -3597,7 +3597,7 @@ const FIG_INFO = {
   26: { n: 'Midnight Skyline', lore: 'A future world-capitals skyline over a moonlit bay — Eiffel Tower, Shard, Empire State, Taipei 101, Burj Khalifa, Petronas, Marina Bay Sands & Sydney Opera House beneath mountains, with waterfront monorails and fountains.', c: 5, m: 17 },
   27: { n: '2049 Rain', lore: 'Three depths of futuristic rain-veiled skyline anchored by a monumental stepped Tyrell pyramid, a translucent SVARA स्वर geisha hologram floating in the mist above a rooftop projector, a gliding spinner, and wet mirror streets.', c: 6, m: 18 },
   28: { n: 'Midnight Lighthouse', lore: 'Rolling coastal swells, breaking surf, ships gliding past with red and green navigation lights, a piercing Fresnel beam, and Earth’s real live lunar phase above.', c: 4, m: 7 },
-  29: { n: 'Alpine Cabin', lore: 'A warm glowing A-frame chalet beneath snow-dusted peaks, a distant illuminated night-skiing slope with carving skiers and moving ski-lift chairs, curling woodsmoke, and gentle snowfall.', c: 3, m: 19 },
+  29: { n: 'Alpine Cabin', lore: 'A warm glowing A-frame chalet beneath snow-dusted peaks, a distant illuminated night-skiing slope with carving skiers and moving ski-lift chairs, curling woodsmoke, and gentle snowfall.', c: 3, m: 15 },
   30: { n: 'Rain on Glass', lore: 'Slow parallax gaze through a rain-streaked penthouse pane across bokeh skyscrapers, harbour lights, gliding traffic, and Earth’s real live Moon.', c: 5, m: 16 },
   31: { n: 'Night Train', lore: 'An endless, unhurried 4.5-minute sleeper-window voyage gliding through moonlit countryside villages, coastal seas past the Midnight Lighthouse and red/green ships, a futuristic 2049 skyline where the Tyrell Pyramid and translucent SVARA स्वर Geisha hologram approach, pass close, and recede into mist, snow-covered Alpine peaks with night skiers, and cedar forests beneath airplanes, Starlink, Starship and Santa.', c: 1, m: 20 },
   32: { n: 'Cloud Sea', lore: 'Through a panoramic Gulfstream G800 oval window at 35,000 feet: a sleek blended winglet above an endless sea of clouds that parts to reveal 5 nocturnal worlds by night and 8 sunlit global aerial wonders by day — Tesla Gigafactory Texas, SpaceX Starbase, Mount Fuji, Grand Canyon & Horseshoe Bend, Maldives Atolls, Golden Gate Bridge in marine fog, Great Pyramids of Giza & the Nile, and Icelandic Glacial Braided Rivers.', c: 6, m: 22 },
@@ -3679,7 +3679,7 @@ document.addEventListener('pointerdown', (e) => {
   else if (paintEl && !paintEl.hidden && !paintEl.contains(e.target) && !looksEl.contains(e.target)) closeDrawers();
 });
 
-/* ---------- Paintings: open access works from the National Gallery of Art, as painted, or gently brought to life */
+/* ---------- Paintings: public domain works (National Gallery of Art, and collections worldwide), as painted or gently brought to life */
 const NGA = 'https://api.nga.gov/iiif/';
 const PAINT_FREE = ['0b9cefb5-1ee4-401a-8154-8d4039191a28', '99758d9d-c10b-4d02-a198-7e49afb1f3a6', 'b479275a-4f8a-4702-83c2-9dcc4cbe60ce'];
 const PAINT_SOUND = {
@@ -3691,22 +3691,48 @@ const PAINT_SOUND = {
 };
 const PAINT_HORIZON = { '0b9cefb5-1ee4-401a-8154-8d4039191a28': 0.6 };       // where the water ends, when the guess is wrong
 const BLAKE_SOUND = { style: 27, scape: 7, vol: 0.35, hz: 136.1 };
-const paintAll = PAINTINGS.map(([id, title, artist, year, w, h, mood, medium, size, credit], i) => ({ id, kind: 'painting', name: title, artist, year, w, h, mood, medium, size, credit, words: 'peace', free: PAINT_FREE.includes(id), seed: (i * 0.618) % 1, col: ['#000000', '#000000', '#000000', '#fff3d0', '#000000'], ...(artist === 'William Blake' ? BLAKE_SOUND : PAINT_SOUND[mood]) }));
+// a row is [picture, title, painter, year, width, height, mood, medium, size, credit or owner]; a slash in the picture's
+// name means it comes from Wikimedia Commons, otherwise from the National Gallery
+const paintWork = ([id, title, artist, year, w, h, mood, medium, size, credit], i) => ({ id, kind: 'painting', name: title, artist, year, w, h, mood, medium, size, credit, commons: id.includes('/'), words: 'peace', free: PAINT_FREE.includes(id), seed: (i * 0.618) % 1, col: ['#000000', '#000000', '#000000', '#fff3d0', '#000000'], ...(artist === 'William Blake' ? BLAKE_SOUND : PAINT_SOUND[mood]) });
+const paintAll = PAINTINGS.map(paintWork);
 paintAll.sort((a, b) => (b.free ? 1 : 0) - (a.free ? 1 : 0));
+let paintWorld = null;
+function paintOpenWorld() {
+  paintWorld ||= import('./paintings-world.js').then(({ WORLD }) => {
+    const at = paintAll.length;
+    WORLD.forEach((r, i) => paintAll.push(paintWork(r, at + i)));
+    paintStock();
+  }).catch(() => { paintWorld = null; });          // offline before it was ever fetched: the Gallery's own works still show
+  return paintWorld;
+}
+const PAINT_SCHOOLS = [
+  ['British landscape', ['J. M. W. Turner', 'John Constable', 'Thomas Gainsborough', 'John Atkinson Grimshaw', 'Richard Parkes Bonington', 'John Martin', 'John Crome', 'John Sell Cotman', 'Thomas Girtin', 'Samuel Palmer', 'Richard Wilson']],
+  ['American landscape', ['Thomas Cole', 'Frederic Edwin Church', 'Albert Bierstadt', 'Asher Brown Durand', 'John Frederick Kensett', 'Sanford Robinson Gifford', 'Jasper Francis Cropsey', 'George Inness', 'Thomas Moran', 'Martin Johnson Heade', 'Fitz Henry Lane', 'Winslow Homer', 'Childe Hassam', 'John Henry Twachtman', 'John Singer Sargent', 'William Merritt Chase']],
+  ['European landscape', ['Claude Lorrain', 'Jacob van Ruisdael', 'Meindert Hobbema', 'Aelbert Cuyp', 'Canaletto', 'Caspar David Friedrich', 'Johan Christian Dahl', 'Jean-Baptiste-Camille Corot', 'Charles-François Daubigny', 'Théodore Rousseau', 'Gustave Courbet', 'Peder Severin Krøyer', 'Ivan Shishkin', 'Isaac Levitan', 'Arkhip Kuindzhi', 'Ivan Aivazovsky']],
+  ['Visionary', ['William Blake']],
+];
+const paintSchool = (artist) => (PAINT_SCHOOLS.find((g) => g[1].includes(artist)) || ['Impressionists and after'])[0];
 const PAINT_MOODS = [['Water', ['sea', 'river', 'rain']], ['Gardens', ['garden']], ['Landscapes', ['land', 'snow', 'evening']], ['People', ['figure']], ['Still life', ['still']]];
-const paintThumb = (k) => `${NGA}${k.id}/full/!240,240/0/default.jpg`;
 const paintSize = () => clamp(Math.round(Math.max(innerWidth, innerHeight) * Math.min(devicePixelRatio || 1, 2) * 1.15), 1200, 3840);   // as fine as the screen can show
-let paintPick = 'All', paintEvery = 180, paintList = paintAll, paintWant = null, paintSoundMood = null, paintSoundAt = 0;
+let paintPick = 'All', paintWho = '', paintFind = '', paintEvery = 180, paintList = paintAll, paintWant = null, paintSoundMood = null, paintSoundAt = 0;
+// Commons makes pictures at set widths only; an upright one needs less width to stand as tall
+const commonsAt = (k, width) => { const file = k.id.split('/').pop(); return `https://upload.wikimedia.org/wikipedia/commons/thumb/${k.id.split('/').map(encodeURIComponent).join('/')}/${width}px-${encodeURIComponent(file)}`; };
+const commonsWidth = (k, long) => { const want = k.w >= k.h ? long : long * k.w / k.h; const steps = [960, 1280, 1920, 3840].filter((n) => n < k.w); return steps.find((n) => n >= want * 0.85) || steps.pop(); };
+const paintThumb = (k) => (k.commons ? commonsAt(k, 330) : `${NGA}${k.id}/full/!240,240/0/default.jpg`);
+const paintUrl = (k, long) => (k.commons ? commonsAt(k, commonsWidth(k, long)) : `${NGA}${k.id}/full/!${long},${long}/0/default.jpg`);
+const paintPicture = (src, cross) => new Promise((done, fail) => { const img = new Image(); if (cross) img.crossOrigin = 'anonymous'; img.onload = () => done(img); img.onerror = () => fail(new Error('painting')); img.src = src; });
+// how near each part of a painting is, where a map has been made for it (the living scene parts near from far with it)
+const paintDepth = (k) => (k.commons || k.artist === 'William Blake' ? Promise.resolve(null) : paintPicture(`depth/${k.id}.jpg`, false).catch(() => null));
 const paintLoading = new Map();
 function paintLoad(k) {
   if (k.img) return Promise.resolve(k);
   if (!paintLoading.has(k)) {
-    paintLoading.set(k, new Promise((done, fail) => {
-      const img = new Image(); img.crossOrigin = 'anonymous'; const s = paintSize();
-      img.onload = () => { k.img = img; k.horizon = PAINT_HORIZON[k.id] ?? horizonOf(img); paintLoading.delete(k); done(k); };
-      img.onerror = () => { paintLoading.delete(k); fail(new Error('painting')); };
-      img.src = `${NGA}${k.id}/full/!${s},${s}/0/default.jpg`;
-    }));
+    paintLoading.set(k, (async () => {
+      const long = paintSize();
+      const [img, depth] = await Promise.all([paintPicture(paintUrl(k, long), true).catch(() => paintPicture(paintUrl(k, 1280), true)), paintDepth(k)]);
+      k.img = img; k.depth = depth; k.horizon = PAINT_HORIZON[k.id] ?? horizonOf(img);
+      return k;
+    })().finally(() => paintLoading.delete(k)));
   }
   return paintLoading.get(k);
 }
@@ -3716,7 +3742,7 @@ const paintPref = (name, fallback) => { try { const v = localStorage.getItem(nam
 const paintKeep = (name, on) => { try { localStorage.setItem(name, on ? '1' : '0'); } catch (e) { /* private mode */ } };
 let paintLive = paintPref('svara.living', false), paintQuotes = paintPref('svara.paintquotes', true);     // as painted unless asked
 const paintNow = () => (kal && kal.on && kal.current.kind === 'painting' ? kal.current : null);
-const paintOwner = (k) => `National Gallery of Art, Washington${k.credit ? ' · ' + k.credit : ''}`;
+const paintOwner = (k) => (k.commons ? `${k.credit} · picture: Wikimedia Commons` : `National Gallery of Art, Washington${k.credit ? ' · ' + k.credit : ''}`);
 function paintLabel() {
   const k = paintNow();
   document.body.classList.toggle('painting', !!k);
@@ -3727,7 +3753,7 @@ function paintLabel() {
     kal.cv.insertAdjacentElement('afterend', paintCard);
   }
   const at = (sel) => paintCard.querySelector(sel);
-  const [words, by] = quoteFor(k, k.turn || 0);
+  const [words, by] = quoteFor(k, k.turn || 0, paintSchool(k.artist));
   at('blockquote').textContent = `“${words}”`; at('cite').textContent = by;
   at('blockquote').hidden = at('cite').hidden = !paintQuotes;
   at('b').textContent = k.name;
@@ -3796,9 +3822,9 @@ function paintLabelOn(g, W, H, safe) {
       lines.push([line, font, colour, lead]);
     }
   };
-  if (paintQuotes) { const [words, by] = quoteFor(k, k.turn || 0); wrap(`“${words}”`, `italic ${s * 1.2}px ${serif}`, '#fff6dd', s * 1.45); wrap(by, `${s * 0.8}px ${serif}`, '#cdb98a', s * 1.25); }
+  if (paintQuotes) { const [words, by] = quoteFor(k, k.turn || 0, paintSchool(k.artist)); wrap(`“${words}”`, `italic ${s * 1.2}px ${serif}`, '#fff6dd', s * 1.45); wrap(by, `${s * 0.8}px ${serif}`, '#cdb98a', s * 1.25); }
   wrap(k.name, `600 ${s * 1.05}px ${serif}`, '#f4ead2', s * 1.35);
-  wrap(`${k.artist}${k.year ? ', ' + k.year : ''} · National Gallery of Art, Washington`, `italic ${s * 0.85}px ${serif}`, '#d9c9a3', s * 1.15);
+  wrap(`${k.artist}${k.year ? ', ' + k.year : ''} · ${k.commons ? k.credit : 'National Gallery of Art, Washington'}`, `italic ${s * 0.85}px ${serif}`, '#d9c9a3', s * 1.15);
   let y = H - lines.reduce((a, l) => a + l[3], 0) - s * 0.6;
   g.save(); g.textAlign = 'center'; g.textBaseline = 'top'; g.shadowColor = '#000'; g.shadowBlur = s * 0.5;
   for (const [text, font, colour, lead] of lines) { g.font = font; g.fillStyle = colour; g.fillText(text, W / 2, y); y += lead; }
@@ -3821,7 +3847,8 @@ async function showPainting(k, opts = {}) {
   if (sheetMQ.matches && sheetState > 0 && !(from && from.kind === 'painting')) applySheet(0);   // on a phone, give the picture the room
   k.turn = (k.turn ?? -1) + 1;                                       // a second visit reads another line
   kal.live = paintLive; paintLabel();
-  for (const o of paintAll) if (o.img && o !== k && o !== from) o.img = null;              // keep the memory small
+  for (const o of paintAll) if (o.img && o !== k && o !== from) { o.img = null; o.depth = null; }     // keep the memory small
+  paintOpenWorld();
   return true;
 }
 function paintStep(by) {
@@ -3834,6 +3861,7 @@ function paintStep(by) {
   if (S.tour && S.tour.paint) S.tour.t = 0;
 }
 async function paintPlay() {
+  await paintOpenWorld();
   let list = paintList.filter((o) => o.free || can('figures'));
   if (!list.length) list = paintAll.filter((o) => o.free);
   list = [...list].sort(() => Math.random() - 0.5);
@@ -3859,19 +3887,57 @@ addEventListener('pointerup', (e) => {
 
 paintEl = el('div', 'figgal soundgal'); paintEl.id = 'paintgal'; paintEl.hidden = true; paintEl.setAttribute('role', 'dialog'); paintEl.setAttribute('aria-label', 'Paintings');
 const paintChips = [], paintCards = [];
+const paintGrid = el('div', 'paint-grid'), paintMore = el('button', 'paint-more'), paintPainter = document.createElement('select'), paintCount = el('span');
+let paintShownTo = 0;
+paintMore.type = 'button'; paintMore.addEventListener('click', () => paintPage());
 function paintSync() {
   paintChips.forEach(([btn, on]) => btn.setAttribute('aria-pressed', on() ? 'true' : 'false'));
   paintCards.forEach(([b, k]) => { b.classList.toggle('on', !!kal && kal.on && kal.current === k); b.classList.toggle('locked', !k.free && !can('figures')); });
 }
-function paintFilter(name) {
-  paintPick = name;
-  const mood = PAINT_MOODS.find((m) => m[0] === name);
-  paintList = name === 'All' ? paintAll : paintAll.filter((k) => (mood ? mood[1].includes(k.mood) : k.artist === name));
-  paintCards.forEach(([b, k]) => { b.hidden = !paintList.includes(k); });
+function paintCardFor(k) {
+  const b = el('button', 'paint-card'); b.type = 'button'; b.title = `${k.name} · ${k.artist}`;
+  const img = document.createElement('img'); img.loading = 'lazy'; img.decoding = 'async'; img.alt = `${k.name}, ${k.artist}`; img.src = paintThumb(k);
+  b.append(img, el('span'));
+  b.lastChild.textContent = k.free ? `${k.name} · free` : k.name;
+  b.addEventListener('click', () => { if (S.tour && S.tour.paint) S.tour = null; showPainting(k).then((ok) => { if (ok) closeDrawers(); }); });
+  return b;
+}
+function paintPage() {
+  const next = paintList.slice(paintShownTo, paintShownTo + 48);
+  next.forEach((k) => { const b = paintCardFor(k); paintGrid.insertBefore(b, paintMore); paintCards.push([b, k]); });
+  paintShownTo += next.length;
+  paintMore.hidden = paintShownTo >= paintList.length;
+  paintMore.textContent = `Show more · ${paintList.length - paintShownTo} to go`;
   paintSync();
 }
+function paintFilter(name) {
+  if (name !== undefined) paintPick = name;
+  const mood = PAINT_MOODS.find((m) => m[0] === paintPick), words = paintFind.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  paintList = paintAll.filter((k) => (!mood || mood[1].includes(k.mood))
+    && (!paintWho || (paintWho.startsWith('school:') ? paintSchool(k.artist) === paintWho.slice(7) : k.artist === paintWho))
+    && (!words.length || words.every((w) => `${k.name} ${k.artist} ${k.year} ${k.commons ? k.credit : 'National Gallery of Art'}`.toLowerCase().includes(w))));
+  paintCards.length = 0; paintShownTo = 0; paintGrid.replaceChildren(paintMore); paintGrid.scrollTop = 0;
+  paintCount.textContent = paintList.length === paintAll.length ? `${paintAll.length.toLocaleString()} works · museums and collections worldwide` : `${paintList.length.toLocaleString()} of ${paintAll.length.toLocaleString()} works`;
+  paintPage();
+}
+// the list of painters, gathered by school, once the works are in
+function paintStock() {
+  const tally = new Map(); paintAll.forEach((k) => tally.set(k.artist, (tally.get(k.artist) || 0) + 1));
+  const surname = (a) => a.split(' ').pop();
+  paintPainter.replaceChildren(new Option('All painters', ''));
+  ['Impressionists and after', ...PAINT_SCHOOLS.map((g) => g[0])].forEach((school) => {
+    const names = [...tally.keys()].filter((a) => paintSchool(a) === school).sort((a, b) => surname(a).localeCompare(surname(b)));
+    if (!names.length) return;
+    const group = document.createElement('optgroup'); group.label = school;
+    if (names.length > 1) group.appendChild(new Option(`All: ${school.toLowerCase()}`, `school:${school}`));
+    names.forEach((a) => group.appendChild(new Option(`${a} (${tally.get(a)})`, a)));
+    paintPainter.appendChild(group);
+  });
+  paintPainter.value = paintWho;
+  paintFilter();
+}
 (() => {
-  const head = el('div', 'fg-head', `<b>Paintings</b><span>${paintAll.length} works · National Gallery of Art</span>`);
+  const head = el('div', 'fg-head', '<b>Paintings</b>'); head.appendChild(paintCount);
   const x = el('button', 'fg-x', '×'); x.type = 'button'; x.setAttribute('aria-label', 'Close'); x.addEventListener('click', () => closeDrawers());
   head.appendChild(x); paintEl.appendChild(head);
   const chips = (title, list, isOn, act) => {
@@ -3887,26 +3953,23 @@ function paintFilter(name) {
   button('Next ›', () => paintStep(1));
   button('Close the painting', () => { kaleidoOff(); closeDrawers(); toast('Back to worlds and symbols'); });
   paintEl.appendChild(acts);
-  {
-    const artists = [...new Set(paintAll.map((k) => k.artist))].filter((a) => paintAll.filter((k) => k.artist === a).length >= 10).sort((a, b) => a.split(' ').pop().localeCompare(b.split(' ').pop()));
-    chips('', [['All', 'All'], ...PAINT_MOODS.map((m) => [m[0], m[0]]), ...artists.map((a) => [a.replace(/^.*? (van )?/, (all, van) => (van ? 'Van ' : '')), a])], () => paintPick, paintFilter).classList.add('paint-filter');
-  }
-  const grid = el('div', 'paint-grid');
-  paintAll.forEach((k) => {
-    const b = el('button', 'paint-card'); b.type = 'button'; b.title = `${k.name} · ${k.artist}`;
-    const img = document.createElement('img'); img.loading = 'lazy'; img.decoding = 'async'; img.alt = `${k.name}, ${k.artist}`; img.src = paintThumb(k);
-    b.append(img, el('span'));
-    b.lastChild.textContent = k.free ? `${k.name} · free` : k.name;
-    b.addEventListener('click', () => { if (S.tour && S.tour.paint) S.tour = null; showPainting(k).then((ok) => { if (ok) closeDrawers(); }); });
-    grid.appendChild(b); paintCards.push([b, k]);
-  });
-  paintEl.appendChild(grid);
+  const find = el('div', 'paint-find');
+  const box = document.createElement('input'); box.type = 'text'; box.placeholder = 'Find a title, painter or museum'; box.setAttribute('aria-label', 'Find a painting'); box.autocomplete = 'off';
+  let soon = 0;
+  box.addEventListener('input', () => { clearTimeout(soon); soon = setTimeout(() => { paintFind = box.value; paintFilter(); }, 250); });
+  paintPainter.setAttribute('aria-label', 'Painter');
+  paintPainter.addEventListener('change', () => { paintWho = paintPainter.value; paintFilter(); });
+  find.append(box, paintPainter); paintEl.appendChild(find);
+  chips('', [['All', 'All'], ...PAINT_MOODS.map((m) => [m[0], m[0]])], () => paintPick, paintFilter).classList.add('paint-filter');
+  paintEl.appendChild(paintGrid);
+  if ('IntersectionObserver' in window) new IntersectionObserver((seen) => { if (seen.some((e) => e.isIntersecting) && !paintMore.hidden && !paintEl.hidden) paintPage(); }, { root: paintGrid, rootMargin: '200px' }).observe(paintMore);
   chips('Shown', [['As painted', false], ['Living scene', true]], () => paintLive, paintSetLive);
   chips('Words beside it', [['On', true], ['Off', false]], () => paintQuotes, (v) => { paintQuotes = v; paintKeep('svara.paintquotes', v); paintLabel(); });
   chips('Each painting stays', [['1 min', 60], ['3 min', 180], ['10 min', 600]], () => paintEvery, (v) => { paintEvery = v; if (S.tour && S.tour.paint) { S.tour.secs = v; S.tour.t = 0; } });
   chips('Play for', [['No end', 0], ['30 min', 30], ['1 hour', 60], ['2 hours', 120], ['8 hours', 480]], () => S.playMins || 0, kalPlayFor);
   chips('Breathe with it', [['Off', 0], ['Calm', 3], ['4-7-8', 2]], () => S.breath || 0, (i) => { ctl.breath.set(i, true); S.breath = i; S.breathT = 0; kalSync(); });
   document.body.appendChild(paintEl);
+  paintStock();
 })();
 
 /* ---------- kaleidoscopes, rain windows and the fractal journey, each with its own quiet sound */
@@ -4451,9 +4514,9 @@ function npRender(force) {
   if (focusedInList) return;
   const rows = NP_LAYERS.filter((L) => L.always || L.active() || L.key in NP_MEM);
   const key = rows.map((L) => L.key + (L.active() ? 1 : 0) + L.name()).join('|') + '|' + S.chakra + S.free + NP_SEGS.map((G) => (ctl[G.id] ? ctl[G.id].get() : 0)).join('') + Object.keys(loadPresets()).join(',');
-  if (!force && key === npKey) return;
-  npKey = key;
   const hz = S.free ? Math.round(S.freq) + ' Hz' : `${chakraName(S.chakra)} · ${Math.round(S.freq * 10) / 10} Hz`;
+  if (!force && key === npKey) { const shown_ = npEl.querySelector('.np-tone .np-name'); if (shown_ && shown_.textContent !== hz) shown_.textContent = hz; return; }
+  npKey = key;
   const scene = S.sceneNow != null && SCENES[S.sceneNow] ? `<span class="np-scene">Soundscape: ${escHtml(SCENES[S.sceneNow].name)}</span>` : '';
   const list = npEl.querySelector('.np-list'); list.innerHTML = '';
   const tone = el('div', 'np-tone', `${ico('tone')}<div><span class="np-cat">Tone</span><span class="np-name">${escHtml(hz)}</span>${scene}</div>`);

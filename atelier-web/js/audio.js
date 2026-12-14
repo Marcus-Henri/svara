@@ -205,7 +205,7 @@ export class AudioEngine {
     this.droneOut.connect(this.master);
     this.droneSend = ctx.createGain(); this.droneSend.gain.value = this.reverbMix; this.droneOut.connect(this.droneSend); this.droneSend.connect(this.verbIn);
     // partial oscillators: per partial one L and one R oscillator (binaural offset applied only to fundamental <= 300 Hz)
-    const ratios = [1, 2, 3, 2.756, 5.404];
+    const ratios = [1, 2, 3, 2.756, 5.404, 0.5];       // the last is a soft octave below, under the higher tones
     this.dp = ratios.map((r) => {
       const gL = ctx.createGain(), gR = ctx.createGain();
       const oL = ctx.createOscillator(), oR = ctx.createOscillator();
@@ -262,14 +262,24 @@ export class AudioEngine {
     this.timbre = i;
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
-    const tables = [
+    this._voice();
+    this.droneLP.frequency.setTargetAtTime(i === 1 ? 1800 : 9000, t, 0.1);
+  }
+
+  // How much of each partial: the upper ones thin out as the tone rises, and from about 420 Hz a soft octave
+  // below fills in, so a high chakra tone stays round instead of piercing. The pure sine is left pure.
+  _voice() {
+    if (!this.dp) return;
+    const t = this.ctx.currentTime, f = this.freq || 396;
+    const table = [
       [1, 0.22, 0.10, 0, 0],            // crystal: pure with a touch of octave and twelfth
       [1, 0.38, 0.18, 0, 0],            // felt: warmer
       [1, 0.12, 0.05, 0.34, 0.16],      // bronze bell: inharmonic partials
       [1, 0, 0, 0, 0],                  // pure sine
-    ][i];
-    this.dp.forEach((p, k) => { p.gL.gain.setTargetAtTime(tables[k] * 0.5, t, 0.08); p.gR.gain.setTargetAtTime(tables[k] * 0.5, t, 0.08); });
-    this.droneLP.frequency.setTargetAtTime(i === 1 ? 1800 : 9000, t, 0.1);
+    ][this.timbre];
+    const soft = Math.min(1, 300 / f), under = this.timbre === 3 ? 0 : clamp((f - 420) / 100, 0, 1) * 0.75;
+    const mix = [table[0], table[1] * soft, table[2] * soft, table[3] * soft, table[4] * soft, under];
+    this.dp.forEach((p, k) => { p.gL.gain.setTargetAtTime(mix[k] * 0.5, t, 0.08); p.gR.gain.setTargetAtTime(mix[k] * 0.5, t, 0.08); });
   }
 
   // Where an oscillator's pitch is right now (kept by us: not every browser reports it during a glide)
@@ -299,6 +309,7 @@ export class AudioEngine {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
     const tau = Math.max(0.02, glide || 0.05);
+    this._voice(); this._applyDroneLevel();
     // keep binaural offset psychoacoustically valid: apply only to fundamental (folded <= 300 Hz when active)
     this.dp.forEach((p, idx) => {
       let f = hz * p.r;
@@ -423,7 +434,8 @@ export class AudioEngine {
   _applyDroneLevel() {
     if (!this.ctx) return;
     const mix = this.style > 0 ? this.droneBed * 0.55 : 1;
-    const target = this.muted ? 0 : this.amp * 0.22 * mix;
+    const high = this.freq > 300 ? Math.pow(300 / this.freq, 0.7) : 1;      // even loudness from the lowest tone to the highest
+    const target = this.muted ? 0 : this.amp * 0.22 * mix * high;
     if (Math.abs(target - this._lastDroneTarget) < 0.0005) return;
     this._lastDroneTarget = target;
     this.droneOut.gain.setTargetAtTime(target, this.ctx.currentTime, 0.12);

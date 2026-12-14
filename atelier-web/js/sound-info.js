@@ -5,7 +5,7 @@ export const STYLE_GROUPS = [
   ['Pure tone', ['Off (drone only)']],
   ['Gentle patterns', ['Arpeggio Garden', 'Rain of Notes', 'Chord Pads', 'Melody Drift', 'Euclidean Pulse', 'Wind Chimes', 'Bowl Swells', 'Lullaby Box']],
   ['Old traditions', ['Gamelan Dream', 'Gregorian Chant', 'Raga Dawn', 'Nile Evening']],
-  ['Nocturnes', ['Piano Nocturne', 'Neon Nocturne', 'Harbour Nocturne', 'Tears in Rain', 'Winter Hearth', 'Night Train']],
+  ['Nocturnes', ['Piano Nocturne', 'Neon Nocturne', 'Harbour Nocturne', 'Tears in Rain', 'Night Train']],
   ['Deep ambient', ['Airports Drift', 'Mirror Plateaux', 'Orbital Drift', 'Velvet Decay', 'Arctic Stillness', 'Lucid Stillness', 'Chamber of Dusk', 'Nine Quiet Rooms', 'Black Forest Mist', 'Midnight Highway']],
   ['Timeless melodies', ['Gymnopédie No. 1', 'Clair de Lune', 'Shenandoah', 'Sakura Sakura', 'Danny Boy', 'Winter Carillon']],
 ];

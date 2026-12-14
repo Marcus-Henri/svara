@@ -1,6 +1,6 @@
 // Words to hang beside the paintings: the artists' own, what others said of them, and Blake's poems.
 // Painters' lines are taken from the sourced sections of their Wikiquote pages (translations vary by edition);
-// Blake's poems from the Project Gutenberg texts and Wikiquote. Nothing marked there as disputed or misattributed is used.
+// Blake's poems and the other poets from the Project Gutenberg texts and Wikiquote. Nothing marked there as disputed or misattributed is used.
 // Each entry: [words, who said it and where, subjects it suits]
 //   subjects: w water, l land and sky, g garden and flowers, p people, s still life, e evening (none: any picture)
 
@@ -23,7 +23,7 @@ const BY = {
     ['It’s quite beyond my powers at my age, and yet I want to succeed in expressing what I feel.', 'Claude Monet, 1908', 'wg'],
     ['But what an eye Monet has, the most prodigious eye since painting began! I raise my hat to him.', 'Paul Cézanne, on Monet', ''],
   ],
-  'Auguste Renoir': [
+  'Pierre-Auguste Renoir': [
     ['There is something in painting which cannot be explained, and that something is the essential. You come to Nature with your theories, and she knocks them all flat.', 'Pierre-Auguste Renoir', 'lw'],
     ['For me, a painting must be a pleasant thing, joyous and pretty — yes, pretty. There are too many unpleasant things in life for us to fabricate still more.', 'Pierre-Auguste Renoir', 'pgs'],
     ['The pain passes but the beauty remains.', 'Pierre-Auguste Renoir', 'pgs'],
@@ -42,7 +42,7 @@ const BY = {
     ['I used to go and flatten my nose against that window and absorb all I could of his art. It changed my life. I saw art then as I wanted to see it.', 'Mary Cassatt, on Degas', ''],
     ['I believe Corot painted a tree better than any of us.', 'Edgar Degas, 1883', 'lg'],
   ],
-  'Edouard Manet': [
+  'Édouard Manet': [
     ['One must be of one’s time and paint what one sees.', 'Édouard Manet', ''],
     ['You can do plein-air painting indoors, by painting white in the morning, lilac during the day and orange tones in the evening.', 'Édouard Manet, as noted by Berthe Morisot', 'pel'],
     ['A pear like that would overthrow any god.', 'Edgar Degas, on a still life by Manet', 's'],
@@ -73,6 +73,39 @@ const BY = {
     ['All they wanted was to paint in gay, bright colours, like the old masters.', 'Pierre-Auguste Renoir, on Monet, Sisley and Pissarro', ''],
   ],
 };
+
+// the landscape painters' own words (British, American and European schools)
+Object.assign(BY, {
+  'John Constable': [
+    ['Painting is but another word for feeling.', 'John Constable, letter to John Fisher, 1821', 'lwe'],
+    ['When I sit down to make a sketch from nature, the first thing I try to do is to forget that I have ever seen a picture.', 'John Constable', 'lgw'],
+  ],
+  'J. M. W. Turner': [['My business is to paint what I see, not what I know is there.', 'J. M. W. Turner, as quoted', 'we']],
+  'Thomas Gainsborough': [['One part of a picture ought to be like the first part of a tune, that you guess what follows.', 'Thomas Gainsborough, letter to William Jackson, 1768', '']],
+  'Gustave Courbet': [['I have never seen an angel. Show me an angel, and I’ll paint one.', 'Gustave Courbet', 'lp']],
+});
+
+// poets for the landscape schools: [words, poet and poem, subjects]
+const BRITISH = [
+  ['A sense sublime\nOf something far more deeply interfused,\nWhose dwelling is the light of setting suns,\nAnd the round ocean, and the living air.', 'William Wordsworth, Tintern Abbey', 'ew'],
+  ['Nature never did betray\nThe heart that loved her.', 'William Wordsworth, Tintern Abbey', 'lgp'],
+  ['I wandered lonely as a cloud\nThat floats on high o’er vales and hills.', 'William Wordsworth', 'lg'],
+  ['Earth has not any thing to shew more fair.', 'William Wordsworth, Composed upon Westminster Bridge', 'lw'],
+  ['My heart leaps up when I behold\nA rainbow in the sky.', 'William Wordsworth', 'lp'],
+  ['A thing of beauty is a joy for ever:\nIts loveliness increases; it will never\nPass into nothingness.', 'John Keats, Endymion', 'gsp'],
+  ['Season of mists and mellow fruitfulness,\nClose bosom-friend of the maturing sun.', 'John Keats, To Autumn', 'lge'],
+  ['There is a pleasure in the pathless woods,\nThere is a rapture on the lonely shore.', 'Lord Byron, Childe Harold’s Pilgrimage', 'lw'],
+  ['I bring fresh showers for the thirsting flowers,\nFrom the seas and the streams.', 'Percy Bysshe Shelley, The Cloud', 'wg'],
+];
+const AMERICAN = [
+  ['In the woods, we return to reason and faith.', 'Ralph Waldo Emerson, Nature', 'lg'],
+  ['If a man would be alone, let him look at the stars.', 'Ralph Waldo Emerson, Nature', 'e'],
+  ['A lake is the landscape’s most beautiful and expressive feature. It is earth’s eye.', 'Henry David Thoreau, Walden', 'w'],
+  ['Heaven is under our feet as well as over our heads.', 'Henry David Thoreau, Walden', 'lwp'],
+  ['Give me the splendid silent sun with all his beams full-dazzling.', 'Walt Whitman, Leaves of Grass', 'lge'],
+  ['A child said What is the grass? fetching it to me with full hands.', 'Walt Whitman, Song of Myself', 'gp'],
+];
+const POETS = { 'British landscape': BRITISH, 'American landscape': AMERICAN, 'European landscape': BRITISH };
 
 // for painters with no line of their own here: one of the circle, on the same kind of subject
 const CIRCLE = {
@@ -117,14 +150,16 @@ const WORK = {
 const SUBJECT = { sea: 'w', river: 'w', rain: 'w', land: 'l', snow: 'l', garden: 'g', figure: 'p', still: 's', evening: 'e' };
 
 // the words for one painting; turn moves to the next one that suits, so a second visit reads differently
-export function quoteFor(k, turn = 0) {
+export function quoteFor(k, turn = 0, school = '') {
   const key = k.id.slice(0, 8);
   if (k.artist === 'William Blake') return POEM[BLAKE_WORK[key] || 'grain'];
   if (WORK[key] && turn === 0) return WORK[key];
-  const own = BY[k.artist], s = SUBJECT[k.mood] || 'l';
-  if (!own) return CIRCLE[s];
-  const fit = own.filter((q) => q[2] && q[2].includes(s)), any = own.filter((q) => !q[2]);
-  const list = fit.length ? [...fit, ...any] : (any.length ? any : own);
+  const own = BY[k.artist], s = SUBJECT[k.mood] || 'l', poets = POETS[school];
+  if (!own && !poets) return CIRCLE[s];
+  const suits = (q) => q[2] && q[2].includes(s), mine = own || [];
+  const fit = mine.filter(suits), any = mine.filter((q) => !q[2]);
+  const first = fit.length ? [...fit, ...any] : (any.length ? any : mine);
+  const list = poets ? [...first, ...(poets.filter(suits).length ? poets.filter(suits) : poets)] : first;
   const seed = Math.round((k.seed || 0) * 97);
   return list[(seed + turn) % list.length];
 }
