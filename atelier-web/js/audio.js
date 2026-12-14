@@ -1043,6 +1043,19 @@ export class AudioEngine {
     const stLP = bq('lowpass', 3200, 0.5), stBody = bq('peaking', 1500, 0.8); stBody.gain.value = 3;
     stBody.connect(stLP); stLP.connect(this.stickG);
     this.stickIn = stBody; this._stickAt = 0; this._stickN = 0;
+    // lake at dusk: still water underneath; _tickLake() adds the laps and, now and then, a loon or a dove
+    this.lakeG = mkG(0); this.lakeG.connect(this.ambBus);
+    const lakeRoom = mkG(0.35); this.lakeG.connect(lakeRoom); lakeRoom.connect(this.verbIn);
+    const lk = ctx.createBufferSource(); lk.buffer = lpink; lk.loop = true;
+    const lkLvl = mkG(0.18); lk.connect(bq('highpass', 90, 0.5)).connect(bq('lowpass', 380, 0.5)).connect(lkLvl); lkLvl.connect(this.lakeG); lk.start(0, rnd(0, 14));
+    lfo(0.087, 0.06, lkLvl.gain);
+    // calls come from across the water: softened, with one faint echo off the far shore
+    this.lakeCall = mkG(1);
+    const far = bq('lowpass', 2400, 0.5), echo = ctx.createDelay(1.5), back = mkG(0.28);
+    echo.delayTime.value = 0.62;
+    this.lakeCall.connect(far); far.connect(this.lakeG);
+    far.connect(echo); echo.connect(back); back.connect(echo); back.connect(this.lakeG);
+    this._lapAt = 0; this._callAt = 0; this._callN = 0;
     // soft rain: the steady hush of rain on leaves, with the sharp top taken off and no thunder
     this.softG = mkG(0); this.softG.connect(this.ambBus);
     const sr2 = ctx.createBufferSource(); sr2.buffer = lpink; sr2.loop = true;
@@ -1066,10 +1079,10 @@ export class AudioEngine {
   }
 
   /* Soundscapes: 0 off, 1 rain and thunderstorm, 2 ocean waves, 3 forest and birdsong, 4 summer night (retired),
-     5 fireplace (retired), 6 gentle stream, 7 deep night hum, 8 rainstick, 9 soft rain, 10 brown noise */
+     5 fireplace (retired), 6 gentle stream, 7 deep night hum, 8 rainstick, 9 soft rain, 10 brown noise, 11 lake at dusk */
   setScape(i, level) {
     if (!this._slow) this._slowUntil = 0;                       // your own choice answers at the usual speed
-    if (i !== undefined && i !== this.scape) this._stickAt = 0;
+    if (i !== undefined && i !== this.scape) { this._stickAt = 0; this._lapAt = 0; this._callAt = 0; }
     if (i !== undefined) this.scape = i;
     if (level !== undefined) this.scapeLevel = level;
     const L = this.scapeLevel, k = this.scape;
@@ -1077,20 +1090,25 @@ export class AudioEngine {
     this._thunderAt = 0; this._birdAt = 0; this._bubAt = 0;
     this._bedLevels();
   }
+  /* Thunder from far away: no crack. A low roll that creeps in, swells twice and dies away. */
   playThunder(power = 1) {
     const ctx = this.ctx; if (!ctx) return;
     const t = ctx.currentTime + 0.02;
     const src = ctx.createBufferSource(); src.buffer = this.noiseBuf; src.loop = true;
-    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 0.8;
-    lp.frequency.setValueAtTime(1800, t); lp.frequency.exponentialRampToValueAtTime(110, t + 3.5);
-    const g = ctx.createGain(); g.gain.setValueAtTime(0, t);
-    g.gain.linearRampToValueAtTime(0.5 * power, t + 0.03);                 // the crack
-    g.gain.exponentialRampToValueAtTime(0.16 * power, t + 0.5);
-    g.gain.linearRampToValueAtTime(0.34 * power, t + 1.3);                 // the roll
-    g.gain.exponentialRampToValueAtTime(0.0005, t + 7.5);
+    const lp = ctx.createBiquadFilter(), lp2 = ctx.createBiquadFilter(), mid = ctx.createBiquadFilter(), midG = ctx.createGain();
+    lp.type = lp2.type = 'lowpass'; lp.Q.value = lp2.Q.value = 0.5;
+    [lp, lp2].forEach((f) => { f.frequency.setValueAtTime(260, t); f.frequency.exponentialRampToValueAtTime(90, t + 10); });
+    mid.type = 'bandpass'; mid.frequency.value = 320; mid.Q.value = 0.7; midG.gain.value = 0.16;     // so small speakers can carry it too
+    const g = ctx.createGain(), a = 1.0 * power;
+    const swell = new Float32Array(64); for (let i = 0; i < 64; i++) swell[i] = a * Math.pow(i / 63, 2);
+    g.gain.setValueCurveAtTime(swell, t, 2.2);
+    g.gain.linearRampToValueAtTime(0.5 * a, t + 3.6);
+    g.gain.linearRampToValueAtTime(0.8 * a, t + 5.0);
+    g.gain.exponentialRampToValueAtTime(0.0005, t + 11);
     const p = ctx.createStereoPanner(); p.pan.value = rnd(-0.6, 0.6);
-    src.connect(lp); lp.connect(g); g.connect(p); p.connect(this.ambBus); p.connect(this.verbIn);
-    src.start(t, rnd(0, 2)); src.stop(t + 8);
+    src.connect(lp); lp.connect(lp2); lp2.connect(g); src.connect(mid); mid.connect(midG); midG.connect(g);
+    g.connect(p); p.connect(this.ambBus); p.connect(this.verbIn);
+    src.start(t, rnd(0, 2)); src.stop(t + 11.2);
   }
   playBubble() {
     const ctx = this.ctx; if (!ctx) return;
@@ -1134,6 +1152,64 @@ export class AudioEngine {
       t += rnd(0.9, 2.4);
     }
   }
+  /* Lake at dusk: water laps every few seconds; a loon or a dove calls now and then, never both at once */
+  _tickLake(now) {
+    if (this.scape !== 11 || !this.lakeG) { this._lapAt = 0; this._callAt = 0; return; }
+    if (!this._lapAt) this._lapAt = now + 0.4;
+    if (now >= this._lapAt) { this._playLap(now + 0.03); this._lapAt = now + rnd(2.2, 5.2); }
+    if (!this._callAt) { this._callAt = now + rnd(5, 8); this._callN = 0; }
+    if (now >= this._callAt) {
+      if (this._callN++ % 2 === 0) this._playLoon(now + 0.05); else this._playDove(now + 0.05);
+      this._callAt = now + rnd(22, 40);
+    }
+  }
+  _playLap(at) {
+    const ctx = this.ctx, small = Math.random() < 0.4;
+    const s = ctx.createBufferSource(); s.buffer = this.noiseBuf; s.loop = true;
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 0.9;
+    const f = rnd(360, 620), up = rnd(0.2, 0.4), down = rnd(0.9, 1.7);
+    bp.frequency.setValueAtTime(f, at); bp.frequency.exponentialRampToValueAtTime(f * 0.55, at + up + down);
+    const e = ctx.createGain(); e.gain.setValueAtTime(0, at); e.gain.linearRampToValueAtTime(rnd(0.34, 0.62) * (small ? 0.55 : 1), at + up);
+    e.gain.exponentialRampToValueAtTime(0.001, at + up + down);
+    const p = ctx.createStereoPanner(); p.pan.value = rnd(-0.6, 0.6);
+    s.connect(bp); bp.connect(e); e.connect(p); p.connect(this.lakeG); s.start(at, rnd(0, 2)); s.stop(at + up + down + 0.05);
+    if (small) {                                                  // a little hollow "gluk" under the bank
+      const o = ctx.createOscillator(); o.type = 'sine'; const t = at + up, g0 = rnd(240, 340);
+      o.frequency.setValueAtTime(g0, t); o.frequency.exponentialRampToValueAtTime(g0 * 1.6, t + 0.09);
+      const oe = ctx.createGain(); oe.gain.setValueAtTime(0, t); oe.gain.linearRampToValueAtTime(0.035, t + 0.012); oe.gain.exponentialRampToValueAtTime(0.0001, t + 0.18);
+      o.connect(oe); oe.connect(p); o.start(t); o.stop(t + 0.2);
+    }
+  }
+  // one smooth voice: points are [seconds, pitch] and [seconds, loudness]
+  _lakeVoice(at, pitch, loud, pan, level) {
+    const ctx = this.ctx, end = at + loud[loud.length - 1][0];
+    const p = ctx.createStereoPanner(); p.pan.value = pan;
+    const vib = ctx.createOscillator(); vib.frequency.value = rnd(4.6, 5.6);
+    const depth = ctx.createGain(); depth.gain.value = pitch[0][1] * 0.006; vib.connect(depth); vib.start(at); vib.stop(end + 0.1);
+    [[1, 1], [2, 0.07]].forEach(([r, amp]) => {
+      const o = ctx.createOscillator(); o.type = 'sine'; depth.connect(o.frequency);
+      pitch.forEach(([t, f], i) => { if (i === 0) o.frequency.setValueAtTime(f * r, at + t); else o.frequency.linearRampToValueAtTime(f * r, at + t); });
+      const e = ctx.createGain();
+      loud.forEach(([t, v], i) => { if (i === 0) e.gain.setValueAtTime(0, at + t); else e.gain.linearRampToValueAtTime(v * amp * level, at + t); });
+      o.connect(e); e.connect(p); o.start(at); o.stop(end + 0.1);
+    });
+    p.connect(this.lakeCall);
+  }
+  _playLoon(at) {
+    let f = this.freq || 440; while (f >= 880) f /= 2; while (f < 440) f *= 2;       // the loon sings in tune with the tone
+    const pan = rnd(0.25, 0.7) * (Math.random() < 0.5 ? -1 : 1);
+    const call = (t, level, side) => this._lakeVoice(t,
+      [[0, f * 0.9], [0.45, f], [1.05, f], [1.2, f * 1.5], [2.15, f * 1.5], [2.65, f * 1.3348], [3.4, f * 1.3348]],
+      [[0, 0], [0.4, 0.8], [1.0, 0.7], [1.35, 1], [2.2, 0.75], [2.8, 0.5], [3.4, 0]], side, level);
+    call(at, 0.06, pan);
+    if (Math.random() < 0.5) call(at + rnd(4.2, 5.5), 0.025, -pan);                   // another answers from the far side
+  }
+  _playDove(at) {
+    let f = this.freq || 440; while (f >= 660) f /= 2; while (f < 330) f *= 2;
+    const pan = rnd(-0.6, 0.6);
+    [[0, 0.3, 0.94, 1.26, 0.6], [0.34, 0.8, 1.26, 1, 1], [1.4, 0.55, 1, 0.97, 0.75], [2.2, 0.55, 1, 0.97, 0.65], [3.0, 0.65, 1, 0.95, 0.5]].forEach(([t, d, a, b, v]) =>
+      this._lakeVoice(at + t, [[0, f * a], [d, f * b]], [[0, 0], [0.09, v], [d * 0.65, v * 0.75], [d, 0]], pan, 0.05));
+  }
   playBird() { /* intentionally silent: synthetic chirps sounded like a droid, not a forest */ }
 
   setBeds(rain, wind, sand) {
@@ -1156,6 +1232,7 @@ export class AudioEngine {
       this.stickG.gain.setTargetAtTime(k === 8 ? stick : 0, t, 1.5 * x);
       this.softG.gain.setTargetAtTime(k === 9 ? 0.9 * L : 0, t, 1.5 * x);
       this.brownG.gain.setTargetAtTime(k === 10 ? 0.8 * L : 0, t, 1.8 * x);
+      this.lakeG.gain.setTargetAtTime(k === 11 ? 1.5 * L : 0, t, 1.6 * x);
     }
   }
   setFlow(v) {
@@ -1420,6 +1497,7 @@ export class AudioEngine {
     if (this.scape === 6 && now > (this._bubAt || 0)) { if (this._bubAt) this.playBubble(); this._bubAt = now + rnd(0.3, 2.6) / (0.4 + this.scapeLevel); }
     if (this.scape === 3 && now > (this._birdAt || 0)) { if (this._birdAt) this.playBird(); this._birdAt = now + rnd(0.7, 5.5) / (0.5 + this.scapeLevel); }
     this._tickRainstick(now);
+    this._tickLake(now);
     this._tickHorizonSfx(now);
     this.energy *= 0.99;
     if (this.style === 0 || this._transitioning) return;

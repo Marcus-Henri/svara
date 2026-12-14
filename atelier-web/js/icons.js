@@ -560,6 +560,10 @@ scape[8] = P('M4.2 17.8 16.6 3.6M6.6 19.9 19 5.7') + P('M4.2 17.8l2.4 2.1M16.6 3
 scape[9] = P(cloud) + P('M8.6 18l-.9 2.4M12.2 18l-.9 2.4M15.8 18l-.9 2.4', O(0.7));
 scape[10] = P('M3 12c3-3.6 6 3.6 9 0s6 3.6 9 0') + P('M3 16.6c3-2.2 6 2.2 9 0s6 2.2 9 0', O(0.6)) + P('M3 7.4c3-2.2 6 2.2 9 0s6 2.2 9 0', O(0.6));
 
+// Lake at dusk: a low sun, a bird over still water
+scape[11] = P('M7.6 8.4q2.2-2.8 4.4 0q2.2-2.8 4.4 0') + P('M3 14.4c2-1.8 4-1.8 6 0s4 1.8 6 0 4-1.8 6 0') + P('M5.4 18.8c1.6-1.4 3.2-1.4 4.8 0s3.2 1.4 4.8 0 2.6-1.1 3.6-.6', O(0.6));
+scene[39] = P('M7.4 14a4.6 4.6 0 0 1 9.2 0') + P('M2.8 14h18.4') + P('M5.6 17.4h12.8', O(0.65)) + P('M9 20.4h6', O(0.45)) + P('M8.4 5.6q1.8-2.2 3.6 0q1.8-2.2 3.6 0', O(0.8));
+
 export const ICONS = {};
 fig.forEach((v, i) => { ICONS['fig' + i] = v; });
 Object.assign(ICONS, { gallery, music, scenes, plateRound, plateSquare });

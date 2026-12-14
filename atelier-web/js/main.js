@@ -11,7 +11,7 @@ import { STYLE_INFO, STYLE_GROUPS, SCENE_INFO, SCENE_GROUPS } from './sound-info
 /* ================================================================== data */
 const PETALS = [4, 6, 10, 12, 16, 2, 24];
 const SCAPES = ['Off', 'Rain and thunderstorm', 'Ocean waves', 'Quiet forest', 'Summer night crickets', 'Warm fireplace', 'Gentle stream', 'Deep night hum',
-  'Rainstick, slowly turning', 'Soft rain', 'Brown noise'];
+  'Rainstick, slowly turning', 'Soft rain', 'Brown noise', 'Lake at dusk'];
 // Retired sounds: they keep their numbers so old share links and saved scenes still read, but they are never offered or played.
 // The fireplace and the crickets crackled; the Tanpura Drone style and the tanpura voice were not loved.
 const PASSABLE = ['style', 'inst', 'scape', 'fig'];     // a shared link may show a friend these, for this visit only
@@ -35,12 +35,12 @@ const BREATHS = [
   { label: 'Coherent 5.5-5.5', ph: [['Inhale', 5.5, 1], ['Exhale', 5.5, 0]] },
 ];
 const SCENES = [
-  { name: 'Sand & Rain', style: 2, inst: 2, scale: 0, key: 0, bpm: 48, den: 0.35, rain: 0.5, wind: 0, sand: 0.35, drops: 0, hush: true },
+  { name: 'Sand & Rain', style: 2, inst: 2, scale: 0, key: 0, bpm: 48, den: 0.35, rain: 0.5, wind: 0, sand: 0.1, drops: 0, hush: true },
   { name: 'Midnight Chimes', style: 2, inst: 3, scale: 2, key: 2, bpm: 44, den: 0.3, rain: 0, wind: 0.4, sand: 0, drops: 0, hush: true },
   { name: 'Crystal Lull', style: 3, inst: 4, scale: 4, key: 0, bpm: 42, den: 0.4, rain: 0, wind: 0.2, sand: 0, drops: 0, hush: true },
   { name: 'Water Garden', style: 1, inst: 1, scale: 0, key: 7, bpm: 56, den: 0.5, rain: 0.3, wind: 0, sand: 0, drops: 0.6, hush: false },
   { name: 'Temple Dawn', style: 4, inst: 0, scale: 3, key: 9, bpm: 46, den: 0.4, rain: 0, wind: 0.35, sand: 0, drops: 0, hush: false },
-  { name: 'Handpan Fireside', off: true, style: 5, inst: 1, scale: 1, key: 9, bpm: 62, den: 0.5, rain: 0, wind: 0, sand: 0.3, drops: 0, hush: false },
+  { name: 'Handpan Fireside', off: true, style: 5, inst: 1, scale: 1, key: 9, bpm: 62, den: 0.5, rain: 0, wind: 0, sand: 0.1, drops: 0, hush: false },
   // the Night & Nature pack: each pairs a composed mood with one of the soundscapes
   { name: 'Moonlit Garden', off: true, pack: true, style: 2, inst: 4, scale: 2, key: 2, bpm: 40, den: 0.25, rain: 0, wind: 0.15, sand: 0, drops: 0.2, hush: true, scape: 8, scapevol: 0.5 },
   { name: 'Rain on Glass', pack: true, style: 3, inst: 4, scale: 0, key: 9, bpm: 40, den: 0.25, rain: 0, wind: 0, sand: 0, drops: 0, hush: true, scape: 1, scapevol: 0.55 },
@@ -52,7 +52,7 @@ const SCENES = [
   { name: 'Mountain Stream', style: 4, inst: 6, scale: 0, key: 7, bpm: 46, den: 0.3, rain: 0, wind: 0.1, sand: 0, drops: 0, hush: false, scape: 6, scapevol: 0.6 },
   { name: 'Rainy Night Piano', style: 15, inst: 7, scale: 4, key: 5, bpm: 40, den: 0.25, rain: 0, wind: 0, sand: 0, drops: 0, hush: true, scape: 9, scapevol: 0.55 },
   { name: 'Starlit Bowls', style: 7, inst: 0, scale: 7, key: 0, bpm: 36, den: 0.2, rain: 0, wind: 0, sand: 0, drops: 0, hush: true, scape: 7, scapevol: 0.45 },
-  { name: 'Desert Dusk', style: 13, inst: 6, scale: 2, key: 2, bpm: 44, den: 0.3, rain: 0, wind: 0.15, sand: 0.15, drops: 0, hush: true, scape: 8, scapevol: 0.45 },
+  { name: 'Desert Dusk', style: 13, inst: 6, scale: 2, key: 2, bpm: 44, den: 0.3, rain: 0, wind: 0.15, sand: 0.1, drops: 0, hush: true, scape: 8, scapevol: 0.45 },
   { name: 'Quiet Cloister', style: 11, inst: 8, scale: 5, key: 2, bpm: 40, den: 0.3, rain: 0, wind: 0.1, sand: 0, drops: 0, hush: true, scape: 10, scapevol: 0.3 },
   { name: 'Morning Tide', style: 12, inst: 4, scale: 0, key: 0, bpm: 44, den: 0.3, rain: 0, wind: 0.1, sand: 0, drops: 0, hush: false, scape: 2, scapevol: 0.55 },
   { name: 'Airports Lounge', style: 16, inst: 7, scale: 4, key: 5, bpm: 56, den: 0.3, rain: 0, wind: 0.06, sand: 0, drops: 0, hush: true, scape: 9, scapevol: 0.28 },
@@ -76,6 +76,7 @@ const SCENES = [
   { name: 'Clair de Lune · Moonlight', style: 33, inst: 6, scale: 0, key: 1, bpm: 44, den: 0.26, rain: 0, wind: 0.08, sand: 0, drops: 0, hush: true, scape: 2, scapevol: 0.36 },
   { name: 'Shenandoah · Open Sky', style: 34, inst: 17, scale: 0, key: 7, bpm: 48, den: 0.28, rain: 0, wind: 0.14, sand: 0, drops: 0, hush: true, scape: 6, scapevol: 0.34 },
   { name: 'Sakura · Kyoto Courtyard', style: 35, inst: 6, scale: 2, key: 4, bpm: 46, den: 0.26, rain: 0.10, wind: 0.04, sand: 0, drops: 0.16, hush: true, scape: 9, scapevol: 0.36 },
+  { name: 'Lake at Dusk', style: 7, inst: 0, scale: 0, key: 2, bpm: 36, den: 0.18, rain: 0, wind: 0.06, sand: 0, drops: 0, hush: true, scape: 11, scapevol: 0.6 },
 ];
 const TINTS = { Gold: [0.95, 0.74, 0.30], Silver: [0.86, 0.88, 0.92], Quartz: [0.97, 0.9, 0.88], Lapis: [0.36, 0.52, 0.98], Ember: [0.98, 0.45, 0.25],
   Jade: [0.50, 0.86, 0.66], Amethyst: [0.72, 0.58, 0.96], 'Rose Quartz': [1.0, 0.70, 0.76], Moonstone: [0.80, 0.88, 1.0] };
@@ -521,10 +522,10 @@ const DRIFT_POOL = [1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 
 const REDUCE_EXCLUDE = new Set([4, 22, 24]);                                                                      // high-contrast radial / horizon figures omitted under Reduce motion
 const driftPoolNow = () => (S.reduce ? DRIFT_POOL.filter((id) => !REDUCE_EXCLUDE.has(id)) : DRIFT_POOL);
 const MOODS = {
-  morning: { styles: [1, 4, 6, 9, 2, 10, 12, 16, 17, 19, 21, 27, 34, 35], insts: [2, 5, 6, 1], scapes: [3, 6, 8], bpm: [54, 64], den: [0.42, 0.6], hush: false },
+  morning: { styles: [1, 4, 6, 9, 2, 10, 12, 16, 17, 19, 21, 27, 34, 35], insts: [2, 5, 6, 1], scapes: [3, 6, 8, 11], bpm: [54, 64], den: [0.42, 0.6], hush: false },
   day: { styles: [1, 4, 2, 5, 6, 3, 10, 12, 15, 16, 17, 19, 20, 21, 22, 26, 27, 32, 34, 35], insts: [1, 6, 7, 0, 2], scapes: [6, 3, 2, 8], bpm: [48, 58], den: [0.35, 0.5], hush: false },
-  evening: { styles: [3, 7, 4, 2, 9, 10, 11, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 32, 33, 34, 35], insts: [0, 4, 7, 5, 6], scapes: [2, 1, 6, 8, 9], bpm: [40, 48], den: [0.25, 0.38], hush: false },
-  night: { styles: [7, 3, 9, 6, 10, 11, 13, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 32, 33, 34, 35], insts: [0, 4, 5, 7, 6], scapes: [2, 7, 9], bpm: [34, 42], den: [0.18, 0.3], hush: true },
+  evening: { styles: [3, 7, 4, 2, 9, 10, 11, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 32, 33, 34, 35], insts: [0, 4, 7, 5, 6], scapes: [2, 1, 6, 8, 9, 11], bpm: [40, 48], den: [0.25, 0.38], hush: false },
+  night: { styles: [7, 3, 9, 6, 10, 11, 13, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 32, 33, 34, 35], insts: [0, 4, 5, 7, 6], scapes: [2, 7, 9, 11], bpm: [34, 42], den: [0.18, 0.3], hush: true },
 };
 const ATMOSPHERES = [
   { name: 'Morning Clarity', sub: 'A flute raga beside a stream', style: 12, inst: 6, scale: 0, chakra: 4, bpm: 54, den: 0.42, scape: 6, scapevol: 0.48, fig: 7, hush: false },
@@ -838,12 +839,12 @@ function pourAll() {
 const L_ = (...a) => a;
 const SESSIONS = [
   { name: 'Grounding · 10 min', blurb: 'Arrive in the body: root, sacral and heart, with a slow even breath and a low wind.',
-    beds: { rain: 0, wind: 0.25, sand: 0.2 }, breath: 3, fade: 30, stages: [
+    beds: { rain: 0, wind: 0.25, sand: 0.1 }, breath: 3, fade: 30, stages: [
       { c: 0, secs: 240, lines: L_('Let the body be heavy. The ground has you.', 'Feel the places where you are supported.', 'There is nowhere else to be.') },
       { c: 1, secs: 180, lines: L_('Let the breath be soft and wide, like water filling a bowl.', 'Soften the belly. Soften the hips.') },
       { c: 3, secs: 180, lines: L_('Rest attention in the centre of the chest.', 'Breathe as if the breath moves through the heart.', 'Let that be enough.') } ] },
   { name: 'Sleep Descent · 20 min', blurb: 'A slow descent from crown to root with a long exhale and soft rain. The sound fades to silence.',
-    beds: { rain: 0.35, wind: 0, sand: 0.15 }, breath: 2, fade: 60, stages: [
+    beds: { rain: 0.35, wind: 0, sand: 0.1 }, breath: 2, fade: 60, stages: [
       { c: 6, secs: 240, lines: L_('Let the day finish itself.', 'Nothing is left to solve tonight.') },
       { c: 5, secs: 240, lines: L_('Let thoughts drift past like slow clouds.', 'You do not have to follow any of them.') },
       { c: 4, secs: 240, lines: L_('Soften the jaw, the tongue, the throat.', 'Let the exhale be longer than the inhale.') },
@@ -866,7 +867,7 @@ const SESSIONS = [
 ];
 /* one guided session per chakra: arrive, feel, the seed sound, rest (6 minutes each) */
 const CHAKRA_SESSIONS = [
-  { c: 0, name: 'Root', bija: 'LAM', beds: { rain: 0, wind: 0.18, sand: 0.22 },
+  { c: 0, name: 'Root', bija: 'LAM', beds: { rain: 0, wind: 0.18, sand: 0.1 },
     blurb: 'Safety, weight and the ground. A red light at the base of the spine, and the seed sound LAM hummed low.',
     arrive: ['Sit or lie down. Let the surface take your weight.', 'Feel the base of the spine and the soles of the feet.'],
     feel: ['Imagine a warm red light at the base of the spine.', 'With each exhale let it sink a little deeper into the earth.', 'Safety is not something to earn. It is already here.'],
@@ -3635,8 +3636,8 @@ document.addEventListener('pointerdown', (e) => {
 });
 
 /* ================================================================== scene and music rails: the sounds, always one tap away */
-const SCENE_FIG = [1, 2, 5, 3, 0, 4, 2, 3, 1, 0, 5, 4, 1, 0, 2, 4, 3, 5, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 28, 30, 33, 35, 36, 35, 29, 37, 28, 36, 33];     // the sacred figure each scene brings with it
-const SCENE_PART = [[1, 2], [3], [0, 1], [0, 1], [0], [2], [2, 3], [3, 2], [1, 3], [0, 1], [2, 3], [3], [0, 1], [2, 3], [3], [2], [1, 2], [0], [0, 1, 2, 3], [2, 3], [2, 3], [2, 3], [2, 3], [0, 1, 2, 3], [2, 3], [0, 1, 2, 3], [0, 1, 2, 3], [2, 3], [2, 3], [2, 3], [0, 1, 2, 3], [0, 1, 2, 3], [2, 3], [0, 1, 2, 3], [2, 3], [0, 1, 2, 3], [2, 3], [0, 1, 2, 3], [0, 1, 2, 3]];   // dayparts: 0 morning, 1 day, 2 evening, 3 night
+const SCENE_FIG = [1, 2, 5, 3, 0, 4, 2, 3, 1, 0, 5, 4, 1, 0, 2, 4, 3, 5, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 28, 30, 33, 35, 36, 35, 29, 37, 28, 36, 33, 43];     // the sacred figure each scene brings with it
+const SCENE_PART = [[1, 2], [3], [0, 1], [0, 1], [0], [2], [2, 3], [3, 2], [1, 3], [0, 1], [2, 3], [3], [0, 1], [2, 3], [3], [2], [1, 2], [0], [0, 1, 2, 3], [2, 3], [2, 3], [2, 3], [2, 3], [0, 1, 2, 3], [2, 3], [0, 1, 2, 3], [0, 1, 2, 3], [2, 3], [2, 3], [2, 3], [0, 1, 2, 3], [0, 1, 2, 3], [2, 3], [0, 1, 2, 3], [2, 3], [0, 1, 2, 3], [2, 3], [0, 1, 2, 3], [0, 1, 2, 3], [2, 3]];   // dayparts: 0 morning, 1 day, 2 evening, 3 night
 function dayPart() { const h = new Date().getHours(); return h >= 5 && h < 10 ? 0 : h >= 10 && h < 17 ? 1 : h >= 17 && h < 21 ? 2 : 3; }
 function partNow() { const a = ctl.arc ? ctl.arc.get() : 1; return a === 2 ? 3 : a === 0 ? null : dayPart(); }
 S.favs = (() => { try { const o = JSON.parse(localStorage.getItem('svara.favs') || '{}'); return { scene: (o.scene || []).filter((i) => SCENES[i] && !SCENES[i].off), style: (o.style || []).filter((i) => !GONE.style.includes(i)) }; } catch (e) { return { scene: [], style: [] }; } })();
@@ -3737,7 +3738,7 @@ function makeSoundPanel(root, cfg) {
 }
 // the line under a soundscape: which music it plays, over what
 const sceneMix = (sc) => {
-  const bed = sc.scape ? [SCAPES[sc.scape]] : [['rain', 'Soft rain'], ['wind', 'Distant wind'], ['sand', 'Sand whisper'], ['drops', 'Water drops']].filter(([k]) => sc[k] >= 0.2).map(([, n]) => n);
+  const bed = sc.scape ? [SCAPES[sc.scape]] : [['rain', 'Soft rain'], ['wind', 'Distant wind'], ['sand', 'Sand whisper'], ['drops', 'Water drops']].filter(([k]) => sc[k] >= (k === 'sand' ? 0.1 : 0.2)).map(([, n]) => n);
   return ['♪ ' + STYLES[sc.style], ...bed].join(' · ');
 };
 const sceneRail = makeSoundPanel($('#scenes'), {
@@ -3825,7 +3826,7 @@ const NP_LAYERS = [
   lay('om', 'om', 'Resonance', () => ico('tone'), () => 'OM harmonic drone (136.1 Hz)', 0, 0.35),
   lay('rain', 'rain', 'Texture', () => ico('texRain'), () => 'Soft rain on the glass', 0, 0.4),
   lay('wind', 'wind', 'Texture', () => ico('texWind'), () => 'Distant wind', 0, 0.35),
-  lay('sand', 'sand', 'Texture', () => ico('texSand'), () => 'Sand whisper', 0, 0.3),
+  lay('sand', 'sand', 'Texture', () => ico('texSand'), () => 'Sand whisper', 0, 0.1),
   lay('drops', 'drops', 'Texture', () => ico('texDrops'), () => 'Water drops', 0, 0.4),
   lay('fig', 'figamt', 'Figure', () => ico('fig' + ctl.fig.get()), () => figLabel(ctl.fig.get()), 0, 1),
   lay('stars', 'stars', 'Sky', () => ico('stars'), () => 'Stars', 0, 0.6),

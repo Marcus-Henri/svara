@@ -50,13 +50,14 @@ export const STYLE_INFO = {
 
 export const SCENE_GROUPS = [
   ['Rain', ['Sand & Rain', 'Rain on Glass', 'Thunder Lullaby', 'Rainy Night Piano', 'Penthouse Rain', 'Kyoto Rain', 'Tears in Rain', 'Gymnopédie · Soft Rain']],
-  ['Sea, river & garden water', ['Ocean Lullaby', 'Morning Tide', 'Midnight Harbour', 'Midnight Lighthouse', 'Clair de Lune · Moonlight', 'Mountain Stream', 'Water Garden', 'Shenandoah · Open Sky', 'Danny Boy · Emerald Glen']],
+  ['Sea, river & garden water', ['Ocean Lullaby', 'Morning Tide', 'Midnight Harbour', 'Midnight Lighthouse', 'Clair de Lune · Moonlight', 'Mountain Stream', 'Lake at Dusk', 'Water Garden', 'Shenandoah · Open Sky', 'Danny Boy · Emerald Glen']],
   ['Forest, desert & mountain', ['Forest Morning', 'Black Forest Mist', 'Desert Dusk', 'Alpine Cabin', 'Winter Carillon · Silent Night']],
   ['Temples & stillness', ['Temple Dawn', 'Quiet Cloister', 'Sakura · Kyoto Courtyard', 'Crystal Lull', 'Midnight Chimes', 'Starlit Bowls', 'Lucid Stillness', 'Chamber of Dusk', 'Nine Quiet Rooms']],
   ['Journeys & sky', ['Night Train', 'Midnight Highway', 'Airports Lounge', 'Cloud Sea 35,000 ft', 'Orbital Cupola']],
 ];
 
 export const SCENE_INFO = {
+  'Lake at Dusk': 'Still water lapping, a loon calling across the lake and now and then a dove.',
   'Sand & Rain': 'Kalimba notes falling through steady rain and the whisper of pouring sand.',
   'Rain on Glass': 'Warm, slow chords while a thunderstorm rolls past the window.',
   'Thunder Lullaby': 'The storm comes close and the music slows right down. Made for sleep.',
