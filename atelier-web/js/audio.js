@@ -264,6 +264,28 @@ export class AudioEngine {
     this.droneLP.frequency.setTargetAtTime(i === 1 ? 1800 : 9000, t, 0.1);
   }
 
+  // Where an oscillator's pitch is right now (kept by us: not every browser reports it during a glide)
+  _hzNow(p, t) {
+    const g = p._g; if (!g) return p.value;
+    if (g.dur) { const k = clamp((t - g.t0) / g.dur, 0, 1); return g.from * Math.pow(g.to / g.from, k * k * (3 - 2 * k)); }
+    return g.to + (g.from - g.to) * Math.exp(-(t - g.t0) / g.tau);
+  }
+  // Move one pitch. Over a second or more it follows a gentle S-curve: barely moving at first and at the end.
+  _tune(p, to, glide, t, instant) {
+    const g = p._g;
+    if (!instant && g && g.dur && g.to === to && t < g.t0 + g.dur) return;      // already on its way there
+    const from = this._hzNow(p, t);
+    p.cancelScheduledValues(t);
+    if (instant) { p.setValueAtTime(to, t); p._g = { from: to, to, t0: t, tau: 1 }; return; }
+    if (glide >= 1) {
+      const c = new Float32Array(128);
+      for (let i = 0; i < c.length; i++) { const k = i / (c.length - 1); c[i] = from * Math.pow(to / from, k * k * (3 - 2 * k)); }
+      try { p.setValueCurveAtTime(c, t, glide); p._g = { from, to, t0: t, dur: glide }; return; } catch (e) { /* fall through */ }
+    }
+    const tau = glide >= 1 ? glide / 4 : glide;
+    p.setValueAtTime(from, t); p.setTargetAtTime(to, t, tau); p._g = { from, to, t0: t, tau };
+  }
+
   setFrequency(hz, instant, glide = 0.05) {
     this.freq = hz;
     if (!this.ctx) return;
@@ -274,12 +296,12 @@ export class AudioEngine {
       let f = hz * p.r;
       const b = (idx === 0 && this.beat > 0) ? this.beat : 0;
       if (b > 0) { while (f > 300) f /= 2; }
-      if (instant) { p.oL.frequency.setValueAtTime(f - b * 0.5, t); p.oR.frequency.setValueAtTime(f + b * 0.5, t); }
-      else { p.oL.frequency.setTargetAtTime(f - b * 0.5, t, tau); p.oR.frequency.setTargetAtTime(f + b * 0.5, t, tau); }
+      this._tune(p.oL.frequency, f - b * 0.5, tau, t, instant);
+      this._tune(p.oR.frequency, f + b * 0.5, tau, t, instant);
     });
     if (this.omOscs) {
       let omHz = hz; while (omHz > 130) omHz /= 2; while (omHz < 65) omHz *= 2;
-      this.omOscs.forEach((o) => o.frequency.setTargetAtTime(omHz, t, Math.max(0.15, tau)));
+      this.omOscs.forEach((o) => this._tune(o.frequency, omHz, Math.max(0.15, tau), t, false));
     }
     // reduce mono-summing reverb send on binaural drone so reverb doesn't turn it into a monaural beat
     if (this.droneSend) this.droneSend.gain.setTargetAtTime(this.beat > 0 ? this.reverbMix * 0.18 : this.reverbMix, t, 0.1);
@@ -474,41 +496,64 @@ export class AudioEngine {
     }
     return out;
   }
-  // Unified velvet crossfade for manual clicks (1.5 s out / 0.35 s breath / 1.5 s in) and automatic Drift (3.0 s / 0.6 s / 3.5 s).
-  // Immediately halts new outgoing note scheduling so ringing tails bloom cleanly into the reverb before the new style enters.
+  // Velvet crossfade. Your own taps: 1.5 s out, a breath, 3 s in, and the tone glides over 6 s.
+  // When the app changes by itself (opts.slow): 10 s out, 12 s in, the old music keeps playing while it fades,
+  // it only dips to a whisper, and the tone glides once across the whole change (opts.toHz).
   crossfadeMusic(fn, opts = {}) {
     if (!this.ctx || !this.musicXfade || !this.ready) { fn(); return; }
+    const slow = !!opts.slow;
     const fadeOut = opts.fadeOut ?? 1.5;
     const hold = opts.hold ?? 0.35;
-    const fadeIn = opts.fadeIn ?? 1.5;
+    const fadeIn = (opts.fadeIn ?? 1.5) * (slow ? 1 : 2);
+    const floor = slow ? 0.12 : 0.0005;
     const gen = (this._xfGen = (this._xfGen || 0) + 1);
-    clearTimeout(this._xfTO);
-    this._transitioning = true;
+    clearTimeout(this._xfTO); clearTimeout(this._xfHushTO);
+    this._transitioning = !slow;                     // a quick change stops new notes at once
+    this._slowPending = slow;
     const g = this.musicXfade.gain, t = this.ctx.currentTime;
     const cur = clamp(g.value, 0.0005, 1);
     const effOut = Math.max(0.18, fadeOut * cur);
     try {
       g.cancelScheduledValues(t);
       g.setValueAtTime(cur, t);
-      g.setValueCurveAtTime(this._cosineCurve(cur, 0.0005), t, effOut);
+      g.setValueCurveAtTime(this._cosineCurve(cur, floor), t, effOut);
     } catch (e) {
-      g.setTargetAtTime(0.0005, t, effOut / 3.5);
+      g.setTargetAtTime(floor, t, effOut / 3.5);
+    }
+    const was = this.freq;
+    if (slow) {
+      this._xfHushTO = setTimeout(() => { if (gen === this._xfGen) this._transitioning = true; }, Math.max(0, effOut - 2) * 1000);
+      if (opts.toHz) this.setFrequency(opts.toHz, false, effOut + hold + fadeIn);
     }
     this._xfTO = setTimeout(() => {
       if (gen !== this._xfGen) return;
-      this._xfGlide = Math.max(1.2, fadeIn * 0.8);
-      try { fn(); } finally { this._xfGlide = 0; }
-      this._transitioning = false;
+      clearTimeout(this._xfHushTO);
+      this._slowPending = false;
       const t2 = this.ctx.currentTime;
+      if (!opts.guard || opts.guard()) {
+        this._xfGlide = slow ? fadeIn : 6;
+        this._slow = slow; if (slow) this._slowUntil = t2 + fadeIn;
+        try { fn(); } finally { this._xfGlide = 0; this._slow = false; }
+      } else if (opts.toHz && this.freq === opts.toHz) this.setFrequency(was, false, 6);   // called off: go back
+      this._transitioning = false;
       this._next = t2 + 0.06;
       try {
         g.cancelScheduledValues(t2);
-        g.setValueAtTime(0.0005, t2);
-        g.setValueCurveAtTime(this._cosineCurve(0.0005, 1.0), t2, fadeIn);
+        g.setValueAtTime(floor, t2);
+        g.setValueCurveAtTime(this._cosineCurve(floor, 1.0), t2, fadeIn);
       } catch (e) {
         g.setTargetAtTime(1.0, t2, fadeIn / 3.5);
       }
     }, Math.round((effOut + hold) * 1000));
+  }
+  // You chose a tone while the app was part-way through changing by itself: your choice wins, the change is dropped
+  dropSlowChange() {
+    if (!this._slowPending) return;
+    this._slowPending = false;
+    this._xfGen++; clearTimeout(this._xfTO); clearTimeout(this._xfHushTO);
+    const g = this.musicXfade.gain, t = this.ctx.currentTime, cur = clamp(g.value, 0.0005, 1);
+    g.cancelScheduledValues(t); g.setValueAtTime(cur, t); g.linearRampToValueAtTime(1, t + 2);
+    if (this._transitioning) { this._transitioning = false; this._next = t + 0.06; }
   }
   _applyMusicFilter() {
     if (!this.ctx || !this.musicLP) return;
@@ -973,9 +1018,9 @@ export class AudioEngine {
 
     // ---- three quiet ones, made to be slept to: nothing in them clicks, crackles or rises above a soft treble
     // rainstick (keeps handcrafted stereo L-to-R sweep direct to ambBus so HRTF doesn't collapse it to mono)
-    const RS = 36, rsb = ctx.createBuffer(2, sr * RS, sr), rL = rsb.getChannelData(0), rR = rsb.getChannelData(1);
-    for (let k = 0; k < 3; k++) {
-      const t0 = k * 12 + rnd(0.2, 0.8), dur = rnd(9, 10.5), dir = k % 2 ? -1 : 1;
+    // Each turn of the stick is its own short buffer; _tickRainstick() plays one, then rests for 16 to 30 seconds
+    const turn = (dir) => {
+      const dur = rnd(9, 10.5), rsb = ctx.createBuffer(2, Math.ceil(sr * (dur + 0.2)), sr), rL = rsb.getChannelData(0), rR = rsb.getChannelData(1);
       let tt = 0;
       while (tt < dur) {
         // each tilt thins out and falls quiet over its last 45%, so it never stops mid-pour
@@ -983,7 +1028,7 @@ export class AudioEngine {
         const env = (1 - Math.exp(-tt / 0.5)) * Math.exp(-tt / (dur * 0.6)) * tail(tt);
         tt += -Math.log(1 - Math.random()) / (30 * tail(tt) + 1100 * env + 2);
         const f = rnd(1100, 3000) * (1 - 0.2 * tt / dur), a = rnd(0.25, 1) * (0.35 + 0.65 * env) * 0.3 * tail(tt);
-        const len = Math.floor(sr * rnd(0.005, 0.014)), at = Math.floor((t0 + tt) * sr);
+        const len = Math.floor(sr * rnd(0.005, 0.014)), at = Math.floor(tt * sr);
         const pan = Math.max(-1, Math.min(1, dir * (-0.7 + 1.4 * tt / dur) + rnd(-0.2, 0.2)));
         const gl = Math.cos((pan + 1) * Math.PI / 4), gr = Math.sin((pan + 1) * Math.PI / 4), w = 2 * Math.PI * f / sr;
         for (let i = 0; i < len && at + i < rL.length; i++) {
@@ -991,11 +1036,13 @@ export class AudioEngine {
           rL[at + i] += s * gl; rR[at + i] += s * gr;
         }
       }
-    }
+      return rsb;
+    };
+    this._stickBufs = [turn(1), turn(-1), turn(1), turn(-1)];
     this.stickG = mkG(0); this.stickG.connect(this.ambBus);
-    const stk = ctx.createBufferSource(); stk.buffer = rsb; stk.loop = true;
     const stLP = bq('lowpass', 3200, 0.5), stBody = bq('peaking', 1500, 0.8); stBody.gain.value = 3;
-    stk.connect(stBody); stBody.connect(stLP); stLP.connect(this.stickG); stk.start(0, rnd(0, 6));
+    stBody.connect(stLP); stLP.connect(this.stickG);
+    this.stickIn = stBody; this._stickAt = 0; this._stickN = 0;
     // soft rain: the steady hush of rain on leaves, with the sharp top taken off and no thunder
     this.softG = mkG(0); this.softG.connect(this.ambBus);
     const sr2 = ctx.createBufferSource(); sr2.buffer = lpink; sr2.loop = true;
@@ -1021,6 +1068,8 @@ export class AudioEngine {
   /* Soundscapes: 0 off, 1 rain and thunderstorm, 2 ocean waves, 3 forest and birdsong, 4 summer night (retired),
      5 fireplace (retired), 6 gentle stream, 7 deep night hum, 8 rainstick, 9 soft rain, 10 brown noise */
   setScape(i, level) {
+    if (!this._slow) this._slowUntil = 0;                       // your own choice answers at the usual speed
+    if (i !== undefined && i !== this.scape) this._stickAt = 0;
     if (i !== undefined) this.scape = i;
     if (level !== undefined) this.scapeLevel = level;
     const L = this.scapeLevel, k = this.scape;
@@ -1052,6 +1101,39 @@ export class AudioEngine {
     const p = ctx.createStereoPanner(); p.pan.value = rnd(-0.8, 0.8);
     s.connect(bp); bp.connect(e); e.connect(p); p.connect(this.ambBus); s.start(t, rnd(0, 2)); s.stop(t + 0.16);
   }
+  /* Rainstick: one slow turn, a long rest, another turn. In every other rest there is one very soft extra sound,
+     a distant bowl tuned to the current tone or a few drops of water, taking turns. */
+  _tickRainstick(now) {
+    if (this.scape !== 8 || !this.stickIn) { this._stickAt = 0; return; }
+    if (!this._stickAt) this._stickAt = now + 1.2;
+    if (now < this._stickAt) return;
+    const n = this._stickN++, buf = this._stickBufs[n % this._stickBufs.length];
+    const s = this.ctx.createBufferSource(); s.buffer = buf; s.connect(this.stickIn); s.start(now + 0.02);
+    const rest = rnd(16, 30), end = now + buf.duration;
+    this._stickAt = end + rest;
+    if (n % 4 === 1) this._playRestBowl(end + rest * rnd(0.35, 0.5));
+    else if (n % 4 === 3) this._playRestDrops(end + rest * rnd(0.4, 0.6));
+  }
+  _playRestBowl(at) {
+    const ctx = this.ctx;
+    let f = this.freq || 220; while (f >= 392) f /= 2; while (f < 196) f *= 2;
+    [[1, 0.022], [1.003, 0.015], [2.76, 0.005]].forEach(([r, g]) => {
+      const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = f * r;
+      const e = ctx.createGain(); e.gain.setValueAtTime(0, at); e.gain.linearRampToValueAtTime(g, at + 1.2); e.gain.exponentialRampToValueAtTime(0.0001, at + 9);
+      o.connect(e); e.connect(this.stickG); o.start(at); o.stop(at + 9.1);
+    });
+  }
+  _playRestDrops(at) {
+    const ctx = this.ctx; let t = at;
+    for (let i = 0; i < 3; i++) {
+      const o = ctx.createOscillator(); o.type = 'sine';
+      const f = rnd(520, 760); o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * 1.7, t + 0.07);
+      const e = ctx.createGain(); e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(rnd(0.05, 0.08), t + 0.008); e.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
+      const p = ctx.createStereoPanner(); p.pan.value = rnd(-0.6, 0.6);
+      o.connect(e); e.connect(p); p.connect(this.stickG); o.start(t); o.stop(t + 0.25);
+      t += rnd(0.9, 2.4);
+    }
+  }
   playBird() { /* intentionally silent: synthetic chirps sounded like a droid, not a forest */ }
 
   setBeds(rain, wind, sand) {
@@ -1061,16 +1143,19 @@ export class AudioEngine {
   _bedLevels() {
     if (!this.ctx) return;
     const t = this.ctx.currentTime, sc = this._sc || { rain: 0, wind: 0 }, L = this.scapeLevel || 0, k = this.scape || 0;
-    this.rainG.gain.setTargetAtTime(Math.max(this.rainLevel, sc.rain) * 0.55, t, 1.45);
-    this.windG.gain.setTargetAtTime(Math.max(this.windLevel, sc.wind) * 0.9, t, 1.45);
-    this.sandG.gain.setTargetAtTime(this.sandLevel * 1.2, t, 0.8);
+    const x = t < (this._slowUntil || 0) ? 3.5 : 1;            // 3.5 times longer while the app is changing by itself
+    this.rainG.gain.setTargetAtTime(Math.max(this.rainLevel, sc.rain) * 0.55, t, 1.45 * x);
+    this.windG.gain.setTargetAtTime(Math.max(this.windLevel, sc.wind) * 0.9, t, 1.45 * x);
+    this.sandG.gain.setTargetAtTime(this.sandLevel * 1.2, t, 0.8 * x);
     if (this.oceanG) {
-      this.oceanG.gain.setTargetAtTime(k === 2 ? 1.1 * L : 0, t, 1.45);
-      this.streamG.gain.setTargetAtTime(k === 6 ? 1.0 * L : 0, t, 1.45);
-      this.humG.gain.setTargetAtTime(k === 7 ? 0.85 * L : 0, t, 1.8);
-      this.stickG.gain.setTargetAtTime(k === 8 ? 1.0 * L : 0, t, 1.5);
-      this.softG.gain.setTargetAtTime(k === 9 ? 0.9 * L : 0, t, 1.5);
-      this.brownG.gain.setTargetAtTime(k === 10 ? 0.8 * L : 0, t, 1.8);
+      this.oceanG.gain.setTargetAtTime(k === 2 ? 1.1 * L : 0, t, 1.45 * x);
+      this.streamG.gain.setTargetAtTime(k === 6 ? 1.0 * L : 0, t, 1.45 * x);
+      this.humG.gain.setTargetAtTime(k === 7 ? 0.85 * L : 0, t, 1.8 * x);
+      // rainstick is a background sound: a quarter of full at the usual slider setting (0.6), still full at the top
+      const stick = L <= 0.6 ? L * (0.25 / 0.6) : 0.25 + (L - 0.6) * (0.75 / 0.4);
+      this.stickG.gain.setTargetAtTime(k === 8 ? stick : 0, t, 1.5 * x);
+      this.softG.gain.setTargetAtTime(k === 9 ? 0.9 * L : 0, t, 1.5 * x);
+      this.brownG.gain.setTargetAtTime(k === 10 ? 0.8 * L : 0, t, 1.8 * x);
     }
   }
   setFlow(v) {
@@ -1334,6 +1419,7 @@ export class AudioEngine {
     if (this.scape === 1 && now > (this._thunderAt || 0)) { if (this._thunderAt) this.playThunder(0.5 + this.scapeLevel * 0.7); this._thunderAt = now + rnd(11, 34) / (0.6 + this.scapeLevel); }
     if (this.scape === 6 && now > (this._bubAt || 0)) { if (this._bubAt) this.playBubble(); this._bubAt = now + rnd(0.3, 2.6) / (0.4 + this.scapeLevel); }
     if (this.scape === 3 && now > (this._birdAt || 0)) { if (this._birdAt) this.playBird(); this._birdAt = now + rnd(0.7, 5.5) / (0.5 + this.scapeLevel); }
+    this._tickRainstick(now);
     this._tickHorizonSfx(now);
     this.energy *= 0.99;
     if (this.style === 0 || this._transitioning) return;

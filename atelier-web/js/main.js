@@ -490,6 +490,7 @@ function applyFrequency(hz, instantAudio) {
 }
 function selectChakra(i, silent) {
   stopJourney(); if (S.sess && !silent) sessionStop(false);
+  if (!silent) audio.dropSlowChange();
   S.chakra = i; S.free = false;
   let hz;
   if (audio.style !== 0) {                              // music keeps playing: move it into this chakra's key
@@ -575,12 +576,16 @@ function startMusicMode() {
   sessionStop(false);
   S.free = false; setOrbs();
 }
+const DRIFT_XF = { slow: true, fadeOut: 10, hold: 0.6, fadeIn: 12 };   // when the app changes by itself
 function wanderNext() {
   const m = moodNow();
   const stPool = S.favs.style.length ? S.favs.style : (m ? m.styles : [1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]);
   const st = pickAvoid(stPool, [audio.style, ...S.recent]);        // always a different style from the one playing
   S.recent = [st, ...S.recent].slice(0, 3);
   const ch = (S.chakra + pick([1, 1, 2, -1, -2, 3]) + 7) % 7;
+  const keyWas = audio.keyIdx; audio.keyIdx = KEY_OF_CHAKRA[ch];
+  const toHz = audio.rootHz(); audio.keyIdx = keyWas;                  // the tone starts moving now, very slowly
+  const from = audio.style;
   audio.crossfadeMusic(() => {
     if (Math.random() < 0.55) { const ins = pickAvoid(m ? m.insts : [0, 1, 2, 3, 4, 5, 6, 7], [audio.instrument]); ctl.inst.set(ins, true); audio.instrument = ins; }
     if (Math.random() < 0.25) { const sc = pickAvoid([0, 1, 2, 3, 4, 5], [audio.scaleIdx]); ctl.mscale.set(sc, true); audio.scaleIdx = sc; }
@@ -592,9 +597,9 @@ function wanderNext() {
     if (ctl.wscape.get() && !S.npOff.scape) { const sv = pickAvoid(m ? m.scapes : [1, 2, 3, 6, 7, 8, 9], [audio.scape]); ctl.scape.set(sv, true); audio.setScape(sv); }
     ctl.style.set(st, true); audio.setStyle(st);
     selectChakra(ch, true);
-  }, { fadeOut: 3.0, hold: 0.6, fadeIn: 3.5 });
-  S.atmoNow = -1; syncAtmos();
-  toast(`${chakraName(ch)}  \u00B7  ${STYLES[st]}`);
+    S.atmoNow = -1; syncAtmos();
+    toast(`${chakraName(ch)}  \u00B7  ${STYLES[st]}`);
+  }, { ...DRIFT_XF, toHz, guard: () => S.wander && !S.journey && !S.sess && !S.sit && !S.sleep && audio.style === from });
 }
 function scapeDriftStart() {       // Drift is on from the start: begin with a soundscape that suits the hour, not three minutes of none
   const m = moodNow(), sv = pick(m ? m.scapes : [1, 2, 3, 6, 7, 8, 9]);
@@ -640,7 +645,7 @@ function scapeDriftStart() {       // Drift is on from the start: begin with a s
   f = fold(p, 'Tone and frequency', false, 'Tuning, a free sweep, vibration');
   select(f, 'tuning', null, TUNING_NAMES, 0, (v) => { S.tuning = v; if (!S.free && audio.style === 0) selectChakra(S.chakra, true); else setOrbs(); });
   slider(f, 'freq', 'Free frequency sweep (drone only)', 100, 1100, 0.1, 528, (v) => v.toFixed(1) + ' Hz', (v, user) => {
-    if (user) { S.free = true; stopJourney(); sessionStop(false); if (audio.style !== 0) { ctl.style.set(0, true); audio.setStyle(0); } }
+    if (user) { S.free = true; stopJourney(); sessionStop(false); audio.dropSlowChange(); if (audio.style !== 0) { ctl.style.set(0, true); audio.setStyle(0); } }
     applyFrequency(v, false);
     if (user) { setReadout(v, 'Free Sweep', 'Continuous acoustic resonance'); setOrbs(); }
   });
@@ -705,17 +710,21 @@ function applyScene(sc, quiet, xfOpts) {
     const rootTarget = sc.scale === 7 ? audio.scaleHz(0, 1) : audio.rootHz();
     applyFrequency(rootTarget, false);
     setReadout(audio.scaleHz(0, 1), sc.name, 'Soundscape'); S.wanderT = 0;
+    if (xfOpts && xfOpts.slow) showFig();                      // picture and sound change together
+  };
+  const showFig = () => {
+    if (ctl.scenefig && ctl.scenefig.get() && ctl.fig) {
+      const fv = SCENE_FIG[idx], g = GATES.fig;
+      if (can(g.f) || g.ok(fv)) {
+        if (ctl.fig.get() === 6) { S.figT = 0; plate.setFigure(fv); updateStageLabel(); }
+        else ctl.fig.set(fv, false);
+      }
+    }
   };
   if (audio.ready) audio.crossfadeMusic(run, xfOpts || { fadeOut: 1.5, hold: 0.35, fadeIn: 1.5 });
   else run();
   S.sceneNow = idx; S.sceneStyle = sc.style; S.atmoNow = -1; syncAtmos();
-  if (ctl.scenefig && ctl.scenefig.get() && ctl.fig) {
-    const fv = SCENE_FIG[S.sceneNow], g = GATES.fig;
-    if (can(g.f) || g.ok(fv)) {
-      if (ctl.fig.get() === 6) { S.figT = 0; plate.setFigure(fv); updateStageLabel(); }
-      else ctl.fig.set(fv, false);
-    }
-  }
+  if (!(xfOpts && xfOpts.slow)) showFig();
   syncScenes();
   if (!quiet) toast('Soundscape: ' + sc.name);
 }
@@ -959,7 +968,7 @@ function sessionTick(dt) {
   }
   // glide into the next stage's pitch over the last seconds of this one
   let hz = tuningHz(st.c);
-  const nx = q.def.stages[idx + 1], glide = Math.min(8, st.secs * 0.2);
+  const nx = q.def.stages[idx + 1], glide = Math.min(28, st.secs * 0.4);
   if (nx && into > st.secs - glide) { const k = (into - (st.secs - glide)) / glide, e = k * k * (3 - 2 * k); hz = Math.exp(Math.log(hz) * (1 - e) + Math.log(tuningHz(nx.c)) * e); }
   q.acc += dt; if (q.acc > 0.1) { q.acc = 0; ctl.freq.set(hz, true); applyFrequency(hz, false); $('#hz').textContent = hz.toFixed(1); }
   const m = Math.floor(Math.max(left, 0) / 60), sec = Math.floor(Math.max(left, 0) % 60);
@@ -994,7 +1003,7 @@ function journeyTick(dt) {
   if (j.t >= total) { stopJourney(true); return; }
   const idx = Math.min(6, Math.floor(j.t / j.dur));
   const within = j.t - idx * j.dur;
-  const glide = Math.min(6, j.dur * 0.3);
+  const glide = Math.min(20, j.dur * 0.5);
   let hz = tuningHz(idx);
   if (idx < 6 && within > j.dur - glide) {
     const k = (within - (j.dur - glide)) / glide; const e = k * k * (3 - 2 * k);
@@ -3950,9 +3959,13 @@ if (npEl) {
   document.addEventListener('pointerdown', (e) => { if (!npEl.hidden && !npEl.contains(e.target) && !npBtn.contains(e.target)) npOpen(false); });
   setInterval(() => npRender(false), 700);
 }
-function crossfadeScene(i) {           // automatic drift: velvet 3.0 s fade-out, 0.6 s breath, 3.5 s fade-in
+function crossfadeScene(i) {           // automatic drift: the same long, soft change as the music drift
   ctl.scene.set(i, true);
-  applyScene(SCENES[i], true, { fadeOut: 3.0, hold: 0.6, fadeIn: 3.5 });
+  const sc = SCENES[i], keyWas = audio.keyIdx, scaleWas = audio.scaleIdx;
+  audio.keyIdx = sc.key; audio.scaleIdx = sc.scale;
+  const toHz = sc.scale === 7 ? audio.scaleHz(0, 1) : audio.rootHz();
+  audio.keyIdx = keyWas; audio.scaleIdx = scaleWas;
+  applyScene(sc, true, { ...DRIFT_XF, toHz, guard: () => S.sceneDrift && !S.journey && !S.sess && !S.sit && !S.sleep });
 }
 function sceneDriftNext() {
   let ok = SCENES.map((s, i) => i).filter((i) => !SCENES[i].off && can('asmr') && (!SCENES[i].pack || can('packs')));
