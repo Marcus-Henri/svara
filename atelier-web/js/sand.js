@@ -6668,10 +6668,11 @@ vec3 syWorld(vec3 ro, vec3 rd, float ph, float day, float illum, out float dist)
       if (dot(b, b) > 100.0) continue;
       float s = cos(ph * 0.022 + fi * 1.7) >= 0.0 ? 1.0 : -1.0;
       vec2 l = vec2(dot(b, dir), dot(b, vec2(-dir.y, dir.x))) * vec2(s, 1.0);
-      float hb = length(l * vec2(1.0, 3.0)) - 0.9;
+      float hb = max(abs(l.x) - 0.9, abs(l.y) - 0.26 * (1.0 - smoothstep(-0.1, 0.9, l.x)));
       float wk = step(l.x, -0.6) * glw(l.y, 0.16 - l.x * 0.07) * exp(l.x * 0.32) * (0.4 + 0.8 * tex);
       col = mix(col, mix(vec3(0.20, 0.30, 0.42), vec3(0.88, 0.94, 0.98), day), clamp(wk, 0.0, 1.0));
       col = mix(col, mix(vec3(0.10, 0.11, 0.16), vec3(0.96, 0.96, 0.94), day), smoothstep(0.05, -0.05, hb));
+      col = mix(col, mix(vec3(0.05, 0.06, 0.09), vec3(0.24, 0.34, 0.46), day), smoothstep(0.03, -0.03, max(abs(l.x + 0.28) - 0.28, abs(l.y) - 0.12)));
       col += vec3(1.0, 0.82, 0.48) * exp(-dot(l, l) * 7.0) * night;
     }
   }
@@ -6680,6 +6681,7 @@ vec3 syWorld(vec3 ro, vec3 rd, float ph, float day, float illum, out float dist)
     vec2 ring = vec2(cos(a), sin(a));
     float coast = smoothstep(0.10, 0.80, cos(a + 2.0));
     float isl = max(glw(atan(sin(a - 1.1), cos(a - 1.1)), 0.11), glw(atan(sin(a - 2.9), cos(a - 2.9)), 0.07) * 0.7);
+    isl = max(isl, glw(atan(sin(a - 0.16), cos(a - 0.16)), 0.085) * 0.8);
     float ridge = coast * (0.012 + 0.034 * vnoise(ring * 5.0 + 7.0) + 0.012 * vnoise(ring * 17.0)) + isl * (0.016 + 0.012 * vnoise(ring * 24.0 + 3.0));
     if (ridge > 0.002 && el < ridge) {
       vec3 land = mix(vec3(0.022, 0.030, 0.058), mix(vec3(0.24, 0.32, 0.36), vec3(0.46, 0.45, 0.40), vnoise(vec2(a * 60.0, el * 300.0))), day);
@@ -6750,14 +6752,15 @@ vec3 syShade(vec3 p, vec3 rd, float m, float ph, float day, float px, float illu
     } else {
       // foredeck: the helicopter pad, ring and H, and her name ahead of it
       alb = vec3(0.86, 0.87, 0.87) * (0.96 + 0.07 * vnoise(p.xz * 9.0));
-      vec2 q = p.xz - vec2(7.75, 0.0);
+      vec2 q = p.xz - vec2(7.40, 0.0);
       float r = length(q);
       alb = mix(alb, vec3(0.70, 0.73, 0.75), smoothstep(aa, -aa, r - 1.02));
       float ring = abs(r - 0.90) - 0.055;
       float hh = min(max(abs(abs(q.y) - 0.27) - 0.060, abs(q.x) - 0.40), max(abs(q.x) - 0.060, abs(q.y) - 0.27));
       alb = mix(alb, vec3(0.50, 0.27, 0.17), smoothstep(aa, -aa, ring));
       alb = mix(alb, vec3(0.16, 0.14, 0.14), smoothstep(aa, -aa, hh));
-      float t = smoothstep(aa, -aa, syShortName(vec2(p.z + 0.57, p.x - 9.25) / 0.265) * 0.265 - 0.022);
+      float lh = 0.265 * mix(0.48, 1.0, clamp(uRes.x / uRes.y, 0.0, 1.0));   // smaller on an upright screen, so it all fits
+      float t = smoothstep(aa, -aa, syShortName(vec2(p.z + 2.17 * lh, p.x - (9.63 - 0.5 * lh)) / lh) * lh - 0.022 * lh / 0.265);
       alb = mix(alb, vec3(0.50, 0.27, 0.17), t);
       // ring of pad lamps, and the helicopter's own light as it comes down
       float la = atan(q.y, q.x) / 0.5236;
@@ -6807,21 +6810,38 @@ vec3 medSuperyacht(vec2 uv, float aspect, float ph, float en, float br, float da
   vec2 s = vec2((uv.x - 0.5) * aspect, 0.5 - uv.y);
   float px = 1.0 / uRes.y;
   float T = mod(ph, 180.0);
-  float w1 = syEase(92.0, 122.0, T) * (1.0 - syEase(157.0, 180.0, T));   // 0 circling, 1 hovering over the pad
-  float w2 = syEase(119.0, 138.0, T) * (1.0 - syEase(149.0, 163.0, T));  // 0 hovering, 1 on deck
   float narrow = 1.0 - clamp(aspect, 0.0, 1.0);
   float az = 1.02 + ph * 0.030;
   float R = (27.0 - 10.0 * cos(ph * 0.043 + 1.2)) * (1.0 + 0.75 * narrow);
   float H = (9.0 + 3.2 * sin(ph * 0.027 + 0.5)) * (1.0 + 0.45 * narrow);
-  // fly round a point that slides from mid-ship to the pad, curving in the short way so the view never flips
   float cyc = ph - T;
-  float azR = 1.02 + (cyc + (T < 140.0 ? 92.0 : 180.0)) * 0.030;
-  float turn = mod(2.855 - azR + 3.14159265, 6.2831853) - 3.14159265;
-  float th = az + (turn - (az - azR)) * w1;
-  th = mix(th, th + mod(3.14159265 - th + 3.14159265, 6.2831853) - 3.14159265, w2);
-  float rad = mix(mix(R, 5.32, w1), 3.65, w2);
-  vec3 ta = mix(mix(vec3(0.0, 1.0, 0.0), vec3(8.4, 1.3, 0.0), w1), vec3(9.1, 1.35, 0.0), w2);
-  vec3 ro = ta + vec3(rad * cos(th), mix(mix(H - 1.0, 3.6, w1), 1.27, w2), rad * sin(th));
+  float w1, w2;                       // 1 = busy at the pad (cockpit, landing light), 1 = sitting on it
+  vec3 ro, ta;
+  if (T < 147.0) {
+    // circle, curve in behind the pad, then ease forward and down until the pad is underneath us
+    w1 = syEase(92.0, 122.0, T);
+    w2 = syEase(119.0, 138.0, T);
+    float azR = 1.02 + (cyc + 92.0) * 0.030;
+    float turn = mod(2.855 - azR + 3.14159265, 6.2831853) - 3.14159265;   // the short way, so the view never flips
+    float th = az + (turn - (az - azR)) * w1;
+    float rad = mix(R, 5.32, w1);
+    ta = mix(vec3(0.0, 1.0, 0.0), vec3(7.9, 1.3, 0.0), w1);
+    ro = ta + vec3(rad * cos(th), mix(H - 1.0, 3.6, w1), rad * sin(th));
+    ro = mix(ro, vec3(7.95, 1.97, 0.0), w2);
+    ta = mix(ta, vec3(10.4, 1.494, 0.0), syEase(0.40, 1.0, w2));
+  } else {
+    // lift straight up, fly out over the bow, then turn back to her: the pad stays behind and below
+    float u1 = syEase(147.0, 155.0, T), u2 = syEase(153.0, 166.0, T), u3 = syEase(156.0, 180.0, T);
+    w1 = 1.0 - u3;
+    w2 = 1.0 - u1;
+    float azR = 1.02 + (cyc + 180.0) * 0.030;
+    float th = (mod(azR + 3.14159265, 6.2831853) - 3.14159265 + az - azR) * u3;
+    float yaw = (mod(azR, 6.2831853) - 3.14159265 + az - azR) * u3;
+    float rad = mix(7.95 + 9.05 * u2, R, u3);
+    ro = vec3(rad * cos(th), mix(1.97 + 0.6 * u1 + 2.93 * u2, H, u3), rad * sin(th));
+    float pitch = mix(mix(mix(0.192, 0.42, u1), 0.075, u2), atan((H - 1.0) / R), u3);
+    ta = ro + 20.0 * vec3(cos(yaw) * cos(pitch), -sin(pitch), sin(yaw) * cos(pitch));
+  }
   // a hovering machine is never quite still
   ro += vec3(sin(ph * 0.71), sin(ph * 0.93), cos(ph * 0.57)) * 0.035 * (1.0 - w2 * w2);
   float roll = 0.012 * sin(ph * 0.37) * (1.0 - w2) + 0.035 * (1.0 - w1) * sin(ph * 0.043 + 1.2);
