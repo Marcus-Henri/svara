@@ -353,6 +353,125 @@ void main(){
   O = vec4(finish(col), 1.0);
 }`;
 
+// A painting that lives: the eye drifts slowly into it, with near and far parting a little, water moves, leaves stir,
+// cloud shadows pass, and small things float in the air. Where there are people, nothing on the canvas is bent.
+const PAINT = HEAD + `
+uniform sampler2D uPic;
+uniform float uAsp, uAge, uSeed, uHorizon;
+uniform int uMood;                 // 0 figure, 1 still life, 2 land, 3 garden, 4 sea, 5 river, 6 snow, 7 rain, 8 evening
+
+float noise(vec2 p){
+  vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y);
+}
+
+// things in the air, at three depths
+float motes(vec2 p, float fall, float sway, float size, float keep){
+  float sum = 0.0;
+  for (int i = 0; i < 3; i++){
+    float k = float(i), sc = 5.0 + k * 4.0;
+    vec2 q = p * sc + vec2(sin(uT * 0.11 + k * 2.0 + p.y * 3.0) * sway, uT * fall * (1.0 - k * 0.22));
+    vec2 id = floor(q), f = fract(q) - 0.5;
+    float h = h21(id + k * 41.0);
+    if (h < keep) continue;
+    vec2 d = f - (vec2(h21(id + 3.0), h21(id + 9.0)) - 0.5) * 0.6 - vec2(sin(uT * 0.4 + h * 30.0), cos(uT * 0.3 + h * 17.0)) * 0.08;
+    float r = size * (1.0 - k * 0.2);
+    sum += smoothstep(r, r * 0.25, length(d)) * (1.0 - k * 0.25) * (0.75 + 0.25 * sin(uT * 0.7 + h * 50.0));
+  }
+  return sum;
+}
+
+void main(){
+  vec2 st = gl_FragCoord.xy / uRes;
+  float screen = uRes.x / uRes.y;
+  float m = min(uRes.x, uRes.y);
+  vec2 at = (gl_FragCoord.xy - 0.5 * uRes) / m * 2.0;
+  // fill the screen if little would be cut away, otherwise show the whole canvas on a soft ground of its own colours
+  float ratio = screen / uAsp;
+  float cut = max(ratio, 1.0 / ratio);
+  bool fill = cut < 1.42;
+  vec2 q = st - 0.5;
+  if (fill){ if (ratio > 1.0) q.y /= ratio; else q.x *= ratio; }
+  else { if (ratio > 1.0) q.x *= ratio; else q.y /= ratio; q *= 1.05; }
+
+  // the slow look: drifting in and out over about two minutes
+  float go = 0.5 - 0.5 * cos(uAge * 0.043);
+  float near = 0.93 - 0.085 * go;
+  near *= 1.0 - (1.0 - uZoom) * 0.35;                                  // breathing with you
+  vec2 drift = vec2(sin(uAge * 0.031 + uSeed * 6.0), sin(uAge * 0.023 + uSeed * 9.0) * 0.5) * 0.02;
+  vec2 p = q * near + drift * (fill ? 1.0 : 0.3) + 0.5;                 // 0..1 over the painting
+
+  bool outdoor = uMood >= 2;
+  // near and far move by different amounts
+  float depth = outdoor ? smoothstep(uHorizon + 0.04, 0.0, p.y) : smoothstep(0.75, 0.1, length((p - 0.5) * vec2(1.0, 0.9))) * 0.6;
+  p -= drift * (depth - 0.3) * 0.9 + (p - 0.5) * depth * go * 0.035;
+
+  vec2 bend = vec2(0.0);
+  vec3 c = textureLod(uPic, clamp(p, 0.0, 1.0), 2.5).rgb;              // the colour round about, to tell water and leaves
+  if (outdoor){
+    float below = smoothstep(uHorizon + 0.02, uHorizon - 0.06, p.y);
+    float blue = smoothstep(-0.06, 0.08, c.b - c.r);
+    float water = below * (uMood == 4 ? 0.45 + 0.55 * blue : (uMood == 5 ? 0.3 + 0.7 * blue : blue * 0.5));
+    float far = 1.0 - smoothstep(0.0, uHorizon, p.y);
+    float wave = sin(p.y * (260.0 - 150.0 * far) - uT * 1.1 + noise(p * vec2(9.0, 26.0) + uT * 0.12) * 5.0);
+    bend += vec2(wave * 0.0021, sin(p.x * 34.0 + uT * 0.7 + p.y * 80.0) * 0.0009) * water * (0.45 + 0.75 * far);
+    float leaf = smoothstep(0.0, 0.09, c.g - max(c.b, c.r * 0.92)) * (1.0 - water);
+    bend += (vec2(noise(p * 17.0 + uT * 0.23), noise(p * 17.0 + 9.0 - uT * 0.19)) - 0.5) * 0.0065 * leaf * (0.5 + 0.5 * sin(uT * 0.21 + p.x * 4.0));
+    float sky = smoothstep(uHorizon + 0.02, uHorizon + 0.16, p.y) * smoothstep(0.34, 0.62, dot(c, vec3(0.33)));
+    bend += (vec2(noise(p * vec2(3.0, 6.0) + vec2(uT * 0.045, 0.0)), noise(p * vec2(5.0, 7.0) - uT * 0.03)) - 0.5) * vec2(0.011, 0.004) * sky;
+  }
+  vec2 s = clamp(p + bend, 0.001, 0.999);
+  vec3 col = texture(uPic, s).rgb;
+  float inside = step(0.0, p.x) * step(p.x, 1.0) * step(0.0, p.y) * step(p.y, 1.0);
+  if (!fill){
+    vec2 e = min(p, 1.0 - p) * vec2(uAsp, 1.0);
+    inside = smoothstep(-0.001, 0.004, min(e.x, e.y));
+    vec3 ground = textureLod(uPic, clamp((st - 0.5) * 0.55 + 0.5 + drift, 0.0, 1.0), 6.0).rgb;
+    float shadow = exp(-max(0.0, -min(e.x, e.y)) * 26.0) * (1.0 - inside);
+    col = mix(ground * 0.34 * (1.0 - 0.6 * shadow), col, inside);
+  }
+
+  // light moving over it, as through passing cloud or leaves
+  float light = noise(st * vec2(screen, 1.0) * 1.7 + vec2(uT * 0.035, -uT * 0.012)) * 0.65 + noise(st * vec2(screen, 1.0) * 4.3 - uT * 0.04) * 0.35;
+  col *= 1.0 + (light - 0.5) * (outdoor ? 0.2 : 0.09) * inside;
+  if (uMood == 4 || uMood == 5){                                        // the sun catching the water
+    float below = smoothstep(uHorizon, uHorizon - 0.1, p.y) * inside;
+    float g = h21(floor(p * vec2(260.0 * uAsp, 620.0)) + floor(uT * 2.0 + h21(floor(p * 90.0)) * 6.0));
+    col += vec3(1.0, 0.95, 0.8) * step(0.9965, g) * smoothstep(0.45, 0.8, dot(col, vec3(0.33))) * below * 0.35;
+  }
+  vec2 air = at + drift * 2.0;
+  if (uMood == 6) col += vec3(0.92, 0.95, 1.0) * motes(air, 0.45, 0.8, 0.075, 0.45) * 0.75;                       // snow
+  else if (uMood == 7){ vec2 r = vec2(air.x * 46.0 + air.y * 5.0, air.y * 3.2 + uT * 2.6); float h = h21(floor(r));
+    col += vec3(0.75, 0.82, 0.9) * step(0.86, h) * smoothstep(0.09, 0.0, abs(fract(r.x) - 0.5)) * smoothstep(0.0, 0.5, fract(r.y)) * 0.16; }   // fine rain
+  else if (uMood == 3) col = mix(col, vec3(1.0, 0.86, 0.88), min(1.0, motes(air, 0.12, 1.4, 0.06, 0.8)) * 0.65);   // petals
+  else if (uMood == 8) col += vec3(1.0, 0.82, 0.4) * motes(air, -0.05, 1.2, 0.05, 0.86) * 0.5;                     // fireflies
+  else col += vec3(1.0, 0.93, 0.75) * motes(air, -0.035, 0.7, 0.032, outdoor ? 0.86 : 0.9) * 0.28;                 // dust in the light
+
+  col *= 1.0 - 0.14 * smoothstep(0.9, 2.2, length(at));
+  float ring = 0.0;
+  if (uTouch.z >= 0.0){ float d = distance(at, uTouch.xy); ring = exp(-pow((d - uTouch.z * 0.15) * 10.0, 2.0)) * smoothstep(0.0, 0.4, uTouch.z) * exp(-uTouch.z * 0.6); }
+  col += vec3(1.0, 0.86, 0.6) * ring * 0.2;
+  col = dusk(col);
+  O = vec4(col + (h21(gl_FragCoord.xy * 0.731) - 0.5) / 255.0, 1.0);
+}`;
+
+const MOODS = ['figure', 'still', 'land', 'garden', 'sea', 'river', 'snow', 'rain', 'evening'];
+
+// where the sky meets the land, guessed from a small copy of the picture: the sharpest change of colour, row to row
+export function horizonOf(img) {
+  const c = document.createElement('canvas'); c.width = 48; c.height = 64;
+  const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0, 48, 64);
+  const d = g.getImageData(0, 0, 48, 64).data, rows = [];
+  for (let y = 0; y < 64; y++) { const s = [0, 0, 0]; for (let x = 0; x < 48; x++) for (let i = 0; i < 3; i++) s[i] += d[(y * 48 + x) * 4 + i] / 48; rows.push(s); }
+  let best = 0.5, most = 0;
+  for (let y = 13; y < 45; y++) {
+    let diff = 0;
+    for (let i = 0; i < 3; i++) { let above = 0, below = 0; for (let k = 1; k <= 5; k++) { above += rows[y - k][i] / 5; below += rows[y + k - 1][i] / 5; } diff += Math.abs(above - below); }
+    if (diff > most) { most = diff; best = 1 - y / 64; }           // measured from the bottom, as the drawing does
+  }
+  return best;
+}
+
 const VS = `#version 300 es
 void main(){ vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }`;
 
@@ -542,14 +661,22 @@ export class Kaleido {
       return x;
     };
     const pg = gl.createProgram();
-    gl.attachShader(pg, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(pg, sh(gl.FRAGMENT_SHADER, { mandala: FS, rain: RAIN, journey: GLIDE }[kind])); gl.linkProgram(pg);
+    gl.attachShader(pg, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(pg, sh(gl.FRAGMENT_SHADER, { mandala: FS, rain: RAIN, journey: GLIDE, painting: PAINT }[kind])); gl.linkProgram(pg);
     if (!gl.getProgramParameter(pg, gl.LINK_STATUS)) { console.warn('kaleidoscope link', kind, gl.getProgramInfoLog(pg)); return (this.progs[kind] = null); }
     const u = {};
-    ['uRes', 'uT', 'uGlow', 'uA', 'uLayA', 'uShA', 'uCA', 'uCB', 'uFold', 'uDrift', 'uTravel', 'uSince', 'uOA', 'uOB', 'uDusk', 'uZoom', 'uTouch', 'uMask', 'uPhoto', 'uPhotoAsp'].forEach((k) => { u[k] = gl.getUniformLocation(pg, k); });
+    ['uRes', 'uT', 'uGlow', 'uA', 'uLayA', 'uShA', 'uCA', 'uCB', 'uFold', 'uDrift', 'uTravel', 'uSince', 'uOA', 'uOB', 'uDusk', 'uZoom', 'uTouch', 'uMask', 'uPhoto', 'uPhotoAsp', 'uPic', 'uAsp', 'uAge', 'uSeed', 'uHorizon', 'uMood'].forEach((k) => { u[k] = gl.getUniformLocation(pg, k); });
     return (this.progs[kind] = { pg, u });
   }
 
-  // k is one of KALEIDOS, RAINS or JOURNEY; returns false where the device cannot draw it
+  // paintings are large: hold only the one showing and the one it is melting from
+  _drop(...keep) {
+    const want = keep.map((k) => `pic-${k.id}`);
+    for (const name of Object.keys(this.tex)) {
+      if (name.startsWith('pic-') && !want.includes(name)) { this.gl.deleteTexture(this.tex[name].id); delete this.tex[name]; }
+    }
+  }
+
+  // k is one of KALEIDOS, RAINS, JOURNEY or a painting; returns false where the device cannot draw it
   show(k, arrive) {
     if (!this.gl && !this._init()) return false;
     const kind = k.kind || 'mandala';
@@ -557,6 +684,8 @@ export class Kaleido {
     if (this.current !== k) {
       const was = this.on && this.current ? this.current : k;
       this.from = was; this.current = k;
+      if (kind === 'painting') k.since = performance.now();
+      this._drop(was, k);
       if (arrive && kind === 'journey' && was.kind === 'journey' && was !== k) { this.mix = 1; this.changedAt = this.travel; }   // moving on by itself: the new chapter arrives from the distance
       else { this.mix = was === k ? 1 : 0; this.changedAt = -100; }                                                              // chosen by hand: one melts into the next
     }
@@ -591,6 +720,11 @@ export class Kaleido {
       gl.uniform4f(u.uLayA, k.weave, k.lace, k.petals, k.beads);
       gl.uniform4fv(u.uShA, k.shape);
       gl.uniform3fv(u.uCA, k.col.flatMap(rgb));
+    } else if (k.kind === 'painting') {
+      this._texture(`pic-${k.id}`, 2, k.img, false, true);
+      gl.uniform1i(u.uPic, 2); gl.uniform1f(u.uAsp, k.img.width / k.img.height);
+      gl.uniform1f(u.uAge, (performance.now() - k.since) / 1000); gl.uniform1f(u.uSeed, k.seed);
+      gl.uniform1f(u.uHorizon, k.horizon); gl.uniform1i(u.uMood, MOODS.indexOf(k.mood));
     } else if (k.kind === 'rain') {
       gl.uniform1f(u.uFold, k.fold); gl.uniform1f(u.uDrift, k.drift);
       const pic = k.photo ? this.photo : null;
@@ -620,9 +754,9 @@ export class Kaleido {
     this.mix = Math.min(1, this.mix + step / this.melt);
     if (this.touch && (this.touch.age += step) > 9) this.touch = null;
     this.glow += (Math.min(1, level + (sw || 0) * 0.5) - this.glow) * Math.min(1, step * 0.8);
-    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    const fine = this.current.kind === 'painting', dpr = Math.min(window.devicePixelRatio || 1, fine ? 2 : 1.5);
     let w = Math.round(this.cv.clientWidth * dpr), h = Math.round(this.cv.clientHeight * dpr);
-    const shrink = Math.min(1, Math.sqrt(1700000 / Math.max(1, w * h)));
+    const shrink = Math.min(1, Math.sqrt((fine ? (this.mirror ? 2100000 : 8300000) : 1700000) / Math.max(1, w * h)));
     w = Math.max(2, Math.round(w * shrink)); h = Math.max(2, Math.round(h * shrink));
     if (this.cv.width !== w || this.cv.height !== h) { this.cv.width = w; this.cv.height = h; }
     gl.viewport(0, 0, w, h);

@@ -6,7 +6,8 @@ import { chakraSVG, ORB_FACTS } from './symbols.js';
 import { detectPitch, noteName } from './voice.js';
 import { countEvent } from './insights.js';
 import { ICONS } from './icons.js';
-import { Kaleido, KALEIDOS, RAINS, PHOTO_WINDOW, JOURNEY, CHAPTER_SECONDS, ASCENT_SECONDS, todayMandala } from './kaleido.js';
+import { Kaleido, KALEIDOS, RAINS, PHOTO_WINDOW, JOURNEY, CHAPTER_SECONDS, ASCENT_SECONDS, todayMandala, horizonOf } from './kaleido.js';
+import { PAINTINGS } from './paintings-data.js';
 import { KalWords } from './words.js';
 import { STYLE_INFO, STYLE_GROUPS, SCENE_INFO, SCENE_GROUPS } from './sound-info.js';
 
@@ -336,7 +337,7 @@ const S = {
 };
 let canvas = $('#stage');
 let plate = null;
-let kal = null, kalEl = null, kalWords = null;                       // the kaleidoscope and its picker (declared early: several things close it)
+let kal = null, kalEl = null, kalWords = null, paintEl = null;                       // the kaleidoscope and its picker (declared early: several things close it)
 const audio = new AudioEngine();
 const ctl = {};
 const SELECT_LABELS = {
@@ -2989,7 +2990,7 @@ function bindCanvas(cv) {
       return;
     }
     _zenWasSleeping = false;
-    if (kal && kal.on && kal.current.kind === 'rain') return;              // a finger on a rainy window wipes it instead
+    if (kal && kal.on && (kal.current.kind === 'rain' || kal.current.kind === 'painting')) return;   // a finger wipes a rainy window, or turns to the next painting
     // Double-tap / double-click directly on the visible Sandglass flips it immediately!
     if (e.button === 0 && hitSandglass(e.clientX, e.clientY)) {
       const nowMs = performance.now();
@@ -3450,6 +3451,7 @@ const LOOKS = [
   { fig: 43, label: 'Aegean Grand Schooner', svg: '' },
   { gallery: true, label: 'Worlds and symbols', svg: ICON('<rect x="4" y="4" width="6.4" height="6.4" rx="1.3"/><rect x="13.6" y="4" width="6.4" height="6.4" rx="1.3"/><rect x="4" y="13.6" width="6.4" height="6.4" rx="1.3"/><rect x="13.6" y="13.6" width="6.4" height="6.4" rx="1.3"/>') },
   { sep: true },
+  { kal: 'paint', label: 'Living Paintings', svg: ICON('<rect x="3" y="4" width="18" height="16" rx="1.5"/><rect x="6" y="7" width="12" height="10" stroke-opacity=".6"/><path d="M6 15l4-3.5 3 2.5 2-1.6 3 2.6"/>') },
   { kal: 'journey', label: 'Fractal Journey', svg: ICON('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5" stroke-opacity=".7"/><circle cx="12" cy="12" r="1.6"/>') },
   { kal: true, label: 'Kaleidoscopes', svg: ICON('<circle cx="12" cy="12" r="9"/><path d="M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9" stroke-opacity=".55"/><path d="M12 7.5l3.9 2.25v4.5L12 16.5l-3.9-2.25v-4.5Z"/>') },
   { mrail: true, label: 'Music styles', svg: ICON('<path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/>') },
@@ -3475,6 +3477,7 @@ function closeDrawers(except) {
   if (except !== mrailEl && !mrailEl.hidden) mrailEl.hidden = true;
   if (except !== scenesEl && !scenesEl.hidden) scenesEl.hidden = true;
   if (kalEl && except !== kalEl && !kalEl.hidden) kalEl.hidden = true;
+  if (paintEl && except !== paintEl && !paintEl.hidden) paintEl.hidden = true;
   syncLooks();
 }
 function toggleDrawer(drawer) {
@@ -3482,6 +3485,7 @@ function toggleDrawer(drawer) {
   closeDrawers(open ? drawer : null);
   drawer.hidden = !open;
   if (open && drawer === kalEl) kalSync();
+  if (open && drawer === paintEl) paintSync();
   if (open && drawer === gal) renderGallery();
   syncLooks();
 }
@@ -3496,6 +3500,7 @@ LOOKS.forEach((L) => {
   b.addEventListener('click', () => {
     if (fired) { fired = false; return; }
     if (L.gallery) { toggleGallery(); return; }
+    if (L.kal === 'paint') { if (paintEl) toggleDrawer(paintEl); return; }
     if (L.kal) { if (kalEl) { toggleDrawer(kalEl); if (!kalEl.hidden) { const at = L.kal === 'journey' ? kalEl.querySelector('.kal-journey') : null; kalEl.scrollTop = at ? at.offsetTop - 8 : 0; } } return; }
     if (L.mrail) { toggleDrawer(mrailEl); return; }
     if (L.scenes) { toggleDrawer(scenesEl); return; }
@@ -3540,7 +3545,7 @@ function syncLooks() {
     if (L.mrail) { const open = mrailEl && !mrailEl.hidden; b.setAttribute('aria-pressed', open ? 'true' : 'false'); b.setAttribute('aria-expanded', open ? 'true' : 'false'); return; }
     if (L.scenes) { const open = scenesEl && !scenesEl.hidden; b.setAttribute('aria-pressed', open ? 'true' : 'false'); b.setAttribute('aria-expanded', open ? 'true' : 'false'); return; }
     if (L.focus) { b.setAttribute('aria-pressed', S.focus ? 'true' : 'false'); return; }
-    if (L.kal) { b.setAttribute('aria-pressed', kal && kal.on && (kal.current.kind === 'journey') === (L.kal === 'journey') ? 'true' : 'false'); return; }
+    if (L.kal) { const kind = kal && kal.on ? (kal.current.kind || 'mandala') : null; b.setAttribute('aria-pressed', (L.kal === 'paint' ? kind === 'painting' : (L.kal === 'journey' ? kind === 'journey' : !!kind && kind !== 'journey' && kind !== 'painting')) ? 'true' : 'false'); return; }
     const active = L.plate ? on : L.fig === f;
     b.setAttribute('aria-pressed', active ? 'true' : 'false');
     if (L.plate) { const sq = plateShown === 1; if (b.dataset.sq !== String(sq)) { b.dataset.sq = String(sq); b.innerHTML = sq ? L.svgSquare : L.svg; } }
@@ -3670,7 +3675,160 @@ document.addEventListener('pointerdown', (e) => {
   else if (!mrailEl.hidden && !mrailEl.contains(e.target) && !looksEl.contains(e.target)) closeDrawers();
   else if (!scenesEl.hidden && !scenesEl.contains(e.target) && !looksEl.contains(e.target)) closeDrawers();
   else if (kalEl && !kalEl.hidden && !kalEl.contains(e.target) && !looksEl.contains(e.target)) closeDrawers();
+  else if (paintEl && !paintEl.hidden && !paintEl.contains(e.target) && !looksEl.contains(e.target)) closeDrawers();
 });
+
+/* ---------- Living Paintings: open access works from the National Gallery of Art, brought gently to life */
+const NGA = 'https://api.nga.gov/iiif/';
+const PAINT_FREE = ['0b9cefb5-1ee4-401a-8154-8d4039191a28', '99758d9d-c10b-4d02-a198-7e49afb1f3a6', 'b479275a-4f8a-4702-83c2-9dcc4cbe60ce'];
+const PAINT_SOUND = {
+  figure: { style: 32, scape: 12, vol: 0.3, hz: 432 }, still: { style: 32, scape: 9, vol: 0.3, hz: 417 },
+  land: { style: 28, scape: 3, vol: 0.45, hz: 396 }, garden: { style: 33, scape: 12, vol: 0.4, hz: 432 },
+  sea: { style: 16, scape: 2, vol: 0.45, hz: 210.42 }, river: { style: 21, scape: 6, vol: 0.45, hz: 285 },
+  snow: { style: 24, scape: 10, vol: 0.3, hz: 174 }, rain: { style: 17, scape: 9, vol: 0.5, hz: 285 },
+  evening: { style: 15, scape: 11, vol: 0.45, hz: 174 },
+};
+const PAINT_HORIZON = { '0b9cefb5-1ee4-401a-8154-8d4039191a28': 0.6 };       // where the water ends, when the guess is wrong
+const paintAll = PAINTINGS.map(([id, title, artist, year, w, h, mood], i) => ({ id, kind: 'painting', name: title, artist, year, w, h, mood, words: 'peace', free: PAINT_FREE.includes(id), seed: (i * 0.618) % 1, col: ['#000000', '#000000', '#000000', '#fff3d0', '#000000'], ...PAINT_SOUND[mood] }));
+paintAll.sort((a, b) => (b.free ? 1 : 0) - (a.free ? 1 : 0));
+const PAINT_MOODS = [['Water', ['sea', 'river', 'rain']], ['Gardens', ['garden']], ['Landscapes', ['land', 'snow', 'evening']], ['People', ['figure']], ['Still life', ['still']]];
+const paintThumb = (k) => `${NGA}${k.id}/full/!240,240/0/default.jpg`;
+const paintSize = () => clamp(Math.round(Math.max(innerWidth, innerHeight) * Math.min(devicePixelRatio || 1, 2) * 1.15), 1200, 3840);   // as fine as the screen can show
+let paintPick = 'All', paintEvery = 180, paintList = paintAll, paintWant = null, paintSoundMood = null, paintSoundAt = 0;
+const paintLoading = new Map();
+function paintLoad(k) {
+  if (k.img) return Promise.resolve(k);
+  if (!paintLoading.has(k)) {
+    paintLoading.set(k, new Promise((done, fail) => {
+      const img = new Image(); img.crossOrigin = 'anonymous'; const s = paintSize();
+      img.onload = () => { k.img = img; k.horizon = PAINT_HORIZON[k.id] ?? horizonOf(img); paintLoading.delete(k); done(k); };
+      img.onerror = () => { paintLoading.delete(k); fail(new Error('painting')); };
+      img.src = `${NGA}${k.id}/full/!${s},${s}/0/default.jpg`;
+    }));
+  }
+  return paintLoading.get(k);
+}
+// the title card, as in a museum: it shows for a moment, and again when the picture is touched
+let paintCard = null, paintCardOff = 0;
+const paintBy = (k) => `${k.artist}${k.year ? ', ' + k.year : ''} · National Gallery of Art`;
+function paintLabel() {
+  const k = kal && kal.on && kal.current.kind === 'painting' ? kal.current : null;
+  if (!k) { if (paintCard) paintCard.classList.remove('show'); return; }
+  if (!paintCard) { paintCard = el('div', '', '<b></b><i></i>'); paintCard.id = 'plabel'; paintCard.setAttribute('aria-live', 'polite'); kal.cv.insertAdjacentElement('afterend', paintCard); }
+  paintCard.querySelector('b').textContent = k.name; paintCard.querySelector('i').textContent = paintBy(k);
+  paintCard.classList.add('show');
+  clearTimeout(paintCardOff); paintCardOff = setTimeout(() => paintCard.classList.remove('show'), 12000);
+}
+// the same card onto a picture being recorded
+function paintLabelOn(g, W, H) {
+  const k = kal && kal.on && kal.current.kind === 'painting' ? kal.current : null;
+  if (!k) return;
+  const s = Math.min(W, H) / 38;
+  g.save(); g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.shadowColor = '#000'; g.shadowBlur = s * 0.6; g.fillStyle = '#fff6dd';
+  g.font = `500 ${s * 1.25}px 'Cormorant Garamond', Georgia, serif`; g.fillText(k.name, W / 2, H - s * 4.6, W * 0.9);
+  g.font = `italic ${s * 0.85}px 'Cormorant Garamond', Georgia, serif`; g.fillText(`${k.artist} · National Gallery of Art`, W / 2, H - s * 3.2, W * 0.9);
+  g.restore();
+}
+// opts.tour: moved on by the gallery itself, so the music only changes with the mood, and not often
+async function showPainting(k, opts = {}) {
+  if (!k.free && !can('figures')) { gate('figures'); return false; }
+  paintWant = k;
+  if (!k.img) {
+    if (!opts.tour) toast('Fetching the painting…', 2000);
+    try { await paintLoad(k); } catch (e) { if (paintWant === k && !opts.tour) toast('That painting could not be fetched. Please check the connection.', 4000); return false; }
+  }
+  if (paintWant !== k) return false;
+  const quiet = opts.tour && paintSoundMood && (paintSoundMood === k.mood || performance.now() - paintSoundAt < 240000);
+  const from = kal && kal.on ? kal.current : null;
+  pickKaleido(k, { keepTour: !!opts.tour, gently: !!opts.tour, silent: !!quiet });
+  if (!quiet) { paintSoundMood = k.mood; paintSoundAt = performance.now(); }
+  if (S.tour && S.tour.paint) { S.tour.i = Math.max(0, S.tour.list.indexOf(k)); S.tour.t = 0; S.tour.waiting = false; }
+  paintLabel();
+  for (const o of paintAll) if (o.img && o !== k && o !== from) o.img = null;              // keep the memory small
+  return true;
+}
+function paintStep(by) {
+  const k = kal && kal.on && kal.current.kind === 'painting' ? kal.current : null;
+  if (!k) return;
+  const list = (S.tour && S.tour.paint ? S.tour.list : paintList).filter((o) => o.free || can('figures'));
+  if (!list.length) return;
+  const at = list.indexOf(k);
+  showPainting(list[(at + by + list.length) % list.length]);
+  if (S.tour && S.tour.paint) S.tour.t = 0;
+}
+async function paintPlay() {
+  let list = paintList.filter((o) => o.free || can('figures'));
+  if (!list.length) list = paintAll.filter((o) => o.free);
+  list = [...list].sort(() => Math.random() - 0.5);
+  paintSoundMood = null;
+  if (!(await showPainting(list[0]))) return;
+  S.tour = { paint: true, list, secs: paintEvery, t: 0, i: 0 };
+  closeDrawers();
+  toast(list.length > 3 ? `The gallery is open · ${list.length} paintings` : 'The gallery is open · the three free paintings', 3600);
+}
+// arrows (or a TV remote) and a sideways swipe move to the next painting
+addEventListener('keydown', (e) => {
+  if (!kal || !kal.on || kal.current.kind !== 'painting' || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
+  if (modalStack.length || (e.target.closest && e.target.closest('input, textarea, select, [role="slider"], [role="tablist"]'))) return;
+  e.preventDefault(); e.stopImmediatePropagation(); paintStep(e.key === 'ArrowRight' ? 1 : -1);
+}, true);
+let paintSwipe = null;
+addEventListener('pointerup', (e) => {
+  const s = paintSwipe; paintSwipe = null;
+  if (!s || s.id !== e.pointerId) return;
+  const dx = e.clientX - s.x, dy = e.clientY - s.y;
+  if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.6) paintStep(dx < 0 ? 1 : -1);
+});
+
+paintEl = el('div', 'figgal soundgal'); paintEl.id = 'paintgal'; paintEl.hidden = true; paintEl.setAttribute('role', 'dialog'); paintEl.setAttribute('aria-label', 'Living Paintings');
+const paintChips = [], paintCards = [];
+function paintSync() {
+  paintChips.forEach(([btn, on]) => btn.setAttribute('aria-pressed', on() ? 'true' : 'false'));
+  paintCards.forEach(([b, k]) => { b.classList.toggle('on', !!kal && kal.on && kal.current === k); b.classList.toggle('locked', !k.free && !can('figures')); });
+}
+function paintFilter(name) {
+  paintPick = name;
+  const mood = PAINT_MOODS.find((m) => m[0] === name);
+  paintList = name === 'All' ? paintAll : paintAll.filter((k) => (mood ? mood[1].includes(k.mood) : k.artist === name));
+  paintCards.forEach(([b, k]) => { b.hidden = !paintList.includes(k); });
+  paintSync();
+}
+(() => {
+  const head = el('div', 'fg-head', `<b>Living Paintings</b><span>${paintAll.length} works · National Gallery of Art</span>`);
+  const x = el('button', 'fg-x', '×'); x.type = 'button'; x.setAttribute('aria-label', 'Close'); x.addEventListener('click', () => closeDrawers());
+  head.appendChild(x); paintEl.appendChild(head);
+  const chips = (title, list, isOn, act) => {
+    const row = el('div', 'kal-chips', title ? `<b>${title}</b>` : '');
+    list.forEach(([label, v]) => { const c = el('button', '', label); c.type = 'button'; c.addEventListener('click', () => { act(v); paintSync(); }); row.appendChild(c); paintChips.push([c, () => isOn() === v]); });
+    paintEl.appendChild(row);
+    return row;
+  };
+  const acts = el('div', 'kal-chips');
+  const button = (label, act) => { const b = el('button', 'paint-act', label); b.type = 'button'; b.addEventListener('click', act); acts.appendChild(b); };
+  button('▶ Play the gallery', paintPlay);
+  button('‹ Back', () => paintStep(-1));
+  button('Next ›', () => paintStep(1));
+  button('Close the painting', () => { kaleidoOff(); closeDrawers(); toast('Back to worlds and symbols'); });
+  paintEl.appendChild(acts);
+  {
+    const artists = [...new Set(paintAll.map((k) => k.artist))].filter((a) => paintAll.filter((k) => k.artist === a).length >= 10).sort((a, b) => a.split(' ').pop().localeCompare(b.split(' ').pop()));
+    chips('', [['All', 'All'], ...PAINT_MOODS.map((m) => [m[0], m[0]]), ...artists.map((a) => [a.replace(/^.*? (van )?/, (all, van) => (van ? 'Van ' : '')), a])], () => paintPick, paintFilter).classList.add('paint-filter');
+  }
+  const grid = el('div', 'paint-grid');
+  paintAll.forEach((k) => {
+    const b = el('button', 'paint-card'); b.type = 'button'; b.title = `${k.name} · ${k.artist}`;
+    const img = document.createElement('img'); img.loading = 'lazy'; img.decoding = 'async'; img.alt = `${k.name}, ${k.artist}`; img.src = paintThumb(k);
+    b.append(img, el('span'));
+    b.lastChild.textContent = k.free ? `${k.name} · free` : k.name;
+    b.addEventListener('click', () => { if (S.tour && S.tour.paint) S.tour = null; showPainting(k).then((ok) => { if (ok) closeDrawers(); }); });
+    grid.appendChild(b); paintCards.push([b, k]);
+  });
+  paintEl.appendChild(grid);
+  chips('Each painting stays', [['1 min', 60], ['3 min', 180], ['10 min', 600]], () => paintEvery, (v) => { paintEvery = v; if (S.tour && S.tour.paint) { S.tour.secs = v; S.tour.t = 0; } });
+  chips('Play for', [['No end', 0], ['30 min', 30], ['1 hour', 60], ['2 hours', 120], ['8 hours', 480]], () => S.playMins || 0, kalPlayFor);
+  chips('Breathe with it', [['Off', 0], ['Calm', 3], ['4-7-8', 2]], () => S.breath || 0, (i) => { ctl.breath.set(i, true); S.breath = i; S.breathT = 0; kalSync(); });
+  document.body.appendChild(paintEl);
+})();
 
 /* ---------- kaleidoscopes, rain windows and the fractal journey, each with its own quiet sound */
 kalEl = el('div', 'figgal soundgal'); kalEl.id = 'kalgal'; kalEl.hidden = true; kalEl.setAttribute('role', 'dialog'); kalEl.setAttribute('aria-label', 'Kaleidoscopes');
@@ -3725,6 +3883,7 @@ async function kalPhotoForget() {
 // kind words, sacred figures and crystals over the picture: rings round a mirrored one, only the middle over a window or the journey
 function kalSpeak() {
   if (!kal || !kal.on) { if (kalWords) kalWords.hide(); return; }
+  if (kal.current.kind === 'painting') { if (kalWords) kalWords.hide(); return; }         // nothing is laid over a painting
   const k = kal.current, pane = k.kind === 'rain' && !k.fold;                 // a plain window: words are written in the mist
   if (!kalWords) { kalWords = new KalWords(kal.cv); kalWords.setMine(kalMine()); }
   kal.fog.clear();
@@ -3734,6 +3893,7 @@ const kalChips = [];
 function kalSync() {
   kalCards.forEach(([card, k, line]) => { card.classList.toggle('on', !!kal && kal.on && !!k && (kal.current === k || (k.voice && !!S.kalVoice))); if (k && !k.voice) line.textContent = `${Math.round(kalHz(k) * 10) / 10} Hz · ${k.with}`; });
   kalChips.forEach(([btn, on]) => btn.setAttribute('aria-pressed', on() ? 'true' : 'false'));
+  paintSync(); paintLabel();
   syncLooks();
 }
 function kaleidoOff() {
@@ -3741,7 +3901,7 @@ function kaleidoOff() {
   kalStopVoice(); kalStopTimer(); kalUnfade(); S.tour = null; S.playMins = 0;
   kal.touch = null; kal.zoom = 1; kal.dusk = 0;
   if (S.kalRefA != null) { audio.refA = S.kalRefA; S.kalRefA = null; }
-  kal.hide(); kalSpeak(); kalSync();
+  kal.hide(); kalSpeak(); kalSync(); paintLabel();
   if (!S.sleep && !S.sit && !S.sess && !S.journey) keepAwake(false);
 }
 function kaleidoSound(k, gently) {
@@ -3763,7 +3923,7 @@ function kaleidoSound(k, gently) {
     audio.dropSlowChange();
     if (k.hz == null) { S.chakra = k.chakra; S.free = false; } else S.free = true;
     ctl.freq.set(hz, true); applyFrequency(hz, false);
-    const sub = k.kind === 'journey' ? 'Fractal Journey' : (k.kind === 'rain' ? 'Rain on glass' : (k.id === 'today' ? `${k.moon} · today’s mandala` : null));
+    const sub = k.kind === 'painting' ? 'Living Paintings' : k.kind === 'journey' ? 'Fractal Journey' : (k.kind === 'rain' ? 'Rain on glass' : (k.id === 'today' ? `${k.moon} · today’s mandala` : null));
     setReadout(hz, sub || k.hz != null ? k.name : chakraName(k.chakra), sub || (k.hz == null ? TUNINGS[TUNING_NAMES[S.tuning]].themes[k.chakra] : 'Traditional tone'));
     setOrbs();
   };
@@ -3773,7 +3933,7 @@ function kaleidoSound(k, gently) {
 }
 function pickKaleido(k, opts = {}) {
   if (!k.free && k.id !== 'heart' && !can('figures')) { gate('figures'); return; }
-  if (!kal) { kal = new Kaleido($('#stage')); kal.overlay = (g, w, h, safe) => { if (kalWords) kalWords.paint(g, w, h, safe); }; }
+  if (!kal) { kal = new Kaleido($('#stage')); kal.overlay = (g, w, h, safe) => { if (kalWords) kalWords.paint(g, w, h, safe); paintLabelOn(g, w, h); }; }
   if (!opts.keepTour) {
     kalUnfade();
     S.tour = k.kind === 'journey' ? { list: JOURNEY, secs: CHAPTER_SECONDS, loop: true, t: 0, i: JOURNEY.indexOf(k) } : null;
@@ -3785,7 +3945,7 @@ function pickKaleido(k, opts = {}) {
   if (S.playMins && !S.playFor) kalStartTimer();
   if (!opts.silent) kaleidoSound(k, opts.gently);
   kalSpeak(); kalSync();
-  if (!opts.silent) toast(`${k.name} · ${Math.round(kalHz(k) * 10) / 10} Hz`, 2600);
+  if (!opts.silent && k.kind !== 'painting') toast(`${k.name} · ${Math.round(kalHz(k) * 10) / 10} Hz`, 2600);
 }
 // the journey can end in sleep: the last chapter warms, darkens and falls quiet
 const kalEnds = () => { try { return localStorage.getItem('svara.journeyend') !== '0'; } catch (e) { return true; } };
@@ -3851,8 +4011,14 @@ function kalPlayFor(mins) {
 function kalTick(dt) {
   if (!kal || !kal.on || S.paused) return;
   const tour = S.tour;
+  if (tour && tour.paint) {                                              // the gallery moves on; the next one is fetched ahead
+    tour.t += dt;
+    const next = tour.list[(tour.i + 1) % tour.list.length];
+    if (tour.t > tour.secs - 25 && !next.img) paintLoad(next).catch(() => {});
+    if (tour.t >= tour.secs && !tour.waiting) { tour.waiting = true; tour.t = 0; showPainting(next, { tour: true }).then((ok) => { if (!ok && S.tour === tour) { tour.i = (tour.i + 1) % tour.list.length; tour.waiting = false; } }); }
+  }
   const ending = tour && tour.list === JOURNEY && tour.i === JOURNEY.length - 1 && !S.playFor && !S.sleep && !S.sit && !S.sess && kalEnds();
-  if (tour && (tour.t += dt) >= tour.secs) {
+  if (tour && !tour.paint && (tour.t += dt) >= tour.secs) {
     const next = tour.i + 1 < tour.list.length ? tour.i + 1 : (tour.loop ? 0 : -1);
     if (ending) { S.tour = null; kalGoodNight(); return; }
     else if (next < 0) { S.tour = null; toast('Rest here as long as you like', 4000); }
@@ -3907,6 +4073,7 @@ addEventListener('pointerdown', (e) => {
   if (!kal || !kal.on) return;
   if (S.playFor) S.kalPeek = 12;
   if (e.target !== canvas && e.target !== document.body && e.target !== document.documentElement) return;
+  if (kal.current.kind === 'painting') { paintSwipe = { id: e.pointerId, x: e.clientX, y: e.clientY }; paintLabel(); }
   if (kal.current.kind === 'rain') { kalFinger = e.pointerId; kal.fog.wipe(null); kal.fog.wipe(e.clientX, e.clientY); return; }
   const m = Math.min(innerWidth, innerHeight);
   kal.touch = { x: (e.clientX - innerWidth / 2) / m * 2, y: (innerHeight / 2 - e.clientY) / m * 2, age: 0 };
