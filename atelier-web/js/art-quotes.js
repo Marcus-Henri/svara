@@ -76,6 +76,56 @@ const BY = {
 
 // the landscape painters' own words (British, American and European schools)
 Object.assign(BY, {
+  // Whistler from The Gentle Art of Making Enemies (Project Gutenberg); Redon from his journal A soi-meme (translated here from the French);
+  // Haiku translated here from the Japanese originals; other lines as published by the sources named.
+  'James McNeill Whistler': [
+    ['As music is the poetry of sound, so is painting the poetry of sight.', 'James McNeill Whistler, The Red Rag', ''],
+    ['Nature contains the elements, in colour and form, of all pictures, as the keyboard contains the notes of all music.', 'James McNeill Whistler, Ten O’Clock', ''],
+    ['And when the evening mist clothes the riverside with poetry, as with a veil, and the poor buildings lose themselves in the dim sky … fairyland is before us.', 'James McNeill Whistler, Ten O’Clock', 'we'],
+    ['Art should be independent of all clap-trap — should stand alone, and appeal to the artistic sense of eye or ear.', 'James McNeill Whistler, The Red Rag', 'p'],
+  ],
+  'Odilon Redon': [
+    ['My drawings inspire, and do not define themselves. They place us, as music does, in the ambiguous world of the undetermined.', 'Odilon Redon, À soi-même', ''],
+    ['To put, as far as possible, the logic of the visible at the service of the invisible.', 'Odilon Redon, À soi-même', ''],
+  ],
+  'Mikalojus Konstantinas Čiurlionis': [
+    ['I would like to compose a symphony of the rustle of waves, of a centenarian forest’s mysterious speech, of stars’ shimmering, of our songs and my vast longing.', 'M. K. Čiurlionis, letter, 1908', ''],
+    ['I believe a leaf of grass is no less than the journey-work of the stars.', 'Walt Whitman, Song of Myself', 'lge'],
+    ['To see a World in a Grain of Sand\nAnd a Heaven in a Wild Flower.', 'William Blake, Auguries of Innocence', ''],
+  ],
+  'Katsushika Hokusai': [
+    ['At seventy-three years I partly understood the structure of animals, birds, insects and fishes, and the life of grasses and plants.', 'Hokusai, on his views of Mount Fuji', 'g'],
+    ['When I am one hundred and ten, each dot, each line will possess a life of its own.', 'Hokusai, on his views of Mount Fuji', ''],
+    ['O snail,\nclimb Mount Fuji,\nbut slowly, slowly.', 'Kobayashi Issa', 'l'],
+    ['The spring sea:\nall day long it rises and falls,\nrises and falls.', 'Yosa Buson', 'w'],
+  ],
+  'Utagawa Hiroshige': [
+    ['I leave my brush in the East, and set forth on my journey. I shall see the famous places in the Western Land.', 'Hiroshige, farewell poem, 1858', ''],
+    ['Flowers of the rape:\nthe moon in the east,\nthe sun in the west.', 'Yosa Buson', 'le'],
+    ['The spring sea:\nall day long it rises and falls,\nrises and falls.', 'Yosa Buson', 'w'],
+    ['Such stillness:\nthe cry of the cicadas\nsinks into the rocks.', 'Matsuo Bashō', 'lg'],
+  ],
+  'Ohara Koson': [
+    ['The old pond:\na frog jumps in —\nthe sound of water.', 'Matsuo Bashō', 'w'],
+    ['On a bare branch\na crow has settled:\nautumn evening.', 'Matsuo Bashō', 'e'],
+    ['Little sparrow,\nout of the way, out of the way!\nHis Lordship’s horse is coming through.', 'Kobayashi Issa', 'g'],
+    ['Skinny frog,\ndon’t give in!\nIssa is here.', 'Kobayashi Issa', 'g'],
+    ['The morning glory\nhas taken my well bucket;\nI ask next door for water.', 'Chiyo-ni', 'g'],
+    ['The snow has melted\nand the village is full\nof children.', 'Kobayashi Issa', 's'],
+    ['Come and play with me,\nlittle sparrow\nwith no mother.', 'Kobayashi Issa', ''],
+  ],
+  'Vilhelm Hammershøi': [
+    ['What makes me choose a motif is as much the lines in it, what I would call the architectural stance of the picture. And then the light, of course.', 'Vilhelm Hammershøi, 1907', ''],
+  ],
+  'Harald Sohlberg': [
+    ['The longer I stood gazing at the scene, the more I seemed to feel what a solitary and pitiful atom I was in an endless universe.', 'Harald Sohlberg, on the Rondane mountains', ''],
+    ['The woods are lovely, dark and deep.', 'Robert Frost, Stopping by Woods on a Snowy Evening', 'le'],
+  ],
+  'Frits Thaulow': [
+    ['For men may come and men may go,\nBut I go on for ever.', 'Alfred Tennyson, The Brook', 'w'],
+    ['It sifts from leaden sieves,\nIt powders all the wood.', 'Emily Dickinson', 'l'],
+    ['The woods are lovely, dark and deep.', 'Robert Frost, Stopping by Woods on a Snowy Evening', 'e'],
+  ],
   'John Constable': [
     ['Painting is but another word for feeling.', 'John Constable, letter to John Fisher, 1821', 'lwe'],
     ['When I sit down to make a sketch from nature, the first thing I try to do is to forget that I have ever seen a picture.', 'John Constable', 'lgw'],

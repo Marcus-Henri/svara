@@ -406,20 +406,10 @@ void main(){
   float a = clamp(uLive, 0.0, 1.0);                                     // 0 as painted, 1 alive; between, it wakes
   if (a < 0.001){ O = vec4(dusk(asPainted) + (h21(gl_FragCoord.xy * 0.731) - 0.5) / 255.0, 1.0); return; }
 
-  // living: fill the frame if little would be cut away, otherwise show the whole canvas on a soft ground of its own colours
-  float ratio = screen / uAsp;
-  float cut = max(ratio, 1.0 / ratio);
-  bool fill = cut < 1.42;
-  vec2 q = st - 0.5;
-  if (fill){ if (ratio > 1.0) q.y /= ratio; else q.x *= ratio; }
-  else { if (ratio > 1.0) q.x *= ratio; else q.y /= ratio; q *= 1.05; }
-
-  // the slow look: drifting in and out over about two minutes
-  float go = 0.5 - 0.5 * cos(uAge * 0.043);
-  float near = 0.93 - 0.085 * go;
-  near *= 1.0 - (1.0 - uZoom) * 0.35;                                  // breathing with you
+  // living: the whole canvas stays in view, hung just as it was, on a soft ground of its own colours; the life is inside it
+  float go = 0.5 - 0.5 * cos(uAge * 0.043);                            // near and far part and close over about two minutes
   vec2 drift = vec2(sin(uAge * 0.031 + uSeed * 6.0), sin(uAge * 0.023 + uSeed * 9.0) * 0.5) * 0.02;
-  vec2 p = q * near + drift * (fill ? 1.0 : 0.3) + 0.5;                 // 0..1 over the painting
+  vec2 p = (pStill - 0.5) * (1.0 + (1.0 - uZoom) * 0.25) + 0.5;        // breathing with you: a touch smaller, never cut
 
   bool outdoor = uMood >= 2;
   // near and far move by different amounts
@@ -436,7 +426,7 @@ void main(){
     // the edges of the canvas stay straight: the depth is felt inside them
     p = mix(q0, p, smoothstep(0.0, 0.11, min(min(q0.x, 1.0 - q0.x), min(q0.y, 1.0 - q0.y))));
     depth = texture(uDepth, clamp(p, 0.0, 1.0)).r;
-  } else p -= drift * (depth - 0.3) * 0.9 + (p - 0.5) * depth * go * 0.035;
+  } else p -= (drift * (depth - 0.3) * 0.9 + (p - 0.5) * depth * go * 0.035) * smoothstep(0.0, 0.11, min(min(p.x, 1.0 - p.x), min(p.y, 1.0 - p.y)));
   p = mix(pStill, p, a);                                               // the view moves over from the hung picture
 
   vec2 bend = vec2(0.0);
@@ -458,13 +448,9 @@ void main(){
   vec3 col = texture(uPic, s).rgb;
   vec2 e = min(p, 1.0 - p) * vec2(uAsp, 1.0);
   float inside = smoothstep(-0.0015, 0.0015, min(e.x, e.y));
-  vec3 outside = wall;
-  if (!fill){
-    vec3 ground = textureLod(uPic, clamp((st - 0.5) * 0.55 + 0.5 + drift, 0.0, 1.0), 6.0).rgb;
-    float shadow = exp(-max(0.0, -min(e.x, e.y)) * 26.0) * (1.0 - inside);
-    outside = mix(wall, ground * 0.34 * (1.0 - 0.6 * shadow), a);
-  }
-  col = mix(outside, col, inside);
+  vec3 ground = textureLod(uPic, clamp((st - 0.5) * 0.55 + 0.5 + drift, 0.0, 1.0), 6.0).rgb;
+  float shadow = exp(-max(0.0, -min(e.x, e.y)) * 26.0) * (1.0 - inside);
+  col = mix(mix(wall, ground * 0.34 * (1.0 - 0.6 * shadow), a), col, inside);
   vec3 plain = col;                                                     // before light, snow and the rest
 
   // light moving over it, as through passing cloud or leaves

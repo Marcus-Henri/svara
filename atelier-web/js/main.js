@@ -671,6 +671,11 @@ function scapeDriftStart() {       // Drift is on from the start: begin with a s
   });
   slider(f, 'rev', 'Room', 0, 0.9, 0.01, 0.35, (v) => v.toFixed(2), (v) => audio.setReverb(v));
   select(f, 'revkind', 'Room sound', ['Classic', 'Plate (smooth and long)'], 1, (v) => audio.setReverbKind(v));
+  select(f, 'tonetime', 'Tone through the day', ['Softer in the evening', 'Steady all day'], toneSteady() ? 1 : 0, (v) => {
+    try { localStorage.setItem('svara.tone', v ? 'steady' : 'day'); } catch (e) { /* private mode */ }
+    updateCircadianSound();
+    toast(v ? 'The tone now stays the same all day' : 'The top notes soften through the evening and night', 3000);
+  });
   select(f, 'space', 'Sound around you (headphones)', ['Off', 'Gentle drift', 'Slow circle (8D)'], 0, (v) => audio.setSpatial(v));
   toggle(f, 'mute', 'Mute audio', false, (v) => audio.setMuted(v));
 
@@ -3122,8 +3127,10 @@ function loop(now) {
   tick(dt);
 }
 /* Circadian acoustic arc: subtly warms the top end through evening/night so all-day listening stays unfatiguing */
+function toneSteady() { try { return localStorage.getItem('svara.tone') === 'steady'; } catch (e) { return false; } }
 function updateCircadianSound() {
   if (!audio.ready) return;
+  if (toneSteady()) { audio.setCircadianTop(4000); return; }
   const h = new Date().getHours() + new Date().getMinutes() / 60;
   // Morning (7-12): bright & open ~4400 Hz; afternoon: 4000 Hz; evening: 3200 Hz; night (22-5): 2500 Hz
   const hz = h >= 6 && h < 12 ? 4400 : h >= 12 && h < 18 ? 4000 : h >= 18 && h < 22 ? 3200 : 2500;
@@ -3702,14 +3709,17 @@ function paintOpenWorld() {
     const at = paintAll.length;
     WORLD.forEach((r, i) => paintAll.push(paintWork(r, at + i)));
     paintStock();
+    setTimeout(paintTodayCard, 0);
   }).catch(() => { paintWorld = null; });          // offline before it was ever fetched: the Gallery's own works still show
   return paintWorld;
 }
 const PAINT_SCHOOLS = [
   ['British landscape', ['J. M. W. Turner', 'John Constable', 'Thomas Gainsborough', 'John Atkinson Grimshaw', 'Richard Parkes Bonington', 'John Martin', 'John Crome', 'John Sell Cotman', 'Thomas Girtin', 'Samuel Palmer', 'Richard Wilson']],
-  ['American landscape', ['Thomas Cole', 'Frederic Edwin Church', 'Albert Bierstadt', 'Asher Brown Durand', 'John Frederick Kensett', 'Sanford Robinson Gifford', 'Jasper Francis Cropsey', 'George Inness', 'Thomas Moran', 'Martin Johnson Heade', 'Fitz Henry Lane', 'Winslow Homer', 'Childe Hassam', 'John Henry Twachtman', 'John Singer Sargent', 'William Merritt Chase']],
+  ['American landscape', ['Thomas Cole', 'Frederic Edwin Church', 'Albert Bierstadt', 'Asher Brown Durand', 'John Frederick Kensett', 'Sanford Robinson Gifford', 'Jasper Francis Cropsey', 'George Inness', 'Thomas Moran', 'Martin Johnson Heade', 'Fitz Henry Lane', 'Winslow Homer', 'Childe Hassam', 'John Henry Twachtman', 'John Singer Sargent', 'William Merritt Chase', 'James McNeill Whistler']],
   ['European landscape', ['Claude Lorrain', 'Jacob van Ruisdael', 'Meindert Hobbema', 'Aelbert Cuyp', 'Canaletto', 'Caspar David Friedrich', 'Johan Christian Dahl', 'Jean-Baptiste-Camille Corot', 'Charles-François Daubigny', 'Théodore Rousseau', 'Gustave Courbet', 'Peder Severin Krøyer', 'Ivan Shishkin', 'Isaac Levitan', 'Arkhip Kuindzhi', 'Ivan Aivazovsky']],
-  ['Visionary', ['William Blake']],
+  ['Japanese prints', ['Utagawa Hiroshige', 'Katsushika Hokusai', 'Ohara Koson']],
+  ['Northern quiet', ['Vilhelm Hammershøi', 'Harald Sohlberg', 'Frits Thaulow']],
+  ['Visionary', ['William Blake', 'Odilon Redon', 'Mikalojus Konstantinas Čiurlionis']],
 ];
 const paintSchool = (artist) => (PAINT_SCHOOLS.find((g) => g[1].includes(artist)) || ['Impressionists and after'])[0];
 const PAINT_MOODS = [['Water', ['sea', 'river', 'rain']], ['Gardens', ['garden']], ['Landscapes', ['land', 'snow', 'evening']], ['People', ['figure']], ['Still life', ['still']]];
@@ -3746,6 +3756,67 @@ const paintText = (name, fallback) => { try { return localStorage.getItem(name) 
 const paintWrite = (name, value) => { try { localStorage.setItem(name, String(value)); } catch (e) { /* private mode */ } };
 let paintView = paintText('svara.paintview', paintPref('svara.living', false) ? 'live' : 'still'), paintTurnSecs = +paintText('svara.paintturn', '10') || 10;
 let paintMix = 0, paintTurnAt = 0, paintMixAt = 0, paintTurnRow = null;
+// the paintings you keep with a heart, remembered on this device
+let paintHearts = (() => { try { const a = JSON.parse(localStorage.getItem('svara.hearts') || '[]'); return Array.isArray(a) ? a.filter((x) => typeof x === 'string').slice(0, 500) : []; } catch (e) { return []; } })();
+function paintHeart(k) {
+  const had = paintHearts.includes(k.id);
+  paintHearts = had ? paintHearts.filter((id) => id !== k.id) : [...paintHearts, k.id].slice(-500);
+  paintWrite('svara.hearts', JSON.stringify(paintHearts));
+  toast(had ? 'Taken out of your favourites' : 'Kept in your favourites  \u2665', 2200);
+  paintLabel();
+  if (paintPick === 'Hearts') paintFilter(); else paintSync();
+}
+// One painting a day, the same for everyone on the same date, free to all until midnight.
+let paintDaily = null, paintTodayBtn = null;
+async function paintOfDay() {
+  await paintOpenWorld();
+  const seen = new Map();
+  let pool = paintAll.filter((k) => { if (!k.commons) return false; const n = seen.get(k.artist) || 0; seen.set(k.artist, n + 1); return n < 6; });      // the best known of each painter
+  if (!pool.length) pool = paintAll;                                  // offline before the collection was ever fetched
+  const d = new Date(), day = Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000);
+  const shares = (a, b) => (b ? shares(b, a % b) : a);
+  let step = 101; while (shares(step, pool.length) !== 1) step++;
+  const pick = pool[(day * step) % pool.length];
+  if (paintDaily && paintDaily !== pick) paintDaily.free = PAINT_FREE.includes(paintDaily.id);
+  paintDaily = pick; pick.free = true;
+  return pick;
+}
+async function paintTodayCard() {
+  const k = await paintOfDay();
+  if (!paintTodayBtn) return;
+  paintTodayBtn.querySelector('img').src = paintThumb(k);
+  paintTodayBtn.querySelector('b').textContent = k.name;
+  paintTodayBtn.querySelector('i').textContent = [k.artist, k.year].filter(Boolean).join(', ');
+  paintTodayBtn.hidden = false;
+  paintSync();
+}
+async function paintToday() {
+  const k = await paintOfDay();
+  if (S.tour && S.tour.paint) S.tour = null;
+  if (await showPainting(k)) closeDrawers();
+}
+// once a day, a quiet line offering it: a tap shows it, otherwise it fades
+async function paintDayNudge() {
+  const day = new Date().toDateString();
+  if (paintNow() || document.body.classList.contains('zen') || modalStack.length || paintText('svara.dayseen', '') === day) return;
+  const k = await paintOfDay();
+  if (paintNow()) return;
+  paintWrite('svara.dayseen', day);
+  toast(`Today\u2019s painting: ${k.name}, ${k.artist} \u00b7 tap to see it`, 9000, true);
+  const t = $('#toast');
+  t.onclick = () => { t.onclick = null; t.classList.remove('on', 'act'); paintToday(); };
+}
+async function paintPlayHearts() {
+  await paintOpenWorld();
+  const mine = paintHearts.map((id) => paintAll.find((k) => k.id === id)).filter(Boolean);
+  const list = mine.filter((o) => o.free || can('figures'));
+  if (!list.length) { if (mine.length) gate('figures'); else toast('No favourites yet: tap the heart under a painting you like', 4200); return; }
+  paintSoundMood = null;
+  if (!(await showPainting(list[0]))) return;
+  S.tour = { paint: true, list, secs: paintEvery, t: 0, i: 0 };
+  closeDrawers();
+  toast(list.length === 1 ? 'Your favourite painting' : `Your favourites \u00b7 ${list.length} paintings in turn`, 3600);
+}
 // how alive the picture is this moment, from 0 to 1: it wakes and settles over two and a half seconds
 function paintAlive() {
   const now = performance.now(), dt = Math.min(0.1, (now - paintMixAt) / 1000); paintMixAt = now;
@@ -3762,8 +3833,9 @@ function paintLabel() {
   document.body.classList.toggle('painting', !!k);
   if (!k) { if (paintCard) paintCard.classList.remove('show'); paintShown = null; return; }
   if (!paintCard) {
-    paintCard = el('div', '', '<blockquote></blockquote><cite></cite><b></b><i></i><small></small><span class="views" role="group" aria-label="How the painting is shown"><button type="button" data-view="still">Original</button><button type="button" data-view="live">Living</button><button type="button" data-view="turns">Both</button></span>'); paintCard.id = 'plabel'; paintCard.setAttribute('aria-live', 'polite');
-    paintCard.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => paintSetView(b.dataset.view)));
+    paintCard = el('div', '', '<blockquote></blockquote><cite></cite><b></b><i></i><small></small><span class="views" role="group" aria-label="How the painting is shown"><button type="button" class="heart"></button><button type="button" data-view="still">Original</button><button type="button" data-view="live">Living</button><button type="button" data-view="turns">Both</button></span>'); paintCard.id = 'plabel'; paintCard.setAttribute('aria-live', 'polite');
+    paintCard.querySelectorAll('button[data-view]').forEach((b) => b.addEventListener('click', () => paintSetView(b.dataset.view)));
+    paintCard.querySelector('.heart').addEventListener('click', () => { const k = paintNow(); if (k) paintHeart(k); });
     kal.cv.insertAdjacentElement('afterend', paintCard);
   }
   const at = (sel) => paintCard.querySelector(sel);
@@ -3773,7 +3845,10 @@ function paintLabel() {
   at('b').textContent = k.name;
   at('i').textContent = [`${k.artist}${k.year ? ', ' + k.year : ''}`, k.medium, k.size].filter(Boolean).join(' · ');
   at('small').textContent = paintOwner(k);
-  paintCard.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.view === paintView ? 'true' : 'false'));
+  paintCard.querySelectorAll('button[data-view]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.view === paintView ? 'true' : 'false'));
+  const heart = at('.heart'), kept = paintHearts.includes(k.id);
+  heart.textContent = kept ? '\u2665' : '\u2661'; heart.setAttribute('aria-pressed', kept ? 'true' : 'false');
+  heart.setAttribute('aria-label', kept ? 'Remove from your favourites' : 'Add to your favourites'); heart.title = heart.getAttribute('aria-label');
   paintCard.classList.add('show');
   if (paintShown !== k) { paintShown = k; paintQuoteAt = performance.now(); }
   paintBoxAt = 0;
@@ -3908,7 +3983,7 @@ paintMore.type = 'button'; paintMore.addEventListener('click', () => paintPage()
 function paintSync() {
   paintChips.forEach(([btn, on]) => btn.setAttribute('aria-pressed', on() ? 'true' : 'false'));
   if (paintTurnRow) paintTurnRow.hidden = paintView !== 'turns';
-  paintCards.forEach(([b, k]) => { b.classList.toggle('on', !!kal && kal.on && kal.current === k); b.classList.toggle('locked', !k.free && !can('figures')); });
+  paintCards.forEach(([b, k]) => { b.classList.toggle('on', !!kal && kal.on && kal.current === k); b.classList.toggle('locked', !k.free && !can('figures')); b.classList.toggle('hearted', paintHearts.includes(k.id)); });
 }
 function paintCardFor(k) {
   const b = el('button', 'paint-card'); b.type = 'button'; b.title = `${k.name} · ${k.artist}`;
@@ -3929,11 +4004,11 @@ function paintPage() {
 function paintFilter(name) {
   if (name !== undefined) paintPick = name;
   const mood = PAINT_MOODS.find((m) => m[0] === paintPick), words = paintFind.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  paintList = paintAll.filter((k) => (!mood || mood[1].includes(k.mood))
+  paintList = paintAll.filter((k) => (!mood || mood[1].includes(k.mood)) && (paintPick !== 'Hearts' || paintHearts.includes(k.id))
     && (!paintWho || (paintWho.startsWith('school:') ? paintSchool(k.artist) === paintWho.slice(7) : k.artist === paintWho))
     && (!words.length || words.every((w) => `${k.name} ${k.artist} ${k.year} ${k.commons ? k.credit : 'National Gallery of Art'}`.toLowerCase().includes(w))));
   paintCards.length = 0; paintShownTo = 0; paintGrid.replaceChildren(paintMore); paintGrid.scrollTop = 0;
-  paintCount.textContent = paintList.length === paintAll.length ? `${paintAll.length.toLocaleString()} works · museums and collections worldwide` : `${paintList.length.toLocaleString()} of ${paintAll.length.toLocaleString()} works`;
+  paintCount.textContent = paintList.length === paintAll.length ? `${paintAll.length.toLocaleString()} works · museums and collections worldwide` : paintPick === 'Hearts' && !paintList.length ? 'No favourites yet · tap the heart under a painting' : `${paintList.length.toLocaleString()} of ${paintAll.length.toLocaleString()} works`;
   paintPage();
 }
 // the list of painters, gathered by school, once the works are in
@@ -3965,10 +4040,13 @@ function paintStock() {
   const acts = el('div', 'kal-chips');
   const button = (label, act) => { const b = el('button', 'paint-act', label); b.type = 'button'; b.addEventListener('click', act); acts.appendChild(b); };
   button('▶ Play the gallery', paintPlay);
+  button('\u2665 Play my favourites', paintPlayHearts);
   button('‹ Back', () => paintStep(-1));
   button('Next ›', () => paintStep(1));
   button('Close the painting', () => { kaleidoOff(); closeDrawers(); toast('Back to worlds and symbols'); });
   paintEl.appendChild(acts);
+  paintTodayBtn = el('button', 'paint-today', '<img alt=""><span><small>Today\u2019s painting · free to everyone</small><b></b><i></i></span>');
+  paintTodayBtn.type = 'button'; paintTodayBtn.hidden = true; paintTodayBtn.addEventListener('click', paintToday); paintEl.appendChild(paintTodayBtn);
   chips('View every painting', [['Original', 'still'], ['Living', 'live'], ['Both in turn', 'turns']], () => paintView, paintSetView);
   paintTurnRow = chips('Change every', [['10 s', 10], ['20 s', 20], ['30 s', 30], ['1 min', 60]], () => paintTurnSecs, (v) => { paintTurnSecs = v; paintWrite('svara.paintturn', v); paintTurnAt = performance.now(); });
   const find = el('div', 'paint-find');
@@ -3978,7 +4056,7 @@ function paintStock() {
   paintPainter.setAttribute('aria-label', 'Painter');
   paintPainter.addEventListener('change', () => { paintWho = paintPainter.value; paintFilter(); });
   find.append(box, paintPainter); paintEl.appendChild(find);
-  chips('', [['All', 'All'], ...PAINT_MOODS.map((m) => [m[0], m[0]])], () => paintPick, paintFilter).classList.add('paint-filter');
+  chips('', [['All', 'All'], ...PAINT_MOODS.map((m) => [m[0], m[0]]), ['\u2665 Favourites', 'Hearts']], () => paintPick, paintFilter).classList.add('paint-filter');
   paintEl.appendChild(paintGrid);
   if ('IntersectionObserver' in window) new IntersectionObserver((seen) => { if (seen.some((e) => e.isIntersecting) && !paintMore.hidden && !paintEl.hidden) paintPage(); }, { root: paintGrid, rootMargin: '200px' }).observe(paintMore);
   chips('Words beside it', [['On', true], ['Off', false]], () => paintQuotes, (v) => { paintQuotes = v; paintKeep('svara.paintquotes', v); paintLabel(); });
@@ -4740,6 +4818,8 @@ function startStudioAudio(showWelcome = true) {
       randomStart(qc);
       const shared = new URLSearchParams(location.search).get('today');
       if (shared && /^\d{4}-\d{2}-\d{2}$/.test(shared)) setTimeout(() => pickKaleido(kalDay(shared)), 1500);
+      else if (new URLSearchParams(location.search).get('painting') === 'today') setTimeout(paintToday, 1500);
+      else setTimeout(paintDayNudge, 14000);
       if (S.wander && ctl.wscape.get() && !ctl.scape.get()) scapeDriftStart();
     }
     syncMediaSession(chakraName(S.chakra) + (audio.style > 0 ? ' · ' + STYLES[audio.style] : ''));
@@ -4760,7 +4840,7 @@ function installApp() {
 }
 addEventListener('offline', () => toast('You are offline \u00B7 Svara keeps working', 4000));
 addEventListener('online', () => toast('Back online', 2000));
-const APP_VERSION = 'v5.1';
+const APP_VERSION = 'v5.2';
 $('#appver').textContent = APP_VERSION;
 if (planName() === 'pro') { const bt = $('.brand-title'); if (bt && bt.firstChild) { bt.firstChild.textContent = 'SVARA '; const pr = el('span', 'brand-pro', 'Pro'); bt.insertBefore(pr, $('#appver')); } }
 $('#planchip').addEventListener('click', () => openPro());
