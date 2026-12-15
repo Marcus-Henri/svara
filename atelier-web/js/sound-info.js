@@ -7,7 +7,7 @@ export const STYLE_GROUPS = [
   ['Old traditions', ['Gamelan Dream', 'Gregorian Chant', 'Raga Dawn', 'Nile Evening']],
   ['Nocturnes', ['Piano Nocturne', 'Neon Nocturne', 'Harbour Nocturne', 'Tears in Rain', 'Night Train']],
   ['Deep ambient', ['Airports Drift', 'Mirror Plateaux', 'Orbital Drift', 'Velvet Decay', 'Arctic Stillness', 'Lucid Stillness', 'Chamber of Dusk', 'Nine Quiet Rooms', 'Black Forest Mist', 'Midnight Highway']],
-  ['Timeless melodies', ['Gymnopédie No. 1', 'Clair de Lune', 'Shenandoah', 'Sakura Sakura', 'Danny Boy', 'Winter Carillon', 'Brahms Lullaby', 'Auld Lang Syne', 'Ave Maria', 'Chopin Prelude in E minor', 'Raindrop Prelude', 'Solace']],
+  ['Timeless melodies', ['Gymnopédie No. 1', 'Clair de Lune', 'Shenandoah', 'Sakura Sakura', 'Danny Boy', 'Winter Carillon', 'Brahms Lullaby', 'Auld Lang Syne', 'Ave Maria', 'Chopin Prelude in E minor', 'Raindrop Prelude', 'Solace', 'Träumerei', 'Prelude in C', 'Gnossienne No. 1', 'Arabesque No. 1', 'Nocturne in E-flat', 'Goldberg Aria', 'Après un rêve', 'Prelude in B minor', 'Canon in D', 'Moonlight Sonata']],
 ];
 
 export const STYLE_INFO = {
@@ -51,14 +51,24 @@ export const STYLE_INFO = {
   'Chopin Prelude in E minor': 'Chopin’s slow prelude of 1839: a single long line over falling chords. Quiet and wistful.',
   'Raindrop Prelude': 'Chopin’s prelude of 1839, with the steady drop falling all the way through it.',
   'Solace': 'Scott Joplin’s Mexican serenade of 1909, played very slowly and softly, with none of the bounce.',
+  'Träumerei': 'Schumann’s “Dreaming” of 1838: a slow, tender song on felt piano with soft harp.',
+  'Prelude in C': 'Bach’s first prelude from The Well-Tempered Clavier: slow waves of broken chords on a harp.',
+  'Gnossienne No. 1': 'Erik Satie’s strange, slow piece of 1890: one lonely line over a gentle sway.',
+  'Arabesque No. 1': 'Debussy’s flowing early piece, its rippling arpeggios played slowly on a harp.',
+  'Nocturne in E-flat': 'Chopin’s best-loved nocturne (Op. 9 No. 2): a long singing line over a rocking left hand.',
+  'Goldberg Aria': 'The stately, ornamented aria from Bach’s Goldberg Variations, on felt piano.',
+  'Après un rêve': 'Fauré’s song “After a Dream” of 1877, its melody sung by a soft choir.',
+  'Prelude in B minor': 'Chopin’s slow Prelude No. 6: a low singing line under quiet, pulsing chords.',
+  'Canon in D': 'Pachelbel’s Canon: the same ground bass walking underneath, over and over, as the melody falls.',
+  'Moonlight Sonata': 'The slow first movement of Beethoven’s sonata of 1801: rippling triplets under a long, dark melody.',
   'Winter Carillon': 'Silent Night and Greensleeves, whisper-slow on music box and harp.',
 };
 
 export const SCENE_GROUPS = [
   ['Rain', ['Sand & Rain', 'Rain on Glass', 'Thunder Lullaby', 'Rainy Night Piano', 'Penthouse Rain', 'Kyoto Rain', 'Tears in Rain', 'Gymnopédie · Soft Rain', 'Raindrop Prelude · Rain']],
-  ['Sea, river & garden water', ['Ocean Lullaby', 'Morning Tide', 'Midnight Harbour', 'Midnight Lighthouse', 'Clair de Lune · Moonlight', 'Mountain Stream', 'Lake at Dusk', 'Water Garden', 'Shenandoah · Open Sky', 'Danny Boy · Emerald Glen']],
-  ['Forest, desert & mountain', ['Forest Morning', 'Black Forest Mist', 'Desert Dusk', 'Alpine Cabin', 'Winter Carillon · Silent Night', 'Auld Lang Syne · Winter Night']],
-  ['Temples & stillness', ['Temple Dawn', 'Quiet Cloister', 'Sakura · Kyoto Courtyard', 'Crystal Lull', 'Midnight Chimes', 'Starlit Bowls', 'Lucid Stillness', 'Chamber of Dusk', 'Nine Quiet Rooms', 'Brahms Lullaby · Night', 'Ave Maria · Cloister']],
+  ['Sea, river & garden water', ['Ocean Lullaby', 'Morning Tide', 'Midnight Harbour', 'Midnight Lighthouse', 'Clair de Lune · Moonlight', 'Mountain Stream', 'Lake at Dusk', 'Water Garden', 'Shenandoah · Open Sky', 'Danny Boy · Emerald Glen', 'Nocturne · Moonlit Sea', 'Après un rêve · Lake', 'Canon in D · Morning Stream']],
+  ['Forest, desert & mountain', ['Forest Morning', 'Black Forest Mist', 'Desert Dusk', 'Alpine Cabin', 'Winter Carillon · Silent Night', 'Auld Lang Syne · Winter Night', 'Prelude in C · Garden']],
+  ['Temples & stillness', ['Temple Dawn', 'Quiet Cloister', 'Sakura · Kyoto Courtyard', 'Crystal Lull', 'Midnight Chimes', 'Starlit Bowls', 'Lucid Stillness', 'Chamber of Dusk', 'Nine Quiet Rooms', 'Brahms Lullaby · Night', 'Ave Maria · Cloister', 'Träumerei · Evening Hush', 'Moonlight Sonata · Quiet Night']],
   ['Journeys & sky', ['Night Train', 'Midnight Highway', 'Airports Lounge', 'Cloud Sea 35,000 ft', 'Orbital Cupola']],
 ];
 
@@ -76,6 +86,12 @@ export const SCENE_INFO = {
   'Auld Lang Syne · Winter Night': 'The old song of friendship on a still winter night, with a little wind.',
   'Brahms Lullaby · Night': 'The lullaby on a music box, over the deep hum of a sleeping house.',
   'Ave Maria · Cloister': 'Schubert’s Ave Maria in a stone cloister, with soft drips echoing.',
+  'Moonlight Sonata · Quiet Night': 'Beethoven’s slow Moonlight movement over the deep hum of a sleeping house.',
+  'Träumerei · Evening Hush': 'Schumann’s “Dreaming” over the low hum of a quiet house at night.',
+  'Prelude in C · Garden': 'Bach’s first prelude on a harp, with leaves stirring in a quiet garden.',
+  'Nocturne · Moonlit Sea': 'Chopin’s nocturne beside slow waves, under a low moon.',
+  'Après un rêve · Lake': 'Fauré’s “After a Dream” sung softly over still water at dusk.',
+  'Canon in D · Morning Stream': 'Pachelbel’s Canon beside a clear stream, early in the day.',
   'Ocean Lullaby': 'Singing-bowl chords rocking over long, slow waves.',
   'Morning Tide': 'An Indian flute rising over gentle surf as the day begins.',
   'Midnight Harbour': 'Quiet piano and harp beside dark water lapping at the quay.',

@@ -560,6 +560,28 @@ style[40] = P('M12 3.8c3.2 4 5.2 6.6 5.2 9.4a5.2 5.2 0 0 1-10.4 0c0-2.8 2-5.4 5.
 // 41 Solace: a low sun over a still horizon
 style[41] = P('M7.6 16a4.4 4.4 0 0 1 8.8 0') + P('M3.6 16h16.8M6 19.4h12', O(0.6)) + P('M12 5.4v2.4M5.8 8.2l1.7 1.7M18.2 8.2l-1.7 1.7', O(0.6));
 
+// 42 Traumerei: a thought cloud, for dreaming
+style[42] = P('M7 15.6h10a3.4 3.4 0 0 0 .4-6.8 5 5 0 0 0-9.6 1.1A2.9 2.9 0 0 0 7 15.6Z') + DOT(8.4, 19.2, 0.9) + DOT(5.8, 21, 0.6);
+// 43 Prelude in C: a slow rising wave of broken chord, five notes over a line
+style[43] = P('M4 19.6h16', O(0.55)) + DOT(6, 16.4, 0.95) + DOT(9, 12.6, 0.95) + DOT(12, 9, 0.95) + DOT(15, 12.6, 0.95) + DOT(18, 16.4, 0.95);
+// 44 Gnossienne: a spiral turning inwards
+style[44] = P('M12 12.2a1.4 1.4 0 0 1 1.4 1.4 3 3 0 0 1-3 3 4.6 4.6 0 0 1-4.6-4.6 6.2 6.2 0 0 1 6.2-6.2 7.8 7.8 0 0 1 7.8 7.8');
+// 45 Arabesque: two flowing lines under a star
+style[45] = P('M3.6 14c3-6 5.4 6 8.4 0s5.4 6 8.4 0') + P('M3.6 18.2c3-4.8 5.4 4.8 8.4 0s5.4 4.8 8.4 0', O(0.55)) + DOT(12, 6.4, 0.85);
+// 46 Nocturne: a moon over a still line
+style[46] = P(moon(12, 9.4, 4.2, 2, 3.6, -145)) + P('M5 19h14', O(0.55)) + DOT(18, 5.4, 0.7);
+// 47 Goldberg Aria: three notes on a three-line staff
+style[47] = P('M4 7h16M4 11h16M4 15h16', O(0.45)) + DOT(7.5, 15, 1.5) + DOT(12, 11, 1.5) + DOT(16.5, 7, 1.5);
+// 48 Apres un reve: a hill under three stars
+style[48] = P('M5 17.6h14') + P('M6.4 17.6a5.6 5.6 0 0 1 11.2 0', O(0.7)) + DOT(9, 7.5, 0.7) + DOT(15, 6, 0.9) + DOT(12, 10.2, 0.6);
+// 49 Prelude in B minor: three slow descending bars over a dot
+style[49] = P('M5 7.6h14M7 12h10M9.4 16.4h5.2', O(0.9)) + DOT(12, 19.8, 0.8);
+// 50 Canon: the same wave sung twice, one after the other
+style[50] = P('M3.4 9.6c2.6-3.4 5-3.4 7.6 0s5 3.4 7.6 0') + P('M6.4 16c2.6-3.4 5-3.4 7.6 0s5 3.4 7.6 0', O(0.7));
+
+// 51 Moonlight Sonata: a moon over slow triplet ripples
+style[51] = P(moon(12, 8.4, 4, 1.9, 3.4, -145)) + P('M4 16c2.6-2 5-2 7.5 0s5 2 8.5 0', O(0.7)) + P('M6 19.6c2.2-1.4 4.2-1.4 6 0s3.8 1.4 6 0', O(0.5));
+
 // Soundscapes, for the Now Playing window (0 off, 4 and 5 retired)
 const cloud = 'M7.2 15.6h9.6a3.4 3.4 0 0 0 .4-6.8 5 5 0 0 0-9.6 1A2.9 2.9 0 0 0 7.2 15.6Z';
 const scape = [];

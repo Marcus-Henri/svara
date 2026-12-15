@@ -19,15 +19,16 @@ export const SCALES = [
 ];
 export const KEYS = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
 // level of each music style (by number) so that changing style never feels like the volume was turned
-const STYLE_TRIM = [1, 0.67, 1.05, 0.72, 0.56, 0.53, 0.95, 0.88, 1, 1.02, 0.7, 1.25, 0.4, 0.72, 1.09, 1.02, 1.48, 1.12, 1.51, 1.03, 1, 1.84, 2.06, 1.57, 1.82, 2.12, 1.71, 2.48, 2.04, 0.47, 0.75, 1.46, 1.28, 1.09, 1.2, 1.11, 1.2, 1.2, 1.25, 1.2, 1.15, 1.15];
+const STYLE_TRIM = [1, 0.67, 1.05, 0.72, 0.56, 0.53, 0.95, 0.88, 1, 1.02, 0.7, 1.25, 0.4, 0.72, 1.09, 1.02, 1.48, 1.12, 1.51, 1.03, 1, 1.84, 2.06, 1.57, 1.82, 2.12, 1.71, 2.48, 2.04, 0.47, 0.75, 1.46, 1.28, 1.09, 1.2, 1.11, 1.2, 1.2, 1.25, 1.2, 1.15, 0.95, 0.93, 0.83, 1.07, 1.23, 1.02, 1.11, 1.21, 0.86, 1.48, 2.0];
 export const STYLES = ['Off (drone only)', 'Arpeggio Garden', 'Rain of Notes', 'Chord Pads', 'Melody Drift', 'Euclidean Pulse',
   'Wind Chimes', 'Bowl Swells', 'Tanpura Drone', 'Lullaby Box', 'Gamelan Dream', 'Gregorian Chant', 'Raga Dawn', 'Nile Evening', 'Neon Nocturne',
   'Piano Nocturne', 'Airports Drift', 'Harbour Nocturne', 'Tears in Rain', 'Winter Hearth', 'Night Train',
   'Mirror Plateaux', 'Orbital Drift', 'Velvet Decay', 'Arctic Stillness',
   'Lucid Stillness', 'Chamber of Dusk', 'Nine Quiet Rooms', 'Black Forest Mist', 'Midnight Highway', 'Danny Boy', 'Winter Carillon',
   'Gymnopédie No. 1', 'Clair de Lune', 'Shenandoah', 'Sakura Sakura',
-  'Brahms Lullaby', 'Auld Lang Syne', 'Ave Maria', 'Chopin Prelude in E minor', 'Raindrop Prelude', 'Solace'];
-const TUNE_STYLES = { 36: 'brahms', 37: 'auld', 38: 'ave', 39: 'chopin4', 40: 'raindrop', 41: 'solace' };   // styles played from note lists (tunes.js)
+  'Brahms Lullaby', 'Auld Lang Syne', 'Ave Maria', 'Chopin Prelude in E minor', 'Raindrop Prelude', 'Solace',
+  'Träumerei', 'Prelude in C', 'Gnossienne No. 1', 'Arabesque No. 1', 'Nocturne in E-flat', 'Goldberg Aria', 'Après un rêve', 'Prelude in B minor', 'Canon in D', 'Moonlight Sonata'];
+const TUNE_STYLES = { 36: 'brahms', 37: 'auld', 38: 'ave', 39: 'chopin4', 40: 'raindrop', 41: 'solace', 42: 'traumerei', 43: 'preludec', 44: 'gnoss1', 45: 'arabesque', 46: 'nocturne92', 47: 'goldberg', 48: 'apres', 49: 'prelude6', 50: 'canon', 51: 'moonlight' };   // styles played from note lists (tunes.js)
 const SOFT_TOP = 4200;     // Hz: the music bus rolls off here, so nothing is thin or piercing
 export const INSTRUMENTS = ['Crystal Bowl', 'Handpan', 'Kalimba', 'Tubular Chime', 'Glass Pad',
   'Music Box', 'Soft Harp', 'Felt Piano', 'Singing Swell', 'Tanpura', 'Gamelan',
@@ -964,7 +965,10 @@ export class AudioEngine {
     s.connect(bp); bp.connect(e); e.connect(p); p.connect(this.musicLP); s.start(t, rnd(0, 2)); s.stop(t + 0.12);
   }
 
-  /* -------------------------------------------------------------- ASMR beds */
+  /* -------------------------------------------------------------- ASMR beds
+     Each bed has its volume control made at the start, but its sound (the noise it is made from, its filters and slow movements)
+     is made only when something asks for it (_bedWake), and is stopped again after a minute of silence (_bedSweep).
+     So nothing idles in the background: the app starts lighter and quicker, and a phone does less work. */
   _buildBeds(sr) {
     const ctx = this.ctx;
     const xfadeLoop = (buf, fadeSecs) => {
@@ -980,19 +984,22 @@ export class AudioEngine {
       }
       return out;
     };
-    // shared noise
+    // shared noise: the short one is always there (the drops, thunder and laps use it); the long ones are made the first time they are needed
     const nb = ctx.createBuffer(1, sr * 4, sr); const nd = nb.getChannelData(0);
     for (let i = 0; i < nd.length; i++) nd[i] = rnd(-1, 1);
     this.noiseBuf = nb;
-    const rawPink = ctx.createBuffer(1, sr * 7, sr); const pd = rawPink.getChannelData(0);
-    let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
-    for (let i = 0; i < pd.length; i++) {
-      const w = rnd(-1, 1);
-      b0 = 0.99886 * b0 + w * 0.0555179; b1 = 0.99332 * b1 + w * 0.0750759; b2 = 0.96900 * b2 + w * 0.1538520;
-      b3 = 0.86650 * b3 + w * 0.3104856; b4 = 0.55000 * b4 + w * 0.5329522; b5 = -0.7616 * b5 - w * 0.0168980;
-      pd[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + w * 0.5362) * 0.11; b6 = w * 0.115926;
-    }
-    const pink = xfadeLoop(rawPink, 1.0);
+    const memo = {}, once = (k, f) => memo[k] || (memo[k] = f());
+    const pinkB = () => once('pink', () => {
+      const rawPink = ctx.createBuffer(1, sr * 7, sr); const pd = rawPink.getChannelData(0);
+      let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+      for (let i = 0; i < pd.length; i++) {
+        const w = rnd(-1, 1);
+        b0 = 0.99886 * b0 + w * 0.0555179; b1 = 0.99332 * b1 + w * 0.0750759; b2 = 0.96900 * b2 + w * 0.1538520;
+        b3 = 0.86650 * b3 + w * 0.3104856; b4 = 0.55000 * b4 + w * 0.5329522; b5 = -0.7616 * b5 - w * 0.0168980;
+        pd[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + w * 0.5362) * 0.11; b6 = w * 0.115926;
+      }
+      return xfadeLoop(rawPink, 1.0);
+    });
     // sand: sparse crackles (whisper) and dense crackles (pour/brush), seamlessly crossfaded
     const crackle = (density) => {
       const buf = ctx.createBuffer(1, sr * 4.5, sr); const d = buf.getChannelData(0);
@@ -1003,38 +1010,17 @@ export class AudioEngine {
       }
       return xfadeLoop(buf, 0.5);
     };
+    // every source made while a bed is being built is noted, so the bed can be stopped later
+    let rec = null; const track = (n) => { if (rec) rec.push(n); return n; };
     const loop = (buf, filters, gainNode) => {
-      const s = ctx.createBufferSource(); s.buffer = buf; s.loop = true;
+      const s = track(ctx.createBufferSource()); s.buffer = buf; s.loop = true;
       let node = s; filters.forEach((f) => { node.connect(f); node = f; }); node.connect(gainNode); s.start(0, rnd(0, 1));
       return s;
     };
     const mkG = (v) => { const g = ctx.createGain(); g.gain.value = v; return g; };
     const bq = (type, f, q = 0.7) => { const b = ctx.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; return b; };
-
-    this.rainG = mkG(0); this.rainG.connect(this.ambBus);
-    loop(pink, [bq('highpass', 900), bq('lowpass', 7800)], this.rainG);
-    // wind: LFO modulates dedicated windMod (always positive 0.46..0.98) BEFORE windG so Wind = 0 is 100% silent
-    this.windG = mkG(0); this.windMod = mkG(0.72); this.windFilter = bq('lowpass', 420, 0.9);
-    const wsrc = ctx.createBufferSource(); wsrc.buffer = pink; wsrc.loop = true;
-    wsrc.connect(this.windFilter); this.windFilter.connect(this.windMod); this.windMod.connect(this.windG); this.windG.connect(this.ambBus); wsrc.start(0, 1.3);
-    const wl = ctx.createOscillator(); wl.frequency.value = 0.07; const wlg = ctx.createGain(); wlg.gain.value = 260; wl.connect(wlg); wlg.connect(this.windFilter.frequency); wl.start();
-    const wl2 = ctx.createOscillator(); wl2.frequency.value = 0.043; const wlg2 = ctx.createGain(); wlg2.gain.value = 0.26; wl2.connect(wlg2); wlg2.connect(this.windMod.gain); wl2.start();
-    this.sandG = mkG(0); this.sandG.connect(this.ambBus);
-    loop(crackle(180), [bq('bandpass', 2300, 0.6), bq('lowpass', 3400, 0.5)], this.sandG);
-    this.flowG = mkG(0); this.flowG.connect(this.ambBus);
-    loop(crackle(2600), [bq('bandpass', 2600, 0.6), bq('highpass', 900), bq('lowpass', 4200, 0.5)], this.flowG);
-
-    // ---- soundscapes: ocean swells (foam swells cleanly at 1x wave rate, never negative)
-    this.oceanG = mkG(0); this.oceanG.connect(this.ambBus);
-    const swell = mkG(0.54); const oLP = bq('lowpass', 700, 0.6);
-    const os = ctx.createBufferSource(); os.buffer = pink; os.loop = true; os.connect(oLP); oLP.connect(swell); swell.connect(this.oceanG); os.start(0, 2.1);
-    const o1 = ctx.createOscillator(); o1.frequency.value = 0.105; const o1g = ctx.createGain(); o1g.gain.value = 0.42; o1.connect(o1g); o1g.connect(swell.gain); o1.start();
-    const o2 = ctx.createOscillator(); o2.frequency.value = 0.071; const o2g = ctx.createGain(); o2g.gain.value = 500; o2.connect(o2g); o2g.connect(oLP.frequency); o2.start();
-    const foam = mkG(0.065); const fHP = bq('highpass', 2400, 0.5);
-    const fs = ctx.createBufferSource(); fs.buffer = nb; fs.loop = true; fs.connect(fHP); fHP.connect(foam); foam.connect(this.oceanG); fs.start(0, 0.7);
-    const o3 = ctx.createOscillator(); o3.frequency.value = 0.105; const o3p = ctx.createGain(); o3p.gain.value = 0.06; o3.connect(o3p); o3p.connect(foam.gain); o3.start(ctx.currentTime + 1.4);
-
-    // ---- crossfaded 20 second stereo pink noise so stream, hum, and soft rain never thump at loop boundaries
+    const lfo = (f, amount, target) => { const o = track(ctx.createOscillator()); o.frequency.value = f; const g = ctx.createGain(); g.gain.value = amount; o.connect(g); g.connect(target); o.start(); return o; };
+    // crossfaded 20 second stereo pink noise so stream, hum, and soft rain never thump at loop boundaries
     const makePink = (secs) => {
       const b = ctx.createBuffer(2, Math.floor(sr * (secs + 1.5)), sr);
       for (let c = 0; c < 2; c++) {
@@ -1048,107 +1034,168 @@ export class AudioEngine {
       }
       return xfadeLoop(b, 1.5);
     };
-    const lpink = makePink(20);
-    const lfo = (f, amount, target) => { const o = ctx.createOscillator(); o.frequency.value = f; const g = ctx.createGain(); g.gain.value = amount; o.connect(g); g.connect(target); o.start(); return o; };
-    // gentle stream: two bands of water, wandering on unrelated slow cycles, plus the odd bubble
-    this.streamG = mkG(0); this.streamG.connect(this.ambBus);
-    const ss = ctx.createBufferSource(); ss.buffer = lpink; ss.loop = true;
-    const sHP = bq('highpass', 350, 0.5), sBP = bq('bandpass', 1400, 0.45), sLvl = mkG(0.8);
-    ss.connect(sHP); sHP.connect(sBP); sBP.connect(sLvl); sLvl.connect(this.streamG); ss.start(0, rnd(0, 14));
-    lfo(0.17, 520, sBP.frequency); lfo(0.071, 380, sBP.frequency); lfo(0.23, 0.22, sLvl.gain);
-    const ss2 = ctx.createBufferSource(); ss2.buffer = lpink; ss2.loop = true;
-    const s2BP = bq('bandpass', 3300, 1.1), s2L = mkG(0.25);
-    ss2.connect(s2BP); s2BP.connect(s2L); s2L.connect(this.streamG); ss2.start(0, rnd(0, 14));
-    lfo(0.31, 900, s2BP.frequency); lfo(0.13, 0.12, s2L.gain);
-    // deep night hum: low noise and a handful of drones that each swell and sink on their own cycle
-    this.humG = mkG(0); this.humG.connect(this.ambBus);
-    const hs = ctx.createBufferSource(); hs.buffer = lpink; hs.loop = true;
-    const hLP = bq('lowpass', 220, 0.5), hLvl = mkG(1.3);
-    hs.connect(hLP); hLP.connect(hLvl); hLvl.connect(this.humG); hs.start(0, rnd(0, 14));
-    lfo(0.029, 60, hLP.frequency);
-    [[55, 0, 0.07, 0.021], [55, 0.27, 0.07, 0.034], [82.41, -0.19, 0.05, 0.017], [110, 0.33, 0.04, 0.041], [164.81, -0.4, 0.02, 0.027], [220.4, 0.21, 0.01, 0.053]].forEach(([f, db, g, lf]) => {
-      const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = f + db;
-      const og = mkG(g); o.connect(og); og.connect(this.humG); o.start();
-      lfo(lf, g * 0.6, og.gain);
-    });
+    const lpinkB = () => once('lpink', () => makePink(20));
 
-    // ---- three quiet ones, made to be slept to: nothing in them clicks, crackles or rises above a soft treble
+    // the volume controls: all there from the start, all at nothing
+    for (const [prop, name] of [['rainG', 'rain'], ['windG', 'wind'], ['sandG', 'sand'], ['flowG', 'flow'], ['oceanG', 'ocean'], ['streamG', 'stream'], ['humG', 'hum'],
+      ['stickG', 'stick'], ['leafG', 'leaf'], ['chimeG', 'chime'], ['caveG', 'cave'], ['lakeG', 'lake'], ['softG', 'soft'], ['brownG', 'brown']]) { this[prop] = mkG(0); this[prop].connect(this.ambBus); }
+    // garden wind chimes: nothing sounds until they are chosen, so there is nothing to build
+    const chimeRoom = mkG(0.55); this.chimeG.connect(chimeRoom); chimeRoom.connect(this.verbIn);
+    this._stickAt = 0; this._stickN = 0; this._lapAt = 0; this._callAt = 0; this._callN = 0;
+
+    const make = {};
+    make.rain = () => loop(pinkB(), [bq('highpass', 900), bq('lowpass', 7800)], this.rainG);
+    // wind: LFO modulates dedicated windMod (always positive 0.46..0.98) BEFORE windG so Wind = 0 is 100% silent
+    make.wind = () => {
+      this.windMod = mkG(0.72); this.windFilter = bq('lowpass', 420, 0.9);
+      const wsrc = track(ctx.createBufferSource()); wsrc.buffer = pinkB(); wsrc.loop = true;
+      wsrc.connect(this.windFilter); this.windFilter.connect(this.windMod); this.windMod.connect(this.windG); wsrc.start(0, 1.3);
+      const wl = track(ctx.createOscillator()); wl.frequency.value = 0.07; const wlg = ctx.createGain(); wlg.gain.value = 260; wl.connect(wlg); wlg.connect(this.windFilter.frequency); wl.start();
+      const wl2 = track(ctx.createOscillator()); wl2.frequency.value = 0.043; const wlg2 = ctx.createGain(); wlg2.gain.value = 0.26; wl2.connect(wlg2); wlg2.connect(this.windMod.gain); wl2.start();
+    };
+    make.sand = () => loop(crackle(180), [bq('bandpass', 2300, 0.6), bq('lowpass', 3400, 0.5)], this.sandG);
+    make.flow = () => loop(crackle(2600), [bq('bandpass', 2600, 0.6), bq('highpass', 900), bq('lowpass', 4200, 0.5)], this.flowG);
+    // soundscapes: ocean swells (foam swells cleanly at 1x wave rate, never negative)
+    make.ocean = () => {
+      const swell = mkG(0.54); const oLP = bq('lowpass', 700, 0.6);
+      const os = track(ctx.createBufferSource()); os.buffer = pinkB(); os.loop = true; os.connect(oLP); oLP.connect(swell); swell.connect(this.oceanG); os.start(0, 2.1);
+      const o1 = track(ctx.createOscillator()); o1.frequency.value = 0.105; const o1g = ctx.createGain(); o1g.gain.value = 0.42; o1.connect(o1g); o1g.connect(swell.gain); o1.start();
+      const o2 = track(ctx.createOscillator()); o2.frequency.value = 0.071; const o2g = ctx.createGain(); o2g.gain.value = 500; o2.connect(o2g); o2g.connect(oLP.frequency); o2.start();
+      const foam = mkG(0.065); const fHP = bq('highpass', 2400, 0.5);
+      const fs = track(ctx.createBufferSource()); fs.buffer = nb; fs.loop = true; fs.connect(fHP); fHP.connect(foam); foam.connect(this.oceanG); fs.start(0, 0.7);
+      const o3 = track(ctx.createOscillator()); o3.frequency.value = 0.105; const o3p = ctx.createGain(); o3p.gain.value = 0.06; o3.connect(o3p); o3p.connect(foam.gain); o3.start(ctx.currentTime + 1.4);
+    };
+    // gentle stream: two bands of water, wandering on unrelated slow cycles, plus the odd bubble
+    make.stream = () => {
+      const lpink = lpinkB();
+      const ss = track(ctx.createBufferSource()); ss.buffer = lpink; ss.loop = true;
+      const sHP = bq('highpass', 350, 0.5), sBP = bq('bandpass', 1400, 0.45), sLvl = mkG(0.8);
+      ss.connect(sHP); sHP.connect(sBP); sBP.connect(sLvl); sLvl.connect(this.streamG); ss.start(0, rnd(0, 14));
+      lfo(0.17, 520, sBP.frequency); lfo(0.071, 380, sBP.frequency); lfo(0.23, 0.22, sLvl.gain);
+      const ss2 = track(ctx.createBufferSource()); ss2.buffer = lpink; ss2.loop = true;
+      const s2BP = bq('bandpass', 3300, 1.1), s2L = mkG(0.25);
+      ss2.connect(s2BP); s2BP.connect(s2L); s2L.connect(this.streamG); ss2.start(0, rnd(0, 14));
+      lfo(0.31, 900, s2BP.frequency); lfo(0.13, 0.12, s2L.gain);
+    };
+    // deep night hum: low noise and a handful of drones that each swell and sink on their own cycle
+    make.hum = () => {
+      const hs = track(ctx.createBufferSource()); hs.buffer = lpinkB(); hs.loop = true;
+      const hLP = bq('lowpass', 220, 0.5), hLvl = mkG(1.3);
+      hs.connect(hLP); hLP.connect(hLvl); hLvl.connect(this.humG); hs.start(0, rnd(0, 14));
+      lfo(0.029, 60, hLP.frequency);
+      [[55, 0, 0.07, 0.021], [55, 0.27, 0.07, 0.034], [82.41, -0.19, 0.05, 0.017], [110, 0.33, 0.04, 0.041], [164.81, -0.4, 0.02, 0.027], [220.4, 0.21, 0.01, 0.053]].forEach(([f, db, g, lf]) => {
+        const o = track(ctx.createOscillator()); o.type = 'sine'; o.frequency.value = f + db;
+        const og = mkG(g); o.connect(og); og.connect(this.humG); o.start();
+        lfo(lf, g * 0.6, og.gain);
+      });
+    };
+    // three quiet ones, made to be slept to: nothing in them clicks, crackles or rises above a soft treble
     // rainstick (keeps handcrafted stereo L-to-R sweep direct to ambBus so HRTF doesn't collapse it to mono)
     // Each turn of the stick is its own short buffer; _tickRainstick() plays one, then rests for 16 to 30 seconds
-    const turn = (dir) => {
-      const dur = rnd(9, 10.5), rsb = ctx.createBuffer(2, Math.ceil(sr * (dur + 0.2)), sr), rL = rsb.getChannelData(0), rR = rsb.getChannelData(1);
-      let tt = 0;
-      while (tt < dur) {
-        // each tilt thins out and falls quiet over its last 45%, so it never stops mid-pour
-        const tail = (u) => { const x = Math.min(1, Math.max(0, (u / dur - 0.55) / 0.45)); return Math.pow(Math.cos(x * Math.PI / 2), 2); };
-        const env = (1 - Math.exp(-tt / 0.5)) * Math.exp(-tt / (dur * 0.6)) * tail(tt);
-        tt += -Math.log(1 - Math.random()) / (30 * tail(tt) + 1100 * env + 2);
-        const f = rnd(1100, 3000) * (1 - 0.2 * tt / dur), a = rnd(0.25, 1) * (0.35 + 0.65 * env) * 0.3 * tail(tt);
-        const len = Math.floor(sr * rnd(0.005, 0.014)), at = Math.floor(tt * sr);
-        const pan = Math.max(-1, Math.min(1, dir * (-0.7 + 1.4 * tt / dur) + rnd(-0.2, 0.2)));
-        const gl = Math.cos((pan + 1) * Math.PI / 4), gr = Math.sin((pan + 1) * Math.PI / 4), w = 2 * Math.PI * f / sr;
-        for (let i = 0; i < len && at + i < rL.length; i++) {
-          const s = Math.sin(w * i) * Math.pow(Math.sin(Math.PI * i / len), 2) * Math.exp(-3 * i / len) * a;
-          rL[at + i] += s * gl; rR[at + i] += s * gr;
+    make.stick = () => once('stick', () => {
+      const turn = (dir) => {
+        const dur = rnd(9, 10.5), rsb = ctx.createBuffer(2, Math.ceil(sr * (dur + 0.2)), sr), rL = rsb.getChannelData(0), rR = rsb.getChannelData(1);
+        let tt = 0;
+        while (tt < dur) {
+          // each tilt thins out and falls quiet over its last 45%, so it never stops mid-pour
+          const tail = (u) => { const x = Math.min(1, Math.max(0, (u / dur - 0.55) / 0.45)); return Math.pow(Math.cos(x * Math.PI / 2), 2); };
+          const env = (1 - Math.exp(-tt / 0.5)) * Math.exp(-tt / (dur * 0.6)) * tail(tt);
+          tt += -Math.log(1 - Math.random()) / (30 * tail(tt) + 1100 * env + 2);
+          const f = rnd(1100, 3000) * (1 - 0.2 * tt / dur), a = rnd(0.25, 1) * (0.35 + 0.65 * env) * 0.3 * tail(tt);
+          const len = Math.floor(sr * rnd(0.005, 0.014)), at = Math.floor(tt * sr);
+          const pan = Math.max(-1, Math.min(1, dir * (-0.7 + 1.4 * tt / dur) + rnd(-0.2, 0.2)));
+          const gl = Math.cos((pan + 1) * Math.PI / 4), gr = Math.sin((pan + 1) * Math.PI / 4), w = 2 * Math.PI * f / sr;
+          for (let i = 0; i < len && at + i < rL.length; i++) {
+            const s = Math.sin(w * i) * Math.pow(Math.sin(Math.PI * i / len), 2) * Math.exp(-3 * i / len) * a;
+            rL[at + i] += s * gl; rR[at + i] += s * gr;
+          }
         }
-      }
-      return rsb;
-    };
-    this._stickBufs = [turn(1), turn(-1), turn(1), turn(-1)];
-    this.stickG = mkG(0); this.stickG.connect(this.ambBus);
-    const stLP = bq('lowpass', 3200, 0.5), stBody = bq('peaking', 1500, 0.8); stBody.gain.value = 3;
-    stBody.connect(stLP); stLP.connect(this.stickG);
-    this.stickIn = stBody; this._stickAt = 0; this._stickN = 0;
-    // quiet forest: leaves stirring overhead, a breath at a time, a little different in each ear
-    this.leafG = mkG(0); this.leafG.connect(this.ambBus);
-    [[-0.55, 0.113, 0.047], [0.55, 0.087, 0.061]].forEach(([side, a1, a2]) => {
-      const src = ctx.createBufferSource(); src.buffer = lpink; src.loop = true;
-      const gust = mkG(0.5), pan = ctx.createStereoPanner(); pan.pan.value = side;
-      src.connect(bq('highpass', 700, 0.5)).connect(bq('bandpass', 1900, 0.5)).connect(bq('lowpass', 3600, 0.5)).connect(gust);
-      gust.connect(pan); pan.connect(this.leafG); src.start(0, rnd(0, 18));
-      lfo(a1, 0.26, gust.gain); lfo(a2, 0.2, gust.gain);
+        return rsb;
+      };
+      this._stickBufs = [turn(1), turn(-1), turn(1), turn(-1)];
+      const stLP = bq('lowpass', 3200, 0.5), stBody = bq('peaking', 1500, 0.8); stBody.gain.value = 3;
+      stBody.connect(stLP); stLP.connect(this.stickG);
+      this.stickIn = stBody;
+      return true;
     });
-    // garden wind chimes and cave drips: nothing sounds until they are chosen
-    this.chimeG = mkG(0); this.chimeG.connect(this.ambBus);
-    const chimeRoom = mkG(0.55); this.chimeG.connect(chimeRoom); chimeRoom.connect(this.verbIn);
-    this.caveG = mkG(0); this.caveG.connect(this.ambBus);
-    const caveRoom = mkG(0.6); this.caveG.connect(caveRoom); caveRoom.connect(this.verbIn);
-    this.caveIn = mkG(1); this.caveIn.connect(this.caveG);
-    const ce = ctx.createDelay(1); ce.delayTime.value = 0.47; const cf = mkG(0.36);
-    this.caveIn.connect(ce); ce.connect(bq('lowpass', 2000, 0.5)).connect(cf); cf.connect(ce); cf.connect(this.caveG);
+    // quiet forest: leaves stirring overhead, a breath at a time, a little different in each ear
+    make.leaf = () => {
+      const lpink = lpinkB();
+      [[-0.55, 0.113, 0.047], [0.55, 0.087, 0.061]].forEach(([side, a1, a2]) => {
+        const src = track(ctx.createBufferSource()); src.buffer = lpink; src.loop = true;
+        const gust = mkG(0.5), pan = ctx.createStereoPanner(); pan.pan.value = side;
+        src.connect(bq('highpass', 700, 0.5)).connect(bq('bandpass', 1900, 0.5)).connect(bq('lowpass', 3600, 0.5)).connect(gust);
+        gust.connect(pan); pan.connect(this.leafG); src.start(0, rnd(0, 18));
+        lfo(a1, 0.26, gust.gain); lfo(a2, 0.2, gust.gain);
+      });
+    };
+    // cave drips: single tuned drops with a long echo (made once; there is no steady sound in it)
+    make.cave = () => once('cave', () => {
+      const caveRoom = mkG(0.6); this.caveG.connect(caveRoom); caveRoom.connect(this.verbIn);
+      this.caveIn = mkG(1); this.caveIn.connect(this.caveG);
+      const ce = ctx.createDelay(1); ce.delayTime.value = 0.47; const cf = mkG(0.36);
+      this.caveIn.connect(ce); ce.connect(bq('lowpass', 2000, 0.5)).connect(cf); cf.connect(ce); cf.connect(this.caveG);
+      return true;
+    });
     // lake at dusk: still water underneath; _tickLake() adds the laps and, now and then, a loon or a dove
-    this.lakeG = mkG(0); this.lakeG.connect(this.ambBus);
-    const lakeRoom = mkG(0.35); this.lakeG.connect(lakeRoom); lakeRoom.connect(this.verbIn);
-    const lk = ctx.createBufferSource(); lk.buffer = lpink; lk.loop = true;
-    const lkLvl = mkG(0.18); lk.connect(bq('highpass', 90, 0.5)).connect(bq('lowpass', 380, 0.5)).connect(lkLvl); lkLvl.connect(this.lakeG); lk.start(0, rnd(0, 14));
-    lfo(0.087, 0.06, lkLvl.gain);
-    // calls come from across the water: softened, with one faint echo off the far shore
-    this.lakeCall = mkG(1);
-    const far = bq('lowpass', 2400, 0.5), echo = ctx.createDelay(1.5), back = mkG(0.28);
-    echo.delayTime.value = 0.62;
-    this.lakeCall.connect(far); far.connect(this.lakeG);
-    far.connect(echo); echo.connect(back); back.connect(echo); back.connect(this.lakeG);
-    this._lapAt = 0; this._callAt = 0; this._callN = 0;
+    make.lake = () => {
+      once('lake', () => {
+        const lakeRoom = mkG(0.35); this.lakeG.connect(lakeRoom); lakeRoom.connect(this.verbIn);
+        // calls come from across the water: softened, with one faint echo off the far shore
+        this.lakeCall = mkG(1);
+        const far = bq('lowpass', 2400, 0.5), echo = ctx.createDelay(1.5), back = mkG(0.28);
+        echo.delayTime.value = 0.62;
+        this.lakeCall.connect(far); far.connect(this.lakeG);
+        far.connect(echo); echo.connect(back); back.connect(echo); back.connect(this.lakeG);
+        return true;
+      });
+      const lk = track(ctx.createBufferSource()); lk.buffer = lpinkB(); lk.loop = true;
+      const lkLvl = mkG(0.18); lk.connect(bq('highpass', 90, 0.5)).connect(bq('lowpass', 380, 0.5)).connect(lkLvl); lkLvl.connect(this.lakeG); lk.start(0, rnd(0, 14));
+      lfo(0.087, 0.06, lkLvl.gain);
+    };
     // soft rain: the steady hush of rain on leaves, with the sharp top taken off and no thunder
-    this.softG = mkG(0); this.softG.connect(this.ambBus);
-    const sr2 = ctx.createBufferSource(); sr2.buffer = lpink; sr2.loop = true;
-    const srHP = bq('highpass', 320, 0.5), srLP = bq('lowpass', 2300, 0.5), srLvl = mkG(1.0);
-    sr2.connect(srHP); srHP.connect(srLP); srLP.connect(srLvl); srLvl.connect(this.softG); sr2.start(0, rnd(0, 14));
-    lfo(0.037, 320, srLP.frequency); lfo(0.053, 0.12, srLvl.gain);
+    make.soft = () => {
+      const sr2 = track(ctx.createBufferSource()); sr2.buffer = lpinkB(); sr2.loop = true;
+      const srHP = bq('highpass', 320, 0.5), srLP = bq('lowpass', 2300, 0.5), srLvl = mkG(1.0);
+      sr2.connect(srHP); srHP.connect(srLP); srLP.connect(srLvl); srLvl.connect(this.softG); sr2.start(0, rnd(0, 14));
+      lfo(0.037, 320, srLP.frequency); lfo(0.053, 0.12, srLvl.gain);
+    };
     // brown noise: deep, even and still; the ends of the loop are blended so it never thumps when it comes round
-    const BN = 20, bn = ctx.createBuffer(2, sr * BN, sr);
-    for (let c = 0; c < 2; c++) {
-      const d = bn.getChannelData(c); let b = 0, peak = 0;
-      for (let i = 0; i < d.length; i++) { b = b * 0.9985 + rnd(-1, 1) * 0.04; d[i] = b; peak = Math.max(peak, Math.abs(b)); }
-      for (let i = 0; i < d.length; i++) d[i] *= 0.5 / (peak || 1);
-    }
-    const bnb = xfadeLoop(bn, 2.0);
-    this.brownG = mkG(0); this.brownG.connect(this.ambBus);
-    const bns = ctx.createBufferSource(); bns.buffer = bnb; bns.loop = true;
-    const bnLP = bq('lowpass', 520, 0.5), bnLvl = mkG(1.0);
-    bns.connect(bnLP); bnLP.connect(bnLvl); bnLvl.connect(this.brownG); bns.start(0, rnd(0, 10));
-    lfo(0.021, 0.08, bnLvl.gain);
+    make.brown = () => {
+      const bnb = once('brown', () => {
+        const BN = 20, bn = ctx.createBuffer(2, sr * BN, sr);
+        for (let c = 0; c < 2; c++) {
+          const d = bn.getChannelData(c); let b = 0, peak = 0;
+          for (let i = 0; i < d.length; i++) { b = b * 0.9985 + rnd(-1, 1) * 0.04; d[i] = b; peak = Math.max(peak, Math.abs(b)); }
+          for (let i = 0; i < d.length; i++) d[i] *= 0.5 / (peak || 1);
+        }
+        return xfadeLoop(bn, 2.0);
+      });
+      const bns = track(ctx.createBufferSource()); bns.buffer = bnb; bns.loop = true;
+      const bnLP = bq('lowpass', 520, 0.5), bnLvl = mkG(1.0);
+      bns.connect(bnLP); bnLP.connect(bnLvl); bnLvl.connect(this.brownG); bns.start(0, rnd(0, 10));
+      lfo(0.021, 0.08, bnLvl.gain);
+    };
+    this._bedMake = (name) => { if (!make[name]) return []; rec = []; const made = rec; try { make[name](); } finally { rec = null; } return made; };
+    this._beds = {}; this._bedZeroAt = {};
     this._sc = { rain: 0, wind: 0 };
+  }
+  // A bed is made when it is wanted (its volume is above nothing) and noted as quiet when it is not
+  _bedWake(name, want, now) {
+    if (want > 0.0005) { this._bedZeroAt[name] = 0; if (!this._beds[name] && this._bedMake) this._beds[name] = this._bedMake(name); }
+    else if (this._beds[name] && !this._bedZeroAt[name]) this._bedZeroAt[name] = now;
+  }
+  // A bed that has been silent for a minute is stopped, and made again if it is wanted later
+  _bedSweep(now) {
+    if (now < (this._bedSweepAt || 0)) return;
+    this._bedSweepAt = now + 5;
+    for (const k of Object.keys(this._beds || {})) {
+      const z = this._bedZeroAt[k];
+      if (z && now - z > 60) {
+        for (const n of this._beds[k]) { try { n.stop(); } catch (e) { /* already stopped */ } try { n.disconnect(); } catch (e) { /* already apart */ } }
+        delete this._beds[k]; this._bedZeroAt[k] = 0;
+      }
+    }
   }
 
   /* Soundscapes: 0 off, 1 rain and thunderstorm, 2 ocean waves, 3 forest and birdsong, 4 summer night (retired),
@@ -1254,7 +1301,7 @@ export class AudioEngine {
   }
   // water finding its way down in a cave: single tuned drops with a long echo
   _tickCave(now) {
-    if (this.scape !== 13 || !this.caveG) return;
+    if (this.scape !== 13 || !this.caveIn) return;
     if (!this._dripT) { this._dripT = now + 0.8; return; }
     if (now < this._dripT) return;
     const ctx = this.ctx, at = now + 0.05;
@@ -1267,7 +1314,7 @@ export class AudioEngine {
     this._dripT = at + rnd(1.3, 4.6);
   }
   _tickLake(now) {
-    if (this.scape !== 11 || !this.lakeG) { this._lapAt = 0; this._callAt = 0; return; }
+    if (this.scape !== 11 || !this.lakeCall) { this._lapAt = 0; this._callAt = 0; return; }
     if (!this._lapAt) this._lapAt = now + 0.4;
     if (now >= this._lapAt) { this._playLap(now + 0.03); this._lapAt = now + rnd(2.2, 5.2); }
     if (!this._callAt) { this._callAt = now + rnd(5, 8); this._callN = 0; }
@@ -1330,34 +1377,26 @@ export class AudioEngine {
     this._bedLevels();
   }
   _bedLevels() {
-    if (!this.ctx) return;
+    if (!this.ctx || !this.caveG) return;
     const t = this.ctx.currentTime, sc = this._sc || { rain: 0, wind: 0 }, L = this.scapeLevel || 0, k = this.scape || 0;
     const x = t < (this._slowUntil || 0) ? 3.5 : 1;            // 3.5 times longer while the app is changing by itself
-    this.rainG.gain.setTargetAtTime(Math.max(this.rainLevel, sc.rain) * 0.55, t, 1.45 * x);
-    this.windG.gain.setTargetAtTime(Math.max(this.windLevel, sc.wind) * 0.9, t, 1.45 * x);
-    this.sandG.gain.setTargetAtTime(this.sandLevel * 1.2, t, 0.8 * x);
-    if (this.oceanG) {
-      const A = this._ambLevel(L);
-      this.oceanG.gain.setTargetAtTime(k === 2 ? 1.1 * A : 0, t, 1.45 * x);
-      this.streamG.gain.setTargetAtTime(k === 6 ? 1.0 * A : 0, t, 1.45 * x);
-      this.humG.gain.setTargetAtTime(k === 7 ? 0.85 * A : 0, t, 1.8 * x);
-      // rainstick is a background sound: a quarter of full at the usual slider setting (0.6), still full at the top
-      const stick = L <= 0.6 ? L * (0.25 / 0.6) : 0.25 + (L - 0.6) * (0.75 / 0.4);
-      this.stickG.gain.setTargetAtTime(k === 8 ? stick : 0, t, 1.5 * x);
-      this.softG.gain.setTargetAtTime(k === 9 ? 0.9 * A : 0, t, 1.5 * x);
-      this.brownG.gain.setTargetAtTime(k === 10 ? 0.8 * L : 0, t, 1.8 * x);
-      this.lakeG.gain.setTargetAtTime(k === 11 ? 1.5 * L : 0, t, 1.6 * x);
-      this.leafG.gain.setTargetAtTime(k === 3 ? 0.45 * L : 0, t, 1.6 * x);
-      this.chimeG.gain.setTargetAtTime(k === 12 ? 2.4 * L : 0, t, 1.6 * x);
-      // cave drips too: a tenth of full at the usual slider setting, still full at the top
-      const cave = L <= 0.6 ? L * (0.1 / 0.6) : 0.1 + (L - 0.6) * (0.9 / 0.4);
-      this.caveG.gain.setTargetAtTime(k === 13 ? 2.8 * cave : 0, t, 1.6 * x);
-    }
+    const A = this._ambLevel(L);
+    // rainstick is a background sound: a quarter of full at the usual slider setting (0.6), still full at the top
+    const stick = L <= 0.6 ? L * (0.25 / 0.6) : 0.25 + (L - 0.6) * (0.75 / 0.4);
+    // cave drips too: a tenth of full at the usual slider setting, still full at the top
+    const cave = L <= 0.6 ? L * (0.1 / 0.6) : 0.1 + (L - 0.6) * (0.9 / 0.4);
+    // [bed, its volume control, its level, how slowly it follows]; a bed with a level above nothing is made now if it was not already
+    [['rain', this.rainG, Math.max(this.rainLevel, sc.rain) * 0.55, 1.45], ['wind', this.windG, Math.max(this.windLevel, sc.wind) * 0.9, 1.45], ['sand', this.sandG, this.sandLevel * 1.2, 0.8],
+      ['ocean', this.oceanG, k === 2 ? 1.1 * A : 0, 1.45], ['stream', this.streamG, k === 6 ? 1.0 * A : 0, 1.45], ['hum', this.humG, k === 7 ? 0.85 * A : 0, 1.8],
+      ['stick', this.stickG, k === 8 ? stick : 0, 1.5], ['soft', this.softG, k === 9 ? 0.9 * A : 0, 1.5], ['brown', this.brownG, k === 10 ? 0.8 * L : 0, 1.8],
+      ['lake', this.lakeG, k === 11 ? 1.5 * L : 0, 1.6], ['leaf', this.leafG, k === 3 ? 0.45 * L : 0, 1.6], ['chime', this.chimeG, k === 12 ? 2.4 * L : 0, 1.6],
+      ['cave', this.caveG, k === 13 ? 2.8 * cave : 0, 1.6]].forEach(([name, g, level, tc]) => { this._bedWake(name, level, t); g.gain.setTargetAtTime(level, t, tc * x); });
   }
   setFlow(v) {
     this.flow = v;
     if (!this.ctx || Math.abs(v - this._lastFlow) < 0.005) return;
     this._lastFlow = v;
+    this._bedWake('flow', v, this.ctx.currentTime);
     this.flowG.gain.setTargetAtTime(v * 0.28, this.ctx.currentTime, 0.12);
   }
   setDrops(v) { this.drops = v; }
@@ -1607,6 +1646,7 @@ export class AudioEngine {
   _schedule() {
     const ctx = this.ctx; if (!ctx || ctx.state !== 'running') return;
     const now = ctx.currentTime;
+    this._bedSweep(now);                                       // beds that have been silent for a minute are stopped
     // rain-drop chimes (independent of the composer)
     if (this.drops > 0) {
       this._dropAcc = (this._dropAcc || 0) + 0.025 * this.drops * 4;
