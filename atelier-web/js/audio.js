@@ -2402,12 +2402,16 @@ export class AudioEngine {
       [-3, 0.90, 4, null], [-1, 1.02, null, null],
       [0, 4.40, 0, null],
     ];
-    if (!this._dan) this._dan = { i: 0, verse: 0, nextAt: now + 0.25 };
+    if (!this._dan) {
+      const starts = SCORE.map((e, k) => (k > 0 && e[3] != null ? k : -1)).filter((k) => k > 0);   // the start of each line of the song
+      this._dan = { i: 0, verse: 0, nextAt: now + 0.25, starts, P: this._newPass('dan', starts, true) };
+    }
     const D = this._dan;
     if (now < D.nextAt) return;
     let tonic = this.rootHz();
     while (tonic > 345) tonic *= 0.5;
     while (tonic < 210) tonic *= 2.0;
+    tonic *= Math.pow(2, D.P.shift / 12);
     const degHz = (deg) => {
       const oct = Math.floor(deg / 7);
       const idx = ((deg % 7) + 7) % 7;
@@ -2417,13 +2421,14 @@ export class AudioEngine {
     };
     const [deg, beats, ch, coup] = SCORE[D.i];
     if (coup != null) this.dannyLyricIdx = (D.verse % 2) * 4 + coup;
-    const beatSec = 60 / clamp(this.bpm || 52, 36, 72);
+    const beatSec = 60 / clamp(this.bpm || 52, 36, 72) / D.P.tempo;
     const dur = beats * beatSec * rnd(0.97, 1.04); // gentle living rubato
     const t0 = now + 0.04;
     const leadHz = degHz(deg);
     const vel = (beats >= 2.0 ? 0.44 : beats >= 1.2 ? 0.36 : 0.29) * (deg >= 7 ? 1.12 : 1.0);
     // Warm Felt Piano lead + expressive Bowed Cello / Celtic Flute bloom on sustained melodic peaks
-    this.playNote(leadHz, vel, 7, rnd(-0.14, 0.14), false, t0);
+    const passing = ch == null && coup == null && beats < 1.1 && Math.random() < D.P.drop;   // a light passing note may be left out
+    if (!passing) this.playNote(leadHz, vel, 7, rnd(-0.14, 0.14), false, t0);
     if (beats >= 1.45) {
       this._fx = { dur: Math.min(dur * 1.15, 5.2) };
       this.playNote(leadHz * (D.verse % 2 === 1 && deg >= 7 ? 1.0 : 0.5), vel * 0.62, D.verse % 2 === 1 ? 17 : 13, rnd(-0.22, 0.22), true, t0 + 0.05);
@@ -2438,11 +2443,13 @@ export class AudioEngine {
       this.playNote(degHz(ch - 7), 0.17, 4, rnd(-0.25, 0.25), true, t0 + 0.08);
     }
     D.i++;
+    let rest = 0;
     if (D.i >= SCORE.length) {
-      D.i = 0;
       D.verse = (D.verse + 1) % 2;
+      D.P = this._newPass('dan', D.starts);
+      D.i = D.P.start; rest = D.P.rest;
     }
-    D.nextAt = now + dur;
+    D.nextAt = now + dur + rest;
   }
 
   // Winter Carillon (Style 31): Whisper-slow music-box / celesta & harp ambient meditation in pure 5-limit Just Intonation.
@@ -2505,6 +2512,7 @@ export class AudioEngine {
 
   // Helper: tuned pitch by semitone offset from tonic (respects 12-TET, Pure 5-Limit Just Intonation, and 22-Shruti)
   _semiHz(semi, lo = 210, hi = 360) {
+    semi += this._pshift || 0;      // the key of the pass being played (see _newPass)
     let tonic = this.rootHz();
     while (tonic > hi) tonic *= 0.5;
     while (tonic < lo) tonic *= 2.0;
@@ -2512,6 +2520,16 @@ export class AudioEngine {
     const s = ((semi % 12) + 12) % 12;
     const ratio = this.intonation === 1 ? JUST[s] : this.intonation === 2 ? SHRUTI[s] : Math.pow(2, s / 12);
     return tonic * Math.pow(2, oct) * ratio;
+  }
+
+  // The old tunes are fixed, so each pass through one is dressed a little differently: another key, another speed,
+  // sometimes starting part-way in, a few light notes left out, and a long quiet before the next pass.
+  // The first pass is always the tune as written.
+  _newPass(key, starts, first) {
+    const passes = this._passes || (this._passes = {}), prev = passes[key];
+    if (first || !prev) return (passes[key] = { shift: 0, tempo: 1, drop: 0, start: 0, rest: rnd(5, 9) });
+    let shift; do { shift = pick([-3, -2, 0, 0, 2, 3]); } while (shift === prev.shift);
+    return (passes[key] = { shift, tempo: rnd(0.92, 1.1), drop: rnd(0.02, 0.12), start: starts.length && Math.random() < 0.55 ? pick(starts) : 0, rest: rnd(8, 24) });
   }
 
   // Gymnopédie No. 1 (Style 32): Erik Satie (1888, public domain) — Lent et douloureux.
@@ -2539,12 +2557,13 @@ export class AudioEngine {
       [DM7, [14, 12, 7]],      [GM7, [4, null, null]],
       [DM7, [null, null, null]], [GM7, [null, null, null]],
     ];
-    if (!this._gym) this._gym = { bar: 0, beat: 0, nextAt: now + 0.3 };
+    if (!this._gym) this._gym = { bar: 0, beat: 0, nextAt: now + 0.3, P: this._newPass('gym', [4, 8], true) };
     const G = this._gym;
     if (now < G.nextAt) return;
+    this._pshift = G.P.shift;
     const [harm, mel] = BARS[G.bar];
     const [bass, chord] = harm;
-    const beatSec = 60 / clamp(this.bpm || 46, 30, 64) * 1.18; // unhurried Lent et douloureux 3/4 pulse
+    const beatSec = 60 / clamp(this.bpm || 46, 30, 64) * 1.18 / G.P.tempo; // unhurried Lent et douloureux 3/4 pulse
     const t0 = now + 0.04;
     if (G.beat === 0) {
       // Beat 1: deep warm Felt Piano bass note + whisper-soft harmonic pad on bar 1 of every pair
@@ -2561,8 +2580,9 @@ export class AudioEngine {
     }
     // Right-hand floating melody
     const ms = mel[G.beat];
-    if (ms != null) {
-      const held = (G.beat === 0 && mel[1] == null && mel[2] == null);
+    const heldNote = (G.beat === 0 && mel[1] == null && mel[2] == null);
+    if (ms != null && (heldNote || Math.random() >= G.P.drop)) {
+      const held = heldNote;
       this.playNote(this._semiHz(ms, 240, 340), held ? rnd(0.32, 0.39) : rnd(0.25, 0.33), 7, rnd(0.06, 0.28), false, t0 + 0.012);
       if (held) {
         this._fx = { dur: beatSec * 3.1 };
@@ -2574,7 +2594,7 @@ export class AudioEngine {
     if (G.beat >= 3) {
       G.beat = 0;
       G.bar = (G.bar + 1) % BARS.length;
-      if (G.bar === 0) extra = beatSec * 1.4; // serene breath before the waltz returns
+      if (G.bar === 0) { G.P = this._newPass('gym', [4, 8]); G.bar = G.P.start; extra = G.P.rest; } // a long breath, then the waltz returns a little changed
     }
     G.nextAt = now + beatSec * rnd(0.96, 1.07) + extra;
   }
@@ -2598,18 +2618,20 @@ export class AudioEngine {
       [-5, -12, 1.0, null], [0, -8, 1.0, null], [4, -5, 1.2, null], [7, 0, 1.4, null],
       [12, 4, 2.8, -12], [16, 12, 4.4, null],
     ];
-    if (!this._clair) this._clair = { i: 0, nextAt: now + 0.3 };
+    if (!this._clair) this._clair = { i: 0, nextAt: now + 0.3, P: this._newPass('clair', [5, 11, 19], true) };
     const C = this._clair;
     if (now < C.nextAt) return;
+    this._pshift = C.P.shift;
     const [hi, lo, beats, bass] = SCORE[C.i];
-    const beatSec = 60 / clamp(this.bpm || 44, 30, 62);
+    const beatSec = 60 / clamp(this.bpm || 44, 30, 62) / C.P.tempo;
     const dur = beats * beatSec * rnd(0.95, 1.09); // Debussy impressionist rubato
     const t0 = now + 0.04;
     const vel = beats >= 2.6 ? rnd(0.32, 0.39) : rnd(0.22, 0.29);
     const pan = rnd(-0.24, 0.34);
     // Felt Piano melody + delicate Soft Harp double on parallel third
-    this.playNote(this._semiHz(hi, 230, 320), vel, 7, pan, false, t0);
-    if (lo != null) {
+    const light = bass == null && beats < 1.5 && Math.random() < C.P.drop;   // a light passing note, left out this time
+    if (!light) this.playNote(this._semiHz(hi, 230, 320), vel, 7, pan, false, t0);
+    if (lo != null && !light) {
       this.playNote(this._semiHz(lo, 230, 320), vel * 0.78, 7, pan - 0.12, true, t0 + 0.025);
       this.playNote(this._semiHz(hi, 230, 320), vel * 0.56, 6, -pan * 0.6, true, t0 + 0.06);
     }
@@ -2624,7 +2646,7 @@ export class AudioEngine {
     }
     C.i++;
     let pause = 0;
-    if (C.i >= SCORE.length) { C.i = 0; pause = beatSec * 2.8; }
+    if (C.i >= SCORE.length) { C.P = this._newPass('clair', [5, 11, 19]); C.i = C.P.start; pause = C.P.rest; }
     C.nextAt = now + dur + pause;
   }
 
@@ -2647,24 +2669,27 @@ export class AudioEngine {
       [0, 1.05, null], [2, 1.65, 3], [4, 2.15, 0], [2, 1.05, null],
       [0, 1.45, 4], [-1, 1.05, null], [1, 1.05, 4], [0, 4.40, 0],
     ];
-    if (!this._shen) this._shen = { i: 0, nextAt: now + 0.3 };
+    if (!this._shen) this._shen = { i: 0, nextAt: now + 0.3, P: this._newPass('shen', [9, 17, 25], true) };
     const S = this._shen;
     if (now < S.nextAt) return;
+    this._pshift = S.P.shift;
     const degHz = (deg) => {
       const oct = Math.floor(deg / 7);
       const idx = ((deg % 7) + 7) % 7;
       return this._semiHz(MAJ[idx] + oct * 12, 195, 310);
     };
     const [deg, beats, ch] = SCORE[S.i];
-    const beatSec = 60 / clamp(this.bpm || 48, 32, 66);
+    const beatSec = 60 / clamp(this.bpm || 48, 32, 66) / S.P.tempo;
     const dur = beats * beatSec * rnd(0.97, 1.05);
     const t0 = now + 0.04;
     const leadHz = degHz(deg);
     const vel = beats >= 1.8 ? 0.42 : beats >= 1.15 ? 0.34 : 0.27;
     // Physical Bowed Cello (17) singing the river melody + gentle Felt Piano harmonic anchor
-    this._fx = { dur: Math.min(dur * 1.12, 5.4) };
-    this.playNote(leadHz * 0.5, vel * 0.82, 17, rnd(-0.18, 0.18), false, t0);
-    this.playNote(leadHz, vel * 0.62, 7, rnd(-0.12, 0.16), true, t0 + 0.02);
+    if (!(ch == null && beats < 1.3 && Math.random() < S.P.drop)) {   // a light passing note may be left out
+      this._fx = { dur: Math.min(dur * 1.12, 5.4) };
+      this.playNote(leadHz * 0.5, vel * 0.82, 17, rnd(-0.18, 0.18), false, t0);
+      this.playNote(leadHz, vel * 0.62, 7, rnd(-0.12, 0.16), true, t0 + 0.02);
+    }
     // Wide open American fifths (root + fifth + ninth) on Soft Harp & warm Glass Pad
     if (ch != null) {
       const open5 = [ch - 7, ch - 3, ch, ch + 4];
@@ -2677,7 +2702,7 @@ export class AudioEngine {
     }
     S.i++;
     let pause = 0;
-    if (S.i >= SCORE.length) { S.i = 0; pause = beatSec * 3.0; }
+    if (S.i >= SCORE.length) { S.P = this._newPass('shen', [9, 17, 25]); S.i = S.P.start; pause = S.P.rest; }
     S.nextAt = now + dur + pause;
   }
 
@@ -2708,18 +2733,19 @@ export class AudioEngine {
       [0, 1.60, 0], [1, 1.60, null], [7, 1.45, null], [5, 1.45, null],
       [1, 1.85, null], [0, 4.50, 0],
     ];
-    if (!this._sak) this._sak = { i: 0, nextAt: now + 0.35 };
+    if (!this._sak) this._sak = { i: 0, nextAt: now + 0.35, P: this._newPass('sak', [6, 14, 22, 38], true) };
     const K = this._sak;
     if (now < K.nextAt) return;
+    this._pshift = K.P.shift;
     const [semi, beats, dr] = SCORE[K.i];
-    const beatSec = 60 / clamp(this.bpm || 46, 30, 64);
+    const beatSec = 60 / clamp(this.bpm || 46, 30, 64) / K.P.tempo;
     const dur = beats * beatSec * rnd(0.95, 1.08);
     const t0 = now + 0.04;
     const hz = this._semiHz(semi, 240, 355);
     const vel = beats >= 2.4 ? rnd(0.32, 0.40) : rnd(0.24, 0.32);
     const pan = rnd(-0.34, 0.34);
     // Crisp Koto / Soft Harp pluck (6) + subtle octave harmonic shimmer on phrase rests
-    this.playNote(hz, vel, 6, pan, false, t0);
+    if (!(dr == null && beats < 2 && Math.random() < K.P.drop)) this.playNote(hz, vel, 6, pan, false, t0);   // a light passing note may be left out
     if (beats >= 2.5) {
       this.playNote(hz * 2.0, vel * 0.34, 6, -pan * 0.65, true, t0 + 0.14);
       // Occasional airy Ceramic Tube / Shakuhachi breath on held Hirajoshi notes
@@ -2735,7 +2761,7 @@ export class AudioEngine {
     }
     K.i++;
     let pause = 0;
-    if (K.i >= SCORE.length) { K.i = 0; pause = beatSec * 3.4; }
+    if (K.i >= SCORE.length) { K.P = this._newPass('sak', [6, 14, 22, 38]); K.i = K.P.start; pause = K.P.rest; }
     K.nextAt = now + dur + pause;
   }
 

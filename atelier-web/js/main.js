@@ -4948,7 +4948,9 @@ async function boot() {
       : 'WebGL2 graphics are paused in this browser — restart the browser to restore clouds & horizons, or continue in 2D audio mode.';
   }
   if (new URLSearchParams(location.search).get('debug') === '1') {
-    window.__atelier = { get kal() { return kal; }, plate, audio, S, ctl, V, tick: (dt) => tick(dt), clock: (dt) => clockTick(dt), voiceSim: (hz) => { V.sim = hz; if (hz && !V.on) voiceBegin(); }, loop: { rec: loopRecToggle, clear: loopClear } };
+    // paint('Title or id'): hang that painting (used by the video maker; only with ?debug=1)
+    const paintByName = async (q) => { await paintOpenWorld(); const s = String(q).toLowerCase(); const k = paintAll.find((o) => o.id === q) || paintAll.find((o) => o.name.toLowerCase() === s) || paintAll.find((o) => o.name.toLowerCase().includes(s)); return k ? showPainting(k) : false; };
+    window.__atelier = { get kal() { return kal; }, paint: paintByName, plate, audio, S, ctl, V, tick: (dt) => tick(dt), clock: (dt) => clockTick(dt), voiceSim: (hz) => { V.sim = hz; if (hz && !V.on) voiceBegin(); }, loop: { rec: loopRecToggle, clear: loopClear } };
   }
   try { S.lore = await (await fetch('data/lore.json?v=7')).json(); buildLore(); renderDaily(); } catch (e) { console.warn('lore unavailable', e); }
   try { S.quotes = await (await fetch('data/quotes.json?v=9')).json(); } catch (e) { console.warn('quotes unavailable', e); }
@@ -5057,7 +5059,7 @@ function installApp() {
 }
 addEventListener('offline', () => toast('You are offline \u00B7 Svara keeps working', 4000));
 addEventListener('online', () => toast('Back online', 2000));
-const APP_VERSION = 'v5.12';
+const APP_VERSION = 'v5.13';
 $('#appver').textContent = APP_VERSION;
 if (planName() === 'pro') { const bt = $('.brand-title'); if (bt && bt.firstChild) { bt.firstChild.textContent = 'SVARA '; const pr = el('span', 'brand-pro', 'Pro'); bt.insertBefore(pr, $('#appver')); } }
 (() => {
