@@ -813,6 +813,9 @@ export class Kaleido {
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 
+  // true while a painting hangs exactly as painted, with nothing moving
+  get still() { return !!this.current && this.current.kind === 'painting' && this.mix >= 1 && !this.live && !this.mirror; }
+
   frame(dt, force, level = 0, calm = false) {
     const gl = this.gl; if (!gl || !this.current) return;
     this._acc = (this._acc || 0) + dt;
@@ -831,6 +834,12 @@ export class Kaleido {
     const shrink = Math.min(1, Math.sqrt((fine ? (this.mirror ? 2100000 : 8300000) : 1700000) / Math.max(1, w * h)));
     w = Math.max(2, Math.round(w * shrink)); h = Math.max(2, Math.round(h * shrink));
     if (this.cv.width !== w || this.cv.height !== h) { this.cv.width = w; this.cv.height = h; }
+    // a painting shown as painted does not change from one frame to the next: draw it once, then only when something about it does
+    if (this.still) {
+      const b = this.box, sig = [this.current.id, w, h, this.dusk.toFixed(4), this.zoom.toFixed(4), b.l.toFixed(4), b.b.toFixed(4), b.r.toFixed(4), b.t.toFixed(4), this.fill ? 1 : 0, !!this.current.depth].join('|');
+      if (!force && sig === this._sig) return;
+      this._sig = sig;
+    } else this._sig = '';
     gl.viewport(0, 0, w, h);
     gl.disable(gl.BLEND);
     if (this.mix >= 1 || this.from === this.current) this._draw(this.current, w, h);

@@ -941,3 +941,5 @@ body.painting.gallery-rest #panel, body.painting.gallery-rest .dock, body.painti
 }
 /* the bottom bar keeps to Strike, Share and Hide; Loop and Sing show only while they are running (all are under Extras) */
 #d-capture, #d-loop:not(.live), #d-voice:not(.live) { display: none; }
+/* things nobody can see stand still, so the page can rest: the closed welcome screen, the panel's ghost flower while a painting hangs, the hidden equaliser */
+#splash.gone *, body.zen #panel .motif svg, body.painting #panel .motif svg, body.gallery-rest .np-btn *, body.zen .np-btn * { animation-play-state: paused !important; }

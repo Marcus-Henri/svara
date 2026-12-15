@@ -3122,7 +3122,9 @@ function loop(now) {
   requestAnimationFrame(loop);
   if (S.capturing || document.hidden || document.body.classList.contains('on-splash')) return;
   watchSmoothness(now);
-  const minInterval = (plate && plate.lowPower) ? 33 : 0;
+  // a painting hanging still needs far fewer beats than a living scene: about fifteen a second keeps the sound and the card on time
+  const resting = kal && kal.on && kal.still && !S.kalVoice && !S.capturing;
+  const minInterval = resting ? 60 : (plate && plate.lowPower) ? 33 : 0;
   if (minInterval && (now - _lastDraw) < minInterval) return;
   const dt = Math.min(0.1, (now - last) / 1000); last = now; _lastDraw = now;
   tick(dt);
@@ -5055,7 +5057,7 @@ function installApp() {
 }
 addEventListener('offline', () => toast('You are offline \u00B7 Svara keeps working', 4000));
 addEventListener('online', () => toast('Back online', 2000));
-const APP_VERSION = 'v5.11';
+const APP_VERSION = 'v5.12';
 $('#appver').textContent = APP_VERSION;
 if (planName() === 'pro') { const bt = $('.brand-title'); if (bt && bt.firstChild) { bt.firstChild.textContent = 'SVARA '; const pr = el('span', 'brand-pro', 'Pro'); bt.insertBefore(pr, $('#appver')); } }
 (() => {
