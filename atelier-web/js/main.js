@@ -357,7 +357,7 @@ const SELECT_LABELS = {
 /* ================================================================== UI builders */
 const pages = $('#pages');
 const tabsEl = $('#tabs');
-const TAB_NAMES = ['Sound', 'Look', 'Calm', 'Studio'];
+const TAB_NAMES = ['Sound', 'Look', 'Calm', 'Extras'];
 // Each tab is a short list of named sections. A section opens in place and closes the others, so the list stays
 // readable as a menu: everything a tab can do is visible at a glance, and only one set of settings is open at a time.
 function fold(p, title, open, hint, id) {
@@ -615,7 +615,7 @@ function wanderNext() {
     ctl.style.set(st, true); audio.setStyle(st);
     selectChakra(ch, true);
     S.atmoNow = -1; syncAtmos();
-    toast(`${chakraName(ch)}  \u00B7  ${STYLES[st]}`);
+
   }, { ...DRIFT_XF, toHz, guard: () => S.wander && !S.journey && !S.sess && !S.sit && !S.sleep && audio.style === from });
 }
 function scapeDriftStart() {       // Drift is on from the start: begin with a soundscape that suits the hour, not three minutes of none
@@ -1237,7 +1237,6 @@ function dailyTick(dt) {
     daily.days.push(today); daily.days = daily.days.slice(-60);
     const st = currentStreak(); daily.streak = st; daily.best = Math.max(daily.best, st);
     saveDaily(); renderDaily();
-    toast(st > 1 ? `Day ${st} \u00B7 your daily listening is complete` : 'Your daily listening is complete', 6000);
   } else if (dailySave > 20) { dailySave = 0; saveDaily(); }
 }
 function setCaption(text, a) { const c = $('#caption'); if (c.textContent !== text) c.textContent = text; c.style.opacity = clamp(a, 0, 1); }
@@ -1484,7 +1483,7 @@ function focusTestEars() {
 
   f = fold(p, 'Zen bell', false, 'A bell and an affirmation on the hour');
   note(f, 'A clear bell rings on the hour, with a positive affirmation on the screen. Svara has to be open for it to ring.');
-  toggle(f, 'bell', 'Ring the zen bell on the hour', bellSaved.on !== false, bellSave);
+  toggle(f, 'bell', 'Ring the zen bell on the hour', bellSaved.on === true, bellSave);
   select(f, 'bellfrom', 'From', BELL_HOURS, bellSaved.from != null ? bellSaved.from : 8, bellSave);
   select(f, 'bellto', 'Until (the last bell)', BELL_HOURS, bellSaved.to != null ? bellSaved.to : 22, bellSave);
   slider(f, 'bellvol', 'Bell volume', 0.1, 1, 0.01, bellSaved.vol != null ? bellSaved.vol : 0.8, (v) => Math.round(v * 100) + '%', bellSave);
@@ -2627,13 +2626,6 @@ $('#about-foot').addEventListener('click', (e) => { e.preventDefault(); openAbou
 $('#about-lore').addEventListener('click', () => { closeAbout(); openLore(); });
 $('#about-legal').addEventListener('click', () => { closeAbout(); openLore(); S.loreTopic && S.loreTopic('legal'); });
 // First visit: stay calm and never interrupt with a modal; offer one gentle toast instead
-function aboutFirstVisit() {
-  let seen = ''; try { seen = localStorage.getItem(ABOUT_KEY) || ''; } catch (e) { seen = 'x'; }
-  if (!seen) {
-    try { localStorage.setItem(ABOUT_KEY, '1'); } catch (e) { /* ignore */ }
-    setTimeout(() => toast(matchMedia('(pointer: coarse)').matches ? 'Touch the light, or open Controls' : 'Touch the light, or open Controls · Press H for Zen', 5200), 1600);
-  }
-}
 const JOIN_KEY = 'atelier-join';
 function openJoin(src) {
   $('#join').dataset.src = src || 'app'; $('#join-status').textContent = ''; $('#join-status').className = 'join-status';
@@ -2666,7 +2658,7 @@ function joinPromptTick(dt) {
   let seen = ''; try { seen = localStorage.getItem(JOIN_KEY) || ''; } catch (e) { seen = 'x'; }
   if (seen) return;
   listenSecs += dt;
-  if (listenSecs > 420 && $('#join').hidden && $('#lore').hidden && !S.sess && !S.sit) {
+  if (listenSecs > 900 && $('#join').hidden && $('#lore').hidden && !S.sess && !S.sit) {
     try { localStorage.setItem(JOIN_KEY, 'asked'); } catch (e) { /* ignore */ }
     toast('Enjoying this? Leave your email for new soundscapes  ·  tap here', 9000, true);
     $('#toast').onclick = () => { openJoin('prompt'); $('#toast').onclick = null; };
@@ -3420,8 +3412,9 @@ const ring6 = (r, rr0, cx = 12, cy = 12) => Array.from({ length: 6 }, (_, k) => 
 const ring8 = Array.from({ length: 8 }, (_, k) => `<circle cx="${(12 + 6.6 * Math.cos(k * Math.PI / 4)).toFixed(2)}" cy="${(12 + 6.6 * Math.sin(k * Math.PI / 4)).toFixed(2)}" r="2.1"/>`).join('');
 const trefoilPath = () => { let d = ''; for (let k = 0; k <= 60; k++) { const t = k / 60 * Math.PI * 2; d += (k ? 'L' : 'M') + (12 + (Math.sin(t) + 2 * Math.sin(2 * t)) * 2.7).toFixed(2) + ' ' + (12 - (Math.cos(t) - 2 * Math.cos(2 * t)) * 2.7).toFixed(2); } return d + 'Z'; };
 const starPath = (n, r1, r2) => { let d = ''; for (let k = 0; k < 2 * n; k++) { const a = -Math.PI / 2 + k * Math.PI / n, r = k % 2 ? r2 : r1; d += (k ? 'L' : 'M') + (12 + r * Math.cos(a)).toFixed(2) + ' ' + (12 + r * Math.sin(a)).toFixed(2); } return d + 'Z'; };
-S.pins = (() => { try { const a = JSON.parse(localStorage.getItem('svara.pins') || 'null'); if (Array.isArray(a)) return a; } catch (e) { /* none saved */ } return [1, 2, 3, 4, 5, 0, 6]; })();
+S.pins = (() => { try { const a = JSON.parse(localStorage.getItem('svara.pins') || 'null'); if (Array.isArray(a)) return a; } catch (e) { /* none saved */ } return []; })();
 const savePins = () => { try { localStorage.setItem('svara.pins', JSON.stringify(S.pins)); } catch (e) { /* private mode */ } };
+const LOOK_NAMES = { gallery: 'Worlds', paint: 'Paintings', journey: 'Journey', true: 'Kaleido', mrail: 'Music', scenes: 'Sounds', focus: 'Focus', plate: 'Plate' };
 const LOOKS = [
   { fig: 1, label: 'Flower of Life', svg: ICON(`<circle cx="12" cy="12" r="4.2"/>${ring6(4.2, 4.2)}`) },
   { fig: 2, label: 'Metatron\u2019s Cube', svg: ICON('<path d="M12 3.5 19.4 7.75v8.5L12 20.5l-7.4-4.25v-8.5Z"/><path d="M12 3.5v17M4.6 7.75l14.8 8.5M19.4 7.75l-14.8 8.5"/><circle cx="12" cy="12" r="2.4"/>') },
@@ -3509,7 +3502,8 @@ function toggleDrawer(drawer) {
 }
 LOOKS.forEach((L) => {
   if (L.sep) { looksEl.appendChild(el('span', 'look-sep')); return; }
-  const b = el('button', 'look', L.svg); b.type = 'button'; b.dataset.label = L.label; b.title = L.label; b.setAttribute('aria-label', L.label);
+  L.tag = `<span class="nm" aria-hidden="true">${LOOK_NAMES[L.gallery ? 'gallery' : L.kal ? String(L.kal) : L.mrail ? 'mrail' : L.scenes ? 'scenes' : L.plate ? 'plate' : L.focus ? 'focus' : ''] || L.label.split(/[ :,]/)[0]}</span>`;
+  const b = el('button', 'look', L.svg + L.tag); b.type = 'button'; b.dataset.label = L.label; b.title = L.label; b.setAttribute('aria-label', L.label);
   if (L.gallery) b.setAttribute('aria-controls', 'figgal');
   if (L.mrail) b.setAttribute('aria-controls', 'mrail');
   if (L.scenes) b.setAttribute('aria-controls', 'scenes');
@@ -3566,9 +3560,9 @@ function syncLooks() {
     if (L.kal) { const kind = kal && kal.on ? (kal.current.kind || 'mandala') : null; b.setAttribute('aria-pressed', (L.kal === 'paint' ? kind === 'painting' : (L.kal === 'journey' ? kind === 'journey' : !!kind && kind !== 'journey' && kind !== 'painting')) ? 'true' : 'false'); return; }
     const active = L.plate ? on : L.fig === f;
     b.setAttribute('aria-pressed', active ? 'true' : 'false');
-    if (L.plate) { const sq = plateShown === 1; if (b.dataset.sq !== String(sq)) { b.dataset.sq = String(sq); b.innerHTML = sq ? L.svgSquare : L.svg; } }
+    if (L.plate) { const sq = plateShown === 1; if (b.dataset.sq !== String(sq)) { b.dataset.sq = String(sq); b.innerHTML = (sq ? L.svgSquare : L.svg) + L.tag; } }
     if (!L.plate) {
-      b.hidden = !(active || S.pins.includes(L.fig));
+      b.hidden = !((active && !(kal && kal.on)) || S.pins.includes(L.fig));      // a figure not starred shows only while it is on screen
       b.classList.toggle('pro', !can('figures') && !GATES.fig.ok(L.fig));
     }
   });
@@ -5047,8 +5041,7 @@ function startStudioAudio(showWelcome = true) {
     syncMediaSession(chakraName(S.chakra) + (audio.style > 0 ? ' · ' + STYLES[audio.style] : ''));
     initMidi();
     setTimeout(() => strike(), 250);
-    if (showWelcome) aboutFirstVisit();
-  }).catch((e) => { console.warn('audio unavailable', e); toast('Audio could not start in this browser'); });
+    }).catch((e) => { console.warn('audio unavailable', e); toast('Audio could not start in this browser'); });
 }
 /* ---------- install on the home screen, and a calm note when the network drops */
 let installEvt = null;
@@ -5062,7 +5055,7 @@ function installApp() {
 }
 addEventListener('offline', () => toast('You are offline \u00B7 Svara keeps working', 4000));
 addEventListener('online', () => toast('Back online', 2000));
-const APP_VERSION = 'v5.10';
+const APP_VERSION = 'v5.11';
 $('#appver').textContent = APP_VERSION;
 if (planName() === 'pro') { const bt = $('.brand-title'); if (bt && bt.firstChild) { bt.firstChild.textContent = 'SVARA '; const pr = el('span', 'brand-pro', 'Pro'); bt.insertBefore(pr, $('#appver')); } }
 (() => {
@@ -5104,7 +5097,7 @@ function enterFullScreen() {
   if (matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches || navigator.standalone) return;
   if (root.requestFullscreen) { if (!document.fullscreenElement) root.requestFullscreen({ navigationUI: 'hide' }).catch(() => {}); return; }
   if (!/iphone|ipod/i.test(navigator.userAgent) || paintText('svara.a2hs', '')) return;
-  setTimeout(() => { paintWrite('svara.a2hs', 1); toast('For the full screen: tap Share, then Add to Home Screen', 6000); }, 25000);
+  setTimeout(() => { paintWrite('svara.a2hs', 1); toast('For the full screen: tap Share, then Add to Home Screen', 6000); }, 180000);
 }
 $('#enter').addEventListener('click', () => {
   countEvent('enter');

@@ -922,3 +922,22 @@ body.painting.gallery-rest #panel, body.painting.gallery-rest .dock, body.painti
 @media (max-height: 520px) { #plabel.card.has-why :is(blockquote, cite) { display: none; } }
 #plabel.card.brief { padding: 7px 16px; background: rgba(10, 9, 9, .62); }
 #plabel.card.brief :is(blockquote, cite, small, .views), #plabel:not(.card) .about { display: none; }
+
+/* names under the icons, so nothing on the strip has to be guessed */
+.look { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; border-radius: 14px; }
+.look .nm { font-size: 10px; line-height: 1; letter-spacing: .01em; white-space: nowrap; color: var(--ivory); opacity: .82; pointer-events: none; }
+@media (min-width: 861px) and (min-height: 521px) {
+  .looks { right: 12px; padding: 8px 5px; gap: 3px; border-radius: 24px; }
+  .look { width: 50px; height: 50px; }
+}
+@media (max-width: 860px) and (orientation: portrait) {
+  .looks { gap: 1px; padding: 4px; border-radius: 22px; }
+  .look { width: 42px; height: 48px; }
+  .look .nm { font-size: 9px; }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .look { width: 46px; height: 40px; gap: 2px; }
+  .look .nm { font-size: 9px; }
+}
+/* the bottom bar keeps to Strike, Share and Hide; Loop and Sing show only while they are running (all are under Extras) */
+#d-capture, #d-loop:not(.live), #d-voice:not(.live) { display: none; }
