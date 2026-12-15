@@ -3768,7 +3768,7 @@ const PAINT_SCHOOLS = [
 const paintSchool = (artist) => (PAINT_SCHOOLS.find((g) => g[1].includes(artist)) || ['Impressionists and after'])[0];
 const PAINT_MOODS = [['Water', ['sea', 'river', 'rain']], ['Gardens', ['garden']], ['Landscapes', ['land', 'snow', 'evening']], ['People', ['figure']], ['Still life', ['still']]];
 const paintSize = () => clamp(Math.round(Math.max(innerWidth, innerHeight) * Math.min(devicePixelRatio || 1, 2) * 1.15), 1200, 3840);   // as fine as the screen can show
-let paintPick = 'All', paintWho = '', paintFind = '', paintEvery = 180, paintList = paintAll, paintWant = null, paintSoundMood = null, paintSoundAt = 0;
+let paintPick = 'All', paintWho = '', paintFind = '', paintEvery = (() => { try { return +localStorage.getItem('svara.paintevery') || 180; } catch (e) { return 180; } })(), paintList = paintAll, paintWant = null, paintSoundMood = null, paintSoundAt = 0;
 // Commons makes pictures at set widths only; an upright one needs less width to stand as tall
 const commonsAt = (k, width) => { const file = k.id.split('/').pop(); return `https://upload.wikimedia.org/wikipedia/commons/thumb/${k.id.split('/').map(encodeURIComponent).join('/')}/${width}px-${encodeURIComponent(file)}`; };
 const commonsWidth = (k, long) => { const want = k.w >= k.h ? long : long * k.w / k.h; const steps = [960, 1280, 1920, 3840].filter((n) => n < k.w); return steps.find((n) => n >= want * 0.85) || steps.pop(); };
@@ -3800,8 +3800,7 @@ let paintScreen = (() => { try { return localStorage.getItem('svara.screen') || 
 // its story: the name alone for a moment when it is hung, all of it when asked for
 let paintBriefUntil = 0, paintInfoUntil = 0, paintHeld = false, paintHushUntil = 0;
 // the buttons and the story fade away a few seconds after the last touch and leave the picture the whole screen
-const PAINT_REST_MS = 8000;
-const paintRestFor = () => (paintCard && paintCard.classList.contains('has-why') ? 12000 : PAINT_REST_MS);      // longer where there is more to read
+const PAINT_REST_MS = 10000;                                  // how long the card stays after a tap, in Zen too
 let paintTouchedAt = 0, paintWasResting = false, paintDown = null;
 const paintWake = () => { paintTouchedAt = performance.now(); };
 addEventListener('pointerdown', (e) => { paintWasResting = document.body.classList.contains('gallery-rest'); paintDown = { x: e.clientX, y: e.clientY }; paintWake(); }, true);
@@ -3809,7 +3808,14 @@ addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse' && (e.mov
 addEventListener('keydown', (e) => { if (!/^(arrowleft|arrowright|escape|shift|[fhi])$/i.test(e.key)) paintWake(); }, true);
 addEventListener('wheel', paintWake, { capture: true, passive: true });
 // a tap on the picture while the buttons show sends them away at once
-addEventListener('pointerup', (e) => { const d = paintDown; paintDown = null; if (d && !paintWasResting && kal && e.target && e.target.tagName === 'CANVAS' && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 8) { paintTouchedAt = -1e9; paintBriefUntil = paintInfoUntil = 0; paintHushUntil = performance.now() + 900; } });
+// (in Zen the buttons come and go on their own, so there a tap is what brings the card, and the next one puts it away)
+addEventListener('pointerup', (e) => {
+  const d = paintDown; paintDown = null;
+  if (!d || !kal || !e.target || e.target.tagName !== 'CANVAS' || Math.hypot(e.clientX - d.x, e.clientY - d.y) >= 8) return;
+  const now = performance.now(), up = paintCard && !paintCard.classList.contains('away') && !paintCard.classList.contains('brief');
+  if (document.body.classList.contains('zen') ? !up : paintWasResting) { if (document.body.classList.contains('zen')) paintInfoUntil = now + PAINT_REST_MS; return; }
+  paintTouchedAt = -1e9; paintBriefUntil = paintInfoUntil = 0; paintHushUntil = now + 900;
+});
 // someone is using a control: leave the buttons where they are
 function paintBusy() {
   const a = document.activeElement;
@@ -3986,7 +3992,7 @@ function paintInfo() {                                    // the I key: the stor
   if (!paintNow() || !paintCard) return;
   const c = paintCard.classList, now = performance.now();
   if (c.contains('card') && !c.contains('away') && !c.contains('brief')) { paintInfoUntil = paintBriefUntil = 0; paintHeld = false; paintTouchedAt = -1e9; paintHushUntil = now + 900; }
-  else paintInfoUntil = now + paintRestFor();
+  else paintInfoUntil = now + PAINT_REST_MS;
   paintBoxAt = 0;
 }
 // With "Words beside it", the painting has four parts of the screen in five and its words the fifth: under it, or beside it
@@ -4002,14 +4008,14 @@ function paintFrame() {
     paintBoxAt = now;
     const body = document.body.classList, W = innerWidth, H = innerHeight, asp = k.w / k.h;
     const zen = body.contains('zen');
-    if (paintHeld) { if (zen || body.contains('gallery-rest')) paintInfoUntil = now + paintRestFor(); else paintTouchedAt = now; }
-    const rest = !kal.mirror && !zen && now - paintTouchedAt > paintRestFor() && !paintBusy();
+    if (paintHeld) { if (zen || body.contains('gallery-rest')) paintInfoUntil = now + PAINT_REST_MS; else paintTouchedAt = now; }
+    const rest = !kal.mirror && !zen && now - paintTouchedAt > PAINT_REST_MS && !paintBusy();
     body.toggle('gallery-rest', rest);
     const showing = !kal.mirror && (zen ? body.contains('zen-peek') : !rest);       // are there buttons on the screen?
     const card = paintScreen !== 'words' && !kal.mirror, paintWords = paintScreen === 'words';
     kal.fill = paintScreen === 'fill' && !kal.mirror;
     paintCard.classList.toggle('card', card);
-    if (card) { paintCardFrame(now, W, H, showing); Object.assign(kal.box, paintBoxWant); return; }
+    if (card) { paintCardFrame(now, W, H, showing && !zen); Object.assign(kal.box, paintBoxWant); return; }
     paintCard.classList.remove('brief'); paintCard.style.maxWidth = '';
     const words = paintWords || showing || !!kal.mirror;
     paintCard.classList.toggle('bare', !showing);
@@ -4142,6 +4148,21 @@ function paintShowSelection(switching) {
   if (S.tour && S.tour.paint) { S.tour.list = paintShuffled(open); S.tour.i = 0; S.tour.t = 0; showPainting(S.tour.list[0], { keepShow: true }); return; }
   showPainting(open.sort(paintByLot)[0]);
 }
+// "A new painting every…": choosing a time starts the paintings changing, from the one on the screen; Off leaves it there.
+function paintChangeEvery(secs) {
+  const running = S.tour && S.tour.paint;
+  if (!secs) { if (running) { S.tour = null; toast('The painting stays', 2400); } return; }
+  const open = paintList.filter((o) => (o.free || can('figures')) && paintOk(o));
+  if (!open.length) { toast('Those paintings are part of Pro: tap one to see', 3600); return; }
+  paintEvery = secs; paintWrite('svara.paintevery', secs);
+  toast(`A new painting every ${secs < 60 ? secs + ' seconds' : secs === 60 ? 'minute' : secs / 60 + ' minutes'}`, 3200);
+  if (running) { S.tour.secs = secs; S.tour.t = 0; return; }
+  const cur = kal && kal.on && kal.current.kind === 'painting' ? kal.current : null;
+  const list = paintShuffled(open.filter((o) => o !== cur));
+  if (cur) list.unshift(cur);
+  S.tour = { paint: true, list, secs, t: 0, i: 0 };
+  if (!cur) showPainting(list[0], { keepShow: true });
+}
 // arrows (or a TV remote) and a sideways swipe move to the next painting
 addEventListener('keydown', (e) => {
   if (!kal || !kal.on || kal.current.kind !== 'painting' || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
@@ -4231,8 +4252,9 @@ function paintStock() {
   paintEl.appendChild(acts);
   paintTodayBtn = el('button', 'paint-today', '<img alt=""><span><small>Today\u2019s painting · free to everyone</small><b></b><i></i></span>');
   paintTodayBtn.type = 'button'; paintTodayBtn.hidden = true; paintTodayBtn.addEventListener('click', paintToday); paintEl.appendChild(paintTodayBtn);
+  chips('A new painting every', [['Off', 0], ['20 s', 20], ['1 min', 60], ['3 min', 180], ['10 min', 600]], () => (S.tour && S.tour.paint ? S.tour.secs : 0), paintChangeEvery);
   chips('View every painting', [['Original', 'still'], ['Living', 'live'], ['Hybrid: both in turn', 'turns']], () => paintView, hung(paintSetView));
-  paintTurnRow = chips('Change every', [['10 s', 10], ['20 s', 20], ['30 s', 30], ['1 min', 60]], () => paintTurnSecs, hung((v) => { paintTurnSecs = v; paintWrite('svara.paintturn', v); paintTurnAt = performance.now(); }));
+  paintTurnRow = chips('Original and living swap every', [['10 s', 10], ['20 s', 20], ['30 s', 30], ['1 min', 60]], () => paintTurnSecs, hung((v) => { paintTurnSecs = v; paintWrite('svara.paintturn', v); paintTurnAt = performance.now(); }));
   const find = el('div', 'paint-find');
   const box = document.createElement('input'); box.type = 'text'; box.placeholder = 'Find a title, painter or museum'; box.setAttribute('aria-label', 'Find a painting'); box.autocomplete = 'off';
   let soon = 0;
@@ -4246,7 +4268,6 @@ function paintStock() {
   chips('The screen', [['Whole painting', 'full'], ['Fill screen', 'fill'], ['Words beside it', 'words']], () => paintScreen, hung((v) => { paintScreen = v; paintWrite('svara.screen', v); paintBoxAt = 0; }));
   chips('Sensitive works', [['Blurred', false], ['Show everything', true]], () => paintShowAll, (v) => { if (v && !paintShowAll) paintAsk(); else if (!v) paintSetShowAll(false); });
   chips('A quote with it', [['On', true], ['Off', false]], () => paintQuotes, hung((v) => { paintQuotes = v; paintKeep('svara.paintquotes', v); paintLabel(); }));
-  chips('Each painting stays', [['20 s', 20], ['1 min', 60], ['3 min', 180], ['10 min', 600]], () => paintEvery, hung((v) => { paintEvery = v; if (S.tour && S.tour.paint) { S.tour.secs = v; S.tour.t = 0; } }));
   chips('Play for', [['No end', 0], ['30 min', 30], ['1 hour', 60], ['2 hours', 120], ['8 hours', 480]], () => S.playMins || 0, kalPlayFor);
   chips('Breathe with it', [['Off', 0], ['Calm', 3], ['4-7-8', 2]], () => S.breath || 0, (i) => { ctl.breath.set(i, true); S.breath = i; S.breathT = 0; kalSync(); });
   document.body.appendChild(paintEl);
@@ -5031,7 +5052,7 @@ function installApp() {
 }
 addEventListener('offline', () => toast('You are offline \u00B7 Svara keeps working', 4000));
 addEventListener('online', () => toast('Back online', 2000));
-const APP_VERSION = 'v5.8';
+const APP_VERSION = 'v5.9';
 $('#appver').textContent = APP_VERSION;
 if (planName() === 'pro') { const bt = $('.brand-title'); if (bt && bt.firstChild) { bt.firstChild.textContent = 'SVARA '; const pr = el('span', 'brand-pro', 'Pro'); bt.insertBefore(pr, $('#appver')); } }
 (() => {
