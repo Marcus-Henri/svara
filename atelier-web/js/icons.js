@@ -582,6 +582,21 @@ style[50] = P('M3.4 9.6c2.6-3.4 5-3.4 7.6 0s5 3.4 7.6 0') + P('M6.4 16c2.6-3.4 5
 // 51 Moonlight Sonata: a moon over slow triplet ripples
 style[51] = P(moon(12, 8.4, 4, 1.9, 3.4, -145)) + P('M4 16c2.6-2 5-2 7.5 0s5 2 8.5 0', O(0.7)) + P('M6 19.6c2.2-1.4 4.2-1.4 6 0s3.8 1.4 6 0', O(0.5));
 
+// 52 Pavane: a stately arch over a step
+style[52] = P('M5 17.4c0-5.4 3-8.6 7-8.6s7 3.2 7 8.6') + DOT(12, 5.4, 0.8) + P('M4 19.8h16', O(0.55));
+// 53 Prelude in A: a sprig with two leaves
+style[53] = P('M12 20.4V6.6') + P('M12 10.4c-3.4-.4-5-2.2-5.4-4.8 3.4.1 5.2 1.8 5.4 4.8Z') + P('M12 14.8c3.4-.4 5-2.2 5.4-4.8-3.4.1-5.2 1.8-5.4 4.8Z', O(0.8));
+// 54 Gnossienne No. 3: a half-closed eye
+style[54] = P('M3.8 12c3.4-4.8 12.6-4.8 16.4 0-3.8 4.8-13 4.8-16.4 0Z') + DOT(12, 12, 1.7);
+// 55 Brahms Waltz: three beats under one arc
+style[55] = DOT(5.8, 17, 1.2) + DOT(12, 7.4, 1.2) + DOT(18.2, 17, 1.2) + P('M5.8 17C7 8.4 17 8.4 18.2 17', O(0.5));
+// 56 Morning Prayer: a low sun with short rays
+style[56] = P('M4 17.6h16') + P('M7.6 17.6a4.4 4.4 0 0 1 8.8 0') + P('M12 6.8v2.4M5.8 10.2l1.7 1.7M18.2 10.2l-1.7 1.7', O(0.7));
+// 57 Old French Song: a lute
+style[57] = P('M8.6 20.4a4.4 4.4 0 1 1 0-8.8 4.4 4.4 0 0 1 0 8.8Z') + P('M11.8 12.6 19 4.6') + DOT(8.6, 16, 0.8);
+// 58 Dolly Berceuse: a cradle
+style[58] = P('M4 11.6h16c0 4.4-3.6 7-8 7s-8-2.6-8-7Z') + P('M3 21h18', O(0.55)) + DOT(9, 7.6, 0.8) + DOT(13.4, 6, 0.8);
+
 // Soundscapes, for the Now Playing window (0 off, 4 and 5 retired)
 const cloud = 'M7.2 15.6h9.6a3.4 3.4 0 0 0 .4-6.8 5 5 0 0 0-9.6 1A2.9 2.9 0 0 0 7.2 15.6Z';
 const scape = [];

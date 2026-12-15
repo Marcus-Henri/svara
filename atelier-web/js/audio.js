@@ -19,7 +19,7 @@ export const SCALES = [
 ];
 export const KEYS = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
 // level of each music style (by number) so that changing style never feels like the volume was turned
-const STYLE_TRIM = [1, 0.67, 1.05, 0.72, 0.56, 0.53, 0.95, 0.88, 1, 1.02, 0.7, 1.25, 0.4, 0.72, 1.09, 1.02, 1.48, 1.12, 1.51, 1.03, 1, 1.84, 2.06, 1.57, 1.82, 2.12, 1.71, 2.48, 2.04, 0.47, 0.75, 1.46, 1.28, 1.09, 1.2, 1.11, 1.2, 1.2, 1.25, 1.2, 1.15, 0.95, 0.93, 0.83, 1.07, 1.23, 1.02, 1.11, 1.21, 0.86, 1.48, 2.0];
+const STYLE_TRIM = [1, 0.67, 1.05, 0.72, 0.56, 0.53, 0.95, 0.88, 1, 1.02, 0.7, 1.25, 0.4, 0.72, 1.09, 1.02, 1.48, 1.12, 1.51, 1.03, 1, 1.84, 2.06, 1.57, 1.82, 2.12, 1.71, 2.48, 2.04, 0.47, 0.75, 1.46, 1.28, 1.09, 1.2, 1.11, 1.2, 1.2, 1.25, 1.2, 1.15, 0.88, 0.93, 0.83, 1.07, 1.23, 1.02, 1.11, 1.21, 0.86, 1.48, 2.3, 0.5, 1.07, 1.07, 0.89, 1.3, 1.2, 1.2];
 export const STYLES = ['Off (drone only)', 'Arpeggio Garden', 'Rain of Notes', 'Chord Pads', 'Melody Drift', 'Euclidean Pulse',
   'Wind Chimes', 'Bowl Swells', 'Tanpura Drone', 'Lullaby Box', 'Gamelan Dream', 'Gregorian Chant', 'Raga Dawn', 'Nile Evening', 'Neon Nocturne',
   'Piano Nocturne', 'Airports Drift', 'Harbour Nocturne', 'Tears in Rain', 'Winter Hearth', 'Night Train',
@@ -27,8 +27,8 @@ export const STYLES = ['Off (drone only)', 'Arpeggio Garden', 'Rain of Notes', '
   'Lucid Stillness', 'Chamber of Dusk', 'Nine Quiet Rooms', 'Black Forest Mist', 'Midnight Highway', 'Danny Boy', 'Winter Carillon',
   'Gymnopédie No. 1', 'Clair de Lune', 'Shenandoah', 'Sakura Sakura',
   'Brahms Lullaby', 'Auld Lang Syne', 'Ave Maria', 'Chopin Prelude in E minor', 'Raindrop Prelude', 'Solace',
-  'Träumerei', 'Prelude in C', 'Gnossienne No. 1', 'Arabesque No. 1', 'Nocturne in E-flat', 'Goldberg Aria', 'Après un rêve', 'Prelude in B minor', 'Canon in D', 'Moonlight Sonata'];
-const TUNE_STYLES = { 36: 'brahms', 37: 'auld', 38: 'ave', 39: 'chopin4', 40: 'raindrop', 41: 'solace', 42: 'traumerei', 43: 'preludec', 44: 'gnoss1', 45: 'arabesque', 46: 'nocturne92', 47: 'goldberg', 48: 'apres', 49: 'prelude6', 50: 'canon', 51: 'moonlight' };   // styles played from note lists (tunes.js)
+  'Träumerei', 'Prelude in C', 'Gnossienne No. 1', 'Arabesque No. 1', 'Nocturne in E-flat', 'Goldberg Aria', 'Après un rêve', 'Prelude in B minor', 'Canon in D', 'Moonlight Sonata', 'Pavane', 'Prelude in A', 'Gnossienne No. 3', 'Brahms Waltz', 'Morning Prayer', 'Old French Song', 'Dolly Berceuse'];
+const TUNE_STYLES = { 36: 'brahms', 37: 'auld', 38: 'ave', 39: 'chopin4', 40: 'raindrop', 41: 'solace', 42: 'traumerei', 43: 'preludec', 44: 'gnoss1', 45: 'arabesque', 46: 'nocturne92', 47: 'goldberg', 48: 'apres', 49: 'prelude6', 50: 'canon', 51: 'moonlight', 52: 'pavane', 53: 'prelude7', 54: 'gnoss3', 55: 'waltz15', 56: 'morningprayer', 57: 'oldfrench', 58: 'dolly' };   // styles played from note lists (tunes.js)
 const SOFT_TOP = 4200;     // Hz: the music bus rolls off here, so nothing is thin or piercing
 export const INSTRUMENTS = ['Crystal Bowl', 'Handpan', 'Kalimba', 'Tubular Chime', 'Glass Pad',
   'Music Box', 'Soft Harp', 'Felt Piano', 'Singing Swell', 'Tanpura', 'Gamelan',

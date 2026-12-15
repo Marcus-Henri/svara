@@ -84,6 +84,11 @@ const SCENES = [
   { name: 'Ave Maria · Cloister', style: 38, inst: 12, scale: 0, key: 10, bpm: 44, den: 0.26, rain: 0, wind: 0.04, sand: 0, drops: 0.08, hush: true, scape: 13, scapevol: 0.22 },
   { name: 'Träumerei · Evening Hush', style: 42, inst: 7, scale: 0, key: 5, bpm: 46, den: 0.26, rain: 0, wind: 0.04, sand: 0, drops: 0, hush: true, scape: 7, scapevol: 0.24 },
   { name: 'Moonlight Sonata · Quiet Night', style: 51, inst: 7, scale: 0, key: 1, bpm: 54, den: 0.26, rain: 0, wind: 0.04, sand: 0, drops: 0, hush: true, scape: 7, scapevol: 0.22 },
+  { name: 'Pavane · Garden Chimes', style: 52, inst: 13, scale: 0, key: 6, bpm: 46, den: 0.26, rain: 0, wind: 0.04, sand: 0, drops: 0, hush: true, scape: 12, scapevol: 0.4 },
+  { name: 'Morning Prayer · Quiet Forest', style: 56, inst: 12, scale: 0, key: 4, bpm: 54, den: 0.28, rain: 0, wind: 0.06, sand: 0, drops: 0, hush: true, scape: 3, scapevol: 0.4 },
+  { name: 'Brahms Waltz · Fireside', style: 55, inst: 7, scale: 0, key: 8, bpm: 62, den: 0.28, rain: 0, wind: 0, sand: 0, drops: 0, hush: true, scape: 5, scapevol: 0.4 },
+  { name: 'Gnossienne No. 3 · Night Hum', style: 54, inst: 7, scale: 0, key: 2, bpm: 44, den: 0.24, rain: 0, wind: 0.04, sand: 0, drops: 0, hush: true, scape: 7, scapevol: 0.24 },
+  { name: 'Dolly Berceuse · Soft Rain', style: 58, inst: 5, scale: 0, key: 4, bpm: 54, den: 0.26, rain: 0, wind: 0, sand: 0, drops: 0, hush: true, scape: 9, scapevol: 0.4 },
   { name: 'Prelude in C · Garden', style: 43, inst: 6, scale: 0, key: 0, bpm: 50, den: 0.28, rain: 0, wind: 0.06, sand: 0, drops: 0, hush: true, scape: 3, scapevol: 0.4 },
   { name: 'Nocturne · Moonlit Sea', style: 46, inst: 7, scale: 0, key: 3, bpm: 56, den: 0.26, rain: 0, wind: 0.06, sand: 0, drops: 0, hush: true, scape: 2, scapevol: 0.34 },
   { name: 'Après un rêve · Lake', style: 48, inst: 12, scale: 0, key: 0, bpm: 44, den: 0.26, rain: 0, wind: 0.04, sand: 0, drops: 0, hush: true, scape: 11, scapevol: 0.5 },
@@ -543,10 +548,10 @@ const DRIFT_POOL = [1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 
 const REDUCE_EXCLUDE = new Set([4, 22, 24]);                                                                      // high-contrast radial / horizon figures omitted under Reduce motion
 const driftPoolNow = () => (S.reduce ? DRIFT_POOL.filter((id) => !REDUCE_EXCLUDE.has(id)) : DRIFT_POOL);
 const MOODS = {
-  morning: { styles: [1, 4, 6, 9, 2, 10, 12, 16, 17, 21, 27, 34, 35, 43, 50], insts: [2, 5, 6, 1], scapes: [3, 6, 8, 11, 12], bpm: [54, 64], den: [0.42, 0.6], hush: false },
-  day: { styles: [41, 37, 43, 45, 47, 50, 1, 4, 2, 5, 6, 3, 10, 12, 15, 16, 17, 20, 21, 22, 26, 27, 32, 34, 35], insts: [1, 6, 7, 0, 2], scapes: [6, 3, 2, 8], bpm: [48, 58], den: [0.35, 0.5], hush: false },
-  evening: { styles: [36, 37, 38, 39, 40, 41, 42, 44, 46, 48, 51, 3, 7, 4, 2, 9, 10, 11, 13, 14, 15, 16, 17, 18, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 32, 33, 34, 35], insts: [0, 4, 7, 5, 6], scapes: [2, 1, 6, 8, 9, 11, 12], bpm: [40, 48], den: [0.25, 0.38], hush: false },
-  night: { styles: [36, 38, 39, 40, 42, 44, 46, 48, 49, 51, 7, 3, 9, 6, 10, 11, 13, 15, 16, 17, 18, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 32, 33, 34, 35], insts: [0, 4, 5, 7, 6], scapes: [2, 7, 9, 11, 13], bpm: [34, 42], den: [0.18, 0.3], hush: true },
+  morning: { styles: [1, 4, 6, 9, 2, 10, 12, 16, 17, 21, 27, 34, 35, 43, 50, 56, 57], insts: [2, 5, 6, 1], scapes: [3, 6, 8, 11, 12], bpm: [54, 64], den: [0.42, 0.6], hush: false },
+  day: { styles: [41, 37, 43, 45, 47, 50, 1, 4, 2, 5, 6, 3, 10, 12, 15, 16, 17, 20, 21, 22, 26, 27, 32, 34, 35, 52, 53, 55, 56, 57], insts: [1, 6, 7, 0, 2], scapes: [6, 3, 2, 8], bpm: [48, 58], den: [0.35, 0.5], hush: false },
+  evening: { styles: [36, 37, 38, 39, 40, 41, 42, 44, 46, 48, 51, 52, 53, 54, 55, 58, 3, 7, 4, 2, 9, 10, 11, 13, 14, 15, 16, 17, 18, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 32, 33, 34, 35], insts: [0, 4, 7, 5, 6], scapes: [2, 1, 6, 8, 9, 11, 12], bpm: [40, 48], den: [0.25, 0.38], hush: false },
+  night: { styles: [36, 38, 39, 40, 42, 44, 46, 48, 49, 51, 54, 58, 7, 3, 9, 6, 10, 11, 13, 15, 16, 17, 18, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 32, 33, 34, 35], insts: [0, 4, 5, 7, 6], scapes: [2, 7, 9, 11, 13], bpm: [34, 42], den: [0.18, 0.3], hush: true },
 };
 const ATMOSPHERES = [
   { name: 'Morning Clarity', sub: 'A flute raga beside a stream', style: 12, inst: 6, scale: 0, chakra: 4, bpm: 54, den: 0.42, scape: 6, scapevol: 0.48, fig: 7, hush: false },
