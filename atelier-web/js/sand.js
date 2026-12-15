@@ -7435,7 +7435,7 @@ export class SandPlate {
 
     this.modeA = [2, 5]; this.modeB = [2, 5]; this.blend = 1; this._pendingMode = null;
     this.shock = { x: 0, y: 0, age: 9, strength: 0 };
-    this.cursor = { x: 0, y: 0, vx: 0, vy: 0, active: 0, radius: 0.16, lx: 0, ly: 0 };
+    this.cursor = { x: 0, y: 0, vx: 0, vy: 0, active: 0, radius: 0.055, lx: 0, ly: 0 };
     this.pour = { mode: 0, time: 0, dur: 20, active: false, dropH: 0.95, settle: 0, cmd: 0 };
     this.scatterCmd = 0;
     this.time = 0;
@@ -8094,7 +8094,7 @@ export class FallbackPlate {
     this.tint = [0.95, 0.74, 0.30]; this.grain = 1.0; this.tool = 'brush';
     this.modeA = [2, 5]; this.modeB = [2, 5]; this.blend = 1;
     this.shock = { x: 0, y: 0, age: 9, strength: 0 };
-    this.cursor = { x: 0, y: 0, vx: 0, vy: 0, active: 0, radius: 0.16, lx: 0, ly: 0 };
+    this.cursor = { x: 0, y: 0, vx: 0, vy: 0, active: 0, radius: 0.055, lx: 0, ly: 0 };
     this.pour = { mode: 0, time: 0, dur: 20, active: false, dropH: 0.95, settle: 0, cmd: 0 };
     this.time = 0; this.frames = 0; this.isFallback = true;
     this.resize();

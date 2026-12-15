@@ -396,7 +396,7 @@ void main(){
   {
     vec2 q = st - 0.5;
     if (screen > uAsp) q.x *= screen / uAsp; else q.y *= uAsp / screen;
-    vec2 p = q * 1.035 + 0.5;
+    vec2 p = q * 1.012 + 0.5;
     vec2 e = min(p, 1.0 - p) * vec2(uAsp, 1.0);
     float out_ = max(0.0, -min(e.x, e.y));
     wall = vec3(0.052, 0.047, 0.044) * (1.0 + 0.35 * exp(-dot(at, at) * 0.5)) * (1.0 - 0.45 * exp(-out_ * 55.0));
@@ -407,26 +407,24 @@ void main(){
   if (a < 0.001){ O = vec4(dusk(asPainted) + (h21(gl_FragCoord.xy * 0.731) - 0.5) / 255.0, 1.0); return; }
 
   // living: the whole canvas stays in view, hung just as it was, on a soft ground of its own colours; the life is inside it
-  float go = 0.5 - 0.5 * cos(uAge * 0.043);                            // near and far part and close over about two minutes
-  vec2 drift = vec2(sin(uAge * 0.031 + uSeed * 6.0), sin(uAge * 0.023 + uSeed * 9.0) * 0.5) * 0.02;
-  vec2 p = (pStill - 0.5) * (1.0 + (1.0 - uZoom) * 0.25) + 0.5;        // breathing with you: a touch smaller, never cut
+  vec2 drift = vec2(sin(uAge * 0.11 + uSeed * 6.0), sin(uAge * 0.083 + uSeed * 9.0) * 0.5) * 0.028;
+  vec2 p = pStill;                                                     // never zoomed, in or out
 
   bool outdoor = uMood >= 2;
   // near and far move by different amounts
   float depth = outdoor ? smoothstep(uHorizon + 0.04, 0.0, p.y) : smoothstep(0.75, 0.1, length((p - 0.5) * vec2(1.0, 0.9))) * 0.6;
   if (uDeep > 0.5){
     // a real depth map: the eye sways a little from side to side, and near things slide past far ones
-    vec2 eye = vec2(sin(uAge * 0.21 + uSeed * 6.0), sin(uAge * 0.157 + uSeed * 9.0) * 0.55) * (outdoor ? 0.017 : 0.011);
-    float push = go * (outdoor ? 0.06 : 0.035);
+    vec2 eye = vec2(sin(uAge * 0.36 + uSeed * 6.0), sin(uAge * 0.27 + uSeed * 9.0) * 0.45) * (outdoor ? 0.024 : 0.016);
     vec2 q0 = p;
     for (int i = 0; i < 3; i++){                                        // step back to the point that lands here
       depth = texture(uDepth, clamp(p, 0.0, 1.0)).r;
-      p = mix(p, q0 - eye * (depth - 0.45) - (q0 - 0.5) * (depth - 0.2) * push, 0.8);
+      p = mix(p, q0 - eye * (depth - 0.45), 0.8);
     }
     // the edges of the canvas stay straight: the depth is felt inside them
     p = mix(q0, p, smoothstep(0.0, 0.11, min(min(q0.x, 1.0 - q0.x), min(q0.y, 1.0 - q0.y))));
     depth = texture(uDepth, clamp(p, 0.0, 1.0)).r;
-  } else p -= (drift * (depth - 0.3) * 0.9 + (p - 0.5) * depth * go * 0.035) * smoothstep(0.0, 0.11, min(min(p.x, 1.0 - p.x), min(p.y, 1.0 - p.y)));
+  } else p -= drift * (depth - 0.3) * 0.9 * smoothstep(0.0, 0.11, min(min(p.x, 1.0 - p.x), min(p.y, 1.0 - p.y)));
   p = mix(pStill, p, a);                                               // the view moves over from the hung picture
 
   vec2 bend = vec2(0.0);
@@ -436,13 +434,13 @@ void main(){
     float blue = smoothstep(-0.06, 0.08, c.b - c.r);
     float water = below * (uMood == 4 ? 0.45 + 0.55 * blue : (uMood == 5 ? 0.3 + 0.7 * blue : blue * 0.5));
     float far = 1.0 - smoothstep(0.0, uHorizon, p.y);
-    float wave = sin(p.y * (260.0 - 150.0 * far) - uT * 1.1 + noise(p * vec2(9.0, 26.0) + uT * 0.12) * 5.0);
-    bend += vec2(wave * 0.0021, sin(p.x * 34.0 + uT * 0.7 + p.y * 80.0) * 0.0009) * water * (0.45 + 0.75 * far);
+    float wave = sin(p.y * (210.0 - 120.0 * far) - uT * 1.35 + noise(p * vec2(9.0, 26.0) + uT * 0.16) * 5.0);
+    bend += vec2(wave * 0.0055, sin(p.x * 34.0 + uT * 0.9 + p.y * 80.0) * 0.0022) * water * (0.45 + 0.75 * far);
     float leaf = smoothstep(0.0, 0.09, c.g - max(c.b, c.r * 0.92)) * (1.0 - water);
-    bend += (vec2(noise(p * 17.0 + uT * 0.23), noise(p * 17.0 + 9.0 - uT * 0.19)) - 0.5) * 0.0065 * leaf * (0.5 + 0.5 * sin(uT * 0.21 + p.x * 4.0));
+    bend += (vec2(noise(p * 17.0 + uT * 0.23), noise(p * 17.0 + 9.0 - uT * 0.19)) - 0.5) * 0.011 * leaf * (0.6 + 0.4 * sin(uT * 0.37 + p.x * 4.0));
     float sky = smoothstep(uHorizon + 0.02, uHorizon + 0.16, p.y) * smoothstep(0.34, 0.62, dot(c, vec3(0.33)));
     if (uDeep > 0.5) sky *= 1.0 - smoothstep(0.04, 0.16, depth);        // only what is truly far off drifts as cloud
-    bend += (vec2(noise(p * vec2(3.0, 6.0) + vec2(uT * 0.045, 0.0)), noise(p * vec2(5.0, 7.0) - uT * 0.03)) - 0.5) * vec2(0.011, 0.004) * sky;
+    bend += (vec2(noise(p * vec2(3.0, 6.0) + vec2(uT * 0.085, 0.0)), noise(p * vec2(5.0, 7.0) - uT * 0.06)) - 0.5) * vec2(0.03, 0.01) * sky;
   }
   vec2 s = clamp(p + bend * a, 0.001, 0.999);
   vec3 col = texture(uPic, s).rgb;
@@ -454,20 +452,20 @@ void main(){
   vec3 plain = col;                                                     // before light, snow and the rest
 
   // light moving over it, as through passing cloud or leaves
-  float light = noise(st * vec2(screen, 1.0) * 1.7 + vec2(uT * 0.035, -uT * 0.012)) * 0.65 + noise(st * vec2(screen, 1.0) * 4.3 - uT * 0.04) * 0.35;
-  col *= 1.0 + (light - 0.5) * (outdoor ? 0.2 : 0.09) * inside;
+  float light = noise(st * vec2(screen, 1.0) * 1.7 + vec2(uT * 0.08, -uT * 0.028)) * 0.65 + noise(st * vec2(screen, 1.0) * 4.3 - uT * 0.09) * 0.35;
+  col *= 1.0 + (light - 0.5) * (outdoor ? 0.3 : 0.16) * inside;
   if (uMood == 4 || uMood == 5){                                        // the sun catching the water
     float below = smoothstep(uHorizon, uHorizon - 0.1, p.y) * inside;
     float g = h21(floor(p * vec2(260.0 * uAsp, 620.0)) + floor(uT * 2.0 + h21(floor(p * 90.0)) * 6.0));
-    col += vec3(1.0, 0.95, 0.8) * step(0.9965, g) * smoothstep(0.45, 0.8, dot(col, vec3(0.33))) * below * 0.35;
+    col += vec3(1.0, 0.95, 0.8) * step(0.995, g) * smoothstep(0.4, 0.75, dot(col, vec3(0.33))) * below * 0.55;
   }
   vec2 air = at + drift * 2.0;
   if (uMood == 6) col += vec3(0.92, 0.95, 1.0) * motes(air, 0.45, 0.8, 0.075, 0.45) * 0.75;                       // snow
   else if (uMood == 7){ vec2 r = vec2(air.x * 46.0 + air.y * 5.0, air.y * 3.2 + uT * 2.6); float h = h21(floor(r));
-    col += vec3(0.75, 0.82, 0.9) * step(0.86, h) * smoothstep(0.09, 0.0, abs(fract(r.x) - 0.5)) * smoothstep(0.0, 0.5, fract(r.y)) * 0.16; }   // fine rain
+    col += vec3(0.75, 0.82, 0.9) * step(0.86, h) * smoothstep(0.09, 0.0, abs(fract(r.x) - 0.5)) * smoothstep(0.0, 0.5, fract(r.y)) * 0.24; }   // fine rain
   else if (uMood == 3) col = mix(col, vec3(1.0, 0.86, 0.88), min(1.0, motes(air, 0.12, 1.4, 0.06, 0.8)) * 0.65);   // petals
   else if (uMood == 8) col += vec3(1.0, 0.82, 0.4) * motes(air, -0.05, 1.2, 0.05, 0.86) * 0.5;                     // fireflies
-  else col += vec3(1.0, 0.93, 0.75) * motes(air, -0.035, 0.7, 0.032, outdoor ? 0.86 : 0.9) * 0.28;                 // dust in the light
+  else col += vec3(1.0, 0.93, 0.75) * motes(air, -0.05, 0.9, 0.038, outdoor ? 0.82 : 0.87) * 0.42;                 // dust in the light
 
   col *= 1.0 - 0.14 * smoothstep(0.9, 2.2, length(at));
   col = mix(plain, col, a);

@@ -29,7 +29,7 @@ export class Fog {
   wipe(x, y) {
     if (x == null) { this.last = null; return; }
     const g = this.g, k = this.cv.width / innerWidth, px = x * k, py = y * k, from = this.last || [px - 0.1, py];
-    const tip = Math.min(this.cv.width, this.cv.height) * 0.085;
+    const tip = Math.min(this.cv.width, this.cv.height) * 0.028;      // a fingertip's line, not a whole hand's
     g.globalCompositeOperation = 'lighter';
     g.lineCap = g.lineJoin = 'round';
     g.strokeStyle = 'rgba(255,0,0,0.85)'; g.shadowColor = 'rgba(255,0,0,0.9)'; g.shadowBlur = tip * 0.35; g.lineWidth = tip;

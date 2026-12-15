@@ -880,3 +880,12 @@ body.day .time-in { background: rgba(255,252,244,.75); color: #241f16; }
 #paintgal .paint-today span { display: flex; flex-direction: column; min-width: 0; }
 #paintgal .paint-today small { opacity: 0.75; font-size: 0.75em; letter-spacing: 0.04em; }
 #paintgal .paint-today i { opacity: 0.8; font-size: 0.85em; }
+/* a painting on its own: the buttons fade away until the screen is touched */
+body.painting #panel, body.painting .dock, body.painting .looks, body.painting .pause-btn, body.painting .panel-toggle, body.painting .quick { transition: opacity .6s ease, visibility 0s linear 0s, transform .3s ease; }
+body.painting.gallery-rest #panel, body.painting.gallery-rest .dock, body.painting.gallery-rest .looks, body.painting.gallery-rest .pause-btn, body.painting.gallery-rest .panel-toggle, body.painting.gallery-rest .quick { opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; transition: opacity .6s ease, visibility 0s linear .6s; }
+#plabel.show { transition: opacity 2s ease; transform-origin: 50% 100%; }
+#plabel .views { display: flex; justify-content: center; margin: 5px 0 0; }
+#plabel.bare .views { display: flex; visibility: hidden; }
+#plabel.away { opacity: 0; visibility: hidden; transition: opacity .6s ease, visibility 0s linear .6s; }
+#plabel.lifted { background: rgba(10, 9, 9, .82); border-radius: 12px; padding-top: 6px; padding-bottom: 6px; }
+#plabel .views button.now { text-decoration: underline; text-underline-offset: 3px; background: rgba(214, 178, 94, .18); }
