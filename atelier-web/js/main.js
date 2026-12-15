@@ -9,7 +9,7 @@ import { ICONS } from './icons.js';
 import { Kaleido, KALEIDOS, RAINS, PHOTO_WINDOW, JOURNEY, CHAPTER_SECONDS, ASCENT_SECONDS, todayMandala, horizonOf } from './kaleido.js';
 import { PAINTINGS } from './paintings-data.js';
 import { quoteFor } from './art-quotes.js';
-import { whyFor } from './art-notes.js';
+import { noteFor } from './art-notes.js';
 import { KalWords } from './words.js';
 import { STYLE_INFO, STYLE_GROUPS, SCENE_INFO, SCENE_GROUPS } from './sound-info.js';
 
@@ -3936,9 +3936,9 @@ function paintLabel() {
   at('b').textContent = k.name;
   at('i').textContent = [`${k.artist}${k.year ? ', ' + k.year : ''}`, k.medium, k.size].filter(Boolean).join(' · ');
   at('small').textContent = paintOwner(k);
-  const why = whyFor(k);
-  at('.why').hidden = !why; paintCard.classList.toggle('has-why', !!why);
-  at('.why').replaceChildren(el('strong', '', 'Why it matters'), ' ' + why);
+  const note = noteFor(k);
+  at('.why').hidden = !note; paintCard.classList.toggle('has-why', !!note);
+  if (note) at('.why').replaceChildren(el('strong', '', note[0]), ' ' + note[1]);
   at('.about').hidden = !k.commons;
   if (k.commons) at('.about').href = 'https://commons.wikimedia.org/wiki/File:' + encodeURIComponent(k.id.split('/').pop());
   paintCard.querySelectorAll('button[data-view]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.view === paintView ? 'true' : 'false'));
@@ -5031,7 +5031,7 @@ function installApp() {
 }
 addEventListener('offline', () => toast('You are offline \u00B7 Svara keeps working', 4000));
 addEventListener('online', () => toast('Back online', 2000));
-const APP_VERSION = 'v5.7';
+const APP_VERSION = 'v5.8';
 $('#appver').textContent = APP_VERSION;
 if (planName() === 'pro') { const bt = $('.brand-title'); if (bt && bt.firstChild) { bt.firstChild.textContent = 'SVARA '; const pr = el('span', 'brand-pro', 'Pro'); bt.insertBefore(pr, $('#appver')); } }
 (() => {

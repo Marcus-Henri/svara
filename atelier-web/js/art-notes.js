@@ -1,5 +1,5 @@
-// "Why it matters": a line or two about a work's place in its time, shown on its card. Only where there is
-// something sure to say. Each was written for Svara and checked against a source; see the change log.
+// A line or two for the painting card. A few works have their own note ("Why it matters"); every other work
+// carries its painter's ("The painter"). Each was written for Svara and checked against a source; see the change log.
 const WHY = [
   // painter, title, note, year (where one title is used for more than one picture)
   ['Claude Monet', /^The Japanese Footbridge($| and the Water Lily)/, 'Monet made the water garden and its Japanese-style bridge, then began painting them in 1899. These views opened the water lily years, which occupied him for the rest of his life.', '1899'],
@@ -24,7 +24,88 @@ const WHY = [
   ['James McNeill Whistler', /^Nocturne in Black and Gold . The Falling Rocket$/, 'The critic John Ruskin accused Whistler of \u201cflinging a pot of paint in the public\u2019s face\u201d. Whistler sued, won a farthing, and was left bankrupt.'],
 ];
 
-export function whyFor(k) {
+const PAINTER = {
+  'Claude Monet': 'The founding figure of Impressionism. He set out to paint nature as he perceived it, often outdoors, and opened a way to modern art.',
+  'Pierre-Auguste Renoir': 'A leading French Impressionist. One writer called him the last of a line of painters of feminine beauty running from Rubens to Watteau.',
+  'Vincent van Gogh': 'He made about 860 oil paintings in just over ten years, most in the last two. Fame came after his death, and few artists have been more influential.',
+  'Paul Cézanne': 'The bridge from Impressionism to Cubism: his new ways of building a picture shaped the avant-garde of the early 1900s.',
+  'Camille Pissarro': 'The oldest of the Impressionists, known for wisdom and warmth. Cézanne said he had been a father to him.',
+  'Alfred Sisley': 'The Impressionist most devoted to painting outdoors, almost wholly a landscape painter. He saw little recognition or money in his lifetime.',
+  'J. M. W. Turner': 'One of Britain\'s greatest painters of the 1800s. His light, atmosphere and bold colour inspired Monet and Pissarro.',
+  'Ohara Koson': 'A master of bird-and-flower prints in Japan\'s new woodblock movement. His work sold well abroad, especially in the United States.',
+  'Mikalojus Konstantinas Čiurlionis': 'A Lithuanian composer as well as a painter, counted among Europe\'s pioneers of abstract art.',
+  'Édouard Manet': 'One of the first artists to paint modern life, and a pivotal figure between Realism and Impressionism.',
+  'Paul Gauguin': 'A Post-Impressionist linked with Symbolism, also a sculptor and woodcut maker. He influenced many modern artists.',
+  'Edgar Degas': 'A founder of Impressionism who preferred to be called a realist. More than half of his works show dancers.',
+  'Katsushika Hokusai': 'His Thirty-Six Views of Mount Fuji include The Great Wave. His prints left a deep mark on Van Gogh and Monet.',
+  'John Constable': 'He changed landscape painting with pictures of the Suffolk country around his home. “I should paint my own places best,” he wrote.',
+  'James McNeill Whistler': 'A champion of “art for art’s sake”, who kept sentiment and moral lessons out of his pictures.',
+  'Eugène Boudin': 'One of the first French landscape painters to work outdoors. Corot called him the “King of the skies”, and Monet credited his early influence.',
+  'Jean-Baptiste-Camille Corot': 'A pivotal landscape painter, rooted in the classical tradition and already pointing towards the open-air painting of the Impressionists.',
+  'Joaquín Sorolla': 'A Spanish painter from Valencia who excelled at portraits, landscapes and large scenes of social and historical themes.',
+  'John Singer Sargent': 'Called the leading portrait painter of his generation. His sheer skill with the brush drew both admiration and criticism.',
+  'Utagawa Hiroshige': 'Considered the last great master of the ukiyo-e tradition, loved for landscape series such as One Hundred Famous Views of Edo.',
+  'Albert Bierstadt': 'Born in Germany, he became known for huge landscapes that glorified the American West.',
+  'Berthe Morisot': 'After years of showing at the official Salon, she joined the Impressionists for their first independent exhibition in 1874.',
+  'Thomas Cole': 'Born in England, he founded America\'s Hudson River School of romantic landscape painting.',
+  'Paul Signac': 'With Seurat he developed pointillism. A keen sailor, he is best known for views of the sea, ports and rivers.',
+  'Caspar David Friedrich': 'Often called the most important German artist of his generation. He made landscape carry feeling, with lone figures before mist, sky and ruins.',
+  'Odilon Redon': 'A French Symbolist who began in black charcoal and print, then turned to dreamlike colour, inspired partly by Japanese art.',
+  'Georges Seurat': 'He devised pointillism, building a picture from small separate touches of colour.',
+  'Frederic Edwin Church': 'A central figure of the Hudson River School, known for vast mountains, waterfalls and sunsets, and once among America\'s most famous painters.',
+  'Winslow Homer': 'One of the foremost American painters of the 1800s, best known for pictures of the sea.',
+  'Jacob van Ruisdael': 'Generally considered the finest Dutch landscape painter of his age. He influenced painters from England to France and America.',
+  'Vilhelm Hammershøi': 'A Danish painter of hushed, subdued pictures, most celebrated for the interiors of his own homes in Copenhagen.',
+  'Mary Cassatt': 'An American who lived mostly in France and exhibited with the Impressionists. She often painted women\'s lives, especially mothers and children.',
+  'Gustave Caillebotte': 'Both painter and patron of the Impressionists, more realistic in manner than many of them, with an early interest in photography.',
+  'George Inness': 'One of the most influential American artists of the 1800s. He set soft haze against sharp detail to suggest a physical and a spiritual world.',
+  'Childe Hassam': 'An American Impressionist of city and coast, who helped win American collectors and museums over to the style.',
+  'Canaletto': 'A leading painter of city views: Venice, Rome and London, along with imaginary scenes that are hard to tell from real ones.',
+  'Charles-François Daubigny': 'A forerunner of Impressionism. He fitted out a boat as a floating studio, an idea Monet later borrowed.',
+  'John Frederick Kensett': 'A Hudson River School painter who preferred cool colours and quiet ground to drama. He helped found the Metropolitan Museum of Art.',
+  'Gustave Courbet': 'He led French Realism, committed to painting only what he could see, against academic rules and Romantic fashion.',
+  'Frits Thaulow': 'A Norwegian Impressionist admired for his naturalistic landscapes.',
+  'Claude Lorrain': 'One of the first major Western painters to make landscape his subject. By the 1630s he was the leading landscape painter in Italy.',
+  'Ivan Shishkin': 'A founding member of Russia\'s travelling exhibition society, famous for detailed, poetic pictures of forests.',
+  'Martin Johnson Heade': 'Known for salt marshes, for hummingbirds with orchids and for still lifes, he stands noticeably apart from the painters of his day.',
+  'Sanford Robinson Gifford': 'A leading Hudson River School painter and practitioner of Luminism, which dwells on light and soft atmosphere.',
+  'Théodore Rousseau': 'A painter of the Barbizon School. Rejection by the official Salon earned him the name “le grand refusé”, the great refused one.',
+  'Jasper Francis Cropsey': 'An architect as well as a painter, best known for richly coloured autumn landscapes of the Hudson River School.',
+  'William Merritt Chase': 'An American Impressionist and teacher. The school he founded later became the Parsons School of Design.',
+  'Thomas Moran': 'He joined an 1871 expedition to Yellowstone, and his pictures were critical to making it a national park.',
+  'Thomas Gainsborough': 'A painter of portraits and landscapes, credited with Richard Wilson as originator of the British landscape school.',
+  'Richard Parkes Bonington': 'He moved to France at 14 and carried English ways of painting there. After his early death he became very influential.',
+  'Meindert Hobbema': 'A pupil of Ruisdael who specialised in woodland. Little known for a century after his death, he later became very popular.',
+  'Aelbert Cuyp': 'A leading Dutch landscape painter of the 1600s, known above all for riverside views in golden morning or evening light.',
+  'Max Liebermann': 'A leading Impressionist in Germany, who headed the Berlin Secession, the country\'s foremost avant-garde group, from 1899 to 1911.',
+  'Fitz Henry Lane': 'His manner, later named Luminism, fills a picture with light. Merchants and mariners of his native Gloucester were among his patrons.',
+  'Peder Severin Krøyer': 'One of the Skagen Painters, who gathered at a fishing village at Denmark\'s northern tip to paint local life and one another.',
+  'Ivan Aivazovsky': 'Considered one of the greatest of all sea painters, born to Armenian parents in Crimea.',
+  'Frédéric Bazille': 'An Impressionist who set figures in landscapes painted outdoors. He died in battle in 1870, aged 28.',
+  'Asher Brown Durand': 'An engraver turned Hudson River School painter, who urged drawing straight from nature and led the National Academy of Design.',
+  'Armand Guillaumin': 'An Impressionist known for bold colour. In 1886 a critic called him a “furious colourist”.',
+  'Johan Barthold Jongkind': 'A Dutch painter of coasts and water in a free manner, regarded as a forerunner of Impressionism.',
+  'Johan Christian Dahl': 'Often called the father of Norwegian landscape painting, and the founder of its golden age.',
+  'Isaac Levitan': 'A Russian painter who advanced the “mood landscape”, scenery that holds a feeling. Anton Chekhov was his close friend.',
+  'William Blake': 'Poet, painter and printmaker, largely unrecognised in his life and now a key figure of the Romantic age.',
+  'John Henry Twachtman': 'His American Impressionism is counted among the most personal and experimental of his generation.',
+  'Thomas Girtin': 'Turner\'s friend and rival. He helped make watercolour a respected art and is credited with creating Romantic watercolour.',
+  'Richard Wilson': 'The first major British painter to concentrate on landscape, working in Italy and then in Britain.',
+  'John Crome': 'A founder of the Norwich School: he helped form the Norwich Society of Artists in 1803, and lived in that city all his life.',
+  'Arkhip Kuindzhi': 'A Russian landscape painter who, at his height, set out to capture the most expressive play of light in nature.',
+  'John Sell Cotman': 'A leading member of the Norwich School, whose delicate watercolours of the River Greta rank among the finest by any European.',
+  'Samuel Palmer': 'A key figure of British Romanticism, known for visionary pastoral scenes. He met William Blake in 1824.',
+  'Harald Sohlberg': 'A Norwegian Neo-romantic. His best-known picture, painted in several versions, is Winter Night in Rondane.',
+  'Henri Fantin-Latour': 'Best known for flower paintings and for group portraits of the artists and writers of Paris.',
+  'John Martin': 'His vast, dramatic scenes, and prints of them, were hugely popular. One contemporary called him the most popular painter of his day.',
+  'John Atkinson Grimshaw': 'Self-taught and known for moonlit city scenes. Whistler said he thought he had invented the nocturne until he saw them.',
+  'Stanislas Lépine': 'A pupil of Corot, who went on painting the River Seine in all its aspects for the rest of his life.',
+  'Imitator of J. M. W. Turner': 'Not by Turner himself: it is listed as the work of someone imitating his manner.',
+};
+
+// [heading, note] for a work; null if there is nothing to say
+export function noteFor(k) {
   const hit = WHY.find(([who, title, , year]) => k.artist === who && title.test(k.name) && (!year || String(k.year) === year));
-  return hit ? hit[2] : '';
+  if (hit) return ['Why it matters', hit[2]];
+  return PAINTER[k.artist] ? ['The painter', PAINTER[k.artist]] : null;
 }
