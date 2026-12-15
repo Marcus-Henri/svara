@@ -4163,7 +4163,6 @@ vec3 cloudSea(vec2 uv, float aspect, float ph, float en, float br, float day) {
                 vec3 roofCol = vec3(0.93, 0.92, 0.89);
                 float inSolar = smoothstep(0.003, -0.002, max(abs(rp.x) - 0.098, abs(rp.y) - 0.023));
                 roofCol = mix(roofCol, vec3(0.13, 0.16, 0.22), inSolar * 0.92);
-                roofCol = mix(roofCol, vec3(0.98, 0.96, 0.90), gigaTesla(vec2(rp.x / 0.092, -rp.y / 0.024)) * inSolar);
                 gCol = mix(gCol, roofCol, inGiga);
               }
             }
@@ -7933,7 +7932,7 @@ export class SandPlate {
           }
         }
         if (HU.uAtelierA) {
-          const urlA = id === 32 ? 'img/cloud-vistas-day.jpg' : id === 33 ? 'img/kyoto-atelier.jpg' : id === 37 ? 'img/library-rain-frame.webp' : null;
+          const urlA = id === 32 ? 'img/cloud-vistas-day-2.jpg' : id === 33 ? 'img/kyoto-atelier.jpg' : id === 37 ? 'img/library-rain-frame.webp' : null;
           const rdyA = urlA ? this._ensureAtelierTex(urlA, 8) : 0;
           gl.uniform1i(HU.uAtelierA, 8);
           if (HU.uAtelierAReady) gl.uniform1f(HU.uAtelierAReady, rdyA);

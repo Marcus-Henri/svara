@@ -17,6 +17,15 @@ if (live && CF_TOKEN) {
   document.head.appendChild(s);
 }
 
-// Kept so the rest of the app can say what happened (an install, the Pro dialog). Page views are all
-// Cloudflare's free analytics counts, so these are quiet no-ops; sales are counted by Polar.
-export function countEvent() { /* no-op */ }
+// Five steps on the way to a sale are also counted, once per visit, by Svara's own small server: the step's
+// name and the campaign tag of the link used, nothing about the visitor. Nothing is sent for anyone whose
+// browser asks not to be tracked.
+const STEPS = { 'enter': 'enter', 'gallery-open': 'gallery', 'pro-dialog': 'pro_box', 'pro-buy-click': 'buy_click', 'pro-unlocked': 'unlocked' };
+const sent = new Set();
+export function countEvent(name) {
+  const step = STEPS[name];
+  if (!live || !step || sent.has(step) || navigator.doNotTrack === '1' || navigator.globalPrivacyControl) return;
+  sent.add(step);
+  let ref = {}; try { ref = JSON.parse(localStorage.getItem('svara.ref') || '{}') || {}; } catch (e) { ref = {}; }
+  try { navigator.sendBeacon('/api/ping', JSON.stringify({ e: step, s: ref.utm_source || '', c: ref.utm_campaign || '' })); } catch (e) { /* never in the way */ }
+}

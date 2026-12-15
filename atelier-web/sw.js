@@ -6,7 +6,7 @@
 importScripts('workbox/workbox-sw.js');
 workbox.setConfig({ modulePathPrefix: 'workbox/', debug: false });
 
-const REV = 'svara-v120';
+const REV = 'svara-v121';
 const PAGE_CACHE = 'svara-pages-' + REV;
 const CODE_CACHE = 'svara-code-' + REV;
 const PAGES = ['index.html', 'legal.html', 'changelog.html'];
@@ -14,14 +14,14 @@ const CODE_ASSETS = [
   'css/style.css',
   'js/main.js', 'js/sand.js', 'js/gas.js', 'js/audio.js', 'js/features.js', 'js/license.js', 'js/voice.js', 'js/symbols.js', 'js/insights.js', 'js/icons.js', 'js/sound-info.js', 'js/kaleido.js', 'js/words.js', 'js/fog.js', 'js/paintings-data.js', 'js/art-quotes.js',
   'js/vendor/meyda.min.js', 'js/vendor/dattorro-reverb.js', 'js/vendor/physical-models.js', 'js/vendor/LICENSES.txt',
-  'data/lore.json?v=6', 'data/quotes.json?v=8', 'data/affirmations.json?v=1',
+  'data/lore.json?v=7', 'data/quotes.json?v=9', 'data/affirmations.json?v=2',
   'manifest.webmanifest',
 ];
 const STATIC_MEDIA = [
   'fonts/cormorant-garamond-400.woff2', 'fonts/cormorant-garamond-400-italic.woff2', 'fonts/cormorant-garamond-500.woff2',
   'icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/og-card.png',
   'img/geisha-svara.jpg', 'img/geisha-svara-smile.jpg', 'img/svara-mark.png',
-  'img/g800-frame.webp', 'img/cloud-vistas-day.jpg', 'img/kyoto-atelier.jpg', 'img/library-rain-frame.webp',
+  'img/g800-frame.webp', 'img/cloud-vistas-day-2.jpg', 'img/kyoto-atelier.jpg', 'img/library-rain-frame.webp',
   'img/collector-frame-gold.jpg', 'img/sandglass-filigree.jpg',
   'img/chakra-0.jpg', 'img/chakra-1.jpg', 'img/chakra-2.jpg', 'img/chakra-3.jpg', 'img/chakra-4.jpg', 'img/chakra-5.jpg', 'img/chakra-6.jpg',
 ];
@@ -34,7 +34,12 @@ core.clientsClaim();
 // Pre-warm NetworkFirst caches on install so offline works immediately after first visit
 self.addEventListener('install', (e) => {
   e.waitUntil(Promise.all([
-    caches.open(PAGE_CACHE).then((c) => c.addAll(PAGES)),
+    caches.open(PAGE_CACHE).then((c) => Promise.all(PAGES.map(async (u) => {
+      const r = await fetch(u, { cache: 'reload' });
+      if (!r.ok) throw new Error('precache ' + u + ' ' + r.status);
+      // a redirected response cannot answer a navigation, so keep a plain copy of it
+      await c.put(u, r.redirected ? new Response(await r.blob(), { status: 200, headers: r.headers }) : r);
+    }))),
     caches.open(CODE_CACHE).then((c) => c.addAll(CODE_ASSETS)),
   ]));
 });

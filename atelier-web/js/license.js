@@ -28,6 +28,17 @@ function write(o) { try { localStorage.setItem(KEY, JSON.stringify(o)); } catch 
 export function hasLicense() { return !!read(); }
 export function licenseHint() { const o = read(); return o ? o.key.slice(0, 6) + '…' + o.key.slice(-4) : ''; }
 export function removeLicense() { try { localStorage.removeItem(KEY); } catch (e) { /* ignore */ } }
+// The button "Remove the key from this device": free the activation at Polar first, so it does not stay
+// counted among the buyer's five. false = Polar could not be reached and the key is still here.
+export async function releaseLicense() {
+  const o = read();
+  if (o && o.activation) {
+    const v = await call('/deactivate', { key: o.key, activation_id: o.activation });
+    if (v.status === 0 || v.status >= 500 || v.status === 429) return false;
+  }
+  removeLicense();
+  return true;
+}
 
 /* ---- where the visitor came from, so a sale can be traced to a post or a video ---- */
 const TAG = /^[A-Za-z0-9._~\-]{1,40}$/;

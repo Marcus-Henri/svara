@@ -1,6 +1,14 @@
 Third-party software in Svara (web edition)
 ============================================
 
+fonts/: Cormorant Garamond
+  https://github.com/CatharsisFonts/Cormorant
+  SIL Open Font License 1.1 (https://openfontlicense.org), Copyright the Cormorant Project Authors
+
+depth/: depth maps of National Gallery of Art paintings, made with Depth Anything V2 Small
+  https://github.com/DepthAnything/Depth-Anything-V2
+  Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0)
+
 js/gas.js: the fluid solver is adapted from WebGL-Fluid-Simulation
   https://github.com/PavelDoGreat/WebGL-Fluid-Simulation
   MIT License, Copyright (c) 2017 Pavel Dobryakov

@@ -356,8 +356,8 @@
       "by": "Thomas Dekker, The Gull's Hornbook"
     },
     {
-      "t": "In the midst of winter, I found there was, within me, an invincible summer.",
-      "by": "Albert Camus (adapted paraphrase)"
+      "t": "If Winter comes, can Spring be far behind?",
+      "by": "Percy Bysshe Shelley, Ode to the West Wind"
     },
     {
       "t": "Silence is the sleep that nourishes wisdom.",
@@ -498,18 +498,6 @@
   ],
   "future": [
     {
-      "t": "Night again! Are the stars still there? What is the use of stars when there are no human beings?",
-      "by": "Karel Čapek, R.U.R., tr. Paul Selver"
-    },
-    {
-      "t": "Mechanically they are more perfect than we are; they have an enormously developed intelligence, but they have no soul.",
-      "by": "Karel Čapek, R.U.R., tr. Paul Selver"
-    },
-    {
-      "t": "What a fine thing music is! We ought to have gone in for that before.",
-      "by": "Karel Čapek, R.U.R., tr. Paul Selver"
-    },
-    {
       "t": "The mediator between head and hands must be the heart.",
       "by": "Thea von Harbou, Metropolis"
     },
@@ -520,14 +508,6 @@
     {
       "t": "Is it not possible then that there may be even yet new channels dug out for consciousness, though we can detect no signs of them at present?",
       "by": "Samuel Butler, Erewhon"
-    },
-    {
-      "t": "The Machine hums! Did you know that? Its hum penetrates our blood, and may even guide our thoughts.",
-      "by": "E. M. Forster, The Machine Stops"
-    },
-    {
-      "t": "Ever since her birth she had been surrounded by the steady hum. It was to the ear what artificial air was to the lungs.",
-      "by": "E. M. Forster, The Machine Stops"
     },
     {
       "t": "The engine might compose elaborate and scientific pieces of music of any degree of complexity or extent.",
@@ -586,8 +566,8 @@
       "by": "Alfred, Lord Tennyson, In Memoriam (1850)"
     },
     {
-      "t": "Year’s end is neither an end nor a beginning, but a going on, with all the wisdom that experience can instill in us.",
-      "by": "Traditional New Year Reflection"
+      "t": "Ring out the old, ring in the new,\nRing, happy bells, across the snow.",
+      "by": "Alfred Tennyson, In Memoriam"
     }
   ]
 }

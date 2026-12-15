@@ -72,10 +72,25 @@ async function subscribe(request, env, url) {
   }
 }
 
+// POST /api/ping  one line in the Worker's log for a step towards a sale. No address, cookie or device
+// detail is written: only the step and the campaign tag. Read them in Cloudflare: the svara Worker, Logs.
+const STEPS = new Set(['enter', 'gallery', 'pro_box', 'buy_click', 'unlocked']);
+const tag = (v) => String(v || '').replace(/[^A-Za-z0-9._~-]/g, '').slice(0, 40);
+async function ping(request, url) {
+  if (request.method !== 'POST') return reply(405, { ok: false, error: 'method' }, { Allow: 'POST' });
+  if (!sameSite(request, url)) return reply(403, { ok: false, error: 'origin' });
+  let body = {};
+  try { const text = await request.text(); if (text.length <= 512) body = JSON.parse(text) || {}; } catch (e) { body = {}; }
+  if (!STEPS.has(body.e)) return reply(400, { ok: false, error: 'step' });
+  console.log(JSON.stringify({ svara_step: body.e, source: tag(body.s), campaign: tag(body.c) }));
+  return new Response(null, { status: 204 });
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname === '/api/subscribe') return subscribe(request, env, url);
+    if (url.pathname === '/api/ping') return ping(request, url);
     if (url.pathname.startsWith('/api/')) return reply(404, { ok: false, error: 'not-found' });
     return env.ASSETS.fetch(request);                       // anything else: the static site
   },

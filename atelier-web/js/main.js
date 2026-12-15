@@ -1,7 +1,7 @@
 import { SandPlate, FallbackPlate, modeForHz, computeAstroInfo } from './sand.js';
 import { AudioEngine, SCALES, KEYS, STYLES, INSTRUMENTS, TIMBRES, INTONATIONS } from './audio.js';
 import { can, planName, OVERRIDE } from './features.js';
-import { hasLicense, licenseHint, removeLicense, unlock, recheck, buyUrl, campaignCode, rememberCampaign, PORTAL } from './license.js';
+import { hasLicense, licenseHint, removeLicense, releaseLicense, unlock, recheck, buyUrl, campaignCode, rememberCampaign, PORTAL } from './license.js';
 import { chakraSVG, ORB_FACTS } from './symbols.js';
 import { detectPitch, noteName } from './voice.js';
 import { countEvent } from './insights.js';
@@ -27,7 +27,7 @@ const CHAKRA_TEXT = ['#e36464', '#f09b52', '#ebd059', '#5cc48a', '#5da0ed', '#9a
 const CHAKRA_HUE = [0.0, 0.072, 0.15, 0.36, 0.585, 0.69, 0.775];
 const SEMI_AT = [0, 2, 4, 5, 7, 9, 11, 12];
 const TUNINGS = {
-  'Solfeggio': { hz: [396, 417, 528, 639, 741, 852, 963], themes: ['Traditional grounding tone', 'Traditional change tone', 'Traditional clarity tone', 'Traditional connection tone', 'Traditional expression tone', 'Traditional stillness tone', 'Traditional open-sky tone'] },
+  'Solfeggio': { hz: [396, 417, 528, 639, 741, 852, 963], themes: ['Grounding tone', 'Change tone', 'Clarity tone', 'Connection tone', 'Expression tone', 'Stillness tone', 'Open-sky tone'] },
   'Scientific pitch (C = 256 Hz)': { hz: [256, 288, 320, 341.3, 384, 426.7, 480], themes: ['The tonic: 1 to 1', 'The major second: 9 to 8', 'The major third: 5 to 4', 'The perfect fourth: 4 to 3', 'The perfect fifth: 3 to 2', 'The major sixth: 5 to 3', 'The major seventh: 15 to 8'] },
   'Concert pitch (A = 440 Hz)': { hz: [261.63, 293.66, 329.63, 349.23, 392.0, 440.0, 493.88], themes: ['C: the home note', 'D', 'E', 'F', 'G', 'A: the orchestra tunes here', 'B'] },
 };
@@ -130,10 +130,10 @@ const GATES = {                 // control id -> the feature it needs, and which
 };
 for (const [id, g] of Object.entries(GATES)) { const base = g.ok; g.ok = (v) => base(v) || SHARE_PASS[id] === v; }
 const PRO_LIST = {
-  free: ['Every chakra tone, free sweep and the sand plate', 'Eight music styles, including Piano Nocturne, Airports Drift and Clair de Lune', 'Six living worlds: 2049 Rain, Night Runway, Rain on Glass, Midnight Lighthouse, Kyoto Courtyard, Cloud Sea', 'Rain, thunderstorm, ocean and forest ambience', 'A 30 minute sleep session', 'Focus: Calm Mind and Earth Resonance, 25 minutes', 'Today\u2019s chakra and your listening streak', 'The full lore and the breath guide', 'Sing to the sand: the plate follows your voice', 'Share cards and share links (with a small Svara mark)', 'Grounding session'],
-  pro: ['All 33 music styles and 13 instruments', 'Wander and Drift: the music and textures move on their own', 'All 19 living worlds and every sacred symbol, with the galleries', 'Every ambience: stream, night hum, brown noise and layered textures', 'Sleep mode for the whole night, up to 8 hours', 'Every Focus goal and journey, with 50 and 90-minute sessions', 'The guided journey, every session and the seven chakra sessions', 'Pour all the sand, and the Night and Nature soundscapes', 'Loop studio with four layers, and stillness up to 60 minutes', '4K stills, audio recording, video postcards and saved settings', 'Share cards without the mark', 'One payment, yours for good'],
+  free: ['Today\u2019s painting, three more masterpieces and today\u2019s mandala', 'Eight music styles, including Piano Nocturne, Airports Drift and Clair de Lune', 'Six living worlds, including Rain on Glass and Kyoto Courtyard', 'Rain, thunderstorm, ocean and forest sounds', 'A 30 minute sleep session and 25 minute focus', 'Chakra tones, the sand plate, the breath guide and the lore', 'Share cards and links, with a small Svara mark'],
+  pro: ['More than 4,000 museum paintings and Japanese prints, as painted or gently alive', 'Gallery slideshow and your favourites', 'Rainy windows, one with your own photo, kaleidoscopes and Fractal Journey', 'Every music style, instrument and ambience', 'All 19 living worlds and every sacred symbol', 'Sleep for the whole night, up to 8 hours, and 50 or 90 minute focus', 'Wander and Drift: music and pictures change on their own', 'Guided journeys and sessions', '4K stills, audio and video capture, loops and saved settings'],
 };
-const FEATURE_NAME = { focus: 'Every Focus goal and longer sessions', music: 'All styles and instruments', soundscapesAll: 'More ambience', asmr: 'Texture beds and soundscapes', wander: 'Wander', drift: 'Drift', circle: 'The mandala plate', stillnessLong: 'Longer stillness sessions', sleep: 'Sleep mode', packs: 'The Night and Nature soundscapes', pour: 'Pour all the sand', journey: 'The guided journey', sessions: 'Guided sessions', chakraSessions: 'The seven chakra sessions', export: '4K stills and recording', presets: 'Saved settings', loops: 'Layered loops', figures: 'More sacred figures' };
+const FEATURE_NAME = { focus: 'Every Focus goal and longer sessions', music: 'Every music style and instrument', soundscapesAll: 'More ambience', asmr: 'Texture beds and soundscapes', wander: 'Wander', drift: 'Drift', circle: 'The mandala plate', stillnessLong: 'Longer stillness sessions', sleep: 'Sleep mode', packs: 'The Night and Nature soundscapes', pour: 'Pour all the sand', journey: 'The guided journey', sessions: 'Guided sessions', chakraSessions: 'The seven chakra sessions', export: '4K stills and recording', presets: 'Saved settings', loops: 'Layered loops', figures: 'Every sacred figure and living world', paint: 'The whole painting gallery', kalei: 'Every kaleidoscope, rainy window and journey' };
 function gate(feature) {
   if (can(feature)) return true;
   openPro(feature); return false;
@@ -195,6 +195,7 @@ function markLocks() {
     } else if (c.wrap) lock(c.wrap);
     else if (c.el) lock(c.el.closest('.field'));
   }
+  if (!can('music')) atmoBtns.forEach((b, i) => { if (!atmoFree(ATMOSPHERES[i])) b.classList.add('lockwrap'); });
   document.querySelectorAll('#pages button[data-lock]').forEach((b) => { if (!can(b.dataset.lock)) b.classList.add('lockwrap'); });
   if (!can('asmr') && ctl.scene) [...ctl.scene.el.options].forEach((o) => { o.textContent += '  \u00B7  PRO'; });
   if (!can('wander')) { S.wander = false; ctl.wander.set(false, true); }
@@ -550,7 +551,12 @@ function syncAtmos() {
     b.setAttribute('aria-pressed', on ? 'true' : 'false');
   });
 }
+const atmoFree = (a) => GATES.style.ok(a.style) && GATES.scape.ok(a.scape);
 function applyAtmosphere(a, idx) {
+  if (!can('music')) {
+    if (!atmoFree(a)) { openPro('music'); return; }
+    a = { ...a, inst: 0 };
+  }
   audio.crossfadeMusic(() => {
     ctl.inst.set(a.inst, true); audio.instrument = a.inst;
     ctl.mscale.set(a.scale, true); audio.scaleIdx = a.scale;
@@ -820,8 +826,8 @@ function pourAll() {
   slider(f, 'reson', 'Resonance in the figure', 0, 1, 0.01, 0.6, (v) => v.toFixed(2), (v) => { plate.resonance = v; });
   toggle(f, 'bg', 'Backdrop colour follows the frequency', true, (v) => { plate.reactive = v; });
   toggle(f, 'themeauto', 'Day and night follow the clock', themePref === 'auto', (v) => setTheme(v ? 'auto' : (isDay() ? 'day' : 'night')));
-  select(f, 'skyevent', 'Special sky events', ['Auto (Seasonal + rare orbital)', 'Christmas Eve (Santa & Rudolph)', 'New Year\u2019s Eve (Gold Hanabi)', 'SpaceX Sky (Starlink & Starship)', 'All Celebrations (Holiday + SpaceX)', 'Off (Pure natural sky)'], 0, (v) => {
-    const labels = ['Seasonal + orbital sky active', 'Christmas Eve · Santa & Rudolph across the night sky', 'New Year\u2019s Eve · slow golden Hanabi fireworks', 'SpaceX Sky · Starlink train & Starship orbital launch', 'All sky celebrations active', 'Pure natural sky'];
+  select(f, 'skyevent', 'Special sky events', ['Auto (Seasonal + rare orbital)', 'Christmas Eve (Santa & Rudolph)', 'New Year\u2019s Eve (Gold Hanabi)', 'Orbital Sky (satellite train & rocket launch)', 'All Celebrations (Holiday + orbital)', 'Off (Pure natural sky)'], 0, (v) => {
+    const labels = ['Seasonal + orbital sky active', 'Christmas Eve · Santa & Rudolph across the night sky', 'New Year\u2019s Eve · slow golden Hanabi fireworks', 'Orbital Sky · satellite train & rocket launch', 'All sky celebrations active', 'Pure natural sky'];
     toast(labels[v] || labels[0], 2800);
   });
   toggle(f, 'orbit', 'Slow camera orbit', false, (v) => { plate.orbit = v && !S.reduce; });
@@ -1312,14 +1318,14 @@ document.addEventListener('visibilitychange', bellCheck);
 /* ---------- Focus: binaural beats on a carrier tuned to the sounding chakra.
    Honest notes only: Svara offers these for relaxation and focus, and makes no medical claims. */
 const FOCUS_GOALS = [
-  { name: 'Focus Flow', label: 'Focus Flow · 12 → 8 → 10 Hz (Adaptive)', from: 12, to: 10, pro: false, contour: [[0, 12], [0.22, 12], [0.42, 8], [0.78, 8], [1.0, 10]], note: 'Adaptive binaural contour: 12 Hz crisp entry gliding smoothly down to 8 Hz deep creative flow, then rising to a calm 10 Hz exit — dramatically reducing listening fatigue over 50-minute sessions.' },
-  { name: 'Deep Focus', label: 'Deep Focus · 14 Hz', from: 12, to: 14, pro: true, note: 'Steady, attentive concentration for work and study. The beat settles at 14 Hz, in the low beta band linked with alert focus.' },
-  { name: 'Calm Mind', label: 'Calm Mind · 10 Hz', from: 10, to: 10, pro: false, note: 'A relaxed but awake mind: the 10 Hz alpha rhythm. Good for reading, light work or simply unwinding.' },
+  { name: 'Focus Flow', label: 'Focus Flow · 12 → 8 → 10 Hz (Adaptive)', from: 12, to: 10, pro: false, contour: [[0, 12], [0.22, 12], [0.42, 8], [0.78, 8], [1.0, 10]], note: 'A moving binaural beat: 12 Hz to begin, gliding down to 8 Hz, then up to 10 Hz to finish.' },
+  { name: 'Deep Focus', label: 'Deep Focus · 14 Hz', from: 12, to: 14, pro: true, note: 'For work and study. The beat settles at 14 Hz, in the low beta range.' },
+  { name: 'Calm Mind', label: 'Calm Mind · 10 Hz', from: 10, to: 10, pro: false, note: 'A 10 Hz beat, in the alpha range. For reading, light work or simply unwinding.' },
   { name: 'Meditate', label: 'Meditate · 10 to 6 Hz', from: 10, to: 6, pro: true, note: 'Glides from alpha down into theta, the dreamy edge of deep meditation, over the first third of the session.' },
   { name: 'Sleep', label: 'Sleep · 6 to 2 Hz', from: 6, to: 2, pro: true, sleep: true, note: 'Glides down to a slow 2 Hz delta beat, and everything fades to silence at the end. Best in bed, with soft headphones.' },
   { name: 'Earth Resonance', label: 'Classic · Earth Resonance 7.83 Hz', from: 7.83, to: 7.83, pro: false, note: 'The Schumann resonance: the natural hum of the space between the Earth and its upper atmosphere, discovered in 1952. Many meditators like to tune to it as a way of feeling grounded. It sits where theta meets alpha, the drowsy, dreamy edge of meditation.' },
   { name: 'Alpha Calm', label: 'Classic · Alpha Calm 10.5 Hz', from: 10.5, to: 10.5, pro: true, note: 'The middle of the alpha band, the rhythm of a relaxed but awake mind, often linked with calm, light meditation and easy creativity.' },
-  { name: 'Calm Focus', label: 'Classic · Calm Focus 14.1 Hz', from: 14.1, to: 14.1, pro: true, note: 'Low beta, near the brain’s “sensorimotor rhythm”: the band linked with still, attentive focus, used in neurofeedback training for concentration.' },
+  { name: 'Calm Focus', label: 'Classic · Calm Focus 14.1 Hz', from: 14.1, to: 14.1, pro: true, note: 'A low beta beat for still, attentive work.' },
 ];
 const FOCUS_MINS = [25, 50, 90];
 const focusCarrier = (hz) => foldHz(hz, 120, 240);       // a low, soft carrier on the chakra's own note
@@ -2622,7 +2628,7 @@ function aboutFirstVisit() {
   let seen = ''; try { seen = localStorage.getItem(ABOUT_KEY) || ''; } catch (e) { seen = 'x'; }
   if (!seen) {
     try { localStorage.setItem(ABOUT_KEY, '1'); } catch (e) { /* ignore */ }
-    setTimeout(() => toast('Touch the light, or open Controls · Press H for Zen', 5200), 1600);
+    setTimeout(() => toast(matchMedia('(pointer: coarse)').matches ? 'Touch the light, or open Controls' : 'Touch the light, or open Controls · Press H for Zen', 5200), 1600);
   }
 }
 const JOIN_KEY = 'atelier-join';
@@ -2716,7 +2722,7 @@ addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT' && (e.target.type === 'text' || e.target.type === 'email' || e.target.type === 'number')) return;
   if (e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA') return;
   if (e.ctrlKey || e.metaKey || e.altKey) return;
-  if (e.key === 'Escape') { hideLoreCard(); if (S.galleryMode) { toggleGalleryMode(false); return; } if (npEl && !npEl.hidden) { npOpen(false); npBtn.focus(); } else if (!$('#safety').hidden) binauralDecline(); else if (!$('#pro').hidden) closeModal($('#pro')); else if (!$('#about').hidden) closeAbout(); else if (!$('#join').hidden) closeJoin(); else if (!$('#lore').hidden) closeLore(); else if (!gal.hidden || !$('#mrail').hidden || !$('#scenes').hidden) closeDrawers(); else if (S.zen) toggleZen(false); return; }
+  if (e.key === 'Escape') { hideLoreCard(); if (S.galleryMode) { toggleGalleryMode(false); return; } if (npEl && !npEl.hidden) { npOpen(false); npBtn.focus(); } else if (!$('#veil').hidden) closeModal($('#veil')); else if (!$('#safety').hidden) binauralDecline(); else if (!$('#pro').hidden) closeModal($('#pro')); else if (!$('#about').hidden) closeAbout(); else if (!$('#join').hidden) closeJoin(); else if (!$('#lore').hidden) closeLore(); else if (!gal.hidden || !$('#mrail').hidden || !$('#scenes').hidden) closeDrawers(); else if (S.zen) toggleZen(false); return; }
   if (modalStack.length > 0 || S.noKeys) return;
   if (!plate || $('#splash').classList.contains('gone') === false) return;
   if (e.key === 'F' && e.shiftKey) { toggleGalleryMode(); return; }
@@ -2886,7 +2892,7 @@ function fireStageTap(clientX, clientY, button) {
         audio.playSkyChime(nhz, pan);
         audio.playCloudEcho(S.cloudTapSlot, isDayV);
         const vNames = isDayV
-          ? ['Tesla Gigafactory Texas · Austin', 'SpaceX Starbase · Boca Chica', 'Mount Fuji · Morning Cloud Sea', 'Grand Canyon · Horseshoe Bend', 'Maldives · Turquoise Coral Atolls', 'Golden Gate Bridge · Pacific Marine Fog', 'Great Pyramids of Giza · The Nile', 'Icelandic Glacial Braided Rivers']
+          ? ['Solar Roof on the Texas Plains', 'Launch Pads · Gulf Coast', 'Mount Fuji · Morning Cloud Sea', 'Grand Canyon · Horseshoe Bend', 'Maldives · Turquoise Coral Atolls', 'Golden Gate Bridge · Pacific Marine Fog', 'Great Pyramids of Giza · The Nile', 'Icelandic Glacial Braided Rivers']
           : ['2049 Metropolis · Pyramid & Geisha', 'Midnight Coast · Lighthouse & Ships', 'Alpine Valley · Night Ski Slopes', 'Kyoto Courtyard · Bamboo & Koi Pond', 'Night Airport · Illuminated Runways'];
         toast(vNames[S.cloudTapSlot], 2400);
       } else if (fig === 33 && fx > 0.58 && fx < 0.86 && fy > 0.36 && fy < 0.72) {
@@ -3492,7 +3498,7 @@ function toggleDrawer(drawer) {
   closeDrawers(open ? drawer : null);
   drawer.hidden = !open;
   if (open && drawer === kalEl) kalSync();
-  if (open && drawer === paintEl) paintSync();
+  if (open && drawer === paintEl) { paintSync(); countEvent('gallery-open'); }
   if (open && drawer === gal) renderGallery();
   syncLooks();
 }
@@ -3601,14 +3607,14 @@ const FIG_INFO = {
   24: { n: 'Hyperspace', lore: 'Stars drawn out into lines as you drift towards a single point of light.', c: 4, m: 14 },
   25: { n: 'Night Runway', lore: 'Seen from a quiet departure lounge window: wet-tarmac runways, a distant glowing ATC tower, and slow silent departures and arrivals.', c: 3, m: 16 },
   26: { n: 'Midnight Skyline', lore: 'A future world-capitals skyline over a moonlit bay — Eiffel Tower, Shard, Empire State, Taipei 101, Burj Khalifa, Petronas, Marina Bay Sands & Sydney Opera House beneath mountains, with waterfront monorails and fountains.', c: 5, m: 17 },
-  27: { n: '2049 Rain', lore: 'Three depths of futuristic rain-veiled skyline anchored by a monumental stepped Tyrell pyramid, a translucent SVARA स्वर geisha hologram floating in the mist above a rooftop projector, a gliding spinner, and wet mirror streets.', c: 6, m: 18 },
+  27: { n: '2049 Rain', lore: 'Three depths of futuristic rain-veiled skyline anchored by a monumental stepped pyramid tower, a translucent SVARA स्वर geisha hologram floating in the mist above a rooftop projector, a gliding sky-car, and wet mirror streets.', c: 6, m: 18 },
   28: { n: 'Midnight Lighthouse', lore: 'Rolling coastal swells, breaking surf, ships gliding past with red and green navigation lights, a piercing Fresnel beam, and Earth’s real live lunar phase above.', c: 4, m: 7 },
   29: { n: 'Alpine Cabin', lore: 'A warm glowing A-frame chalet beneath snow-dusted peaks, a distant illuminated night-skiing slope with carving skiers and moving ski-lift chairs, curling woodsmoke, and gentle snowfall.', c: 3, m: 15 },
   30: { n: 'Rain on Glass', lore: 'Slow parallax gaze through a rain-streaked penthouse pane across bokeh skyscrapers, harbour lights, gliding traffic, and Earth’s real live Moon.', c: 5, m: 16 },
-  31: { n: 'Night Train', lore: 'An endless, unhurried 4.5-minute sleeper-window voyage gliding through moonlit countryside villages, coastal seas past the Midnight Lighthouse and red/green ships, a futuristic 2049 skyline where the Tyrell Pyramid and translucent SVARA स्वर Geisha hologram approach, pass close, and recede into mist, snow-covered Alpine peaks with night skiers, and cedar forests beneath airplanes, Starlink, Starship and Santa.', c: 1, m: 20 },
-  32: { n: 'Cloud Sea', lore: 'Through a panoramic Gulfstream G800 oval window at 35,000 feet: a sleek blended winglet above an endless sea of clouds that parts to reveal 5 nocturnal worlds by night and 8 sunlit global aerial wonders by day — Tesla Gigafactory Texas, SpaceX Starbase, Mount Fuji, Grand Canyon & Horseshoe Bend, Maldives Atolls, Golden Gate Bridge in marine fog, Great Pyramids of Giza & the Nile, and Icelandic Glacial Braided Rivers.', c: 6, m: 22 },
+  31: { n: 'Night Train', lore: 'An endless, unhurried 4.5-minute sleeper-window voyage gliding through moonlit countryside villages, coastal seas past the Midnight Lighthouse and red/green ships, a futuristic 2049 skyline where the pyramid tower and translucent SVARA स्वर Geisha hologram approach, pass close, and recede into mist, snow-covered Alpine peaks with night skiers, and cedar forests beneath airplanes, satellite trains, rockets and Santa.', c: 1, m: 20 },
+  32: { n: 'Cloud Sea', lore: 'Through a panoramic private-jet oval window at 35,000 feet: a sleek blended winglet above an endless sea of clouds that parts to reveal 5 nocturnal worlds by night and 8 sunlit global aerial wonders by day — a solar roof on the Texas plains, Gulf Coast launch pads, Mount Fuji, Grand Canyon & Horseshoe Bend, Maldives Atolls, Golden Gate Bridge in marine fog, Great Pyramids of Giza & the Nile, and Icelandic Glacial Braided Rivers.', c: 6, m: 22 },
   33: { n: 'Kyoto Courtyard', lore: 'Dark wooden engawa veranda looking across a black mirror koi pond toward the radiant gold-leaf Kinkaku-ji Golden Pavilion, a tall 5-tier Japanese pagoda on the misty hillside, a carved stone tōrō lantern on a mossy rock, swaying bamboo, and golden koi beneath rain ripples.', c: 3, m: 27 },
-  34: { n: 'Orbital Cupola', lore: 'The seven-window hexagonal observation cupola orbiting seamlessly across three worlds — Mars with 3D craters, Valles Marineris and a nascent SpaceX colony (glowing geodesic biodomes, solar farms & twin stainless-steel Starships), the cratered Moon with Earthrise, and Earth’s glowing sapphire atmosphere & aurora — with a classic brushed-silver saucer UFO gliding quietly past the glass.', c: 5, m: 22 },
+  34: { n: 'Orbital Cupola', lore: 'The seven-window hexagonal observation cupola orbiting seamlessly across three worlds — Mars with 3D craters, Valles Marineris and a young Mars colony (glowing geodesic biodomes, solar farms & twin stainless-steel rockets), the cratered Moon with Earthrise, and Earth’s glowing sapphire atmosphere & aurora — with a classic brushed-silver saucer UFO gliding quietly past the glass.', c: 5, m: 22 },
   35: { n: 'Mist Forest', lore: 'Four layered depths of Black Forest pines rising through drifting silver mist, moonbeam shafts, and quiet golden fireflies beneath Earth’s live Moon.', c: 3, m: 28 },
   36: { n: 'Desert Highway', lore: 'An unhurried 4.5-minute 2 AM road journey down a gently winding American Southwest highway beneath the Milky Way — gliding past Arches National Park’s Delicate Arch & Balanced Rock, Monument Valley’s East & West Mittens, Sedona’s Cathedral Rock spires, Grand Canyon’s layered Vishnu Temple rims, and moonlit Sonoran Saguaro cacti.', c: 1, m: 29 },
   37: { n: 'Library in the Rain', lore: 'A quiet Oxford & Kyoto deep-work study framing mahogany floor-to-ceiling bookshelves, a polished walnut desk, and a glowing emerald-brass banker’s lamp looking out tall leaded glass onto live falling raindrops, refracted city bokeh, and Earth’s real live Moon — pairs naturally with the Sandglass Timer and Quiet Work Cycle.', c: 4, m: 32 },
@@ -3688,6 +3694,31 @@ document.addEventListener('pointerdown', (e) => {
 /* ---------- Paintings: public domain works (National Gallery of Art, and collections worldwide), as painted or gently brought to life */
 const NGA = 'https://api.nga.gov/iiif/';
 const PAINT_FREE = ['0b9cefb5-1ee4-401a-8154-8d4039191a28', '99758d9d-c10b-4d02-a198-7e49afb1f3a6', 'b479275a-4f8a-4702-83c2-9dcc4cbe60ce'];
+// Works with nudity, death or violence, as museums hold them: blurred, and left out of the slideshow and the
+// daily painting, until the visitor says "I agree" and turns "Show everything" on. [painter's last name, titles]
+const PAINT_SENSITIVE = [
+  ['Renoir', /\bnude\b|\bbathers?\b|bathing|before the bath|^la toilette$|^diana$/i],
+  ['Cézanne', /bathers|bather at|murder|meurtre/i],
+  ['Degas', /after the bath|drying herself/i],
+  ['Gauguin', /bathers|women bathing|boys bathing|two tahitian women|delectable waters|words of the devil/i],
+  ['Pissarro', /^the bather$|bather in the woods/i],
+  ['Manet', /dead toreador|bullfight|déjeuner sur l.herbe/i],
+  ['Monet', /deathbed/i], ['Gogh', /deathbed/i], ['Blake', /death of saint joseph/i], ['Turner', /rape of/i],
+  ['Bazille', /homme nu\b/i], ['Krøyer', /boys bathing/i], ['Sargent', /tommies bathing/i],
+];
+const paintSensitive = (k) => PAINT_SENSITIVE.some(([who, titles]) => k.artist.endsWith(who) && titles.test(k.name));
+let paintShowAll = false;
+try { paintShowAll = localStorage.getItem('svara.showall') === '1'; } catch (e) { /* private mode */ }
+const paintOk = (k) => paintShowAll || !paintSensitive(k);
+function paintSetShowAll(on) {
+  paintShowAll = on;
+  try { localStorage.setItem('svara.showall', on ? '1' : '0'); } catch (e) { /* private mode */ }
+  paintSync();
+}
+let paintAfterAgree = null;
+function paintAsk(then) { paintAfterAgree = then || null; openModal($('#veil'), $('#veil-no')); }
+$('#veil-yes').addEventListener('click', () => { const then = paintAfterAgree; paintAfterAgree = null; paintSetShowAll(true); closeModal($('#veil')); if (then) then(); });
+$('#veil-no').addEventListener('click', () => { paintAfterAgree = null; closeModal($('#veil')); });
 const PAINT_SOUND = {
   figure: { style: 32, scape: 12, vol: 0.3, hz: 432 }, still: { style: 32, scape: 9, vol: 0.3, hz: 417 },
   land: { style: 28, scape: 3, vol: 0.45, hz: 396 }, garden: { style: 33, scape: 12, vol: 0.4, hz: 432 },
@@ -3790,7 +3821,7 @@ let paintDaily = null, paintTodayBtn = null;
 async function paintOfDay() {
   await paintOpenWorld();
   const seen = new Map();
-  let pool = paintAll.filter((k) => { if (!k.commons) return false; const n = seen.get(k.artist) || 0; seen.set(k.artist, n + 1); return n < 6; });      // the best known of each painter
+  let pool = paintAll.filter((k) => { if (!k.commons || paintSensitive(k)) return false; const n = seen.get(k.artist) || 0; seen.set(k.artist, n + 1); return n < 6; });      // the best known of each painter
   if (!pool.length) pool = paintAll;                                  // offline before the collection was ever fetched
   const d = new Date(), day = Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000);
   const shares = (a, b) => (b ? shares(b, a % b) : a);
@@ -3814,6 +3845,13 @@ async function paintToday() {
   if (S.tour && S.tour.paint) S.tour = null;
   if (await showPainting(k)) closeDrawers();
 }
+// the very first visit: today's painting on the wall and a felt piano, unless the visitor got somewhere first
+async function paintWelcome() {
+  const k = await paintOfDay();
+  if (paintNow() || (kal && kal.on) || modalStack.length) return;
+  if (!(await showPainting(k, { keepSound: true }))) return;
+  toast('Today\u2019s painting \u00b7 touch the picture for controls', 5200);
+}
 // once a day, a quiet line offering it: a tap shows it, otherwise it fades
 async function paintDayNudge() {
   const day = new Date().toDateString();
@@ -3828,7 +3866,7 @@ async function paintDayNudge() {
 // the hybrid at its best: outdoor paintings with water, leaves or weather, each shown as painted and then alive
 async function paintPlayLiving() {
   await paintOpenWorld();
-  const open = paintAll.filter((o) => (o.free || can('figures')) && ['sea', 'river', 'snow', 'rain', 'garden'].includes(o.mood) && o.artist !== 'William Blake');
+  const open = paintAll.filter((o) => (o.free || can('figures')) && paintOk(o) && ['sea', 'river', 'snow', 'rain', 'garden'].includes(o.mood) && o.artist !== 'William Blake');
   const deep = open.filter((o) => !o.commons);                        // these have a depth map, so near and far part
   let list = (deep.length >= 12 ? deep : open).sort(() => Math.random() - 0.5);
   if (!list.length) list = paintAll.filter((o) => o.free);
@@ -3842,8 +3880,8 @@ async function paintPlayLiving() {
 async function paintPlayHearts() {
   await paintOpenWorld();
   const mine = paintHearts.map((id) => paintAll.find((k) => k.id === id)).filter(Boolean);
-  const list = mine.filter((o) => o.free || can('figures'));
-  if (!list.length) { if (mine.length) gate('figures'); else toast('No favourites yet: tap the heart under a painting you like', 4200); return; }
+  const list = mine.filter((o) => (o.free || can('figures')) && paintOk(o));
+  if (!list.length) { if (mine.length) openPro('paint'); else toast('No favourites yet: tap the heart under a painting you like', 4200); return; }
   paintSoundMood = null;
   if (!(await showPainting(list[0]))) return;
   S.tour = { paint: true, list, secs: paintEvery, t: 0, i: 0 };
@@ -3979,14 +4017,15 @@ function paintLabelOn(g, W, H, safe) {
 }
 // opts.tour: moved on by the gallery itself, so the music only changes with the mood, and not often
 async function showPainting(k, opts = {}) {
-  if (!k.free && !can('figures')) { gate('figures'); return false; }
+  if (!k.free && !can('figures')) { openPro('paint'); return false; }
+  if (!paintOk(k)) { paintAsk(() => showPainting(k, opts).then((ok) => { if (ok) closeDrawers(); })); return false; }
   paintWant = k;
   if (!k.img) {
-    if (!opts.tour) toast('Fetching the painting…', 2000);
-    try { await paintLoad(k); } catch (e) { if (paintWant === k && !opts.tour) toast('That painting could not be fetched. Please check the connection.', 4000); return false; }
+    if (!opts.tour && !opts.keepSound) toast('Fetching the painting…', 2000);
+    try { await paintLoad(k); } catch (e) { if (paintWant === k && !opts.tour && !opts.keepSound) toast('That painting could not be fetched. Please check the connection.', 4000); return false; }
   }
   if (paintWant !== k) return false;
-  const quiet = opts.tour && paintSoundMood && (paintSoundMood === k.mood || performance.now() - paintSoundAt < 240000);
+  const quiet = opts.keepSound || (opts.tour && paintSoundMood && (paintSoundMood === k.mood || performance.now() - paintSoundAt < 240000));
   const from = kal && kal.on ? kal.current : null;
   pickKaleido(k, { keepTour: !!opts.tour, gently: !!opts.tour, silent: !!quiet });
   if (!quiet) { paintSoundMood = k.mood; paintSoundAt = performance.now(); }
@@ -4002,7 +4041,7 @@ async function showPainting(k, opts = {}) {
 function paintStep(by) {
   const k = kal && kal.on && kal.current.kind === 'painting' ? kal.current : null;
   if (!k) return;
-  const list = (S.tour && S.tour.paint ? S.tour.list : paintList).filter((o) => o.free || can('figures'));
+  const list = (S.tour && S.tour.paint ? S.tour.list : paintList).filter((o) => (o.free || can('figures')) && paintOk(o));
   if (!list.length) return;
   const at = list.indexOf(k);
   showPainting(list[(at + by + list.length) % list.length]);
@@ -4010,7 +4049,7 @@ function paintStep(by) {
 }
 async function paintPlay() {
   await paintOpenWorld();
-  let list = paintList.filter((o) => o.free || can('figures'));
+  let list = paintList.filter((o) => (o.free || can('figures')) && paintOk(o));
   if (!list.length) list = paintAll.filter((o) => o.free);
   list = [...list].sort(() => Math.random() - 0.5);
   paintSoundMood = null;
@@ -4041,7 +4080,7 @@ paintMore.type = 'button'; paintMore.addEventListener('click', () => paintPage()
 function paintSync() {
   paintChips.forEach(([btn, on]) => btn.setAttribute('aria-pressed', on() ? 'true' : 'false'));
   if (paintTurnRow) paintTurnRow.hidden = paintView !== 'turns';
-  paintCards.forEach(([b, k]) => { b.classList.toggle('on', !!kal && kal.on && kal.current === k); b.classList.toggle('locked', !k.free && !can('figures')); b.classList.toggle('hearted', paintHearts.includes(k.id)); });
+  paintCards.forEach(([b, k]) => { b.classList.toggle('on', !!kal && kal.on && kal.current === k); b.classList.toggle('locked', !k.free && !can('figures')); b.classList.toggle('hearted', paintHearts.includes(k.id)); b.classList.toggle('veiled', !paintOk(k)); });
 }
 function paintCardFor(k) {
   const b = el('button', 'paint-card'); b.type = 'button'; b.title = `${k.name} · ${k.artist}`;
@@ -4119,6 +4158,7 @@ function paintStock() {
   paintEl.appendChild(paintGrid);
   if ('IntersectionObserver' in window) new IntersectionObserver((seen) => { if (seen.some((e) => e.isIntersecting) && !paintMore.hidden && !paintEl.hidden) paintPage(); }, { root: paintGrid, rootMargin: '200px' }).observe(paintMore);
   chips('The screen', [['Picture and words', true], ['Picture only', false]], () => paintWords, (v) => { paintWords = v; paintKeep('svara.paintwords', v); paintBoxAt = 0; });
+  chips('Sensitive works', [['Blurred', false], ['Show everything', true]], () => paintShowAll, (v) => { if (v && !paintShowAll) paintAsk(); else if (!v) paintSetShowAll(false); });
   chips('Words beside it', [['On', true], ['Off', false]], () => paintQuotes, (v) => { paintQuotes = v; paintKeep('svara.paintquotes', v); paintLabel(); });
   chips('Each painting stays', [['20 s', 20], ['1 min', 60], ['3 min', 180], ['10 min', 600]], () => paintEvery, (v) => { paintEvery = v; if (S.tour && S.tour.paint) { S.tour.secs = v; S.tour.t = 0; } });
   chips('Play for', [['No end', 0], ['30 min', 30], ['1 hour', 60], ['2 hours', 120], ['8 hours', 480]], () => S.playMins || 0, kalPlayFor);
@@ -4165,7 +4205,7 @@ kalFile.addEventListener('change', async () => {
   catch (e) { toast('Your photo is showing, but this browser would not keep it', 4000); }
 });
 async function kalPhotoWindow() {
-  if (!can('figures')) { gate('figures'); return; }
+  if (!can('figures')) { openPro('kalei'); return; }
   if (kal && kal.photo) { pickKaleido(PHOTO_WINDOW); return; }
   let blob = null;
   try { blob = await kalStore('readonly', (s) => s.get('window')); } catch (e) { /* private mode */ }
@@ -4229,7 +4269,7 @@ function kaleidoSound(k, gently) {
   else run();
 }
 function pickKaleido(k, opts = {}) {
-  if (!k.free && k.id !== 'heart' && !can('figures')) { gate('figures'); return; }
+  if (!k.free && k.id !== 'heart' && !can('figures')) { openPro('kalei'); return; }
   if (!kal) { kal = new Kaleido($('#stage')); kal.overlay = (g, w, h, safe) => { if (kalWords) kalWords.paint(g, w, h, safe); paintLabelOn(g, w, h, safe); }; }
   if (!opts.keepTour) {
     kalUnfade();
@@ -4250,7 +4290,7 @@ const kalUnfade = () => { if (S.tour && S.tour.fading) audio.setFade(1, 1); };
 const kalGoodNight = () => { keepAwake(false); togglePause(true); setTimeout(() => audio.setFade(1), 2300); toast('Good night', 6000); kal.dusk = 1; kalSync(); };
 // root to crown: the seven chakra mandalas, each melting into the next
 function kalAscent() {
-  if (!can('figures')) { gate('figures'); return; }
+  if (!can('figures')) { openPro('kalei'); return; }
   S.tour = { list: KALEIDOS.slice(0, 7), secs: ASCENT_SECONDS, loop: false, t: 0, i: 0 };
   kalStopVoice();
   pickKaleido(KALEIDOS[0], { keepTour: true });
@@ -4273,7 +4313,7 @@ async function kalShare() {
 const kalHummed = {};
 function kalVoice() {
   if (S.kalVoice) { kalStopVoice(); toast('Voice mandala closed'); return; }
-  if (!can('figures')) { gate('figures'); return; }
+  if (!can('figures')) { openPro('kalei'); return; }
   S.tour = null;
   if (!kal || !kal.on) pickKaleido(KALEIDOS[S.chakra] || KALEIDOS[3], { silent: true });
   if (!kal || !kal.on) return;
@@ -4385,6 +4425,7 @@ addEventListener('pointerdown', (e) => {
     const main = el('button', 'fg-main', `<span class="fg-ic"><span style="display:block;width:30px;height:30px;border-radius:50%;background:${swatch}"></span></span><span class="fg-t"><b>${name}</b><i>${note || ''}</i></span>`); main.type = 'button';
     main.addEventListener('click', act);
     card.appendChild(main); kalEl.appendChild(card);
+    if (!can('figures') && (k ? !k.free && k.id !== 'heart' : name !== 'Remove my photo')) card.classList.add('pro');
     kalCards.push([card, k, main.querySelector('i')]);
     return main.querySelector('i');
   };
@@ -4405,7 +4446,7 @@ addEventListener('pointerdown', (e) => {
   section('kal-rain', 'Rain on glass', 'Wipe the mist with your finger');
   RAINS.forEach((k) => make(`radial-gradient(circle at 32% 34%, ${k.col[3]} 0 14%, transparent 24%), radial-gradient(circle at 68% 66%, ${k.col[4]} 0 10%, transparent 20%), radial-gradient(circle at 60% 30%, ${k.col[2]} 0 18%, ${k.col[1]} 42%, ${k.col[0]} 100%)`, k.name, k, () => pickKaleido(k)));
   make('linear-gradient(135deg, #8fa8c8, #2a3242 60%, #d9a06a)', 'Your own photo', PHOTO_WINDOW, kalPhotoWindow);
-  make('#2a2a2e', 'Choose another photo', null, () => { if (!can('figures')) { gate('figures'); return; } kalFile.click(); }, 'It stays on this device');
+  make('#2a2a2e', 'Choose another photo', null, () => { if (!can('figures')) { openPro('kalei'); return; } kalFile.click(); }, 'It stays on this device');
   make('#2a2a2e', 'Remove my photo', null, kalPhotoForget, 'Delete it from this device');
   section('kal-journey', 'Fractal Journey', 'Six chapters · 21 minutes · it breathes with you when “Breathe with it” is on');
   chips('After the last chapter', [['Drift to sleep', true], ['Go round again', false]], kalEnds, (v) => { try { localStorage.setItem('svara.journeyend', v ? '1' : '0'); } catch (e) { /* private mode */ } kalSync(); });
@@ -4687,7 +4728,7 @@ function npRender(force) {
   const sev = computeSkyEventVec();
   if (sev[0] > 0.5) astroBits.push('Santa & Rudolph');
   if (sev[1] > 0.5) astroBits.push('Gold Hanabi');
-  if (sev[2] > 0.5 || sev[3] > 0.5) astroBits.push('Starlink & Starship');
+  if (sev[2] > 0.5 || sev[3] > 0.5) astroBits.push('Satellites & rocket');
   list.appendChild(el('div', 'np-astro', `${ico('stars')}<div><span class="np-cat">Live Sky${themePref === 'auto' ? ' · Auto' : ''}</span><span class="np-name">${escHtml(astroBits.join(' · '))}</span></div>`));
   rows.forEach((L) => {
     const on = L.active();
@@ -4796,9 +4837,9 @@ async function boot() {
   if (new URLSearchParams(location.search).get('debug') === '1') {
     window.__atelier = { get kal() { return kal; }, plate, audio, S, ctl, V, tick: (dt) => tick(dt), clock: (dt) => clockTick(dt), voiceSim: (hz) => { V.sim = hz; if (hz && !V.on) voiceBegin(); }, loop: { rec: loopRecToggle, clear: loopClear } };
   }
-  try { S.lore = await (await fetch('data/lore.json?v=6')).json(); buildLore(); renderDaily(); } catch (e) { console.warn('lore unavailable', e); }
-  try { S.quotes = await (await fetch('data/quotes.json?v=8')).json(); } catch (e) { console.warn('quotes unavailable', e); }
-  try { S.affirm = (await (await fetch('data/affirmations.json?v=1')).json()).affirmations; } catch (e) { console.warn('affirmations unavailable', e); }
+  try { S.lore = await (await fetch('data/lore.json?v=7')).json(); buildLore(); renderDaily(); } catch (e) { console.warn('lore unavailable', e); }
+  try { S.quotes = await (await fetch('data/quotes.json?v=9')).json(); } catch (e) { console.warn('quotes unavailable', e); }
+  try { S.affirm = (await (await fetch('data/affirmations.json?v=2')).json()).affirmations; } catch (e) { console.warn('affirmations unavailable', e); }
   refreshPresets();
   shareBase();                                         // the fresh-start values a short link is measured against
   applyPlateMode(ctl.platemode.get());                // the plate starts off: the smoke and the figure are the hero
@@ -4857,7 +4898,7 @@ async function boot() {
 function randomStart(qc) {
   const m = moodNow() || MOODS.day; let last = {};
   try { last = JSON.parse(localStorage.getItem('svara.last') || '{}'); } catch (e) { /* none yet */ }
-  const st = pickAvoid(m.styles, [last.st]), ins = pickAvoid(m.insts, [last.ins]), sc = pickAvoid([0, 1, 2, 3, 4, 5], [last.sc]);
+  const st = pickAvoid(can('music') ? m.styles : m.styles.filter((v) => FREE_STYLES.includes(v)), [last.st]), ins = can('music') ? pickAvoid(m.insts, [last.ins]) : 0, sc = pickAvoid([0, 1, 2, 3, 4, 5], [last.sc]);
   const ch = qc >= 0 && qc <= 6 ? qc : pickAvoid([0, 1, 2, 3, 4, 5, 6], [last.ch]);
   const b = Math.round(rr(m.bpm[0], m.bpm[1])), d = rr(m.den[0], m.den[1]);
   ctl.inst.set(ins, true); audio.instrument = ins;
@@ -4875,10 +4916,14 @@ function startStudioAudio(showWelcome = true) {
     else if (S.room) { syncRoom(true); }
     else {
       const qc = parseInt(new URLSearchParams(location.search).get('c'), 10);      // ?c=3 opens in the Heart (used by the weekly email)
+      let first = false;
+      try { first = !localStorage.getItem('svara.last') && Number.isNaN(qc); } catch (e) { /* private mode: as any other visit */ }
       randomStart(qc);
+      if (first) { ctl.style.set(15, true); audio.setStyle(15); }     // Piano Nocturne
       const shared = new URLSearchParams(location.search).get('today');
       if (shared && /^\d{4}-\d{2}-\d{2}$/.test(shared)) setTimeout(() => pickKaleido(kalDay(shared)), 1500);
       else if (new URLSearchParams(location.search).get('painting') === 'today') setTimeout(paintToday, 1500);
+      else if (first && !new URLSearchParams(location.search).get('unlocked')) setTimeout(paintWelcome, 600);
       else setTimeout(paintDayNudge, 14000);
       if (S.wander && ctl.wscape.get() && !ctl.scape.get()) scapeDriftStart();
     }
@@ -4900,9 +4945,15 @@ function installApp() {
 }
 addEventListener('offline', () => toast('You are offline \u00B7 Svara keeps working', 4000));
 addEventListener('online', () => toast('Back online', 2000));
-const APP_VERSION = 'v5.3';
+const APP_VERSION = 'v5.4';
 $('#appver').textContent = APP_VERSION;
 if (planName() === 'pro') { const bt = $('.brand-title'); if (bt && bt.firstChild) { bt.firstChild.textContent = 'SVARA '; const pr = el('span', 'brand-pro', 'Pro'); bt.insertBefore(pr, $('#appver')); } }
+(() => {
+  const open = $('#extras-open'), box = $('#extras');
+  const set = (on) => { box.hidden = !on; open.setAttribute('aria-expanded', String(on)); };
+  try { set(localStorage.getItem('svara.extras') === '1'); } catch (e) { /* stays closed */ }
+  open.addEventListener('click', () => { set(box.hidden); try { localStorage.setItem('svara.extras', box.hidden ? '0' : '1'); } catch (e) { /* private mode */ } });
+})();
 $('#planchip').addEventListener('click', () => openPro());
 $('#pro-close').addEventListener('click', () => closeModal($('#pro')));
 $('#pro').addEventListener('click', (e) => { if (e.target.id === 'pro') closeModal($('#pro')); });
@@ -4911,7 +4962,15 @@ $('#pro-buy').addEventListener('click', () => { countEvent('pro-buy-click'); });
 $('#pro-havekey').addEventListener('click', () => { S.proKeyOpen = true; $('#pro-keybox').hidden = false; $('#pro-key').focus(); });
 $('#pro-unlock').addEventListener('click', tryUnlock);
 $('#pro-key').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); tryUnlock(); } });
-$('#pro-remove').addEventListener('click', () => { removeLicense(); location.reload(); });
+$('#pro-remove').addEventListener('click', async () => {
+  const b = $('#pro-remove');
+  if (b.dataset.force) { removeLicense(); location.reload(); return; }
+  b.disabled = true;
+  const freed = await releaseLicense();
+  b.disabled = false;
+  if (freed) { location.reload(); return; }
+  b.dataset.force = '1'; b.textContent = 'No connection. Tap again to remove it from this device only';
+});
 $('#pro-switch').addEventListener('click', () => { const u = new URL(location.href); u.searchParams.set('plan', OVERRIDE === 'free' ? 'pro' : 'free'); location.href = u.toString(); });
 const splashReduceBtn = $('#splash-reduce');
 if (splashReduceBtn) {
@@ -4922,7 +4981,9 @@ if (splashReduceBtn) {
   });
 }
 $('#enter').addEventListener('click', () => {
+  countEvent('enter');
   $('#splash').classList.add('gone');
+  $('#splash').inert = true;                 // Tab must not land on the hidden welcome screen
   document.body.classList.remove('on-splash');
   S._layoutDirty = true;
   try { sessionStorage.setItem('svara.entered', '1'); } catch (e) { /* ignore */ }

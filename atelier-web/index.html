@@ -10,16 +10,16 @@
 <meta property="og:title" content="Svara · Soothing Sounds You Can See">
 <meta property="og:description" content="Soothing Sounds You Can See. Calm ever-changing music, great paintings brought to life, kaleidoscopes, rain on glass and golden sand mandalas.">
 <meta property="og:type" content="website">
-<meta property="og:url" content="https://svara-sound.vercel.app/">
-<meta property="og:image" content="https://svara-sound.vercel.app/icons/og-card.png">
+<meta property="og:url" content="https://svara.svarasoundapp.workers.dev/">
+<meta property="og:image" content="https://svara.svarasoundapp.workers.dev/icons/og-card.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Svara — Soothing Sounds You Can See: golden cymatics sand and sacred geometry">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Svara · Soothing Sounds You Can See">
 <meta name="twitter:description" content="Soothing Sounds You Can See. Calm ever-changing music, great paintings brought to life, kaleidoscopes, rain on glass and golden sand mandalas.">
-<meta name="twitter:image" content="https://svara-sound.vercel.app/icons/og-card.png">
-<link rel="canonical" href="https://svara-sound.vercel.app/">
+<meta name="twitter:image" content="https://svara.svarasoundapp.workers.dev/icons/og-card.png">
+<link rel="canonical" href="https://svara.svarasoundapp.workers.dev/">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
@@ -54,19 +54,24 @@
   <div id="grab" class="grab" role="button" tabindex="0" aria-label="Resize controls: drag or press Enter"><span></span></div>
   <div class="brand">
     <div class="brand-text">
-      <div class="brand-title">SVARA<span id="appver" class="brand-ver">v5.3</span></div>
+      <div class="brand-title">SVARA<span id="appver" class="brand-ver">v5.4</span></div>
       <div class="brand-sub">SOOTHING SOUNDS YOU CAN SEE</div>
     </div>
     <button id="planchip" class="ver planchip" type="button" title="Compare Free and Svara Pro" hidden>Plans</button>
   </div>
   <div class="readout">
-    <div class="hz"><span id="hz">528.0</span><i>Hz</i></div>
     <div id="cname" class="cname">Solar Plexus</div>
-    <div id="csans" class="csans"></div>
-    <div id="ctheme" class="ctheme"></div>
-    <button id="lore-open" class="linklike" type="button">Read the lore  <kbd>L</kbd></button>
+    <button id="extras-open" class="linklike extras-open" type="button" aria-expanded="false" aria-controls="extras">Chakra tones and frequencies</button>
   </div>
-  <div id="orbs" class="orbs" role="group" aria-label="Chakra tones"></div>
+  <div id="extras" class="extras" hidden>
+    <div class="readout">
+      <div class="hz"><span id="hz">528.0</span><i>Hz</i></div>
+      <div id="csans" class="csans"></div>
+      <div id="ctheme" class="ctheme"></div>
+      <button id="lore-open" class="linklike" type="button">Read the lore  <kbd>L</kbd></button>
+    </div>
+    <div id="orbs" class="orbs" role="group" aria-label="Chakra tones"></div>
+  </div>
   <div class="quick" id="quick">
     <button id="q-strike" type="button">Strike</button>
     <button id="q-pour" type="button">Pour</button>
@@ -143,10 +148,6 @@
     <div class="motif" aria-hidden="true"></div>
     <div class="overlay-head"><h2 id="pro-title">Svara Pro</h2><button id="pro-close" class="gold" type="button">Close</button></div>
     <p id="pro-lead" class="pro-lead"></p>
-    <div class="pro-grid">
-      <div class="pro-col"><h3>Free</h3><ul id="pro-free"></ul></div>
-      <div class="pro-col pro"><h3>Pro</h3><ul id="pro-pro"></ul></div>
-    </div>
     <div id="pro-buy-box" class="pro-buy">
       <div class="pro-price"><span class="pro-amt">$49</span><span class="pro-once">one payment · yours for good</span></div>
       <div class="about-actions"><a id="pro-buy" class="gold btn-link" href="https://buy.polar.sh/polar_cl_IF9BSkNsiH7V4dbH3oXYyJgQP5yaHjn98aevV0ZWhix" target="_blank" rel="noopener">Get Svara Pro</a><button id="pro-havekey" type="button">I have a key</button></div>
@@ -158,11 +159,22 @@
       </div>
     </div>
     <div id="pro-own" class="pro-buy" hidden>
-      <p class="small"><span id="pro-own-key"></span> · works offline, checked quietly now and then</p>
+      <p class="small"><span id="pro-own-key"></span> · works offline, checked quietly now and then. Keep your key email. <a href="https://polar.sh/svara/portal" target="_blank" rel="noopener">See your devices</a></p>
       <div class="about-actions"><button id="pro-remove" type="button">Remove the key from this device</button></div>
+    </div>
+    <div class="pro-grid">
+      <div class="pro-col pro"><h3>Pro</h3><ul id="pro-pro"></ul></div>
+      <div class="pro-col"><h3>Free</h3><ul id="pro-free"></ul></div>
     </div>
     <div class="about-actions"><button id="pro-join" type="button">Keep me posted by email</button><button id="pro-switch" type="button" hidden></button></div>
     <div class="overlay-foot">Paid securely through Polar, which handles tax and receipts. Fourteen days to change your mind, see the <a href="legal.html" target="_blank" rel="noopener">terms</a>. © Svara. All rights reserved.</div>
+  </div>
+</div>
+<div id="veil" class="overlay" hidden>
+  <div class="overlay-card veil-card" role="alertdialog" aria-modal="true" aria-labelledby="veil-title" aria-describedby="veil-body">
+    <div class="overlay-head"><h2 id="veil-title">Sensitive works</h2></div>
+    <p id="veil-body">Some works in the collection show nudity, death or violence, as museums do. They stay blurred and out of the slideshow unless you turn them on.</p>
+    <div class="about-actions"><button id="veil-yes" class="gold" type="button">I agree, show everything</button><button id="veil-no" type="button">Not now</button></div>
   </div>
 </div>
 <div id="safety" class="overlay" hidden>

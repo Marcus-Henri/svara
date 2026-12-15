@@ -119,12 +119,12 @@ Object.assign(BY, {
   ],
   'Harald Sohlberg': [
     ['The longer I stood gazing at the scene, the more I seemed to feel what a solitary and pitiful atom I was in an endless universe.', 'Harald Sohlberg, on the Rondane mountains', ''],
-    ['The woods are lovely, dark and deep.', 'Robert Frost, Stopping by Woods on a Snowy Evening', 'le'],
+    ['Announced by all the trumpets of the sky,\nArrives the snow.', 'Ralph Waldo Emerson, The Snow-Storm', 'le'],
   ],
   'Frits Thaulow': [
     ['For men may come and men may go,\nBut I go on for ever.', 'Alfred Tennyson, The Brook', 'w'],
     ['It sifts from leaden sieves,\nIt powders all the wood.', 'Emily Dickinson', 'l'],
-    ['The woods are lovely, dark and deep.', 'Robert Frost, Stopping by Woods on a Snowy Evening', 'e'],
+    ['The Frost performs its secret ministry,\nUnhelped by any wind.', 'Samuel Taylor Coleridge, Frost at Midnight', 'e'],
   ],
   'John Constable': [
     ['Painting is but another word for feeling.', 'John Constable, letter to John Fisher, 1821', 'lwe'],
@@ -185,7 +185,7 @@ const POEM = {
   clod: ['Love seeketh not itself to please,\nNor for itself hath any care,\nBut for another gives its ease.', 'William Blake, The Clod and the Pebble'],
   piping: ['Piping down the valleys wild,\nPiping songs of pleasant glee,\nOn a cloud I saw a child.', 'William Blake, Songs of Innocence'],
   world: ['This world of imagination is the world of eternity.', 'William Blake, A Vision of the Last Judgment'],
-  angels: ['There is no century in which Blake would not have seen angels.', 'Thomas Merton, on Blake'],
+  angels: ['And we are put on earth a little space,\nThat we may learn to bear the beams of love.', 'William Blake, The Little Black Boy'],
 };
 const BLAKE_WORK = {
   '9f7230ef': 'beams', e27f8fa0: 'soar', '19e09745': 'dreams', '05d7f7f1': 'holy', '2f263cb3': 'world', '018328c5': 'mercy', d0651100: 'joy', '5a15ad76': 'clod',
