@@ -914,5 +914,10 @@ body.painting.gallery-rest #panel, body.painting.gallery-rest .dock, body.painti
 #plabel.card cite { order: 5; margin: 0; font-size: clamp(11px, 1.3vmin, 14px); }
 #plabel.card .views { order: 6; flex-wrap: wrap; align-items: center; }
 #plabel .about { margin-left: 8px; font-size: .72rem; color: #cdb98a; }
+#plabel .why { margin: 0; }
+#plabel.card .why { order: 3; max-width: 40em; margin: 6px auto 0; font: 500 clamp(13.5px, 1.7vmin, 18px)/1.35 'Cormorant Garamond', Georgia, serif; color: #f4ead2; }
+#plabel .why strong { margin-right: 4px; font-size: .78em; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--gold-bright); }
+#plabel:not(.card) .why, #plabel.card.brief .why { display: none; }
+@media (max-height: 520px) { #plabel.card.has-why :is(blockquote, cite) { display: none; } }
 #plabel.card.brief { padding: 7px 16px; background: rgba(10, 9, 9, .62); }
 #plabel.card.brief :is(blockquote, cite, small, .views), #plabel:not(.card) .about { display: none; }

@@ -5,8 +5,13 @@
 //   subjects: w water, l land and sky, g garden and flowers, p people, s still life, e evening (none: any picture)
 
 const VINCENT = 'Vincent van Gogh, letter to Theo';
+// longer passages, in the older published translation
+const GRASS = ['If we study Japanese art, we discover a man who is undeniably wise, philosophical and intelligent, who spends his time \u2014 doing what? Studying the distance from the earth to the moon? No! Studying the politics of Bismarck? No! He studies a single blade of grass. But this blade of grass leads him to draw all the plants \u2014 then the seasons, the grand spectacle of landscapes, finally animals, then the human figure. That is how he spends his life, and life is too short to do everything.', `${VINCENT}, September 1888`, ''];
 const BY = {
   'Vincent van Gogh': [
+    ['Do you know what makes the prison disappear? Every deep, genuine affection. Being friends, being brothers, loving, that is what opens the prison, with supreme power, by some magic force. Without these one stays dead. But whenever affection is revived, there life revives.', `${VINCENT}, 1880`, ''],
+    GRASS,
+    ['I feel a certain calm. There is safety in the midst of danger. What would life be if we had no courage to attempt anything? \u2026 It will be a hard pull for me; the tide rises high, almost to the lips and perhaps higher still, how can I know? But I shall fight my battle, and sell my life dearly, and try to win and get the best of it.', `${VINCENT}, December 1881`, ''],
     ['Always continue walking a lot and loving nature, for that’s the real way to learn to understand art better and better. Painters understand nature and love it, and teach us to see.', `${VINCENT}, January 1874`, 'lg'],
     ['I’ve got nature and art and poetry, and if that isn’t enough, what is?', `${VINCENT}, January 1874`, ''],
     ['Someone has a great fire in his soul and nobody ever comes to warm themselves at it, and passers-by see nothing but a little smoke at the top of the chimney and then go on their way.', `${VINCENT}, June 1880`, 'p'],
@@ -204,6 +209,8 @@ export function quoteFor(k, turn = 0, school = '') {
   const key = k.id.slice(0, 8);
   if (k.artist === 'William Blake') return POEM[BLAKE_WORK[key] || 'grain'];
   if (WORK[key] && turn === 0) return WORK[key];
+  // the two prints Van Gogh copied open with his own words on Japanese art
+  if (turn === 0 && k.artist === 'Utagawa Hiroshige' && /^(Sudden Shower over Shin|Plum Park in Kameido)/.test(k.name)) return GRASS;
   const own = BY[k.artist], s = SUBJECT[k.mood] || 'l', poets = POETS[school];
   if (!own && !poets) return CIRCLE[s];
   const suits = (q) => q[2] && q[2].includes(s), mine = own || [];

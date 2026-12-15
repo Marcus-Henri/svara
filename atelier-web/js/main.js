@@ -9,6 +9,7 @@ import { ICONS } from './icons.js';
 import { Kaleido, KALEIDOS, RAINS, PHOTO_WINDOW, JOURNEY, CHAPTER_SECONDS, ASCENT_SECONDS, todayMandala, horizonOf } from './kaleido.js';
 import { PAINTINGS } from './paintings-data.js';
 import { quoteFor } from './art-quotes.js';
+import { whyFor } from './art-notes.js';
 import { KalWords } from './words.js';
 import { STYLE_INFO, STYLE_GROUPS, SCENE_INFO, SCENE_GROUPS } from './sound-info.js';
 
@@ -3729,9 +3730,18 @@ const PAINT_SOUND = {
 };
 const PAINT_HORIZON = { '0b9cefb5-1ee4-401a-8154-8d4039191a28': 0.6 };       // where the water ends, when the guess is wrong
 const BLAKE_SOUND = { style: 27, scape: 7, vol: 0.35, hz: 136.1 };
+// The running order is dealt by the browser's random number generator, so one painter follows themself only by chance.
+// Each work draws a number once a visit (the gallery and the arrows go by it); a slideshow is shuffled afresh each time.
+const paintLot = () => crypto.getRandomValues(new Uint32Array(1))[0];
+const paintByLot = (a, b) => a.lot - b.lot;
+const paintShuffled = (list) => {
+  const a = [...list], r = crypto.getRandomValues(new Uint32Array(a.length));
+  for (let i = a.length - 1; i > 0; i--) { const j = r[i] % (i + 1); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+};
 // a row is [picture, title, painter, year, width, height, mood, medium, size, credit or owner]; a slash in the picture's
 // name means it comes from Wikimedia Commons, otherwise from the National Gallery
-const paintWork = ([id, title, artist, year, w, h, mood, medium, size, credit], i) => ({ id, kind: 'painting', name: title, artist, year, w, h, mood, medium, size, credit, commons: id.includes('/'), words: 'peace', free: PAINT_FREE.includes(id), seed: (i * 0.618) % 1, col: ['#000000', '#000000', '#000000', '#fff3d0', '#000000'], ...(artist === 'William Blake' ? BLAKE_SOUND : PAINT_SOUND[mood]) });
+const paintWork = ([id, title, artist, year, w, h, mood, medium, size, credit], i) => ({ id, kind: 'painting', name: title, artist, year, w, h, mood, medium, size, credit, commons: id.includes('/'), lot: paintLot(), words: 'peace', free: PAINT_FREE.includes(id), seed: (i * 0.618) % 1, col: ['#000000', '#000000', '#000000', '#fff3d0', '#000000'], ...(artist === 'William Blake' ? BLAKE_SOUND : PAINT_SOUND[mood]) });
 const paintAll = PAINTINGS.map(paintWork);
 paintAll.sort((a, b) => (b.free ? 1 : 0) - (a.free ? 1 : 0));
 let paintWorld = null;
@@ -3788,6 +3798,7 @@ let paintScreen = (() => { try { return localStorage.getItem('svara.screen') || 
 let paintBriefUntil = 0, paintInfoUntil = 0, paintHeld = false, paintHushUntil = 0;
 // the buttons and the story fade away a few seconds after the last touch and leave the picture the whole screen
 const PAINT_REST_MS = 8000;
+const paintRestFor = () => (paintCard && paintCard.classList.contains('has-why') ? 12000 : PAINT_REST_MS);      // longer where there is more to read
 let paintTouchedAt = 0, paintWasResting = false, paintDown = null;
 const paintWake = () => { paintTouchedAt = performance.now(); };
 addEventListener('pointerdown', (e) => { paintWasResting = document.body.classList.contains('gallery-rest'); paintDown = { x: e.clientX, y: e.clientY }; paintWake(); }, true);
@@ -3795,7 +3806,7 @@ addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse' && (e.mov
 addEventListener('keydown', (e) => { if (!/^(arrowleft|arrowright|escape|shift|[fhi])$/i.test(e.key)) paintWake(); }, true);
 addEventListener('wheel', paintWake, { capture: true, passive: true });
 // a tap on the picture while the buttons show sends them away at once
-addEventListener('pointerup', (e) => { const d = paintDown; paintDown = null; if (d && !paintWasResting && kal && e.target && e.target.tagName === 'CANVAS' && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 8) { paintTouchedAt = -PAINT_REST_MS; paintBriefUntil = paintInfoUntil = 0; paintHushUntil = performance.now() + 900; } });
+addEventListener('pointerup', (e) => { const d = paintDown; paintDown = null; if (d && !paintWasResting && kal && e.target && e.target.tagName === 'CANVAS' && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 8) { paintTouchedAt = -1e9; paintBriefUntil = paintInfoUntil = 0; paintHushUntil = performance.now() + 900; } });
 // someone is using a control: leave the buttons where they are
 function paintBusy() {
   const a = document.activeElement;
@@ -3871,7 +3882,7 @@ async function paintPlayLiving() {
   await paintOpenWorld();
   const open = paintAll.filter((o) => (o.free || can('figures')) && paintOk(o) && ['sea', 'river', 'snow', 'rain', 'garden'].includes(o.mood) && o.artist !== 'William Blake');
   const deep = open.filter((o) => !o.commons);                        // these have a depth map, so near and far part
-  let list = (deep.length >= 12 ? deep : open).sort(() => Math.random() - 0.5);
+  let list = paintShuffled(deep.length >= 12 ? deep : open);
   if (!list.length) list = paintAll.filter((o) => o.free);
   if (paintView !== 'turns') paintSetView('turns');
   paintSoundMood = null;
@@ -3883,7 +3894,7 @@ async function paintPlayLiving() {
 async function paintPlayHearts() {
   await paintOpenWorld();
   const mine = paintHearts.map((id) => paintAll.find((k) => k.id === id)).filter(Boolean);
-  const list = mine.filter((o) => (o.free || can('figures')) && paintOk(o));
+  const list = paintShuffled(mine.filter((o) => (o.free || can('figures')) && paintOk(o)));
   if (!list.length) { if (mine.length) openPro('paint'); else toast('No favourites yet: tap the heart under a painting you like', 4200); return; }
   paintSoundMood = null;
   if (!(await showPainting(list[0]))) return;
@@ -3908,7 +3919,7 @@ function paintLabel() {
   document.body.classList.toggle('painting', !!k);
   if (!k) { document.body.classList.remove('gallery-rest'); if (paintCard) paintCard.classList.remove('show'); paintShown = null; return; }
   if (!paintCard) {
-    paintCard = el('div', '', '<blockquote></blockquote><cite></cite><b></b><i></i><small></small><span class="views" role="group" aria-label="How the painting is shown"><button type="button" class="heart"></button><button type="button" data-view="still">Original</button><button type="button" data-view="live">Living</button><button type="button" data-view="turns">Hybrid</button><a class="about" target="_blank" rel="noopener">About this painting</a></span>'); paintCard.id = 'plabel'; paintCard.setAttribute('aria-live', 'polite');
+    paintCard = el('div', '', '<blockquote></blockquote><cite></cite><b></b><i></i><small></small><p class="why"></p><span class="views" role="group" aria-label="How the painting is shown"><button type="button" class="heart"></button><button type="button" data-view="still">Original</button><button type="button" data-view="live">Living</button><button type="button" data-view="turns">Hybrid</button><a class="about" target="_blank" rel="noopener">About this painting</a></span>'); paintCard.id = 'plabel'; paintCard.setAttribute('aria-live', 'polite');
     paintCard.querySelectorAll('button[data-view]').forEach((b) => b.addEventListener('click', () => paintSetView(b.dataset.view)));
     paintCard.querySelector('.heart').addEventListener('click', () => { const k = paintNow(); if (k) paintHeart(k); });
     paintCard.addEventListener('pointerenter', () => { paintHeld = true; });      // it stays while a finger or the mouse is on it
@@ -3922,6 +3933,9 @@ function paintLabel() {
   at('b').textContent = k.name;
   at('i').textContent = [`${k.artist}${k.year ? ', ' + k.year : ''}`, k.medium, k.size].filter(Boolean).join(' · ');
   at('small').textContent = paintOwner(k);
+  const why = whyFor(k);
+  at('.why').hidden = !why; paintCard.classList.toggle('has-why', !!why);
+  at('.why').replaceChildren(el('strong', '', 'Why it matters'), ' ' + why);
   at('.about').hidden = !k.commons;
   if (k.commons) at('.about').href = 'https://commons.wikimedia.org/wiki/File:' + encodeURIComponent(k.id.split('/').pop());
   paintCard.querySelectorAll('button[data-view]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.view === paintView ? 'true' : 'false'));
@@ -3969,7 +3983,7 @@ function paintInfo() {                                    // the I key: the stor
   if (!paintNow() || !paintCard) return;
   const c = paintCard.classList, now = performance.now();
   if (c.contains('card') && !c.contains('away') && !c.contains('brief')) { paintInfoUntil = paintBriefUntil = 0; paintHeld = false; paintTouchedAt = -1e9; paintHushUntil = now + 900; }
-  else paintInfoUntil = now + PAINT_REST_MS;
+  else paintInfoUntil = now + paintRestFor();
   paintBoxAt = 0;
 }
 // With "Words beside it", the painting has four parts of the screen in five and its words the fifth: under it, or beside it
@@ -3985,8 +3999,8 @@ function paintFrame() {
     paintBoxAt = now;
     const body = document.body.classList, W = innerWidth, H = innerHeight, asp = k.w / k.h;
     const zen = body.contains('zen');
-    if (paintHeld) { if (zen || body.contains('gallery-rest')) paintInfoUntil = now + PAINT_REST_MS; else paintTouchedAt = now; }
-    const rest = !kal.mirror && !zen && now - paintTouchedAt > PAINT_REST_MS && !paintBusy();
+    if (paintHeld) { if (zen || body.contains('gallery-rest')) paintInfoUntil = now + paintRestFor(); else paintTouchedAt = now; }
+    const rest = !kal.mirror && !zen && now - paintTouchedAt > paintRestFor() && !paintBusy();
     body.toggle('gallery-rest', rest);
     const showing = !kal.mirror && (zen ? body.contains('zen-peek') : !rest);       // are there buttons on the screen?
     const card = paintScreen !== 'words' && !kal.mirror, paintWords = paintScreen === 'words';
@@ -4089,7 +4103,8 @@ async function showPainting(k, opts = {}) {
 function paintStep(by, step) {
   const k = kal && kal.on && kal.current.kind === 'painting' ? kal.current : null;
   if (!k) return;
-  const list = (S.tour && S.tour.paint ? S.tour.list : paintList).filter((o) => (o.free || can('figures')) && paintOk(o));
+  const open = (o) => (o.free || can('figures')) && paintOk(o);
+  const list = S.tour && S.tour.paint ? S.tour.list.filter(open) : paintList.filter(open).sort(paintByLot);
   if (!list.length) return;
   const at = list.indexOf(k);
   showPainting(list[(at + by + list.length) % list.length], { step });
@@ -4099,7 +4114,7 @@ async function paintPlay() {
   await paintOpenWorld();
   let list = paintList.filter((o) => (o.free || can('figures')) && paintOk(o));
   if (!list.length) list = paintAll.filter((o) => o.free);
-  list = [...list].sort(() => Math.random() - 0.5);
+  list = paintShuffled(list);
   paintSoundMood = null;
   if (!(await showPainting(list[0]))) return;
   S.tour = { paint: true, list, secs: paintEvery, t: 0, i: 0 };
@@ -4151,7 +4166,8 @@ function paintFilter(name) {
   const mood = PAINT_MOODS.find((m) => m[0] === paintPick), words = paintFind.trim().toLowerCase().split(/\s+/).filter(Boolean);
   paintList = paintAll.filter((k) => (!mood || mood[1].includes(k.mood)) && (paintPick !== 'Hearts' || paintHearts.includes(k.id))
     && (!paintWho || (paintWho.startsWith('school:') ? paintSchool(k.artist) === paintWho.slice(7) : k.artist === paintWho))
-    && (!words.length || words.every((w) => `${k.name} ${k.artist} ${k.year} ${k.commons ? k.credit : 'National Gallery of Art'}`.toLowerCase().includes(w))));
+    && (!words.length || words.every((w) => `${k.name} ${k.artist} ${k.year} ${k.commons ? k.credit : 'National Gallery of Art'}`.toLowerCase().includes(w))))
+    .sort((a, b) => (b.free ? 1 : 0) - (a.free ? 1 : 0) || paintByLot(a, b));      // the free ones first, then as dealt
   paintCards.length = 0; paintShownTo = 0; paintGrid.replaceChildren(paintMore); paintGrid.scrollTop = 0;
   paintCount.textContent = paintList.length === paintAll.length ? `${paintAll.length.toLocaleString()} works · museums and collections worldwide` : paintPick === 'Hearts' && !paintList.length ? 'No favourites yet · tap the heart under a painting' : `${paintList.length.toLocaleString()} of ${paintAll.length.toLocaleString()} works`;
   paintPage();
@@ -4993,7 +5009,7 @@ function installApp() {
 }
 addEventListener('offline', () => toast('You are offline \u00B7 Svara keeps working', 4000));
 addEventListener('online', () => toast('Back online', 2000));
-const APP_VERSION = 'v5.5';
+const APP_VERSION = 'v5.6';
 $('#appver').textContent = APP_VERSION;
 if (planName() === 'pro') { const bt = $('.brand-title'); if (bt && bt.firstChild) { bt.firstChild.textContent = 'SVARA '; const pr = el('span', 'brand-pro', 'Pro'); bt.insertBefore(pr, $('#appver')); } }
 (() => {
