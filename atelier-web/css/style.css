@@ -755,7 +755,7 @@ body.reduce #kalwords .kw-ring, body.paused #kalwords .kw-ring { animation-play-
 .veil-card { width: min(520px, 100%); height: auto; max-height: 92vh; overflow-y: auto; }
 .veil-card p { line-height: 1.6; margin: 10px 0 6px; }
 #paintgal .paint-card.locked span::after { content: ' · Pro'; color: var(--gold-dim); }
-#plabel { position: fixed; transform: translateX(-50%); box-sizing: border-box; padding: 0 8px; text-align: center; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity 2s ease, visibility 0s linear 2s, left .5s ease, bottom .5s ease; text-shadow: 0 1px 8px #000, 0 0 3px #000; }
+#plabel { position: fixed; left: 50%; bottom: 10px; transform: translateX(-50%); box-sizing: border-box; padding: 0 8px; text-align: center; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity 2s ease, visibility 0s linear 2s, left .5s ease, bottom .5s ease; text-shadow: 0 1px 8px #000, 0 0 3px #000; }
 #plabel.show { opacity: 1; visibility: visible; transition: opacity 2s ease, left .5s ease, bottom .5s ease; }
 #plabel [hidden] { display: none; }
 #plabel blockquote { margin: 0 auto 2px; max-width: 34em; white-space: pre-line; font: italic 500 clamp(15px, 2.5vmin, 27px)/1.35 'Cormorant Garamond', Georgia, serif; color: #fff6dd; }

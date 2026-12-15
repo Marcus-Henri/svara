@@ -715,7 +715,8 @@ function scapeDriftStart() {       // Drift is on from the start: begin with a s
   select(f, 'scenemin', null, ['Change soundscape every 3 minutes', 'Every 5 minutes', 'Every 10 minutes', 'Every 20 minutes'], 1, () => { S.sdT = 0; });
 }
 function applyScene(sc, quiet, xfOpts) {
-  kaleidoOff();
+  const keepPainting = !!(xfOpts && xfOpts.guard && kal && kal.on && kal.current.kind === 'painting');     // drift changes the sound, never the picture
+  if (!keepPainting) kaleidoOff();
   const idx = SCENES.indexOf(sc);
   const run = () => {
     ctl.style.set(sc.style, true); audio.setStyle(sc.style); startMusicMode();
@@ -732,7 +733,8 @@ function applyScene(sc, quiet, xfOpts) {
     const sv = sc.scape || 0; ctl.scape.set(sv, true); audio.setScape(sv, sc.scapevol); if (sc.scapevol != null) ctl.scapevol.set(sc.scapevol, true);
     const rootTarget = sc.scale === 7 ? audio.scaleHz(0, 1) : audio.rootHz();
     applyFrequency(rootTarget, false);
-    setReadout(audio.scaleHz(0, 1), sc.name, 'Soundscape'); S.wanderT = 0;
+    if (!keepPainting) setReadout(audio.scaleHz(0, 1), sc.name, 'Soundscape');
+    S.wanderT = 0;
     if (xfOpts && xfOpts.slow) showFig();                      // picture and sound change together
   };
   const showFig = () => {
@@ -3238,6 +3240,7 @@ function tick(dt) {
   if (S.paused) {
     plate.paused = true;
     if (!S.pausedFrameDrawn) { plate.frame(0); S.pausedFrameDrawn = true; }
+    paintPaused();
     return;
   }
   S.pausedFrameDrawn = false;
@@ -4055,6 +4058,14 @@ function paintFrame() {
   }
   Object.assign(kal.box, paintBoxWant);                                            // set at once: no gliding, no zoom
 }
+// Paused, the picture holds still, but its words must still be placed, and a new painting or layout drawn once.
+let paintDrawn = '';
+function paintPaused() {
+  if (!paintNow()) return;
+  paintFrame();
+  const at = [kal.current.id, kal.fill, ...Object.values(kal.box), innerWidth, innerHeight].join('|');
+  if (at !== paintDrawn) { paintDrawn = at; kal.frame(0, true); }
+}
 // the same label onto a picture being recorded
 function paintLabelOn(g, W, H, safe) {
   const k = paintNow();
@@ -4088,7 +4099,7 @@ async function showPainting(k, opts = {}) {
   if (paintWant !== k) return false;
   const quiet = opts.keepSound || (opts.tour && paintSoundMood && (paintSoundMood === k.mood || performance.now() - paintSoundAt < 240000));
   const from = kal && kal.on ? kal.current : null;
-  pickKaleido(k, { keepTour: !!opts.tour, gently: !!opts.tour, silent: !!quiet });
+  pickKaleido(k, { keepTour: !!(opts.tour || opts.keepShow), gently: !!opts.tour, silent: !!quiet });
   if (!quiet) { paintSoundMood = k.mood; paintSoundAt = performance.now(); }
   if (S.tour && S.tour.paint) { S.tour.i = Math.max(0, S.tour.list.indexOf(k)); S.tour.t = 0; S.tour.waiting = false; }
   if (sheetMQ.matches && sheetState > 0 && !(from && from.kind === 'painting')) applySheet(0);   // on a phone, give the picture the room
@@ -4107,7 +4118,7 @@ function paintStep(by, step) {
   const list = S.tour && S.tour.paint ? S.tour.list.filter(open) : paintList.filter(open).sort(paintByLot);
   if (!list.length) return;
   const at = list.indexOf(k);
-  showPainting(list[(at + by + list.length) % list.length], { step });
+  showPainting(list[(at + by + list.length) % list.length], { step, keepShow: !!(S.tour && S.tour.paint) });      // a running show carries on
   if (S.tour && S.tour.paint) S.tour.t = 0;
 }
 async function paintPlay() {
@@ -4120,6 +4131,16 @@ async function paintPlay() {
   S.tour = { paint: true, list, secs: paintEvery, t: 0, i: 0 };
   closeDrawers();
   toast(list.length > 3 ? `The gallery is open · ${list.length} paintings` : 'The gallery is open · the three free paintings', 3600);
+}
+// A choice in the Paintings panel should be seen at once: with no painting up, one is hung from the selection. A new
+// selection (switch) also replaces a painting that is not part of it, and a running show carries on within it.
+function paintShowSelection(switching) {
+  const cur = kal && kal.on && kal.current.kind === 'painting' ? kal.current : null;
+  if (cur && (!switching || paintList.includes(cur))) return;
+  const open = paintList.filter((o) => (o.free || can('figures')) && paintOk(o));
+  if (!open.length) { if (paintList.length) toast('Those paintings are part of Pro: tap one to see', 3600); return; }
+  if (S.tour && S.tour.paint) { S.tour.list = paintShuffled(open); S.tour.i = 0; S.tour.t = 0; showPainting(S.tour.list[0], { keepShow: true }); return; }
+  showPainting(open.sort(paintByLot)[0]);
 }
 // arrows (or a TV remote) and a sideways swipe move to the next painting
 addEventListener('keydown', (e) => {
@@ -4198,6 +4219,7 @@ function paintStock() {
     paintEl.appendChild(row);
     return row;
   };
+  const hung = (act) => (v) => { act(v); paintShowSelection(false); };
   const acts = el('div', 'kal-chips');
   const button = (label, act) => { const b = el('button', 'paint-act', label); b.type = 'button'; b.addEventListener('click', act); acts.appendChild(b); };
   button('▶ Play the gallery', paintPlay);
@@ -4209,22 +4231,22 @@ function paintStock() {
   paintEl.appendChild(acts);
   paintTodayBtn = el('button', 'paint-today', '<img alt=""><span><small>Today\u2019s painting · free to everyone</small><b></b><i></i></span>');
   paintTodayBtn.type = 'button'; paintTodayBtn.hidden = true; paintTodayBtn.addEventListener('click', paintToday); paintEl.appendChild(paintTodayBtn);
-  chips('View every painting', [['Original', 'still'], ['Living', 'live'], ['Hybrid: both in turn', 'turns']], () => paintView, paintSetView);
-  paintTurnRow = chips('Change every', [['10 s', 10], ['20 s', 20], ['30 s', 30], ['1 min', 60]], () => paintTurnSecs, (v) => { paintTurnSecs = v; paintWrite('svara.paintturn', v); paintTurnAt = performance.now(); });
+  chips('View every painting', [['Original', 'still'], ['Living', 'live'], ['Hybrid: both in turn', 'turns']], () => paintView, hung(paintSetView));
+  paintTurnRow = chips('Change every', [['10 s', 10], ['20 s', 20], ['30 s', 30], ['1 min', 60]], () => paintTurnSecs, hung((v) => { paintTurnSecs = v; paintWrite('svara.paintturn', v); paintTurnAt = performance.now(); }));
   const find = el('div', 'paint-find');
   const box = document.createElement('input'); box.type = 'text'; box.placeholder = 'Find a title, painter or museum'; box.setAttribute('aria-label', 'Find a painting'); box.autocomplete = 'off';
   let soon = 0;
   box.addEventListener('input', () => { clearTimeout(soon); soon = setTimeout(() => { paintFind = box.value; paintFilter(); }, 250); });
   paintPainter.setAttribute('aria-label', 'Painter');
-  paintPainter.addEventListener('change', () => { paintWho = paintPainter.value; paintFilter(); });
+  paintPainter.addEventListener('change', () => { paintWho = paintPainter.value; paintFilter(); paintShowSelection(true); });
   find.append(box, paintPainter); paintEl.appendChild(find);
-  chips('', [['All', 'All'], ...PAINT_MOODS.map((m) => [m[0], m[0]]), ['\u2665 Favourites', 'Hearts']], () => paintPick, paintFilter).classList.add('paint-filter');
+  chips('', [['All', 'All'], ...PAINT_MOODS.map((m) => [m[0], m[0]]), ['\u2665 Favourites', 'Hearts']], () => paintPick, (v) => { paintFilter(v); paintShowSelection(true); }).classList.add('paint-filter');
   paintEl.appendChild(paintGrid);
   if ('IntersectionObserver' in window) new IntersectionObserver((seen) => { if (seen.some((e) => e.isIntersecting) && !paintMore.hidden && !paintEl.hidden) paintPage(); }, { root: paintGrid, rootMargin: '200px' }).observe(paintMore);
-  chips('The screen', [['Whole painting', 'full'], ['Fill screen', 'fill'], ['Words beside it', 'words']], () => paintScreen, (v) => { paintScreen = v; paintWrite('svara.screen', v); paintBoxAt = 0; });
+  chips('The screen', [['Whole painting', 'full'], ['Fill screen', 'fill'], ['Words beside it', 'words']], () => paintScreen, hung((v) => { paintScreen = v; paintWrite('svara.screen', v); paintBoxAt = 0; }));
   chips('Sensitive works', [['Blurred', false], ['Show everything', true]], () => paintShowAll, (v) => { if (v && !paintShowAll) paintAsk(); else if (!v) paintSetShowAll(false); });
-  chips('A quote with it', [['On', true], ['Off', false]], () => paintQuotes, (v) => { paintQuotes = v; paintKeep('svara.paintquotes', v); paintLabel(); });
-  chips('Each painting stays', [['20 s', 20], ['1 min', 60], ['3 min', 180], ['10 min', 600]], () => paintEvery, (v) => { paintEvery = v; if (S.tour && S.tour.paint) { S.tour.secs = v; S.tour.t = 0; } });
+  chips('A quote with it', [['On', true], ['Off', false]], () => paintQuotes, hung((v) => { paintQuotes = v; paintKeep('svara.paintquotes', v); paintLabel(); }));
+  chips('Each painting stays', [['20 s', 20], ['1 min', 60], ['3 min', 180], ['10 min', 600]], () => paintEvery, hung((v) => { paintEvery = v; if (S.tour && S.tour.paint) { S.tour.secs = v; S.tour.t = 0; } }));
   chips('Play for', [['No end', 0], ['30 min', 30], ['1 hour', 60], ['2 hours', 120], ['8 hours', 480]], () => S.playMins || 0, kalPlayFor);
   chips('Breathe with it', [['Off', 0], ['Calm', 3], ['4-7-8', 2]], () => S.breath || 0, (i) => { ctl.breath.set(i, true); S.breath = i; S.breathT = 0; kalSync(); });
   document.body.appendChild(paintEl);
@@ -5009,7 +5031,7 @@ function installApp() {
 }
 addEventListener('offline', () => toast('You are offline \u00B7 Svara keeps working', 4000));
 addEventListener('online', () => toast('Back online', 2000));
-const APP_VERSION = 'v5.6';
+const APP_VERSION = 'v5.7';
 $('#appver').textContent = APP_VERSION;
 if (planName() === 'pro') { const bt = $('.brand-title'); if (bt && bt.firstChild) { bt.firstChild.textContent = 'SVARA '; const pr = el('span', 'brand-pro', 'Pro'); bt.insertBefore(pr, $('#appver')); } }
 (() => {
