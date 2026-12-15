@@ -184,8 +184,10 @@ body.day .quote .qb { color: var(--gold-bright); }
 .toast.on { opacity: 1; transform: translate(-50%, 0); }
 body.zen .toast { left: 50%; bottom: 48px; }
 .zenhint { position: fixed; left: 50%; transform: translateX(-50%); bottom: 24px; font-family: 'Cormorant Garamond', Georgia, serif; font-style: italic; font-size: 1.05rem; letter-spacing: .03em; white-space: nowrap; color: #f3e3bd; background: rgba(12,11,16,.62); border: 1px solid rgba(214,178,94,.38); border-radius: 999px; padding: 9px 22px; box-shadow: 0 6px 30px rgba(0,0,0,.35); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); opacity: 0; transition: opacity 1.4s ease; pointer-events: none; z-index: 4; }
-.zenhint .zh-touch { display: none; }
-@media (pointer: coarse), (max-width: 860px) { .zenhint .zh-desk { display: none; } .zenhint .zh-touch { display: inline; } }
+.zenhint .zh-touch, .zenhint .zh-paint { display: none; }
+body.painting .zenhint .zh-desk { display: none; }
+body.painting .zenhint .zh-paint { display: inline; }
+@media (pointer: coarse), (max-width: 860px) { .zenhint .zh-desk, body.painting .zenhint .zh-paint { display: none; } .zenhint .zh-touch { display: inline; } }
 body.zen .zenhint.show { opacity: .96; transition-delay: .22s; }
 
 /* ---------- splash and overlays */
@@ -744,6 +746,7 @@ body.reduce #kalwords .kw-ring, body.paused #kalwords .kw-ring { animation-play-
 @media (pointer: coarse) { .planchip { min-height: 44px; padding-left: 14px; padding-right: 14px; } }
 @media (min-width: 861px) and (min-height: 521px) { .looks { top: calc(50% + 30px); max-height: calc(100dvh - 92px); overflow-y: auto; scrollbar-width: none; } }
 .extras-open { font-size: 12.5px; }
+@media (max-height: 520px) { .readout .extras-open { grid-column: 1 / -1; justify-self: start; } }
 .extras-open::after { content: ' \25B8'; }
 .extras-open[aria-expanded="true"]::after { content: ' \25BE'; }
 #paintgal .paint-card.veiled img { filter: blur(14px); clip-path: inset(0 round 6px); }
@@ -901,3 +904,15 @@ body.painting.gallery-rest #panel, body.painting.gallery-rest .dock, body.painti
 #plabel.away { opacity: 0; visibility: hidden; transition: opacity .6s ease, visibility 0s linear .6s; }
 #plabel.lifted { background: rgba(10, 9, 9, .82); border-radius: 12px; padding-top: 6px; padding-bottom: 6px; }
 #plabel .views button.now { text-decoration: underline; text-underline-offset: 3px; background: rgba(214, 178, 94, .18); }
+/* the picture has the whole screen; its story is a small card at the foot of it */
+#plabel.card { display: flex; flex-direction: column; align-items: center; padding: 8px 16px; border-radius: 16px; background: rgba(10, 9, 9, .76); }
+#plabel.card.show:not(.away) { pointer-events: auto; transition: opacity .6s ease, left .3s ease, bottom .3s ease; }
+#plabel.card b { order: 1; }
+#plabel.card i { order: 2; }
+#plabel.card small { order: 3; display: block; white-space: normal; }
+#plabel.card blockquote { order: 4; margin: 5px auto 0; font-size: clamp(13px, 1.6vmin, 17px); }
+#plabel.card cite { order: 5; margin: 0; font-size: clamp(11px, 1.3vmin, 14px); }
+#plabel.card .views { order: 6; flex-wrap: wrap; align-items: center; }
+#plabel .about { margin-left: 8px; font-size: .72rem; color: #cdb98a; }
+#plabel.card.brief { padding: 7px 16px; background: rgba(10, 9, 9, .62); }
+#plabel.card.brief :is(blockquote, cite, small, .views), #plabel:not(.card) .about { display: none; }

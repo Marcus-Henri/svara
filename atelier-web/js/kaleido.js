@@ -358,7 +358,7 @@ void main(){
 // Where there are people, nothing on the canvas is bent.
 const PAINT = HEAD + `
 uniform sampler2D uPic, uDepth;    // uDepth: how near each part is (white near), where a map has been made
-uniform float uAsp, uAge, uSeed, uHorizon, uLive, uDeep;
+uniform float uAsp, uAge, uSeed, uHorizon, uLive, uDeep, uFill;
 uniform vec4 uBox;                 // room to leave: left, bottom, right, top, as parts of the screen
 uniform int uMood;                 // 0 figure, 1 still life, 2 land, 3 garden, 4 sea, 5 river, 6 snow, 7 rain, 8 evening
 
@@ -395,8 +395,10 @@ void main(){
   vec2 pStill; vec3 wall, asPainted;
   {
     vec2 q = st - 0.5;
-    if (screen > uAsp) q.x *= screen / uAsp; else q.y *= uAsp / screen;
-    vec2 p = q * 1.012 + 0.5;
+    if (uFill < 0.5){ if (screen > uAsp) q.x *= screen / uAsp; else q.y *= uAsp / screen; }
+    else if (screen > uAsp){ float seen = uAsp / screen; q.y = q.y * seen + (1.0 - seen) * 0.12; }   // keeps a little more of the top, where faces are
+    else q.x *= screen / uAsp;
+    vec2 p = q * (uFill < 0.5 ? 1.012 : 1.0) + 0.5;
     vec2 e = min(p, 1.0 - p) * vec2(uAsp, 1.0);
     float out_ = max(0.0, -min(e.x, e.y));
     wall = vec3(0.052, 0.047, 0.044) * (1.0 + 0.35 * exp(-dot(at, at) * 0.5)) * (1.0 - 0.45 * exp(-out_ * 55.0));
@@ -687,7 +689,7 @@ export class Kaleido {
     gl.attachShader(pg, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(pg, sh(gl.FRAGMENT_SHADER, { mandala: FS, rain: RAIN, journey: GLIDE, painting: PAINT }[kind])); gl.linkProgram(pg);
     if (!gl.getProgramParameter(pg, gl.LINK_STATUS)) { console.warn('kaleidoscope link', kind, gl.getProgramInfoLog(pg)); return (this.progs[kind] = null); }
     const u = {};
-    ['uRes', 'uT', 'uGlow', 'uA', 'uLayA', 'uShA', 'uCA', 'uCB', 'uFold', 'uDrift', 'uTravel', 'uSince', 'uOA', 'uOB', 'uDusk', 'uZoom', 'uTouch', 'uMask', 'uPhoto', 'uPhotoAsp', 'uPic', 'uDepth', 'uDeep', 'uAsp', 'uAge', 'uSeed', 'uHorizon', 'uMood', 'uLive', 'uBox'].forEach((k) => { u[k] = gl.getUniformLocation(pg, k); });
+    ['uRes', 'uT', 'uGlow', 'uA', 'uLayA', 'uShA', 'uCA', 'uCB', 'uFold', 'uDrift', 'uTravel', 'uSince', 'uOA', 'uOB', 'uDusk', 'uZoom', 'uTouch', 'uMask', 'uPhoto', 'uPhotoAsp', 'uPic', 'uDepth', 'uDeep', 'uAsp', 'uAge', 'uSeed', 'uHorizon', 'uMood', 'uLive', 'uBox', 'uFill'].forEach((k) => { u[k] = gl.getUniformLocation(pg, k); });
     return (this.progs[kind] = { pg, u });
   }
 
@@ -750,7 +752,7 @@ export class Kaleido {
       gl.uniform1i(u.uDepth, 3); gl.uniform1f(u.uDeep, k.depth ? 1 : 0);
       gl.uniform1f(u.uAge, (performance.now() - k.since) / 1000); gl.uniform1f(u.uSeed, k.seed);
       gl.uniform1f(u.uHorizon, k.horizon); gl.uniform1i(u.uMood, MOODS.indexOf(k.mood));
-      gl.uniform1f(u.uLive, +this.live || 0); gl.uniform4f(u.uBox, this.box.l, this.box.b, this.box.r, this.box.t);
+      gl.uniform1f(u.uLive, +this.live || 0); gl.uniform1f(u.uFill, this.fill ? 1 : 0); gl.uniform4f(u.uBox, this.box.l, this.box.b, this.box.r, this.box.t);
     } else if (k.kind === 'rain') {
       gl.uniform1f(u.uFold, k.fold); gl.uniform1f(u.uDrift, k.drift);
       const pic = k.photo ? this.photo : null;

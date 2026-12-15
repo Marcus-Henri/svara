@@ -2391,7 +2391,7 @@ function voiceTick(dt) {
   toggle(f, 'bigtext', 'Larger text', false, (v) => document.documentElement.classList.toggle('bigtext', v));
   toggle(f, 'lowpower', 'Desk / battery saver (30 fps)', false, (v) => { if (plate) { plate.lowPower = v; plate.resize(); } });
   toggle(f, 'nokeys', 'Disable single-key shortcuts', false, (v) => { S.noKeys = v; });
-  f.appendChild(el('div', 'keys', 'Space strike · K pause · W now playing · T day or night · H hide · N next figure · D plate · G pour · L lore · P capture · C share card · O loop · V sing · F fullscreen'));
+  f.appendChild(el('div', 'keys', 'Space strike · K pause · W now playing · T day or night · H hide · I about the painting · N next figure · D plate · G pour · L lore · P capture · C share card · O loop · V sing · F fullscreen'));
   note(f, 'Tab moves between controls; arrow keys adjust sliders. Connect a MIDI keyboard in Chromium browsers to play the plate directly. Svara is an instrument for contemplation, not a medical device.');
 
   f = fold(p, 'Room lighting · local LAN bridge', false, 'Sync WLED or Philips Hue lamps to Svara (zero cloud)', 'light-sec');
@@ -2729,6 +2729,7 @@ addEventListener('keydown', (e) => {
   switch (e.key.toLowerCase()) {
     case ' ': if (e.target.tagName !== 'BUTTON') { e.preventDefault(); if (S.paused) togglePause(false); else strike(); } break;
     case 'h': toggleZen(); break;
+    case 'i': paintInfo(); break;
     case 'k': togglePause(); break;
     case 'g': pourAll(); break;
     case 'l': $('#lore').hidden ? openLore() : closeLore(); break;
@@ -3781,18 +3782,20 @@ let paintCard = null, paintShown = null, paintQuoteAt = 0, paintBoxAt = 0, paint
 const paintPref = (name, fallback) => { try { const v = localStorage.getItem(name); return v == null ? fallback : v === '1'; } catch (e) { return fallback; } };
 const paintKeep = (name, on) => { try { localStorage.setItem(name, on ? '1' : '0'); } catch (e) { /* private mode */ } };
 let paintQuotes = paintPref('svara.paintquotes', true);
-// the screen while a painting hangs: the picture with its words (four parts to one), or the picture alone
-let paintWords = paintPref('svara.paintwords', true);
-// the buttons fade away a few seconds after the last touch and leave the picture the whole screen
-const PAINT_REST_MS = 5000;
+// the screen while a painting hangs: the whole picture ('full'), filling the screen ('fill'), or with its words beside it
+let paintScreen = (() => { try { return localStorage.getItem('svara.screen') || 'full'; } catch (e) { return 'full'; } })();
+// its story: the name alone for a moment when it is hung, all of it when asked for
+let paintBriefUntil = 0, paintInfoUntil = 0, paintHeld = false, paintHushUntil = 0;
+// the buttons and the story fade away a few seconds after the last touch and leave the picture the whole screen
+const PAINT_REST_MS = 8000;
 let paintTouchedAt = 0, paintWasResting = false, paintDown = null;
 const paintWake = () => { paintTouchedAt = performance.now(); };
 addEventListener('pointerdown', (e) => { paintWasResting = document.body.classList.contains('gallery-rest'); paintDown = { x: e.clientX, y: e.clientY }; paintWake(); }, true);
-addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse' && (e.movementX || e.movementY)) paintWake(); }, true);
-addEventListener('keydown', paintWake, true);
+addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse' && (e.movementX || e.movementY) && performance.now() > paintHushUntil) paintWake(); }, true);
+addEventListener('keydown', (e) => { if (!/^(arrowleft|arrowright|escape|shift|[fhi])$/i.test(e.key)) paintWake(); }, true);
 addEventListener('wheel', paintWake, { capture: true, passive: true });
 // a tap on the picture while the buttons show sends them away at once
-addEventListener('pointerup', (e) => { const d = paintDown; paintDown = null; if (d && !paintWasResting && kal && e.target && e.target.tagName === 'CANVAS' && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 8) paintTouchedAt = -PAINT_REST_MS; });
+addEventListener('pointerup', (e) => { const d = paintDown; paintDown = null; if (d && !paintWasResting && kal && e.target && e.target.tagName === 'CANVAS' && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 8) { paintTouchedAt = -PAINT_REST_MS; paintBriefUntil = paintInfoUntil = 0; paintHushUntil = performance.now() + 900; } });
 // someone is using a control: leave the buttons where they are
 function paintBusy() {
   const a = document.activeElement;
@@ -3850,7 +3853,7 @@ async function paintWelcome() {
   const k = await paintOfDay();
   if (paintNow() || (kal && kal.on) || modalStack.length) return;
   if (!(await showPainting(k, { keepSound: true }))) return;
-  toast('Today\u2019s painting \u00b7 touch the picture for controls', 5200);
+  toast(`Today\u2019s painting \u00b7 ${matchMedia('(pointer: coarse)').matches ? 'tap' : 'click'} it for details and controls`, 5200);
 }
 // once a day, a quiet line offering it: a tap shows it, otherwise it fades
 async function paintDayNudge() {
@@ -3905,9 +3908,11 @@ function paintLabel() {
   document.body.classList.toggle('painting', !!k);
   if (!k) { document.body.classList.remove('gallery-rest'); if (paintCard) paintCard.classList.remove('show'); paintShown = null; return; }
   if (!paintCard) {
-    paintCard = el('div', '', '<blockquote></blockquote><cite></cite><b></b><i></i><small></small><span class="views" role="group" aria-label="How the painting is shown"><button type="button" class="heart"></button><button type="button" data-view="still">Original</button><button type="button" data-view="live">Living</button><button type="button" data-view="turns">Hybrid</button></span>'); paintCard.id = 'plabel'; paintCard.setAttribute('aria-live', 'polite');
+    paintCard = el('div', '', '<blockquote></blockquote><cite></cite><b></b><i></i><small></small><span class="views" role="group" aria-label="How the painting is shown"><button type="button" class="heart"></button><button type="button" data-view="still">Original</button><button type="button" data-view="live">Living</button><button type="button" data-view="turns">Hybrid</button><a class="about" target="_blank" rel="noopener">About this painting</a></span>'); paintCard.id = 'plabel'; paintCard.setAttribute('aria-live', 'polite');
     paintCard.querySelectorAll('button[data-view]').forEach((b) => b.addEventListener('click', () => paintSetView(b.dataset.view)));
     paintCard.querySelector('.heart').addEventListener('click', () => { const k = paintNow(); if (k) paintHeart(k); });
+    paintCard.addEventListener('pointerenter', () => { paintHeld = true; });      // it stays while a finger or the mouse is on it
+    paintCard.addEventListener('pointerleave', () => { paintHeld = false; });
     kal.cv.insertAdjacentElement('afterend', paintCard);
   }
   const at = (sel) => paintCard.querySelector(sel);
@@ -3917,12 +3922,14 @@ function paintLabel() {
   at('b').textContent = k.name;
   at('i').textContent = [`${k.artist}${k.year ? ', ' + k.year : ''}`, k.medium, k.size].filter(Boolean).join(' · ');
   at('small').textContent = paintOwner(k);
+  at('.about').hidden = !k.commons;
+  if (k.commons) at('.about').href = 'https://commons.wikimedia.org/wiki/File:' + encodeURIComponent(k.id.split('/').pop());
   paintCard.querySelectorAll('button[data-view]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.view === paintView ? 'true' : 'false'));
   const heart = at('.heart'), kept = paintHearts.includes(k.id);
   heart.textContent = kept ? '\u2665' : '\u2661'; heart.setAttribute('aria-pressed', kept ? 'true' : 'false');
   heart.setAttribute('aria-label', kept ? 'Remove from your favourites' : 'Add to your favourites'); heart.title = heart.getAttribute('aria-label');
   paintCard.classList.add('show');
-  if (paintShown !== k) { paintShown = k; paintQuoteAt = performance.now(); }
+  if (paintShown !== k) { paintShown = k; paintQuoteAt = performance.now(); paintBriefUntil = paintQuoteAt + 6000; paintHeld = false; }
   paintBoxAt = 0;
 }
 function paintSetView(view) {
@@ -3932,8 +3939,41 @@ function paintSetView(view) {
   toast(view === 'live' ? 'The scene is alive: water, leaves and light move gently'
     : view === 'turns' ? `As painted for ${paintTurnSecs} seconds, then alive for ${paintTurnSecs}, in turn` : 'Shown as it was painted', 3000);
 }
-// The painting has four parts of the screen in five and its words the fifth: under it, or beside it on a wide screen.
-// The picture keeps that place whether or not the buttons are showing, so it never grows or shrinks by itself.
+// The picture has the whole screen; its story is a small card at the foot of it, there only when asked for.
+function paintCardFrame(now, W, H, showing) {
+  const asked = now < paintInfoUntil, brief = !showing && !asked && now < paintBriefUntil, on = showing || asked || brief;
+  paintCard.classList.toggle('away', !on);
+  paintCard.classList.remove('lifted');
+  paintBoxWant = { l: 0, b: 0, r: 0, t: 0 };
+  if (!on) { paintHeld = false; return; }                 // it keeps its shape while it fades
+  paintCard.classList.toggle('brief', brief);
+  paintCard.classList.toggle('bare', brief);
+  let lo = 0, hi = W, floor = 0;
+  if (showing) {                                          // clear of the panel, the dock and the icon column
+    const seen = (node) => { if (!node) return null; const s = getComputedStyle(node), r = node.getBoundingClientRect(); return s.display !== 'none' && r.width > 0 && r.height > 0 && r.right > 1 && r.left < W - 1 && r.bottom > 1 && r.top < H - 1 ? r : null; };
+    const panel = seen($('#panel')), dock = seen($('#dock')), rail = seen(looksEl);
+    if (panel && panel.width >= W * 0.6) floor = H - panel.top;
+    else if (panel && panel.left < W / 2) lo = panel.right;
+    if (rail && rail.height > rail.width) hi = rail.left;
+    if (dock && dock.top > H / 2 && dock.right > lo && dock.left < hi) floor = Math.max(floor, H - dock.top);
+  }
+  paintCard.style.width = 'max-content';
+  paintCard.style.maxWidth = `${Math.max(240, Math.min(620, hi - lo - 16))}px`;
+  const wide = paintCard.offsetWidth, tall = paintCard.offsetHeight;
+  const scale = Math.max(0.6, Math.min(1, (H - floor - 16) / tall));
+  paintCard.style.left = `${Math.max(lo + wide / 2 + 6, Math.min(hi - wide / 2 - 6, W / 2))}px`;
+  paintCard.style.bottom = floor ? `${floor + 8}px` : 'calc(10px + env(safe-area-inset-bottom))';
+  paintCard.style.transform = `translateX(-50%) scale(${scale.toFixed(3)})`;
+}
+function paintInfo() {                                    // the I key: the story alone, without the buttons
+  if (!paintNow() || !paintCard) return;
+  const c = paintCard.classList, now = performance.now();
+  if (c.contains('card') && !c.contains('away') && !c.contains('brief')) { paintInfoUntil = paintBriefUntil = 0; paintHeld = false; paintTouchedAt = -1e9; paintHushUntil = now + 900; }
+  else paintInfoUntil = now + PAINT_REST_MS;
+  paintBoxAt = 0;
+}
+// With "Words beside it", the painting has four parts of the screen in five and its words the fifth: under it, or beside it
+// on a wide screen. Either way the picture keeps its place whether or not the buttons show, so it never changes size by itself.
 function paintFrame() {
   const k = paintNow();
   if (!k || !paintCard) return;
@@ -3944,9 +3984,16 @@ function paintFrame() {
   if (now - paintBoxAt > 100) {
     paintBoxAt = now;
     const body = document.body.classList, W = innerWidth, H = innerHeight, asp = k.w / k.h;
-    const zen = body.contains('zen'), rest = !kal.mirror && !zen && now - paintTouchedAt > PAINT_REST_MS && !paintBusy();
+    const zen = body.contains('zen');
+    if (paintHeld) { if (zen || body.contains('gallery-rest')) paintInfoUntil = now + PAINT_REST_MS; else paintTouchedAt = now; }
+    const rest = !kal.mirror && !zen && now - paintTouchedAt > PAINT_REST_MS && !paintBusy();
     body.toggle('gallery-rest', rest);
     const showing = !kal.mirror && (zen ? body.contains('zen-peek') : !rest);       // are there buttons on the screen?
+    const card = paintScreen !== 'words' && !kal.mirror, paintWords = paintScreen === 'words';
+    kal.fill = paintScreen === 'fill' && !kal.mirror;
+    paintCard.classList.toggle('card', card);
+    if (card) { paintCardFrame(now, W, H, showing); Object.assign(kal.box, paintBoxWant); return; }
+    paintCard.classList.remove('brief'); paintCard.style.maxWidth = '';
     const words = paintWords || showing || !!kal.mirror;
     paintCard.classList.toggle('bare', !showing);
     paintCard.classList.toggle('away', !words);
@@ -4032,19 +4079,20 @@ async function showPainting(k, opts = {}) {
   if (S.tour && S.tour.paint) { S.tour.i = Math.max(0, S.tour.list.indexOf(k)); S.tour.t = 0; S.tour.waiting = false; }
   if (sheetMQ.matches && sheetState > 0 && !(from && from.kind === 'painting')) applySheet(0);   // on a phone, give the picture the room
   k.turn = (k.turn ?? -1) + 1;                                       // a second visit reads another line
-  if (!opts.tour) paintWake();
+  if (opts.keepSound) paintTouchedAt = -1e9;            // a first visit: the picture and nothing else
+  else if (!opts.tour && !opts.step) paintWake();
   paintHang(); paintLabel();
   for (const o of paintAll) if (o.img && o !== k && o !== from) { o.img = null; o.depth = null; }     // keep the memory small
   paintOpenWorld();
   return true;
 }
-function paintStep(by) {
+function paintStep(by, step) {
   const k = kal && kal.on && kal.current.kind === 'painting' ? kal.current : null;
   if (!k) return;
   const list = (S.tour && S.tour.paint ? S.tour.list : paintList).filter((o) => (o.free || can('figures')) && paintOk(o));
   if (!list.length) return;
   const at = list.indexOf(k);
-  showPainting(list[(at + by + list.length) % list.length]);
+  showPainting(list[(at + by + list.length) % list.length], { step });
   if (S.tour && S.tour.paint) S.tour.t = 0;
 }
 async function paintPlay() {
@@ -4062,14 +4110,14 @@ async function paintPlay() {
 addEventListener('keydown', (e) => {
   if (!kal || !kal.on || kal.current.kind !== 'painting' || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
   if (modalStack.length || (e.target.closest && e.target.closest('input, textarea, select, [role="slider"], [role="tablist"]'))) return;
-  e.preventDefault(); e.stopImmediatePropagation(); paintStep(e.key === 'ArrowRight' ? 1 : -1);
+  e.preventDefault(); e.stopImmediatePropagation(); paintStep(e.key === 'ArrowRight' ? 1 : -1, true);
 }, true);
 let paintSwipe = null;
 addEventListener('pointerup', (e) => {
   const s = paintSwipe; paintSwipe = null;
   if (!s || s.id !== e.pointerId) return;
   const dx = e.clientX - s.x, dy = e.clientY - s.y;
-  if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.6) paintStep(dx < 0 ? 1 : -1);
+  if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.6) { paintTouchedAt = -1e9; paintStep(dx < 0 ? 1 : -1, true); }
 });
 
 paintEl = el('div', 'figgal soundgal'); paintEl.id = 'paintgal'; paintEl.hidden = true; paintEl.setAttribute('role', 'dialog'); paintEl.setAttribute('aria-label', 'Paintings');
@@ -4157,9 +4205,9 @@ function paintStock() {
   chips('', [['All', 'All'], ...PAINT_MOODS.map((m) => [m[0], m[0]]), ['\u2665 Favourites', 'Hearts']], () => paintPick, paintFilter).classList.add('paint-filter');
   paintEl.appendChild(paintGrid);
   if ('IntersectionObserver' in window) new IntersectionObserver((seen) => { if (seen.some((e) => e.isIntersecting) && !paintMore.hidden && !paintEl.hidden) paintPage(); }, { root: paintGrid, rootMargin: '200px' }).observe(paintMore);
-  chips('The screen', [['Picture and words', true], ['Picture only', false]], () => paintWords, (v) => { paintWords = v; paintKeep('svara.paintwords', v); paintBoxAt = 0; });
+  chips('The screen', [['Whole painting', 'full'], ['Fill screen', 'fill'], ['Words beside it', 'words']], () => paintScreen, (v) => { paintScreen = v; paintWrite('svara.screen', v); paintBoxAt = 0; });
   chips('Sensitive works', [['Blurred', false], ['Show everything', true]], () => paintShowAll, (v) => { if (v && !paintShowAll) paintAsk(); else if (!v) paintSetShowAll(false); });
-  chips('Words beside it', [['On', true], ['Off', false]], () => paintQuotes, (v) => { paintQuotes = v; paintKeep('svara.paintquotes', v); paintLabel(); });
+  chips('A quote with it', [['On', true], ['Off', false]], () => paintQuotes, (v) => { paintQuotes = v; paintKeep('svara.paintquotes', v); paintLabel(); });
   chips('Each painting stays', [['20 s', 20], ['1 min', 60], ['3 min', 180], ['10 min', 600]], () => paintEvery, (v) => { paintEvery = v; if (S.tour && S.tour.paint) { S.tour.secs = v; S.tour.t = 0; } });
   chips('Play for', [['No end', 0], ['30 min', 30], ['1 hour', 60], ['2 hours', 120], ['8 hours', 480]], () => S.playMins || 0, kalPlayFor);
   chips('Breathe with it', [['Off', 0], ['Calm', 3], ['4-7-8', 2]], () => S.breath || 0, (i) => { ctl.breath.set(i, true); S.breath = i; S.breathT = 0; kalSync(); });
@@ -4945,7 +4993,7 @@ function installApp() {
 }
 addEventListener('offline', () => toast('You are offline \u00B7 Svara keeps working', 4000));
 addEventListener('online', () => toast('Back online', 2000));
-const APP_VERSION = 'v5.4';
+const APP_VERSION = 'v5.5';
 $('#appver').textContent = APP_VERSION;
 if (planName() === 'pro') { const bt = $('.brand-title'); if (bt && bt.firstChild) { bt.firstChild.textContent = 'SVARA '; const pr = el('span', 'brand-pro', 'Pro'); bt.insertBefore(pr, $('#appver')); } }
 (() => {
@@ -4980,8 +5028,18 @@ if (splashReduceBtn) {
     toast(next ? 'Motion reduced · calmer display active' : 'Full motion restored', 2200);
   });
 }
+// On a computer or an Android phone, entering takes the whole screen; Esc or the back gesture leaves it. An iPhone
+// browser cannot, so it is told once how to get there.
+function enterFullScreen() {
+  const root = document.documentElement;
+  if (matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches || navigator.standalone) return;
+  if (root.requestFullscreen) { if (!document.fullscreenElement) root.requestFullscreen({ navigationUI: 'hide' }).catch(() => {}); return; }
+  if (!/iphone|ipod/i.test(navigator.userAgent) || paintText('svara.a2hs', '')) return;
+  setTimeout(() => { paintWrite('svara.a2hs', 1); toast('For the full screen: tap Share, then Add to Home Screen', 6000); }, 25000);
+}
 $('#enter').addEventListener('click', () => {
   countEvent('enter');
+  enterFullScreen();
   $('#splash').classList.add('gone');
   $('#splash').inert = true;                 // Tab must not land on the hidden welcome screen
   document.body.classList.remove('on-splash');
