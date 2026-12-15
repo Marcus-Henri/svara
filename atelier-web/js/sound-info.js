@@ -7,7 +7,7 @@ export const STYLE_GROUPS = [
   ['Old traditions', ['Gamelan Dream', 'Gregorian Chant', 'Raga Dawn', 'Nile Evening']],
   ['Nocturnes', ['Piano Nocturne', 'Neon Nocturne', 'Harbour Nocturne', 'Tears in Rain', 'Night Train']],
   ['Deep ambient', ['Airports Drift', 'Mirror Plateaux', 'Orbital Drift', 'Velvet Decay', 'Arctic Stillness', 'Lucid Stillness', 'Chamber of Dusk', 'Nine Quiet Rooms', 'Black Forest Mist', 'Midnight Highway']],
-  ['Timeless melodies', ['Gymnopédie No. 1', 'Clair de Lune', 'Shenandoah', 'Sakura Sakura', 'Danny Boy', 'Winter Carillon']],
+  ['Timeless melodies', ['Gymnopédie No. 1', 'Clair de Lune', 'Shenandoah', 'Sakura Sakura', 'Danny Boy', 'Winter Carillon', 'Brahms Lullaby', 'Auld Lang Syne', 'Ave Maria', 'Chopin Prelude in E minor', 'Raindrop Prelude', 'Solace']],
 ];
 
 export const STYLE_INFO = {
@@ -45,14 +45,20 @@ export const STYLE_INFO = {
   'Shenandoah': 'The old American river song on bowed cello, with harp and piano flowing beneath.',
   'Sakura Sakura': 'The Japanese cherry-blossom song in sparse plucked notes, with a breath of flute.',
   'Danny Boy': 'The old Irish air on harp, with the words appearing on screen line by line.',
+  'Brahms Lullaby': 'The best-loved lullaby there is, on a music box with soft harp, a little different each time round.',
+  'Auld Lang Syne': 'The old Scots air of parting and friendship, slow and warm, on piano and harp.',
+  'Ave Maria': 'Schubert’s 1825 song, sung by a soft choir over rolling harp arpeggios.',
+  'Chopin Prelude in E minor': 'Chopin’s slow prelude of 1839: a single long line over falling chords. Quiet and wistful.',
+  'Raindrop Prelude': 'Chopin’s prelude of 1839, with the steady drop falling all the way through it.',
+  'Solace': 'Scott Joplin’s Mexican serenade of 1909, played very slowly and softly, with none of the bounce.',
   'Winter Carillon': 'Silent Night and Greensleeves, whisper-slow on music box and harp.',
 };
 
 export const SCENE_GROUPS = [
-  ['Rain', ['Sand & Rain', 'Rain on Glass', 'Thunder Lullaby', 'Rainy Night Piano', 'Penthouse Rain', 'Kyoto Rain', 'Tears in Rain', 'Gymnopédie · Soft Rain']],
+  ['Rain', ['Sand & Rain', 'Rain on Glass', 'Thunder Lullaby', 'Rainy Night Piano', 'Penthouse Rain', 'Kyoto Rain', 'Tears in Rain', 'Gymnopédie · Soft Rain', 'Raindrop Prelude · Rain']],
   ['Sea, river & garden water', ['Ocean Lullaby', 'Morning Tide', 'Midnight Harbour', 'Midnight Lighthouse', 'Clair de Lune · Moonlight', 'Mountain Stream', 'Lake at Dusk', 'Water Garden', 'Shenandoah · Open Sky', 'Danny Boy · Emerald Glen']],
-  ['Forest, desert & mountain', ['Forest Morning', 'Black Forest Mist', 'Desert Dusk', 'Alpine Cabin', 'Winter Carillon · Silent Night']],
-  ['Temples & stillness', ['Temple Dawn', 'Quiet Cloister', 'Sakura · Kyoto Courtyard', 'Crystal Lull', 'Midnight Chimes', 'Starlit Bowls', 'Lucid Stillness', 'Chamber of Dusk', 'Nine Quiet Rooms']],
+  ['Forest, desert & mountain', ['Forest Morning', 'Black Forest Mist', 'Desert Dusk', 'Alpine Cabin', 'Winter Carillon · Silent Night', 'Auld Lang Syne · Winter Night']],
+  ['Temples & stillness', ['Temple Dawn', 'Quiet Cloister', 'Sakura · Kyoto Courtyard', 'Crystal Lull', 'Midnight Chimes', 'Starlit Bowls', 'Lucid Stillness', 'Chamber of Dusk', 'Nine Quiet Rooms', 'Brahms Lullaby · Night', 'Ave Maria · Cloister']],
   ['Journeys & sky', ['Night Train', 'Midnight Highway', 'Airports Lounge', 'Cloud Sea 35,000 ft', 'Orbital Cupola']],
 ];
 
@@ -66,6 +72,10 @@ export const SCENE_INFO = {
   'Kyoto Rain': 'Spacious piano chords, light rain and drops falling from temple eaves.',
   'Tears in Rain': 'Rain over a city of the future, under great slow synth swells.',
   'Gymnopédie · Soft Rain': 'Satie’s slow waltz while the rain falls softly.',
+  'Raindrop Prelude · Rain': 'Chopin’s Raindrop Prelude with real rain on the window.',
+  'Auld Lang Syne · Winter Night': 'The old song of friendship on a still winter night, with a little wind.',
+  'Brahms Lullaby · Night': 'The lullaby on a music box, over the deep hum of a sleeping house.',
+  'Ave Maria · Cloister': 'Schubert’s Ave Maria in a stone cloister, with soft drips echoing.',
   'Ocean Lullaby': 'Singing-bowl chords rocking over long, slow waves.',
   'Morning Tide': 'An Indian flute rising over gentle surf as the day begins.',
   'Midnight Harbour': 'Quiet piano and harp beside dark water lapping at the quay.',

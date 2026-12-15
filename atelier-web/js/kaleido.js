@@ -358,7 +358,7 @@ void main(){
 // Where there are people, nothing on the canvas is bent.
 const PAINT = HEAD + `
 uniform sampler2D uPic, uDepth;    // uDepth: how near each part is (white near), where a map has been made
-uniform float uAsp, uAge, uSeed, uHorizon, uLive, uDeep, uFill;
+uniform float uAsp, uAge, uSeed, uHorizon, uLive, uDeep, uFill, uBack;
 uniform vec4 uBox;                 // room to leave: left, bottom, right, top, as parts of the screen
 uniform int uMood;                 // 0 figure, 1 still life, 2 land, 3 garden, 4 sea, 5 river, 6 snow, 7 rain, 8 evening
 uniform int uTr;                   // going from one painting to the next: which way (-1 none), see TRANSITIONS
@@ -405,6 +405,11 @@ void paint(){
     vec2 e = min(p, 1.0 - p) * vec2(uAsp, 1.0);
     float out_ = max(0.0, -min(e.x, e.y));
     wall = vec3(0.052, 0.047, 0.044) * (1.0 + 0.35 * exp(-dot(at, at) * 0.5)) * (1.0 - 0.45 * exp(-out_ * 55.0));
+    if (uBack > 0.5){                                                   // the wall takes the painting's own colours, softened (used for the video maker)
+      float sa = uRes.x / uRes.y; vec2 cq = gl_FragCoord.xy / uRes - 0.5;
+      vec2 cu = sa < uAsp ? vec2(cq.x * sa / uAsp, cq.y) : vec2(cq.x, cq.y * uAsp / sa);
+      wall = textureLod(uPic, clamp(cu + 0.5, 0.0, 1.0), 5.0).rgb * 0.38 * (1.0 - 0.4 * exp(-out_ * 40.0)) + wall * 0.25;
+    }
     asPainted = mix(wall, texture(uPic, clamp(p, 0.0, 1.0), gBlur).rgb, smoothstep(-0.0015, 0.0015, min(e.x, e.y)));
     pStill = p;
   }
@@ -719,7 +724,7 @@ export class Kaleido {
     gl.attachShader(pg, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(pg, sh(gl.FRAGMENT_SHADER, { mandala: FS, rain: RAIN, journey: GLIDE, painting: PAINT }[kind])); gl.linkProgram(pg);
     if (!gl.getProgramParameter(pg, gl.LINK_STATUS)) { console.warn('kaleidoscope link', kind, gl.getProgramInfoLog(pg)); return (this.progs[kind] = null); }
     const u = {};
-    ['uRes', 'uT', 'uGlow', 'uA', 'uLayA', 'uShA', 'uCA', 'uCB', 'uFold', 'uDrift', 'uTravel', 'uSince', 'uOA', 'uOB', 'uDusk', 'uTr', 'uTp', 'uTin', 'uZoom', 'uTouch', 'uMask', 'uPhoto', 'uPhotoAsp', 'uPic', 'uDepth', 'uDeep', 'uAsp', 'uAge', 'uSeed', 'uHorizon', 'uMood', 'uLive', 'uBox', 'uFill'].forEach((k) => { u[k] = gl.getUniformLocation(pg, k); });
+    ['uRes', 'uT', 'uGlow', 'uA', 'uLayA', 'uShA', 'uCA', 'uCB', 'uFold', 'uDrift', 'uTravel', 'uSince', 'uOA', 'uOB', 'uDusk', 'uTr', 'uTp', 'uTin', 'uZoom', 'uTouch', 'uMask', 'uPhoto', 'uPhotoAsp', 'uPic', 'uDepth', 'uDeep', 'uAsp', 'uAge', 'uSeed', 'uHorizon', 'uMood', 'uLive', 'uBox', 'uFill', 'uBack'].forEach((k) => { u[k] = gl.getUniformLocation(pg, k); });
     return (this.progs[kind] = { pg, u });
   }
 
@@ -796,7 +801,7 @@ export class Kaleido {
       gl.uniform1f(u.uAge, (performance.now() - k.since) / 1000); gl.uniform1f(u.uSeed, k.seed);
       gl.uniform1f(u.uHorizon, k.horizon); gl.uniform1i(u.uMood, MOODS.indexOf(k.mood));
       gl.uniform1i(u.uTr, way); gl.uniform1f(u.uTp, along); gl.uniform1f(u.uTin, arriving);
-      gl.uniform1f(u.uLive, +this.live || 0); gl.uniform1f(u.uFill, this.fill ? 1 : 0); gl.uniform4f(u.uBox, this.box.l, this.box.b, this.box.r, this.box.t);
+      gl.uniform1f(u.uLive, +this.live || 0); gl.uniform1f(u.uFill, this.fill ? 1 : 0); gl.uniform1f(u.uBack, this.back ? 1 : 0); gl.uniform4f(u.uBox, this.box.l, this.box.b, this.box.r, this.box.t);
     } else if (k.kind === 'rain') {
       gl.uniform1f(u.uFold, k.fold); gl.uniform1f(u.uDrift, k.drift);
       const pic = k.photo ? this.photo : null;
@@ -836,7 +841,7 @@ export class Kaleido {
     if (this.cv.width !== w || this.cv.height !== h) { this.cv.width = w; this.cv.height = h; }
     // a painting shown as painted does not change from one frame to the next: draw it once, then only when something about it does
     if (this.still) {
-      const b = this.box, sig = [this.current.id, w, h, this.dusk.toFixed(4), this.zoom.toFixed(4), b.l.toFixed(4), b.b.toFixed(4), b.r.toFixed(4), b.t.toFixed(4), this.fill ? 1 : 0, !!this.current.depth].join('|');
+      const b = this.box, sig = [this.current.id, w, h, this.dusk.toFixed(4), this.zoom.toFixed(4), b.l.toFixed(4), b.b.toFixed(4), b.r.toFixed(4), b.t.toFixed(4), this.fill ? 1 : 0, this.back ? 1 : 0, !!this.current.depth].join('|');
       if (!force && sig === this._sig) return;
       this._sig = sig;
     } else this._sig = '';

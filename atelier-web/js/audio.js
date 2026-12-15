@@ -2,6 +2,8 @@
 // No sample files. One small public-domain AudioWorklet (Dattorro plate reverb) is loaded with the audio;
 // spatial ambience uses native Web Audio HRTF PannerNodes (zero external bundle, CSP-clean).
 
+import { TUNES } from './tunes.js';
+
 const PLATE_LEVEL = 1.0;     // how loud the plate reverb is against the room slider; set by ear
 
 export const SCALES = [
@@ -17,13 +19,15 @@ export const SCALES = [
 ];
 export const KEYS = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
 // level of each music style (by number) so that changing style never feels like the volume was turned
-const STYLE_TRIM = [1, 0.67, 1.05, 0.72, 0.56, 0.53, 0.95, 0.88, 1, 1.02, 0.7, 1.25, 0.4, 0.72, 1.09, 1.02, 1.48, 1.12, 1.51, 1.03, 1, 1.84, 2.06, 1.57, 1.82, 2.12, 1.71, 2.48, 2.04, 0.47, 0.75, 1.46, 1.28, 1.09, 1.2, 1.11];
+const STYLE_TRIM = [1, 0.67, 1.05, 0.72, 0.56, 0.53, 0.95, 0.88, 1, 1.02, 0.7, 1.25, 0.4, 0.72, 1.09, 1.02, 1.48, 1.12, 1.51, 1.03, 1, 1.84, 2.06, 1.57, 1.82, 2.12, 1.71, 2.48, 2.04, 0.47, 0.75, 1.46, 1.28, 1.09, 1.2, 1.11, 1.2, 1.2, 1.25, 1.2, 1.15, 1.15];
 export const STYLES = ['Off (drone only)', 'Arpeggio Garden', 'Rain of Notes', 'Chord Pads', 'Melody Drift', 'Euclidean Pulse',
   'Wind Chimes', 'Bowl Swells', 'Tanpura Drone', 'Lullaby Box', 'Gamelan Dream', 'Gregorian Chant', 'Raga Dawn', 'Nile Evening', 'Neon Nocturne',
   'Piano Nocturne', 'Airports Drift', 'Harbour Nocturne', 'Tears in Rain', 'Winter Hearth', 'Night Train',
   'Mirror Plateaux', 'Orbital Drift', 'Velvet Decay', 'Arctic Stillness',
   'Lucid Stillness', 'Chamber of Dusk', 'Nine Quiet Rooms', 'Black Forest Mist', 'Midnight Highway', 'Danny Boy', 'Winter Carillon',
-  'Gymnopédie No. 1', 'Clair de Lune', 'Shenandoah', 'Sakura Sakura'];
+  'Gymnopédie No. 1', 'Clair de Lune', 'Shenandoah', 'Sakura Sakura',
+  'Brahms Lullaby', 'Auld Lang Syne', 'Ave Maria', 'Chopin Prelude in E minor', 'Raindrop Prelude', 'Solace'];
+const TUNE_STYLES = { 36: 'brahms', 37: 'auld', 38: 'ave', 39: 'chopin4', 40: 'raindrop', 41: 'solace' };   // styles played from note lists (tunes.js)
 const SOFT_TOP = 4200;     // Hz: the music bus rolls off here, so nothing is thin or piercing
 export const INSTRUMENTS = ['Crystal Bowl', 'Handpan', 'Kalimba', 'Tubular Chime', 'Glass Pad',
   'Music Box', 'Soft Harp', 'Felt Piano', 'Singing Swell', 'Tanpura', 'Gamelan',
@@ -1640,6 +1644,7 @@ export class AudioEngine {
     if (this.style === 33) { this._tickClairDeLune(now); return; }
     if (this.style === 34) { this._tickShenandoah(now); return; }
     if (this.style === 35) { this._tickSakura(now); return; }
+    if (TUNE_STYLES[this.style]) { this._tickTune(now, TUNE_STYLES[this.style]); return; }
     if (this._next < now) this._next = now + 0.05;
     const stepLen = 60 / this.bpm / 2;      // eighth notes
     while (this._next < now + 0.18) {
@@ -2530,6 +2535,51 @@ export class AudioEngine {
     if (first || !prev) return (passes[key] = { shift: 0, tempo: 1, drop: 0, start: 0, rest: rnd(5, 9) });
     let shift; do { shift = pick([-3, -2, 0, 0, 2, 3]); } while (shift === prev.shift);
     return (passes[key] = { shift, tempo: rnd(0.92, 1.1), drop: rnd(0.02, 0.12), start: starts.length && Math.random() < 0.55 ? pick(starts) : 0, rest: rnd(8, 24) });
+  }
+
+  // Tunes from note lists (styles 36 to 41; see tunes.js): the tune on its own instrument, harmony rolled softly under it,
+  // a quiet bass note. Each pass is dressed a little differently (_newPass) and followed by a long quiet.
+  _tickTune(now, key) {
+    const T = TUNES[key], ev = T.ev;
+    const all = this._tunes || (this._tunes = {});
+    let st = all[key];
+    if (!st) {
+      const hasTune = (e) => { for (let c = 2; c < e.length; c++) if ((e[c] & 3) === 0) return true; return false; };
+      let starts = [];
+      for (let i = 1; i < ev.length; i++) if (ev[i][0] >= 6 && ev[i][0] - ev[i - 1][0] >= 1.4 && hasTune(ev[i])) starts.push(i);
+      if (starts.length < 2) for (const f of [0.34, 0.67]) { const i = ev.findIndex((e) => e[0] >= T.beats * f && hasTune(e)); if (i > 0) starts.push(i); }
+      if (starts.length > 5) { const step = Math.ceil(starts.length / 5); starts = starts.filter((_, k) => k % step === 0); }
+      st = all[key] = { i: 0, nextAt: now + 0.3, starts, P: this._newPass('t_' + key, starts, true) };
+    }
+    if (st.nextAt < now - 1) st.nextAt = now;                     // after a pause (a background tab), carry on from here
+    const lo = T.lo, hi = lo * 1.99;
+    const bpm = clamp(this.bpm || T.bpm, T.bpm * 0.75, T.bpm * 1.25);
+    const beatSec = 60 / bpm / st.P.tempo;
+    while (st.nextAt < now + 0.12) {
+      this._pshift = st.P.shift;
+      const e = ev[st.i], t0 = Math.max(st.nextAt, now) + 0.01;
+      const hz = (s) => this._semiHz(s, lo, hi);
+      let k = 0;
+      for (let c = 2; c < e.length; c++) {
+        const semi = (e[c] >> 2) - 40, role = e[c] & 3;
+        if (role === 0) {
+          if (!e[1] && st.i > 0 && Math.random() < st.P.drop) continue;          // a light passing note, left out this time
+          this.playNote(hz(semi), (T.vel || 0.32) * rnd(0.9, 1.08), T.li, rnd(-0.14, 0.14), false, t0);
+          if (T.li2 != null) this.playNote(hz(semi), (T.vel || 0.32) * 0.5, T.li2, rnd(-0.1, 0.1), true, t0 + 0.012);
+          if (e[1]) { this._fx = { dur: beatSec * 3.4 }; this.playNote(hz(semi), 0.1, 4, 0.2, true, t0 + 0.05); }
+        } else if (role === 1) {
+          this.playNote(hz(semi), (T.harm || 0.14) * rnd(0.9, 1.1), T.ai, -0.4 + 0.18 * k, true, t0 + 0.03 * k++);
+        } else {
+          this.playNote(hz(semi), (T.bass || 0.18) * rnd(0.92, 1.06), T.bi, -0.22, true, t0);
+        }
+      }
+      const next = ev[st.i + 1];
+      if (next) { st.i++; st.nextAt += (next[0] - e[0]) * beatSec * rnd(0.985, 1.02); }
+      else {
+        st.P = this._newPass('t_' + key, st.starts); st.i = st.P.start;
+        st.nextAt += beatSec * 2 + st.P.rest;
+      }
+    }
   }
 
   // Gymnopédie No. 1 (Style 32): Erik Satie (1888, public domain) — Lent et douloureux.

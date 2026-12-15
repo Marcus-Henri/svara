@@ -547,6 +547,19 @@ style[34] = P('M3 10.6c4.2-3.4 8.2-3.4 12.4-.4 2 1.4 3.8 1.2 5.6 0', O(0.65)) + 
 // 35 Sakura Sakura: five-petal Japanese cherry blossom
 style[35] = Array.from({ length: 5 }, (_, k) => { const a = -90 + k * 72; const [x, y] = pt(4.8, a, 12, 12); return P(ellP(x, y, 3.0, 2.0, a)); }).join('') + C(12, 12, 1.5, O(0.75));
 
+// 36 Brahms Lullaby: a crescent moon and a star
+style[36] = P('M15.6 4.4a7.8 7.8 0 1 0 4 12.6 6.6 6.6 0 0 1-4-12.6Z') + DOT(18.4, 6.4, 1.0);
+// 37 Auld Lang Syne: two linked rings
+style[37] = C(9.4, 12, 5.2) + C(14.6, 12, 5.2, O(0.7));
+// 38 Ave Maria: an arch with a star in it
+style[38] = P('M5.4 20.4V11a6.6 6.6 0 0 1 13.2 0v9.4') + DOT(12, 11.2, 1.3) + P('M3.6 20.4h16.8', O(0.6));
+// 39 Chopin Prelude: a falling line over a slow pulse
+style[39] = P('M4 8.4h9.6c2.4 0 3.4 1 3.4 3v4.6', O(0.9)) + P('M4 12.6h5M4 16.8h5', O(0.55)) + DOT(17, 18.6, 1.3);
+// 40 Raindrop Prelude: a single drop
+style[40] = P('M12 3.8c3.2 4 5.2 6.6 5.2 9.4a5.2 5.2 0 0 1-10.4 0c0-2.8 2-5.4 5.2-9.4Z') + P('M10.2 14.2a2 2 0 0 0 1.6 1.8', O(0.6));
+// 41 Solace: a low sun over a still horizon
+style[41] = P('M7.6 16a4.4 4.4 0 0 1 8.8 0') + P('M3.6 16h16.8M6 19.4h12', O(0.6)) + P('M12 5.4v2.4M5.8 8.2l1.7 1.7M18.2 8.2l-1.7 1.7', O(0.6));
+
 // Soundscapes, for the Now Playing window (0 off, 4 and 5 retired)
 const cloud = 'M7.2 15.6h9.6a3.4 3.4 0 0 0 .4-6.8 5 5 0 0 0-9.6 1A2.9 2.9 0 0 0 7.2 15.6Z';
 const scape = [];
