@@ -1116,13 +1116,17 @@ function figTick(dt) {
   const every = FIG_SECS[ctl.figmin ? ctl.figmin.get() : 2] || 180;
   if (S.figT >= every) { S.figT = 0; plate.setFigure(pickAvoid(driftPoolNow(), [plate._figB])); updateStageLabel(); }
 }
+// The two sung tunes show their words, line by line, as the tune plays: Danny Boy (30) and Auld Lang Syne (37).
+function songWords(Q) {
+  if (!Q) return null;
+  const list = audio.style === 30 ? Q.dannyboy : audio.style === 37 ? Q.auldlangsyne : null; if (!list || !list.length) return null;
+  const at = audio.style === 30 ? audio.dannyLyricIdx : audio.tuneLyricIdx;
+  return { list, idx: (((at || 0) % list.length) + list.length) % list.length };
+}
 function pickQuote() {
   const Q = S.quotes; if (!Q) return null;
-  if (audio.style === 30 && Q.dannyboy && Q.dannyboy.length) {
-    const idx = ((audio.dannyLyricIdx || 0) % Q.dannyboy.length + Q.dannyboy.length) % Q.dannyboy.length;
-    S.dannyShownIdx = idx;
-    return Q.dannyboy[idx];
-  }
+  const LY = songWords(Q);
+  if (LY) { S.dannyShownIdx = LY.idx; return LY.list[LY.idx]; }
   const curFig = plate ? plate._figB : 0;
   const isFutureMood = (curFig >= 19 && curFig <= 32) || curFig === 34 || [14, 16, 17, 18, 20, 22, 23].includes(audio.style);
   let list;
@@ -1164,11 +1168,11 @@ function quoteTick(dt) {
   const hide = !mode || !S.quotes || S.sleep || S.sess || S.journey || (kal && kal.on && kal.current.kind === 'painting') || performance.now() < S.affUntil || document.body.classList.contains('on-splash');
   if (hide) { if (el.classList.contains('on')) { el.classList.remove('on'); S.qCur = null; } return; }
   el.classList.add('on');
-  if (audio.style === 30 && S.quotes.dannyboy && S.quotes.dannyboy.length) {
-    const idx = ((audio.dannyLyricIdx || 0) % S.quotes.dannyboy.length + S.quotes.dannyboy.length) % S.quotes.dannyboy.length;
-    if (!S.qCur || S.dannyShownIdx !== idx) {
-      S.dannyShownIdx = idx;
-      showQuote(S.quotes.dannyboy[idx]);
+  const LY = songWords(S.quotes);
+  if (LY) {
+    if (!S.qCur || S.dannyShownIdx !== LY.idx) {
+      S.dannyShownIdx = LY.idx;
+      showQuote(LY.list[LY.idx]);
     }
     return;
   }
@@ -5069,7 +5073,7 @@ function installApp() {
 }
 addEventListener('offline', () => toast('You are offline \u00B7 Svara keeps working', 4000));
 addEventListener('online', () => toast('Back online', 2000));
-const APP_VERSION = 'v5.15';
+const APP_VERSION = 'v5.16';
 $('#appver').textContent = APP_VERSION;
 if (planName() === 'pro') { const bt = $('.brand-title'); if (bt && bt.firstChild) { bt.firstChild.textContent = 'SVARA '; const pr = el('span', 'brand-pro', 'Pro'); bt.insertBefore(pr, $('#appver')); } }
 (() => {

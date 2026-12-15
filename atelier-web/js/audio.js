@@ -2593,11 +2593,13 @@ export class AudioEngine {
     }
     if (st.nextAt < now - 1) st.nextAt = now;                     // after a pause (a background tab), carry on from here
     const lo = T.lo, hi = lo * 1.99;
-    const bpm = clamp(this.bpm || T.bpm, T.bpm * 0.75, T.bpm * 1.25);
+    const sp = T.bpmSpread || 0.25;                                // how far the tempo control may move this tune (Solace is kept near 45 so the whole piece lasts six to seven minutes)
+    const bpm = clamp(this.bpm || T.bpm, T.bpm * (1 - sp), T.bpm * (1 + sp));
     const beatSec = 60 / bpm / st.P.tempo;
     while (st.nextAt < now + 0.12) {
       this._pshift = st.P.shift;
       const e = ev[st.i], t0 = Math.max(st.nextAt, now) + 0.01;
+      if (T.lines) { let ln = 0; while (ln + 1 < T.lines.length && T.lines[ln + 1] <= e[0] + 0.01) ln++; this.tuneLyricIdx = ((st.verse || 0) % 5) * 4 + ln; }   // which line of the song is sounding (Auld Lang Syne's words are shown with it)
       const hz = (s) => this._semiHz(s, lo, hi);
       let k = 0;
       for (let c = 2; c < e.length; c++) {
@@ -2616,7 +2618,7 @@ export class AudioEngine {
       const next = ev[st.i + 1];
       if (next) { st.i++; st.nextAt += (next[0] - e[0]) * beatSec * rnd(0.985, 1.02); }
       else {
-        st.P = this._newPass('t_' + key, st.starts); st.i = st.P.start;
+        st.P = this._newPass('t_' + key, st.starts); st.i = st.P.start; st.verse = (st.verse || 0) + 1;
         st.nextAt += beatSec * 2 + st.P.rest;
       }
     }
