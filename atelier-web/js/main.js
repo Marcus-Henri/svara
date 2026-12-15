@@ -3922,6 +3922,7 @@ function paintAlive() {
 // a painting just hung: living ones are already awake, the others start still
 function paintHang() { paintTurnAt = paintMixAt = performance.now(); paintMix = paintView === 'live' ? 1 : 0; kal.live = paintMix; }
 const paintNow = () => (kal && kal.on && kal.current.kind === 'painting' ? kal.current : null);
+const paintArriving = () => !!(kal && kal.from && kal.from !== kal.current && kal.mix < 0.85);
 const paintOwner = (k) => (k.commons ? `${k.credit} · picture: Wikimedia Commons` : `National Gallery of Art, Washington${k.credit ? ' · ' + k.credit : ''}`);
 function paintLabel() {
   const k = paintNow();
@@ -3952,7 +3953,12 @@ function paintLabel() {
   heart.textContent = kept ? '\u2665' : '\u2661'; heart.setAttribute('aria-pressed', kept ? 'true' : 'false');
   heart.setAttribute('aria-label', kept ? 'Remove from your favourites' : 'Add to your favourites'); heart.title = heart.getAttribute('aria-label');
   paintCard.classList.add('show');
-  if (paintShown !== k) { paintShown = k; paintQuoteAt = performance.now(); paintBriefUntil = paintQuoteAt + 6000; paintHeld = false; }
+  if (paintShown !== k) {
+    paintShown = k; paintQuoteAt = performance.now(); paintHeld = false;
+    const arriving = paintArriving();                                  // its words wait until the picture they describe is there
+    paintCard.classList.toggle('moving', arriving);
+    paintBriefUntil = paintQuoteAt + 6000 + (arriving ? kal.melt * 1000 : 0);
+  }
   paintBoxAt = 0;
 }
 function paintSetView(view) {
@@ -4000,6 +4006,7 @@ function paintInfo() {                                    // the I key: the stor
 function paintFrame() {
   const k = paintNow();
   if (!k || !paintCard) return;
+  if (!paintArriving()) paintCard.classList.remove('moving');
   const now = performance.now();
   if (paintQuotes && now - paintQuoteAt > 80000) { paintQuoteAt = now; k.turn = (k.turn || 0) + 1; paintLabel(); }
   paintAlive();
@@ -4068,7 +4075,10 @@ function paintFrame() {
 let paintDrawn = '';
 function paintPaused() {
   if (!paintNow()) return;
+  const unfinished = kal.mix < 1;
+  kal.mix = 1;                                  // paused, there is no time for a transition: show the new one whole
   paintFrame();
+  if (unfinished) paintDrawn = '';
   const at = [kal.current.id, kal.fill, ...Object.values(kal.box), innerWidth, innerHeight].join('|');
   if (at !== paintDrawn) { paintDrawn = at; kal.frame(0, true); }
 }
@@ -5052,7 +5062,7 @@ function installApp() {
 }
 addEventListener('offline', () => toast('You are offline \u00B7 Svara keeps working', 4000));
 addEventListener('online', () => toast('Back online', 2000));
-const APP_VERSION = 'v5.9';
+const APP_VERSION = 'v5.10';
 $('#appver').textContent = APP_VERSION;
 if (planName() === 'pro') { const bt = $('.brand-title'); if (bt && bt.firstChild) { bt.firstChild.textContent = 'SVARA '; const pr = el('span', 'brand-pro', 'Pro'); bt.insertBefore(pr, $('#appver')); } }
 (() => {

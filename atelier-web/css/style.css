@@ -902,6 +902,7 @@ body.painting.gallery-rest #panel, body.painting.gallery-rest .dock, body.painti
 #plabel .views { display: flex; justify-content: center; margin: 5px 0 0; }
 #plabel.bare .views { display: flex; visibility: hidden; }
 #plabel.away { opacity: 0; visibility: hidden; transition: opacity .6s ease, visibility 0s linear .6s; }
+#plabel.moving, #plabel.card.moving.show { opacity: 0; visibility: hidden; pointer-events: none; transition: none; }
 #plabel.lifted { background: rgba(10, 9, 9, .82); border-radius: 12px; padding-top: 6px; padding-bottom: 6px; }
 #plabel .views button.now { text-decoration: underline; text-underline-offset: 3px; background: rgba(214, 178, 94, .18); }
 /* the picture has the whole screen; its story is a small card at the foot of it */

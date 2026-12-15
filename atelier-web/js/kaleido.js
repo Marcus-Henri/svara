@@ -361,6 +361,9 @@ uniform sampler2D uPic, uDepth;    // uDepth: how near each part is (white near)
 uniform float uAsp, uAge, uSeed, uHorizon, uLive, uDeep, uFill;
 uniform vec4 uBox;                 // room to leave: left, bottom, right, top, as parts of the screen
 uniform int uMood;                 // 0 figure, 1 still life, 2 land, 3 garden, 4 sea, 5 river, 6 snow, 7 rain, 8 evening
+uniform int uTr;                   // going from one painting to the next: which way (-1 none), see TRANSITIONS
+uniform float uTp, uTin;           // how far along, 0 to 1; and 1 while drawing the one arriving, 0 the one leaving
+float gBlur = 0.0; vec2 gShift = vec2(0.0);
 
 float noise(vec2 p){
   vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -383,10 +386,10 @@ float motes(vec2 p, float fall, float sway, float size, float keep){
   return sum;
 }
 
-void main(){
+void paint(){
   // the frame the painting hangs in, and this point's place in it
   vec2 lo = uBox.xy, hi = 1.0 - uBox.zw, room = max((hi - lo) * uRes, vec2(1.0));
-  vec2 st = (gl_FragCoord.xy - lo * uRes) / room;
+  vec2 st = (gl_FragCoord.xy - lo * uRes) / room - gShift;
   float screen = room.x / room.y;
   float m = min(room.x, room.y);
   vec2 at = (gl_FragCoord.xy - 0.5 * uRes) / min(uRes.x, uRes.y) * 2.0;
@@ -402,7 +405,7 @@ void main(){
     vec2 e = min(p, 1.0 - p) * vec2(uAsp, 1.0);
     float out_ = max(0.0, -min(e.x, e.y));
     wall = vec3(0.052, 0.047, 0.044) * (1.0 + 0.35 * exp(-dot(at, at) * 0.5)) * (1.0 - 0.45 * exp(-out_ * 55.0));
-    asPainted = mix(wall, texture(uPic, clamp(p, 0.0, 1.0)).rgb, smoothstep(-0.0015, 0.0015, min(e.x, e.y)));
+    asPainted = mix(wall, texture(uPic, clamp(p, 0.0, 1.0), gBlur).rgb, smoothstep(-0.0015, 0.0015, min(e.x, e.y)));
     pStill = p;
   }
   float a = clamp(uLive, 0.0, 1.0);                                     // 0 as painted, 1 alive; between, it wakes
@@ -445,7 +448,7 @@ void main(){
     bend += (vec2(noise(p * vec2(3.0, 6.0) + vec2(uT * 0.085, 0.0)), noise(p * vec2(5.0, 7.0) - uT * 0.06)) - 0.5) * vec2(0.03, 0.01) * sky;
   }
   vec2 s = clamp(p + bend * a, 0.001, 0.999);
-  vec3 col = texture(uPic, s).rgb;
+  vec3 col = texture(uPic, s, gBlur).rgb;
   vec2 e = min(p, 1.0 - p) * vec2(uAsp, 1.0);
   float inside = smoothstep(-0.0015, 0.0015, min(e.x, e.y));
   vec3 ground = textureLod(uPic, clamp((st - 0.5) * 0.55 + 0.5 + drift, 0.0, 1.0), 6.0).rgb;
@@ -477,6 +480,31 @@ void main(){
   col += vec3(1.0, 0.86, 0.6) * ring * 0.2 * a;
   col = dusk(col);
   O = vec4(col + (h21(gl_FragCoord.xy * 0.731) - 0.5) / 255.0, 1.0);
+}
+
+// TRANSITIONS: 0 dissolve, 1 through the dark, 2 wipe across, 3 curtain, 4 opening circle, 5 corner to corner,
+// 6 brushed in, 7 soft focus, 8 drifting in, 9 wide blinds. All short, soft edged, and none of them zooms.
+float soft(float d, float p, float w){ float edge = mix(-w - 0.02, 1.0 + w + 0.02, p); return 1.0 - smoothstep(edge - w, edge + w, d); }
+void main(){
+  if (uTr < 0){ paint(); return; }
+  float p = smoothstep(0.0, 1.0, uTp);
+  if (uTr == 7) gBlur = 6.0 * (uTin > 0.5 ? 1.0 - p : p);
+  if (uTr == 8) gShift = vec2(uTin > 0.5 ? (1.0 - p) * 0.07 : -p * 0.035, 0.0);
+  paint();
+  vec3 dark = vec3(0.030, 0.027, 0.025);
+  if (uTr == 1) O.rgb = mix(dark, O.rgb, clamp(uTin > 0.5 ? p * 2.0 - 1.0 : 1.0 - p * 2.0, 0.0, 1.0));
+  bool fade = uTr == 0 || uTr == 7 || uTr == 8;            // the plain fades: the old one is already leaving as the new one comes
+  if (uTin < 0.5){ if (fade) O.rgb = mix(O.rgb, dark, smoothstep(0.0, 0.75, p)); return; }
+  vec2 v = gl_FragCoord.xy / uRes, wide = vec2(uRes.x / uRes.y, 1.0);
+  float a = smoothstep(0.2, 1.0, p);
+  if (uTr == 1) a = step(0.5, p);
+  else if (uTr == 2) a = soft(v.x, p, 0.07);
+  else if (uTr == 3) a = soft(abs(v.x - 0.5) * 2.0, p, 0.08);
+  else if (uTr == 4) a = soft(length((v - 0.5) * wide) / length(wide * 0.5), p, 0.07);
+  else if (uTr == 5) a = soft((v.x + 1.0 - v.y) * 0.5, p, 0.06);
+  else if (uTr == 6) a = soft(v.x * 0.72 + noise(vec2(v.x * 3.0, v.y * 46.0 + uSeed * 9.0)) * 0.2 + noise(v * vec2(9.0, 130.0)) * 0.08, p, 0.025);      // a ragged, brushed edge
+  else if (uTr == 9) a = soft(fract(v.x * 5.0), p, 0.1);
+  O.a = a;
 }`;
 
 const MOODS = ['figure', 'still', 'land', 'garden', 'sea', 'river', 'snow', 'rain', 'evening'];
@@ -630,6 +658,8 @@ void main(){
 
 const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
 
+// the ways one painting gives way to the next, dealt in a shuffled round so none repeats until all have had a turn
+const WAYS = 10;
 export class Kaleido {
   constructor(after) {
     this.on = false; this.current = null; this.from = null; this.mix = 1; this.t = Math.random() * 3000; this.glow = 0;
@@ -689,7 +719,7 @@ export class Kaleido {
     gl.attachShader(pg, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(pg, sh(gl.FRAGMENT_SHADER, { mandala: FS, rain: RAIN, journey: GLIDE, painting: PAINT }[kind])); gl.linkProgram(pg);
     if (!gl.getProgramParameter(pg, gl.LINK_STATUS)) { console.warn('kaleidoscope link', kind, gl.getProgramInfoLog(pg)); return (this.progs[kind] = null); }
     const u = {};
-    ['uRes', 'uT', 'uGlow', 'uA', 'uLayA', 'uShA', 'uCA', 'uCB', 'uFold', 'uDrift', 'uTravel', 'uSince', 'uOA', 'uOB', 'uDusk', 'uZoom', 'uTouch', 'uMask', 'uPhoto', 'uPhotoAsp', 'uPic', 'uDepth', 'uDeep', 'uAsp', 'uAge', 'uSeed', 'uHorizon', 'uMood', 'uLive', 'uBox', 'uFill'].forEach((k) => { u[k] = gl.getUniformLocation(pg, k); });
+    ['uRes', 'uT', 'uGlow', 'uA', 'uLayA', 'uShA', 'uCA', 'uCB', 'uFold', 'uDrift', 'uTravel', 'uSince', 'uOA', 'uOB', 'uDusk', 'uTr', 'uTp', 'uTin', 'uZoom', 'uTouch', 'uMask', 'uPhoto', 'uPhotoAsp', 'uPic', 'uDepth', 'uDeep', 'uAsp', 'uAge', 'uSeed', 'uHorizon', 'uMood', 'uLive', 'uBox', 'uFill'].forEach((k) => { u[k] = gl.getUniformLocation(pg, k); });
     return (this.progs[kind] = { pg, u });
   }
 
@@ -713,6 +743,10 @@ export class Kaleido {
       this._drop(was, k);
       if (arrive && kind === 'journey' && was.kind === 'journey' && was !== k) { this.mix = 1; this.changedAt = this.travel; }   // moving on by itself: the new chapter arrives from the distance
       else { this.mix = was === k ? 1 : 0; this.changedAt = -100; }                                                              // chosen by hand: one melts into the next
+      if (kind === 'painting') {                                                                                             // a painting arrives in a few seconds, never half a minute
+        this.melt = 2.8;
+        if (was !== k) this.trans = this._way();
+      }
     }
     if (!this.on) { this.on = true; this.shownAt = performance.now(); }
     clearTimeout(this._off);
@@ -721,6 +755,15 @@ export class Kaleido {
     this.frame(0.05, true);
     this.cv.style.opacity = '1';
     return true;
+  }
+
+  _way() {
+    if (!this.ways || !this.ways.length) {
+      this.ways = [...Array(WAYS).keys()];
+      const r = crypto.getRandomValues(new Uint32Array(WAYS));
+      for (let i = WAYS - 1; i > 0; i--) { const j = r[i] % (i + 1); [this.ways[i], this.ways[j]] = [this.ways[j], this.ways[i]]; }
+    }
+    return this.ways.pop();
   }
 
   hide() {
@@ -733,7 +776,7 @@ export class Kaleido {
   // true once it fully covers what is underneath, so that need not be drawn
   get covering() { return this.on && performance.now() - this.shownAt > 4200; }
 
-  _draw(k, w, h) {
+  _draw(k, w, h, way = -1, along = 0, arriving = 1) {
     const P = this._program(k.kind || 'mandala'); if (!P) return;
     const gl = this.gl, u = P.u;
     gl.useProgram(P.pg);
@@ -752,6 +795,7 @@ export class Kaleido {
       gl.uniform1i(u.uDepth, 3); gl.uniform1f(u.uDeep, k.depth ? 1 : 0);
       gl.uniform1f(u.uAge, (performance.now() - k.since) / 1000); gl.uniform1f(u.uSeed, k.seed);
       gl.uniform1f(u.uHorizon, k.horizon); gl.uniform1i(u.uMood, MOODS.indexOf(k.mood));
+      gl.uniform1i(u.uTr, way); gl.uniform1f(u.uTp, along); gl.uniform1f(u.uTin, arriving);
       gl.uniform1f(u.uLive, +this.live || 0); gl.uniform1f(u.uFill, this.fill ? 1 : 0); gl.uniform4f(u.uBox, this.box.l, this.box.b, this.box.r, this.box.t);
     } else if (k.kind === 'rain') {
       gl.uniform1f(u.uFold, k.fold); gl.uniform1f(u.uDrift, k.drift);
@@ -790,7 +834,12 @@ export class Kaleido {
     gl.viewport(0, 0, w, h);
     gl.disable(gl.BLEND);
     if (this.mix >= 1 || this.from === this.current) this._draw(this.current, w, h);
-    else {
+    else if (this.current.kind === 'painting' && this.from.kind === 'painting') {
+      const way = calm ? 0 : this.trans || 0;                        // Reduce motion: the plain dissolve only
+      this._draw(this.from, w, h, way, this.mix, 0);
+      gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+      this._draw(this.current, w, h, way, this.mix, 1);
+    } else {
       this._draw(this.from, w, h);
       gl.enable(gl.BLEND); gl.blendColor(0, 0, 0, this.mix); gl.blendFunc(gl.CONSTANT_ALPHA, gl.ONE_MINUS_CONSTANT_ALPHA);
       this._draw(this.current, w, h);
