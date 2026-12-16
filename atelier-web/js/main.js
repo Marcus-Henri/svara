@@ -3813,8 +3813,9 @@ let paintCard = null, paintShown = null, paintQuoteAt = 0, paintBoxAt = 0, paint
 const paintPref = (name, fallback) => { try { const v = localStorage.getItem(name); return v == null ? fallback : v === '1'; } catch (e) { return fallback; } };
 const paintKeep = (name, on) => { try { localStorage.setItem(name, on ? '1' : '0'); } catch (e) { /* private mode */ } };
 let paintQuotes = paintPref('svara.paintquotes', true);
-// the screen while a painting hangs: the whole picture ('full'), filling the screen ('fill'), or with its words beside it
-let paintScreen = (() => { try { return localStorage.getItem('svara.screen') || 'full'; } catch (e) { return 'full'; } })();
+// the screen while a painting hangs: the picture alone ('full') or with its words beside it. A painting is always shown
+// whole; an older saved choice to fill the screen with it (which cut off its edges) counts as 'full'.
+let paintScreen = (() => { try { return localStorage.getItem('svara.screen') === 'words' ? 'words' : 'full'; } catch (e) { return 'full'; } })();
 // its story: the name alone for a moment when it is hung, all of it when asked for
 let paintBriefUntil = 0, paintInfoUntil = 0, paintHeld = false, paintHushUntil = 0;
 // the buttons and the story fade away a few seconds after the last touch and leave the picture the whole screen
@@ -4038,7 +4039,6 @@ function paintFrame() {
     body.toggle('gallery-rest', rest);
     const showing = !kal.mirror && (zen ? body.contains('zen-peek') : !rest);       // are there buttons on the screen?
     const card = paintScreen !== 'words' && !kal.mirror, paintWords = paintScreen === 'words';
-    kal.fill = paintScreen === 'fill' && !kal.mirror;
     paintCard.classList.toggle('card', card);
     if (card) { paintCardFrame(now, W, H, showing && !zen); Object.assign(kal.box, paintBoxWant); return; }
     paintCard.classList.remove('brief'); paintCard.style.maxWidth = '';
@@ -4097,7 +4097,7 @@ function paintPaused() {
   kal.mix = 1;                                  // paused, there is no time for a transition: show the new one whole
   paintFrame();
   if (unfinished) paintDrawn = '';
-  const at = [kal.current.id, kal.fill, ...Object.values(kal.box), innerWidth, innerHeight].join('|');
+  const at = [kal.current.id, ...Object.values(kal.box), innerWidth, innerHeight].join('|');
   if (at !== paintDrawn) { paintDrawn = at; kal.frame(0, true); }
 }
 // the same label onto a picture being recorded
@@ -4293,7 +4293,7 @@ function paintStock() {
   chips('', [['All', 'All'], ...PAINT_MOODS.map((m) => [m[0], m[0]]), ['\u2665 Favourites', 'Hearts']], () => paintPick, (v) => { paintFilter(v); paintShowSelection(true); }).classList.add('paint-filter');
   paintEl.appendChild(paintGrid);
   if ('IntersectionObserver' in window) new IntersectionObserver((seen) => { if (seen.some((e) => e.isIntersecting) && !paintMore.hidden && !paintEl.hidden) paintPage(); }, { root: paintGrid, rootMargin: '200px' }).observe(paintMore);
-  chips('The screen', [['Whole painting', 'full'], ['Fill screen', 'fill'], ['Words beside it', 'words']], () => paintScreen, hung((v) => { paintScreen = v; paintWrite('svara.screen', v); paintBoxAt = 0; }));
+  chips('The screen', [['Picture alone', 'full'], ['Words beside it', 'words']], () => paintScreen, hung((v) => { paintScreen = v; paintWrite('svara.screen', v); paintBoxAt = 0; }));
   chips('Sensitive works', [['Blurred', false], ['Show everything', true]], () => paintShowAll, (v) => { if (v && !paintShowAll) paintAsk(); else if (!v) paintSetShowAll(false); });
   chips('A quote with it', [['On', true], ['Off', false]], () => paintQuotes, hung((v) => { paintQuotes = v; paintKeep('svara.paintquotes', v); paintLabel(); }));
   chips('Play for', [['No end', 0], ['30 min', 30], ['1 hour', 60], ['2 hours', 120], ['8 hours', 480]], () => S.playMins || 0, kalPlayFor);
@@ -5081,7 +5081,7 @@ function installApp() {
 }
 addEventListener('offline', () => toast('You are offline \u00B7 Svara keeps working', 4000));
 addEventListener('online', () => toast('Back online', 2000));
-const APP_VERSION = 'v5.18';
+const APP_VERSION = 'v5.19';
 $('#appver').textContent = APP_VERSION;
 if (planName() === 'pro') { const bt = $('.brand-title'); if (bt && bt.firstChild) { bt.firstChild.textContent = 'SVARA '; const pr = el('span', 'brand-pro', 'Pro'); bt.insertBefore(pr, $('#appver')); } }
 (() => {
