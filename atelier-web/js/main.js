@@ -195,9 +195,9 @@ async function tryUnlock() {
   st.className = 'small bad';
   st.textContent = r.why === 'offline' ? 'Could not reach the license service. Check your connection and try again.'
     : r.why === 'limit' ? 'This key is already on its five devices. Free one at ' + PORTAL.replace('https://', '') + ' and try again.'
-    : r.why === 'revoked' ? 'This key is no longer active (it may have been refunded). Write to us if that is a surprise.'
+    : r.why === 'revoked' ? 'This key is no longer active (it may have been refunded). Write to svarasupport@gmail.com if that is a surprise.'
     : r.why === 'empty' ? 'Paste the license key from your Polar email.'
-    : 'That key was not recognised. Copy it again from the email, without extra spaces.';
+    : 'That key was not recognised. Copy it again from the email, without extra spaces. Still stuck? Write to svarasupport@gmail.com.';
 }
 function markLocks() {
   // PRO marks beside anything the current plan does not include
