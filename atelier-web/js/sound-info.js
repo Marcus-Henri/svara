@@ -7,7 +7,7 @@ export const STYLE_GROUPS = [
   ['Old traditions', ['Gamelan Dream', 'Gregorian Chant', 'Raga Dawn', 'Nile Evening']],
   ['Nocturnes', ['Piano Nocturne', 'Neon Nocturne', 'Harbour Nocturne', 'Tears in Rain', 'Night Train']],
   ['Deep ambient', ['Airports Drift', 'Mirror Plateaux', 'Orbital Drift', 'Velvet Decay', 'Arctic Stillness', 'Lucid Stillness', 'Chamber of Dusk', 'Nine Quiet Rooms', 'Black Forest Mist', 'Midnight Highway']],
-  ['Timeless melodies', ['Gymnopédie No. 1', 'Clair de Lune', 'Shenandoah', 'Sakura Sakura', 'Danny Boy', 'Winter Carillon', 'Brahms Lullaby', 'Auld Lang Syne', 'Ave Maria', 'Chopin Prelude in E minor', 'Raindrop Prelude', 'Solace', 'Träumerei', 'Prelude in C', 'Gnossienne No. 1', 'Arabesque No. 1', 'Nocturne in E-flat', 'Goldberg Aria', 'Après un rêve', 'Prelude in B minor', 'Canon in D', 'Moonlight Sonata', 'Pavane', 'Prelude in A', 'Gnossienne No. 3', 'Brahms Waltz', 'Morning Prayer', 'Old French Song', 'Dolly Berceuse']],
+  ['Timeless melodies', ['Gymnopédie No. 1', 'Clair de Lune', 'Shenandoah', 'Sakura Sakura', 'Danny Boy', 'Winter Carillon', 'Brahms Lullaby', 'Auld Lang Syne', 'Ave Maria', 'Chopin Prelude in E minor', 'Raindrop Prelude', 'Träumerei', 'Prelude in C', 'Gnossienne No. 1', 'Arabesque No. 1', 'Nocturne in E-flat', 'Goldberg Aria', 'Après un rêve', 'Prelude in B minor', 'Canon in D', 'Moonlight Sonata', 'Pavane', 'Prelude in A', 'Gnossienne No. 3', 'Brahms Waltz', 'Morning Prayer', 'Old French Song', 'Dolly Berceuse']],
 ];
 
 export const STYLE_INFO = {
@@ -50,7 +50,6 @@ export const STYLE_INFO = {
   'Ave Maria': 'Schubert’s 1825 song, sung by a soft choir over rolling harp arpeggios.',
   'Chopin Prelude in E minor': 'Chopin’s slow prelude of 1839: a single long line over falling chords. Quiet and wistful.',
   'Raindrop Prelude': 'Chopin’s prelude of 1839, with the steady drop falling all the way through it.',
-  'Solace': 'Scott Joplin’s Mexican serenade of 1909, played very slowly and softly, with none of the bounce.',
   'Träumerei': 'Schumann’s “Dreaming” of 1838: a slow, tender song on felt piano with soft harp.',
   'Prelude in C': 'Bach’s first prelude from The Well-Tempered Clavier: slow waves of broken chords on a harp.',
   'Gnossienne No. 1': 'Erik Satie’s strange, slow piece of 1890: one lonely line over a gentle sway.',

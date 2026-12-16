@@ -18,10 +18,11 @@ const PETALS = [4, 6, 10, 12, 16, 2, 24];
 const SCAPES = ['Off', 'Rain and thunderstorm', 'Ocean waves', 'Quiet forest', 'Summer night crickets', 'Warm fireplace', 'Gentle stream', 'Deep night hum',
   'Rainstick, slowly turning', 'Soft rain', 'Brown noise', 'Lake at dusk', 'Garden wind chimes', 'Crystal cave drips'];
 // Retired sounds: they keep their numbers so old share links and saved scenes still read, but they are never offered or played.
-// The fireplace and the crickets crackled; the Tanpura Drone and Winter Hearth styles and the tanpura voice were not loved.
+// The fireplace and the crickets crackled; the Tanpura Drone and Winter Hearth styles and the tanpura voice were not loved;
+// Solace (41) did not fit the calm of the rest.
 const PASSABLE = ['style', 'inst', 'scape', 'fig'];     // a shared link may show a friend these, for this visit only
-const GONE = { style: [8, 19], inst: [9, 11, 12, 13, 14, 15, 16], scape: [4, 5] };
-const SWAP = { style: { 8: 15, 19: 15 }, inst: { 9: 0 }, scape: { 4: 7, 5: 9 } };     // what a retired value becomes when an old link asks for it
+const GONE = { style: [8, 19, 41], inst: [9, 11, 12, 13, 14, 15, 16], scape: [4, 5] };
+const SWAP = { style: { 8: 15, 19: 15, 41: 15 }, inst: { 9: 0 }, scape: { 4: 7, 5: 9 } };     // what a retired value becomes when an old link asks for it
 const shown = (kind, list) => list.map((name, i) => (GONE[kind].includes(i) ? null : name));
 const CHAKRA_CSS = ['#d64545', '#e8893a', '#e6c84a', '#4caf78', '#3f88dd', '#6a58c9', '#a97ee0'];
 const CHAKRA_TEXT = ['#e36464', '#f09b52', '#ebd059', '#5cc48a', '#5da0ed', '#9a8af5', '#bc96f0'];
@@ -549,8 +550,8 @@ const REDUCE_EXCLUDE = new Set([4, 22, 24]);                                    
 const driftPoolNow = () => (S.reduce ? DRIFT_POOL.filter((id) => !REDUCE_EXCLUDE.has(id)) : DRIFT_POOL);
 const MOODS = {
   morning: { styles: [1, 4, 6, 9, 2, 10, 12, 16, 17, 21, 27, 34, 35, 43, 50, 56, 57], insts: [2, 5, 6, 1], scapes: [3, 6, 8, 11, 12], bpm: [54, 64], den: [0.42, 0.6], hush: false },
-  day: { styles: [41, 37, 43, 45, 47, 50, 1, 4, 2, 5, 6, 3, 10, 12, 15, 16, 17, 20, 21, 22, 26, 27, 32, 34, 35, 52, 53, 55, 56, 57], insts: [1, 6, 7, 0, 2], scapes: [6, 3, 2, 8], bpm: [48, 58], den: [0.35, 0.5], hush: false },
-  evening: { styles: [36, 37, 38, 39, 40, 41, 42, 44, 46, 48, 51, 52, 53, 54, 55, 58, 3, 7, 4, 2, 9, 10, 11, 13, 14, 15, 16, 17, 18, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 32, 33, 34, 35], insts: [0, 4, 7, 5, 6], scapes: [2, 1, 6, 8, 9, 11, 12], bpm: [40, 48], den: [0.25, 0.38], hush: false },
+  day: { styles: [37, 43, 45, 47, 50, 1, 4, 2, 5, 6, 3, 10, 12, 15, 16, 17, 20, 21, 22, 26, 27, 32, 34, 35, 52, 53, 55, 56, 57], insts: [1, 6, 7, 0, 2], scapes: [6, 3, 2, 8], bpm: [48, 58], den: [0.35, 0.5], hush: false },
+  evening: { styles: [36, 37, 38, 39, 40, 42, 44, 46, 48, 51, 52, 53, 54, 55, 58, 3, 7, 4, 2, 9, 10, 11, 13, 14, 15, 16, 17, 18, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 32, 33, 34, 35], insts: [0, 4, 7, 5, 6], scapes: [2, 1, 6, 8, 9, 11, 12], bpm: [40, 48], den: [0.25, 0.38], hush: false },
   night: { styles: [36, 38, 39, 40, 42, 44, 46, 48, 49, 51, 54, 58, 7, 3, 9, 6, 10, 11, 13, 15, 16, 17, 18, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 32, 33, 34, 35], insts: [0, 4, 5, 7, 6], scapes: [2, 7, 9, 11, 13], bpm: [34, 42], den: [0.18, 0.3], hush: true },
 };
 const ATMOSPHERES = [
@@ -5078,7 +5079,7 @@ function installApp() {
 }
 addEventListener('offline', () => toast('You are offline \u00B7 Svara keeps working', 4000));
 addEventListener('online', () => toast('Back online', 2000));
-const APP_VERSION = 'v5.16';
+const APP_VERSION = 'v5.17';
 $('#appver').textContent = APP_VERSION;
 if (planName() === 'pro') { const bt = $('.brand-title'); if (bt && bt.firstChild) { bt.firstChild.textContent = 'SVARA '; const pr = el('span', 'brand-pro', 'Pro'); bt.insertBefore(pr, $('#appver')); } }
 (() => {

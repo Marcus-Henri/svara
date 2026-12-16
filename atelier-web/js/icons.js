@@ -557,9 +557,6 @@ style[38] = P('M5.4 20.4V11a6.6 6.6 0 0 1 13.2 0v9.4') + DOT(12, 11.2, 1.3) + P(
 style[39] = P('M4 8.4h9.6c2.4 0 3.4 1 3.4 3v4.6', O(0.9)) + P('M4 12.6h5M4 16.8h5', O(0.55)) + DOT(17, 18.6, 1.3);
 // 40 Raindrop Prelude: a single drop
 style[40] = P('M12 3.8c3.2 4 5.2 6.6 5.2 9.4a5.2 5.2 0 0 1-10.4 0c0-2.8 2-5.4 5.2-9.4Z') + P('M10.2 14.2a2 2 0 0 0 1.6 1.8', O(0.6));
-// 41 Solace: a low sun over a still horizon
-style[41] = P('M7.6 16a4.4 4.4 0 0 1 8.8 0') + P('M3.6 16h16.8M6 19.4h12', O(0.6)) + P('M12 5.4v2.4M5.8 8.2l1.7 1.7M18.2 8.2l-1.7 1.7', O(0.6));
-
 // 42 Traumerei: a thought cloud, for dreaming
 style[42] = P('M7 15.6h10a3.4 3.4 0 0 0 .4-6.8 5 5 0 0 0-9.6 1.1A2.9 2.9 0 0 0 7 15.6Z') + DOT(8.4, 19.2, 0.9) + DOT(5.8, 21, 0.6);
 // 43 Prelude in C: a slow rising wave of broken chord, five notes over a line

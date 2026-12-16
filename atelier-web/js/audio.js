@@ -28,7 +28,7 @@ export const STYLES = ['Off (drone only)', 'Arpeggio Garden', 'Rain of Notes', '
   'Gymnopédie No. 1', 'Clair de Lune', 'Shenandoah', 'Sakura Sakura',
   'Brahms Lullaby', 'Auld Lang Syne', 'Ave Maria', 'Chopin Prelude in E minor', 'Raindrop Prelude', 'Solace',
   'Träumerei', 'Prelude in C', 'Gnossienne No. 1', 'Arabesque No. 1', 'Nocturne in E-flat', 'Goldberg Aria', 'Après un rêve', 'Prelude in B minor', 'Canon in D', 'Moonlight Sonata', 'Pavane', 'Prelude in A', 'Gnossienne No. 3', 'Brahms Waltz', 'Morning Prayer', 'Old French Song', 'Dolly Berceuse'];
-const TUNE_STYLES = { 36: 'brahms', 37: 'auld', 38: 'ave', 39: 'chopin4', 40: 'raindrop', 41: 'solace', 42: 'traumerei', 43: 'preludec', 44: 'gnoss1', 45: 'arabesque', 46: 'nocturne92', 47: 'goldberg', 48: 'apres', 49: 'prelude6', 50: 'canon', 51: 'moonlight', 52: 'pavane', 53: 'prelude7', 54: 'gnoss3', 55: 'waltz15', 56: 'morningprayer', 57: 'oldfrench', 58: 'dolly' };   // styles played from note lists (tunes.js)
+const TUNE_STYLES = { 36: 'brahms', 37: 'auld', 38: 'ave', 39: 'chopin4', 40: 'raindrop', 42: 'traumerei', 43: 'preludec', 44: 'gnoss1', 45: 'arabesque', 46: 'nocturne92', 47: 'goldberg', 48: 'apres', 49: 'prelude6', 50: 'canon', 51: 'moonlight', 52: 'pavane', 53: 'prelude7', 54: 'gnoss3', 55: 'waltz15', 56: 'morningprayer', 57: 'oldfrench', 58: 'dolly' };   // styles played from note lists (tunes.js)
 const SOFT_TOP = 4200;     // Hz: the music bus rolls off here, so nothing is thin or piercing
 export const INSTRUMENTS = ['Crystal Bowl', 'Handpan', 'Kalimba', 'Tubular Chime', 'Glass Pad',
   'Music Box', 'Soft Harp', 'Felt Piano', 'Singing Swell', 'Tanpura', 'Gamelan',
@@ -2593,8 +2593,7 @@ export class AudioEngine {
     }
     if (st.nextAt < now - 1) st.nextAt = now;                     // after a pause (a background tab), carry on from here
     const lo = T.lo, hi = lo * 1.99;
-    const sp = T.bpmSpread || 0.25;                                // how far the tempo control may move this tune (Solace is kept near 45 so the whole piece lasts six to seven minutes)
-    const bpm = clamp(this.bpm || T.bpm, T.bpm * (1 - sp), T.bpm * (1 + sp));
+    const bpm = clamp(this.bpm || T.bpm, T.bpm * 0.75, T.bpm * 1.25);
     const beatSec = 60 / bpm / st.P.tempo;
     while (st.nextAt < now + 0.12) {
       this._pshift = st.P.shift;
