@@ -2,7 +2,7 @@ import { SandPlate, FallbackPlate, modeForHz, computeAstroInfo } from './sand.js
 import { AudioEngine, SCALES, KEYS, STYLES, INSTRUMENTS, TIMBRES, INTONATIONS } from './audio.js';
 import { can, planName, OVERRIDE } from './features.js';
 import { hasLicense, licenseHint, removeLicense, releaseLicense, unlock, recheck, buyUrl, campaignCode, rememberCampaign, PORTAL } from './license.js';
-import { chakraSVG, ORB_FACTS } from './symbols.js';
+import { chakraSVG, brandLotusSVG, ORB_FACTS } from './symbols.js';
 import { detectPitch, noteName } from './voice.js';
 import { countEvent } from './insights.js';
 import { ICONS } from './icons.js';
@@ -2590,7 +2590,9 @@ function updateMotif(i) {
   document.querySelectorAll('.motif').forEach((m) => {
     const isSplash = !!m.closest('#splash');
     m.style.setProperty('--mc', isSplash ? '#d6b25e' : col);
-    if (m.dataset.k !== String(i)) { m.dataset.k = i; m.innerHTML = chakraSVG(ORB_FACTS[i], 600, { text: false, petalsOnly: isSplash }); }
+    // the side panel shows the chosen chakra's own lotus; everywhere else it is the twelve-petal Svara lotus
+    const k = m.closest('#panel') ? String(i) : 'brand';
+    if (m.dataset.k !== k) { m.dataset.k = k; m.innerHTML = k === 'brand' ? brandLotusSVG(600) : chakraSVG(ORB_FACTS[i], 600, { text: false }); }
   });
 }
 
@@ -5079,7 +5081,7 @@ function installApp() {
 }
 addEventListener('offline', () => toast('You are offline \u00B7 Svara keeps working', 4000));
 addEventListener('online', () => toast('Back online', 2000));
-const APP_VERSION = 'v5.17';
+const APP_VERSION = 'v5.18';
 $('#appver').textContent = APP_VERSION;
 if (planName() === 'pro') { const bt = $('.brand-title'); if (bt && bt.firstChild) { bt.firstChild.textContent = 'SVARA '; const pr = el('span', 'brand-pro', 'Pro'); bt.insertBefore(pr, $('#appver')); } }
 (() => {

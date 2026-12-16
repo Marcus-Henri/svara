@@ -196,8 +196,6 @@ body.day #splash { background: radial-gradient(ellipse at 50% 45%, #f6eedc 0%, #
 #splash .motif { width: min(120vmin, 920px); height: min(120vmin, 920px); left: 50%; top: 50%; margin: calc(min(120vmin, 920px) / -2) 0 0 calc(min(120vmin, 920px) / -2); opacity: .14; }
 #splash.gone { opacity: 0; visibility: hidden; pointer-events: none; }
 .splash-card { text-align: center; padding: 20px 18px; max-width: 460px; }
-.splash-mark { color: var(--gold); margin-bottom: 12px; animation: pulse 6s ease-in-out infinite; }
-@keyframes pulse { 0%,100% { opacity: .55; transform: scale(.96); } 50% { opacity: 1; transform: scale(1.04); } }
 #splash h1 { font-family: var(--serif); font-weight: 400; letter-spacing: .38em; font-size: 46px; color: var(--gold); margin: 0 0 8px; padding-left: .38em; }
 .splash-sub { font-size: 11px; letter-spacing: .26em; color: var(--muted); margin: 0 0 12px; padding-left: .26em; }
 .splash-copy { max-width: 360px; margin: 0 auto 26px; color: var(--ivory); opacity: .88; line-height: 1.6; font-size: .95rem; }
@@ -344,8 +342,8 @@ button, .orb, .tab, select { touch-action: manipulation; }
   .splash-deva { font-size: 26px; margin-bottom: 8px; }
   .splash-copy { margin-bottom: 16px; }
 }
-@media (prefers-reduced-motion: reduce) { .page { animation: none; } .splash-mark { animation: none; } }
-body.reduce .page, body.reduce .splash-mark, body.reduce .motif svg { animation: none !important; }
+@media (prefers-reduced-motion: reduce) { .page { animation: none; } }
+body.reduce .page, body.reduce .motif svg { animation: none !important; }
 body.reduce .qline .w, body.reduce .qline .qb, body.reduce .qline .qr { filter: none; transform: none; transition: opacity 1.5s ease; }
 body.reduce .qline.in .qr::after { animation: none; }
 

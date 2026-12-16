@@ -28,6 +28,22 @@ function ring(n, r0, r1, rot, fillA, sw) {
 }
 const tri = (r, down) => { const s = down ? 1 : -1; return `M0,${s * r} L${(r * 0.866).toFixed(2)},${(-s * r * 0.5).toFixed(2)} L${(-r * 0.866).toFixed(2)},${(-s * r * 0.5).toFixed(2)} Z`; };
 
+// The Svara lotus: twelve petals with a fine inner line, the same shape as the logo. Used wherever the lotus stands
+// for Svara itself; the chakra symbols keep their own traditional petal counts.
+export function brandLotusSVG(size = 600) {
+  const petal = (r0, r1, w, deg) => {
+    const L = r1 - r0, h = w / 2, R = ((h * h + L * L / 4) / (2 * h)).toFixed(2), a = deg * Math.PI / 180;
+    const at = (r) => `${(r * Math.sin(a)).toFixed(2)},${(-r * Math.cos(a)).toFixed(2)}`;
+    return `M${at(r0)}A${R},${R} 0 0 1 ${at(r1)}A${R},${R} 0 0 1 ${at(r0)}Z`;
+  };
+  let out = '';
+  for (let k = 0; k < 12; k++) {
+    out += `<path d="${petal(19.5, 46.5, 10.4, k * 30)}" fill="currentColor" fill-opacity="0.16" stroke="currentColor" stroke-width="0.85" stroke-linejoin="round"/>`;
+    out += `<path d="${petal(21.6, 44.4, 7.8, k * 30)}" fill="none" stroke="currentColor" stroke-width="0.42" stroke-linejoin="round"/>`;
+  }
+  return `<svg class="chakra-sym" viewBox="-50 -50 100 100" width="${size}" height="${size}" aria-hidden="true">${out}</svg>`;
+}
+
 /**
  * chakraSVG(c, size, opts)
  *   c    chakra record from lore.json (petal_n, petal_draw, bija_deva, ...)
