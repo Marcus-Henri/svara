@@ -225,6 +225,13 @@ function trialNotes() {
     }
   } catch (e) { /* never in the way */ }
 }
+// the Zen / Controls button is a round button like its neighbours: the word Zen, or a small set of sliders when the controls are hidden
+const PT_SLIDERS = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="17" r="2"/></svg>';
+function ptSet(controls) {
+  const b = document.getElementById('panel-toggle'); if (!b) return;
+  b.innerHTML = controls ? PT_SLIDERS : '<span class="zen-t">Zen</span>';
+  b.setAttribute('aria-label', controls ? 'Show the controls' : 'Clear the screen'); b.title = controls ? 'Show the controls' : 'Clear the screen';
+}
 function openPro(feature, opts) {
   countEvent('pro-dialog');
   const tr = trialInfo();
@@ -2587,7 +2594,7 @@ function toggleZen(force) {
   zenFullscreen(S.zen);
   if (was && !S.zen) { paintQuiet = false; paintLiteUntil = 0; paintTouchedAt = performance.now(); }
   clearTimeout(zenPeekT); document.body.classList.remove('zen-peek');
-  $('#panel-toggle').textContent = S.zen ? 'Controls' : 'Zen';
+  ptSet(S.zen);
   const h = $('#zenhint'); clearTimeout(zenHintT); h.classList.remove('show');
   if (S.zen && zenVisits <= ZEN_LESSONS) { $('#toast').classList.remove('on'); h.classList.add('show'); zenHintT = setTimeout(() => h.classList.remove('show'), 5000); }
 }
@@ -4017,8 +4024,26 @@ let paintView = paintText('svara.paintview', paintPref('svara.living', false) ? 
 let paintMix = 0, paintTurnAt = 0, paintMixAt = 0, paintTurnRow = null;
 // the paintings you keep with a heart, remembered on this device
 let paintHearts = (() => { try { const a = JSON.parse(localStorage.getItem('svara.hearts') || '[]'); return Array.isArray(a) ? a.filter((x) => typeof x === 'string').slice(0, 500) : []; } catch (e) { return []; } })();
-function paintHeart(k) {
+// a few small hearts drift up and fade from the heart that was tapped (slow and faint; nothing at all for people who ask for less motion)
+function heartSwarm(from) {
+  if (!from || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
+  const r = from.getBoundingClientRect(), box = document.createElement('div'); box.className = 'hswarm';
+  box.style.left = (r.left + r.width / 2) + 'px'; box.style.top = (r.top + r.height / 2) + 'px';
+  const cols = ['#ffd9a0', '#f6b9c6', '#f3a9bd', '#ffe6bf'];
+  for (let i = 0; i < 11; i++) {
+    const h = document.createElement('i'); h.textContent = '\u2665';
+    h.style.setProperty('--dx', Math.round((Math.random() - 0.5) * 120) + 'px');
+    h.style.setProperty('--dy', -Math.round(90 + Math.random() * 130) + 'px');
+    h.style.setProperty('--w', Math.round(Math.random() * 650) + 'ms');
+    h.style.setProperty('--d', Math.round(2300 + Math.random() * 1300) + 'ms');
+    h.style.fontSize = Math.round(11 + Math.random() * 12) + 'px'; h.style.color = cols[i % cols.length];
+    box.appendChild(h);
+  }
+  document.body.appendChild(box); setTimeout(() => box.remove(), 4800);
+}
+function paintHeart(k, from) {
   const had = paintHearts.includes(k.id);
+  if (!had) heartSwarm(from);
   paintHearts = had ? paintHearts.filter((id) => id !== k.id) : [...paintHearts, k.id].slice(-500);
   paintWrite('svara.hearts', JSON.stringify(paintHearts));
   toast(had ? 'Taken out of your favourites' : 'Kept in your favourites  \u2665', 2200);
@@ -4124,11 +4149,11 @@ const paintOwner = (k) => (k.commons ? `${k.credit} · picture: Wikimedia Common
 function paintLabel() {
   const k = paintNow();
   document.body.classList.toggle('painting', !!k);
-  if (!k) { paintQuiet = false; paintLiteUntil = 0; if (document.body.classList.contains('paint-lite') && !S.zen) $('#panel-toggle').textContent = 'Zen'; document.body.classList.remove('gallery-rest', 'paint-lite'); if (paintCard) paintCard.classList.remove('show'); paintShown = null; return; }
+  if (!k) { paintQuiet = false; paintLiteUntil = 0; if (document.body.classList.contains('paint-lite') && !S.zen) ptSet(false); document.body.classList.remove('gallery-rest', 'paint-lite'); if (paintCard) paintCard.classList.remove('show'); paintShown = null; return; }
   if (!paintCard) {
     paintCard = el('div', '', '<blockquote></blockquote><cite></cite><b></b><i></i><small></small><p class="why"></p><span class="views" role="group" aria-label="How the painting is shown"><button type="button" class="heart"></button><button type="button" data-view="still">Original</button><button type="button" data-view="live">Living</button><button type="button" data-view="turns">Hybrid</button><a class="about" target="_blank" rel="noopener">About this painting</a></span>'); paintCard.id = 'plabel'; paintCard.setAttribute('aria-live', 'polite');
     paintCard.querySelectorAll('button[data-view]').forEach((b) => b.addEventListener('click', () => paintSetView(b.dataset.view)));
-    paintCard.querySelector('.heart').addEventListener('click', () => { const k = paintNow(); if (k) paintHeart(k); });
+    paintCard.querySelector('.heart').addEventListener('click', (e) => { const k = paintNow(); if (k) paintHeart(k, e.currentTarget); });
     paintCard.addEventListener('pointerenter', () => { paintHeld = true; });      // it stays while a finger or the mouse is on it
     paintCard.addEventListener('pointerleave', () => { paintHeld = false; });
     kal.cv.insertAdjacentElement('afterend', paintCard);
@@ -4218,7 +4243,7 @@ function paintFrame() {
     if (paintQuiet && (S.paused || (npEl && !npEl.hidden))) paintLiteUntil = Math.max(paintLiteUntil, now + 4000);
     const rest = !kal.mirror && !zen && paintQuiet, lite = rest && now < paintLiteUntil;
     body.toggle('gallery-rest', rest);
-    if (lite !== body.contains('paint-lite')) { body.toggle('paint-lite', lite); if (!zen) $('#panel-toggle').textContent = lite ? 'Controls' : 'Zen'; }
+    if (lite !== body.contains('paint-lite')) { body.toggle('paint-lite', lite); if (!zen) ptSet(lite); }
     const showing = !kal.mirror && (zen ? body.contains('zen-peek') : !rest);       // are there buttons on the screen?
     const card = paintScreen !== 'words' && !kal.mirror, paintWords = paintScreen === 'words';
     paintCard.classList.toggle('card', card);
@@ -5497,7 +5522,7 @@ function installApp() {
 }
 addEventListener('offline', () => toast('You are offline \u00B7 Svara keeps working', 4000));
 addEventListener('online', () => toast('Back online', 2000));
-const APP_VERSION = 'v5.26';
+const APP_VERSION = 'v5.27';
 $('#appver').textContent = APP_VERSION;
 if (planName() === 'pro') { const bt = $('.brand-title'); if (bt && bt.firstChild) { bt.firstChild.textContent = 'SVARA '; const pr = el('span', 'brand-pro', 'Pro'); bt.insertBefore(pr, $('#appver')); } }
 (() => {

@@ -222,14 +222,15 @@ void main(){
   float cover = drop.z;
   vec2 off = -drop.xy * drop.w * 2.8 * cover;            // each drop is a small lens: it turns the view upside down
   if (uFold > 0.5) off = vec2(-off.y, off.x);
-  float soft = mix(mix(0.2, 0.09, trail), 0.035, cover);
+  float pg = uPhotoAsp > 0.0 ? 0.5 : 1.0;                  // your own photo: the glass is half as clouded
+  float soft = mix(mix(0.2 * pg, 0.09 * pg, trail), 0.035, cover);
   soft = mix(soft + breath * 0.06, 0.008, wiped);
   vec3 col;
   if (uPhotoAsp > 0.0) col = photo(st + off * m * 0.5 / uRes, soft);
   else col = lights(p + off, soft) + sparks(p + off) * wiped;
   float mist = (1.0 - cover) * (1.0 - trail * 0.8) * (1.0 - wiped);
   vec3 fog = uPhotoAsp > 0.0 ? mix(vec3(dot(col, vec3(0.33))), col, 0.45) * 0.72 + 0.07 : vec3(dot(col, vec3(0.33))) * 0.55 + uCA[1] * 0.16;
-  col = mix(col, fog, mist * (uPhotoAsp > 0.0 ? 0.6 : (uFold > 0.5 ? 0.16 : 0.34)));
+  col = mix(col, fog, mist * (uPhotoAsp > 0.0 ? 0.3 : (uFold > 0.5 ? 0.16 : 0.34)));
   col = mix(col, fog * 0.7 + 0.17 + uCA[3] * 0.07, breath * 0.8 * (1.0 - cover));
   // what the finger cleared is brighter, with a thin line of light where the water was pushed aside
   col = col * (1.0 + wiped * 0.3) + uCA[3] * (wiped * (1.0 - wiped) * 0.95 + wiped * 0.05);
