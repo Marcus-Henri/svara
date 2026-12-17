@@ -76,13 +76,15 @@ async function subscribe(request, env, url) {
 // detail is written: only the step and the campaign tag. Read them in Cloudflare: the svara Worker, Logs.
 const STEPS = new Set(['enter', 'gallery', 'pro_box', 'buy_click', 'unlocked', 'trial_start', 'trial_end']);
 const tag = (v) => String(v || '').replace(/[^A-Za-z0-9._~-]/g, '').slice(0, 40);
-async function ping(request, url) {
+async function ping(request, url, env) {
   if (request.method !== 'POST') return reply(405, { ok: false, error: 'method' }, { Allow: 'POST' });
   if (!sameSite(request, url)) return reply(403, { ok: false, error: 'origin' });
   let body = {};
   try { const text = await request.text(); if (text.length <= 512) body = JSON.parse(text) || {}; } catch (e) { body = {}; }
   if (!STEPS.has(body.e)) return reply(400, { ok: false, error: 'step' });
   console.log(JSON.stringify({ svara_step: body.e, source: tag(body.s), campaign: tag(body.c) }));
+  // also kept as a count, so the owner's dashboard can read it back (Workers Analytics Engine: the step and the campaign tag, nothing else)
+  try { if (env && env.STEPS) env.STEPS.writeDataPoint({ blobs: [body.e, tag(body.s), tag(body.c)], doubles: [1], indexes: [body.e] }); } catch (e) { /* counting never gets in the way */ }
   return new Response(null, { status: 204 });
 }
 
@@ -90,7 +92,7 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname === '/api/subscribe') return subscribe(request, env, url);
-    if (url.pathname === '/api/ping') return ping(request, url);
+    if (url.pathname === '/api/ping') return ping(request, url, env);
     if (url.pathname.startsWith('/api/')) return reply(404, { ok: false, error: 'not-found' });
     return env.ASSETS.fetch(request);                       // anything else: the static site
   },
