@@ -1029,6 +1029,20 @@ body.can-fs.zen.zen-peek .fs-btn { right: 278px; }
   body.can-fs.zen.zen-peek .fs-btn { right: calc(318px + env(safe-area-inset-right)); top: calc(10px + env(safe-area-inset-top)); bottom: auto; }
 }
 
+/* v5.26: a small Pro button in the second-touch row, free visitors only */
+.proq[hidden] { display: none; }
+.proq-t { font-family: var(--serif); font-style: italic; font-size: 16px; line-height: 1; color: var(--gold-bright); }
+.proq { right: 278px; border-color: rgba(214,178,94,.5); }
+body.can-fs .proq { right: 330px; }
+@media (max-width: 860px) and (orientation: portrait) {
+  .proq { right: auto; left: 272px; }
+  body.can-fs .proq { left: 324px; }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .proq { right: calc(318px + env(safe-area-inset-right)); top: calc(10px + env(safe-area-inset-top)); bottom: auto; }
+  body.can-fs .proq { right: calc(376px + env(safe-area-inset-right)); }
+}
+
 /* the heart stays under the words even when only the story is showing (the other view buttons wait for the second touch) */
 #plabel.bare .views { visibility: visible; }
 #plabel.bare .views > :not(.heart) { display: none; }

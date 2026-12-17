@@ -296,6 +296,8 @@ function markLocks() {
   else if (trialInfo().state === 'on') { const tl = trialInfo().left; if (tl <= 4) { chip.hidden = false; chip.textContent = 'Welcome week \u00B7 ' + tl + (tl === 1 ? ' day' : ' days') + ' left'; chip.className = 'ver planchip free'; } else chip.hidden = true; }
   else if (!can('music')) { chip.hidden = false; chip.textContent = 'Get Pro'; chip.className = 'ver planchip free'; }
   else { chip.hidden = true; }
+  const proq = $('#proq');
+  if (proq) { proq.hidden = chip.hidden || !chip.classList.contains('free'); proq.title = trialInfo().state === 'on' && !OVERRIDE ? 'Keep it \u00B7 $39' : 'Get Pro \u00B7 $39'; }
   if (typeof syncLooks === 'function' && ctl.fig) syncLooks();
 }
 /* ================================================================== helpers */
@@ -2863,6 +2865,7 @@ $('#q-play').addEventListener('click', () => togglePause());
 $('#q-sleep').addEventListener('click', () => npGo('sleep'));
 $('#q-music').addEventListener('click', () => npGo('music'));
 $('#sleepq').addEventListener('click', () => npGo('sleep'));
+$('#proq').addEventListener('click', () => openPro());
 $('#picq').addEventListener('click', () => npGo('look'));
 $('#q-zen').addEventListener('click', () => toggleZen());
 addEventListener('keydown', (e) => {
@@ -5494,7 +5497,7 @@ function installApp() {
 }
 addEventListener('offline', () => toast('You are offline \u00B7 Svara keeps working', 4000));
 addEventListener('online', () => toast('Back online', 2000));
-const APP_VERSION = 'v5.25';
+const APP_VERSION = 'v5.26';
 $('#appver').textContent = APP_VERSION;
 if (planName() === 'pro') { const bt = $('.brand-title'); if (bt && bt.firstChild) { bt.firstChild.textContent = 'SVARA '; const pr = el('span', 'brand-pro', 'Pro'); bt.insertBefore(pr, $('#appver')); } }
 (() => {
