@@ -4887,6 +4887,7 @@ const npEl = $('#np'), npBtn = $('#npbtn');
 const NP_MEM = {};               // what a layer was before it was switched off here, so switching it back on returns it as it was
 S.npOff = {};                    // layers switched off here: Drift leaves them off
 const ico = (k) => (ICONS[k] ? ICON(ICONS[k]) : '');
+const visualName = () => { try { if (kal && kal.on && kal.current) return kal.current.name || 'A kaleidoscope'; } catch (e) { /* not yet */ } return figLabel(ctl.fig.get()); };
 const figLabel = (f) => (f === 6 ? 'Drifting from figure to figure' : f === 0 ? 'The lotus' : (LOOKS.find((L) => L.fig === f) || { label: 'A sacred figure' }).label);
 // a layer that is one control: off is offVal; on restores what it was, or a sensible first value
 const lay = (key, id, cat, icon, name, offVal, firstOn) => ({
@@ -4953,6 +4954,7 @@ const ADJ = {
   sky: { title: 'Sky', blocks: [{ slider: 'stars', label: 'Stars' }, { slider: 'mand', label: 'Lotus mandala' }] },
   quotes: { title: 'Words', blocks: [{ choice: 'quotes', icon: () => ico('quote') || ' ' }] },
   breath: { title: 'Breath guide', blocks: [{ choice: 'breath', icon: () => ico('breath') || ' ' }] },
+  look: { title: 'Picture', blocks: [{ looks: true }] },
   sleep: { title: 'Sleep mode', blocks: [{ note: ADJ_TEXT.sleep }, { group: 'How long' }, { choice: 'sleepdur' }, { action: '#sleepbtn' }, { group: 'Other quiet timers' }, { goto: 'hg', label: 'Sandglass \u203A' }, { goto: 'sit', label: 'Stillness \u203A' }] },
   focus: { title: 'Focus', blocks: [{ note: ADJ_TEXT.focus }, { group: 'Goal' }, { choice: 'focusgoal', desc: (i) => FOCUS_GOALS[i].note }, { group: 'How long' }, { choice: 'focusdur' }, { slider: 'focusvol', label: 'Beat level' }, { action: '#focusbtn' }] },
   sit: { title: 'Stillness', blocks: [{ note: ADJ_TEXT.sit }, { group: 'How long' }, { choice: 'sitdur' }, { group: 'Bells' }, { choice: 'sitbell' }, { action: '#sitbtn' }] },
@@ -5001,6 +5003,31 @@ function renderAdjust(key) {
         b.addEventListener('click', () => { sel.value = String(i); sel.dispatchEvent(new Event('change')); setTimeout(() => { syncs.forEach((f) => f()); if (adjKey === key && /^(session|focusgoal)$/.test(id)) renderAdjust(key); }, 120); });
         syncs.push(() => { c.classList.toggle('on', +sel.value === i); const g = GATES[id]; c.classList.toggle('pro', !!(g && !can(g.f) && !g.ok(i))); });
       });
+    } else if (blk.looks) {
+      // what is on the screen, and every other way to look: each card opens that gallery beside the rail
+      const rail = (pred) => { const f = lookBtns.find(([b, L]) => pred(L)); return f ? f[0] : null; };
+      const kindNow = () => (kal && kal.on ? (kal.current.kind || 'mandala') : null);
+      adjEl.appendChild(el('p', 'adj-note', 'Now showing: ' + visualName()));
+      adjEl.appendChild(el('div', 'fg-group', 'Choose a kind of picture'));
+      [
+        ['Paintings', 'Great paintings, as painted or gently alive', (L) => L.kal === 'paint', () => kindNow() === 'painting', (LOOKS.find((L) => L.kal === 'paint') || {}).svg],
+        ['Kaleidoscopes and rainy windows', 'Kaleidoscopes, bokeh windows and mandalas', (L) => L.kal === true, () => { const k = kindNow(); return !!k && k !== 'painting' && k !== 'journey'; }, (LOOKS.find((L) => L.kal === true) || {}).svg],
+        ['Fractal journey', 'A slow zoom into a fractal', (L) => L.kal === 'journey', () => kindNow() === 'journey', (LOOKS.find((L) => L.kal === 'journey') || {}).svg],
+        ['Worlds and symbols', 'Sacred figures, cities, skylines and living worlds', (L) => !!L.gallery, () => !kindNow(), (LOOKS.find((L) => L.gallery) || {}).svg],
+      ].forEach(([name, desc, pred, isNow, svg]) => {
+        const [c, b] = card(svg || '', name, desc);
+        b.addEventListener('click', () => { const r = rail(pred); if (r) r.click(); });
+        syncs.push(() => c.classList.toggle('on', !!isNow()));
+      });
+      const pins = S.pins.filter((v) => v !== 6 && FIG_INFO[v]);
+      if (pins.length) {
+        adjEl.appendChild(el('div', 'fg-group', 'Your starred figures'));
+        pins.forEach((fig) => {
+          const [c, b] = card(ico('fig' + fig), FIG_INFO[fig].n, '');
+          b.addEventListener('click', () => { chooseFigure(fig); setTimeout(() => syncs.forEach((f) => f()), 120); });
+          syncs.push(() => { c.classList.toggle('on', !kindNow() && ctl.fig.get() === fig); c.classList.toggle('pro', !can('figures') && !GATES.fig.ok(fig)); });
+        });
+      }
     } else if (blk.goto) {
       const b = el('button', 'adj-act adj-go', blk.label); b.type = 'button'; b.addEventListener('click', () => openAdjust(blk.goto)); adjEl.appendChild(b);
     } else if (blk.action) {
@@ -5059,7 +5086,7 @@ function npRender(force) {
   if (focusedInList) return;
   const rows = NP_LAYERS.filter((L) => L.always || L.active() || L.key in NP_MEM);
   const pic = paintNow();
-  const key = (pic ? pic.id : '') + rows.map((L) => L.key + (L.active() ? 1 : 0) + L.name()).join('|') + '|' + S.chakra + S.free + NP_SEGS.map((G) => (ctl[G.id] ? ctl[G.id].get() : 0)).join('') + Object.keys(loadPresets()).join(',');
+  const key = (pic ? pic.id : visualName()) + rows.map((L) => L.key + (L.active() ? 1 : 0) + L.name()).join('|') + '|' + S.chakra + S.free + NP_SEGS.map((G) => (ctl[G.id] ? ctl[G.id].get() : 0)).join('') + Object.keys(loadPresets()).join(',');
   const hz = S.free ? Math.round(S.freq) + ' Hz' : `${chakraName(S.chakra)} · ${Math.round(S.freq * 10) / 10} Hz`;
   if (!force && key === npKey) { const shown_ = npEl.querySelector('.np-tone .np-name'); if (shown_ && shown_.textContent !== hz) shown_.textContent = hz; return; }
   npKey = key;
@@ -5069,6 +5096,10 @@ function npRender(force) {
   tone.querySelector('.np-go').addEventListener('click', () => npGo('tone'));
   if (ctl.amp) tone.appendChild(npSlider('amp', 'Tone volume'));
   list.appendChild(tone);
+  if (!pic) {                                                       // the main picture, whatever it is: change it from here
+    const r = el('div', 'np-row'), kon = kal && kal.on, kk = kon ? (LOOKS.find((L) => (kal.current.kind === 'journey' ? L.kal === 'journey' : L.kal === true)) || {}).svg : ico('fig' + ctl.fig.get());
+    r.appendChild(npGoButton('look', kk || '', 'Picture', visualName())); list.appendChild(r);
+  }
   if (pic) { const r = el('div', 'np-row'); r.appendChild(npGoButton('picture', (LOOKS.find((L) => L.kal === 'paint') || {}).svg || '', 'Picture', `${pic.name} · ${pic.artist}`)); list.appendChild(r); }
   // Quiet astronomical micro-readout (real UTC lunar phase, constellation & active celestial events — never shown in Zen)
   const ai = computeAstroInfo();
@@ -5299,7 +5330,7 @@ function installApp() {
 }
 addEventListener('offline', () => toast('You are offline \u00B7 Svara keeps working', 4000));
 addEventListener('online', () => toast('Back online', 2000));
-const APP_VERSION = 'v5.22';
+const APP_VERSION = 'v5.23';
 $('#appver').textContent = APP_VERSION;
 if (planName() === 'pro') { const bt = $('.brand-title'); if (bt && bt.firstChild) { bt.firstChild.textContent = 'SVARA '; const pr = el('span', 'brand-pro', 'Pro'); bt.insertBefore(pr, $('#appver')); } }
 (() => {
