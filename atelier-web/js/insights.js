@@ -27,5 +27,6 @@ export function countEvent(name) {
   if (!live || !step || sent.has(step) || navigator.doNotTrack === '1' || navigator.globalPrivacyControl) return;
   sent.add(step);
   let ref = {}; try { ref = JSON.parse(localStorage.getItem('svara.ref') || '{}') || {}; } catch (e) { ref = {}; }
-  try { navigator.sendBeacon('/api/ping', JSON.stringify({ e: step, s: ref.utm_source || '', c: ref.utm_campaign || '' })); } catch (e) { /* never in the way */ }
+  let v = ''; try { v = localStorage.getItem('svara.start') || ''; } catch (e) { /* none */ }
+  try { navigator.sendBeacon('/api/ping', JSON.stringify({ e: step, s: ref.utm_source || '', c: ref.utm_campaign || '', v })); } catch (e) { /* never in the way */ }
 }

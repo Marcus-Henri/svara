@@ -4097,6 +4097,43 @@ async function paintWelcome() {
   // the first touch is what it asks for, so it steps aside instead of covering the card that touch brings up
   addEventListener('pointerdown', () => { const t = $('#toast'); if (t && /^Today/.test(t.textContent)) t.classList.remove('on', 'act'); }, { once: true, capture: true });
 }
+// A new visitor's first screen is a test: half open on the gallery (today's painting first, then a new one every 45 seconds, each
+// shown as painted and then alive), half on today's painting alone. The group is kept on this device and counted with the funnel steps.
+function startVariant(first) {
+  try {
+    let v = localStorage.getItem('svara.start') || '';
+    if (!v && first) { v = Math.random() < 0.5 ? 'g' : 's'; localStorage.setItem('svara.start', v); }
+    return v;
+  } catch (e) { return ''; }
+}
+async function paintStartGallery() {
+  const k = await paintOfDay();
+  if (paintNow() || (kal && kal.on) || modalStack.length) return;
+  paintEvery = 45; paintWrite('svara.paintevery', 45);
+  if (paintView !== 'turns') { paintView = 'turns'; paintWrite('svara.paintview', 'turns'); }
+  paintTurnAt = performance.now();
+  await paintOpenWorld();
+  const rest = paintShuffled(paintAll.filter((o) => (o.free || can('figures')) && paintOk(o) && o.id !== k.id));
+  if (!(await showPainting(k, { keepSound: true }))) return;
+  S.tour = { paint: true, list: [k, ...rest], secs: 45, t: 0, i: 0 };
+  toast(`Today\u2019s painting first, then a new one every 45 seconds \u00b7 ${matchMedia('(pointer: coarse)').matches ? 'tap' : 'click'} the picture for details and controls`, 6200);
+  addEventListener('pointerdown', () => { const t = $('#toast'); if (t && /^Today/.test(t.textContent)) t.classList.remove('on', 'act'); }, { once: true, capture: true });
+}
+// A link says what it shows: the campaign tag on the link picks the first thing a visitor sees (the six free living worlds, or the painting itself).
+const LAND_WORLD = { 'rain-on-glass': 30, 'rain-hour': 30, '2049-rain': 27, 'night-runway': 25, 'lighthouse': 28, 'cloud-sea': 32, 'kyoto-courtyard': 33 };
+const LAND_PAINT = { 'monet-footbridge': 'The Japanese Footbridge', 'monet-japanese-footbridge': 'The Japanese Footbridge', 'monet-parliament': 'The Houses of Parliament, Sunset', 'paris-rain': 'The Louvre, Afternoon, Rainy Weather', 'fog-and-rain': 'Fog off Mount Desert', 'moonlit-turner': 'Keelmen Heaving in Coals by Moonlight', 'turner-dogana': 'Venice: The Dogana and San Giorgio Maggiore', 'turner-approach-venice': 'Approach to Venice', 'canaletto-st-marks': 'The Square of Saint Mark\u2019s, Venice', 'constable-wivenhoe': 'Wivenhoe Park, Essex', 'vangogh-olive-orchard': 'The Olive Orchard', 'vangogh-farmhouse': 'Farmhouse in Provence', 'inness-lake-albano': 'Lake Albano, Sunset', 'pissarro-orchard': 'Orchard in Bloom, Louveciennes' };
+const LAND_BACK = { 'paris-rain': 30, 'fog-and-rain': 30, 'moonlit-turner': 28 };      // those paintings are Pro: a free visitor opens on the free world with the same weather
+function landingFor(c) { c = String(c || '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 40); return c in LAND_WORLD || c in LAND_PAINT ? c : null; }
+async function startLanding(c) {
+  if (modalStack.length || (kal && kal.on) || paintNow()) return;
+  if (c in LAND_WORLD) { chooseFigure(LAND_WORLD[c]); return; }
+  await paintOpenWorld();
+  const norm = (s) => String(s).toLowerCase().replace(/[^a-z0-9]/g, '');
+  const k = paintAll.find((o) => norm(o.name) === norm(LAND_PAINT[c]));
+  if (k && (k.free || can('figures')) && (await showPainting(k, { keepSound: true }))) return;
+  if (c in LAND_BACK) { chooseFigure(LAND_BACK[c]); return; }
+  paintWelcome();
+}
 // once a day, a quiet line offering it: a tap shows it, otherwise it fades
 async function paintDayNudge() {
   const day = new Date().toDateString();
@@ -4487,7 +4524,7 @@ function paintStock() {
   paintEl.appendChild(acts);
   paintTodayBtn = el('button', 'paint-today', '<img alt=""><span><small>Today\u2019s painting · free to everyone</small><b></b><i></i></span>');
   paintTodayBtn.type = 'button'; paintTodayBtn.hidden = true; paintTodayBtn.addEventListener('click', paintToday); paintEl.appendChild(paintTodayBtn);
-  chips('A new painting every', [['Off', 0], ['20 s', 20], ['1 min', 60], ['3 min', 180], ['10 min', 600]], () => (S.tour && S.tour.paint ? S.tour.secs : 0), paintChangeEvery);
+  chips('A new painting every', [['Off', 0], ['20 s', 20], ['45 s', 45], ['1 min', 60], ['3 min', 180], ['10 min', 600]], () => (S.tour && S.tour.paint ? S.tour.secs : 0), paintChangeEvery);
   chips('View every painting', [['Original', 'still'], ['Living', 'live'], ['Hybrid: both in turn', 'turns']], () => paintView, hung(paintSetView));
   paintTurnRow = chips('Original and living swap every', [['10 s', 10], ['20 s', 20], ['30 s', 30], ['1 min', 60]], () => paintTurnSecs, hung((v) => { paintTurnSecs = v; paintWrite('svara.paintturn', v); paintTurnAt = performance.now(); }));
   const find = el('div', 'paint-find');
@@ -5499,9 +5536,11 @@ function startStudioAudio(showWelcome = true) {
       randomStart(qc);
       if (first) { ctl.style.set(15, true); audio.setStyle(15); }     // Piano Nocturne
       const shared = new URLSearchParams(location.search).get('today');
+      const landing = (!shared && new URLSearchParams(location.search).get('painting') !== 'today') ? landingFor(new URLSearchParams(location.search).get('utm_campaign')) : null;
       if (shared && /^\d{4}-\d{2}-\d{2}$/.test(shared)) setTimeout(() => pickKaleido(kalDay(shared)), 1500);
       else if (new URLSearchParams(location.search).get('painting') === 'today') setTimeout(paintToday, 1500);
-      else if (first && !new URLSearchParams(location.search).get('unlocked')) setTimeout(paintWelcome, 600);
+      else if (landing) setTimeout(() => startLanding(landing), 900);
+      else if (first && !new URLSearchParams(location.search).get('unlocked')) setTimeout(startVariant(true) === 'g' ? paintStartGallery : paintWelcome, 600);
       else setTimeout(paintDayNudge, 14000);
       if (S.wander && ctl.wscape.get() && !ctl.scape.get()) scapeDriftStart();
     }
@@ -5522,7 +5561,7 @@ function installApp() {
 }
 addEventListener('offline', () => toast('You are offline \u00B7 Svara keeps working', 4000));
 addEventListener('online', () => toast('Back online', 2000));
-const APP_VERSION = 'v5.27';
+const APP_VERSION = 'v5.28';
 $('#appver').textContent = APP_VERSION;
 if (planName() === 'pro') { const bt = $('.brand-title'); if (bt && bt.firstChild) { bt.firstChild.textContent = 'SVARA '; const pr = el('span', 'brand-pro', 'Pro'); bt.insertBefore(pr, $('#appver')); } }
 (() => {

@@ -84,7 +84,7 @@ async function ping(request, url, env) {
   if (!STEPS.has(body.e)) return reply(400, { ok: false, error: 'step' });
   console.log(JSON.stringify({ svara_step: body.e, source: tag(body.s), campaign: tag(body.c) }));
   // also kept as a count, so the owner's dashboard can read it back (Workers Analytics Engine: the step and the campaign tag, nothing else)
-  try { if (env && env.STEPS) env.STEPS.writeDataPoint({ blobs: [body.e, tag(body.s), tag(body.c)], doubles: [1], indexes: [body.e] }); } catch (e) { /* counting never gets in the way */ }
+  try { if (env && env.STEPS) env.STEPS.writeDataPoint({ blobs: [body.e, tag(body.s), tag(body.c), tag(body.v)], doubles: [1], indexes: [body.e] }); } catch (e) { /* counting never gets in the way */ }
   return new Response(null, { status: 204 });
 }
 
