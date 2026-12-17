@@ -3385,7 +3385,9 @@ vec3 penthouseBackdrop(vec2 uv, float aspect, float ph, float en, float day, flo
   // Warm golden-amber atmospheric mist over distant harbour horizon
   col += mix(vec3(0.20, 0.14, 0.08), vec3(0.28, 0.23, 0.18), day) * exp(-pow((dUv.y - wl) / 0.21, 2.0)) * 0.68;
 
-  if (dUv.y < wl) {
+  // The shoreline is a soft haze, not a cut: the dark land fades into the lit water over a thin band (a hard edge here showed as a seam on tall screens)
+  float shore = smoothstep(wl - 0.045, wl + 0.015, dUv.y);
+  if (dUv.y < wl + 0.015) {
     // Live Moon + seasonal constellation softly refracted through upper rain pane
     col += celestialSky(dUv, aspect, day, vec2(clamp(0.44 + uAstro.w * 0.22, 0.24, 0.62), 0.20), vec2(clamp(0.66 + uAstro.z * 0.20, 0.44, 0.80), 0.20), 0.034, mix(0.76, 1.0, clarity));
     // Two soft blurred aircraft gliding across the distant twilight sky (sharper inside raindrops!)
@@ -3403,7 +3405,7 @@ vec3 penthouseBackdrop(vec2 uv, float aspect, float ph, float en, float day, flo
     float mtn = wl - (0.095 + 0.050 * sin(dUv.x * 5.2 + 0.4) + 0.026 * cos(dUv.x * 11.4 - 1.0));
     float mEdge = mix(0.028, 0.009, clarity);
     float inMtn = smoothstep(mtn - mEdge, mtn + mEdge, dUv.y);
-    col = mix(col, mix(vec3(0.015, 0.022, 0.044), vec3(0.32, 0.36, 0.42), day), inMtn * 0.80);
+    col = mix(col, mix(vec3(0.015, 0.022, 0.044), vec3(0.32, 0.36, 0.42), day), inMtn * 0.80 * (1.0 - shore));
     // Distant misty harbour skyline towers (sharpened inside raindrops!)
     float sbw = 0.052;
     float sid = floor(dUv.x / sbw);
@@ -3411,13 +3413,14 @@ vec3 penthouseBackdrop(vec2 uv, float aspect, float ph, float en, float day, flo
     float sTop = wl - (0.04 + 0.13 * sh);
     float sEdge = mix(0.020, 0.006, clarity);
     float inSkyB = smoothstep(sTop - sEdge, sTop + sEdge, dUv.y);
-    col = mix(col, mix(vec3(0.018, 0.028, 0.052), vec3(0.30, 0.34, 0.40), day), inSkyB * 0.68);
-  } else {
+    col = mix(col, mix(vec3(0.018, 0.028, 0.052), vec3(0.30, 0.34, 0.40), day), inSkyB * 0.68 * (1.0 - shore));
+  }
+  if (dUv.y > wl - 0.045) {
     // Shimmering harbour water reflections below wl
-    float dy = dUv.y - wl;
+    float dy = max(dUv.y - wl, 0.0);
     float rip = sin(dy * 95.0 - ph * 1.1 + dUv.x * 18.0) * 0.012;
     float refBands = exp(-pow(sin((dUv.x + rip) * 19.0), 2.0) * mix(4.0, 8.0, clarity)) * exp(-dy * 3.6);
-    col += mix(vec3(1.0, 0.78, 0.42), vec3(0.45, 0.76, 1.0), 0.35 + 0.35 * sin(dUv.x * 12.0)) * refBands * mix(0.24, 0.36, clarity) * (1.0 - 0.5 * day);
+    col += mix(vec3(1.0, 0.78, 0.42), vec3(0.45, 0.76, 1.0), 0.35 + 0.35 * sin(dUv.x * 12.0)) * refBands * mix(0.24, 0.36, clarity) * (1.0 - 0.5 * day) * shore;
   }
 
   // Focal Depth 1 (16 tiny crisp distant harbour lights riding Plane 2 at 0.55x parallax)
