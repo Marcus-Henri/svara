@@ -965,3 +965,14 @@ body.painting.gallery-rest.paint-lite .pause-btn:not(.fs-btn), body.painting.gal
 .np-row.off .np-go .np-ic, .np-row.off .np-go .np-name { opacity: .68; }
 .np-flash { outline: 2px solid var(--gold); outline-offset: 6px; border-radius: 8px; }
 @media (max-width: 860px) and (orientation: portrait) { .panel-tab { left: 50%; top: auto; bottom: calc(12px + env(safe-area-inset-bottom)); transform: translateX(-50%); writing-mode: horizontal-tb; padding: 13px 24px; border: 1px solid var(--line); border-radius: 999px; } }
+
+/* ---- the picker for Now playing: choices and sliders beside the rail */
+.adjust .fg-card { padding-right: 6px; }
+.adjust .fg-t i { white-space: normal; }
+.adj-slider { padding: 8px 6px 12px; }
+.adj-slider label { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 4px; font-size: 13.5px; color: var(--ivory); }
+.adj-slider label span { color: var(--gold-dim); }
+.adj-slider input { width: 100%; }
+.adj-note { margin: 6px 4px 4px; font-size: 12.5px; line-height: 1.45; color: var(--muted); }
+.adj-act { display: block; width: 100%; min-height: 46px; margin: 10px 0 4px; border-radius: 12px; border: 1px solid var(--gold); background: rgba(214,178,94,.16); color: var(--gold-bright); font-size: 15px; cursor: pointer; }
+.adj-act:hover { background: rgba(214,178,94,.26); }

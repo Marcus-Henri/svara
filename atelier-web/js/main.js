@@ -2757,7 +2757,7 @@ addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT' && (e.target.type === 'text' || e.target.type === 'email' || e.target.type === 'number')) return;
   if (e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA') return;
   if (e.ctrlKey || e.metaKey || e.altKey) return;
-  if (e.key === 'Escape') { hideLoreCard(); if (S.galleryMode) { toggleGalleryMode(false); return; } if (npEl && !npEl.hidden) { npOpen(false); npBtn.focus(); } else if (!$('#veil').hidden) closeModal($('#veil')); else if (!$('#safety').hidden) binauralDecline(); else if (!$('#pro').hidden) closeModal($('#pro')); else if (!$('#about').hidden) closeAbout(); else if (!$('#join').hidden) closeJoin(); else if (!$('#lore').hidden) closeLore(); else if (!gal.hidden || !$('#mrail').hidden || !$('#scenes').hidden) closeDrawers(); else if (S.zen) toggleZen(false); else if (paintQuiet) paintFull(); return; }
+  if (e.key === 'Escape') { hideLoreCard(); if (S.galleryMode) { toggleGalleryMode(false); return; } if (npEl && !npEl.hidden) { npOpen(false); npBtn.focus(); } else if (!$('#veil').hidden) closeModal($('#veil')); else if (!$('#safety').hidden) binauralDecline(); else if (!$('#pro').hidden) closeModal($('#pro')); else if (!$('#about').hidden) closeAbout(); else if (!$('#join').hidden) closeJoin(); else if (!$('#lore').hidden) closeLore(); else if (!gal.hidden || !$('#mrail').hidden || !$('#scenes').hidden || !adjEl.hidden) closeDrawers(); else if (S.zen) toggleZen(false); else if (paintQuiet) paintFull(); return; }
   if (modalStack.length > 0 || S.noKeys) return;
   if (!plate || $('#splash').classList.contains('gone') === false) return;
   if (e.key === 'F' && e.shiftKey) { toggleGalleryMode(); return; }
@@ -3536,11 +3536,14 @@ const looksEl = $('#looks');
 if ('ResizeObserver' in window) new ResizeObserver(() => document.documentElement.style.setProperty('--looks-h', looksEl.offsetHeight + 'px')).observe(looksEl);
 const mrailEl = $('#mrail');
 const scenesEl = $('#scenes');
+const adjEl = el('div', 'figgal soundgal mrail adjust'); adjEl.id = 'adjust'; adjEl.hidden = true; adjEl.setAttribute('role', 'dialog'); adjEl.setAttribute('aria-label', 'Change what is playing');
+scenesEl.after(adjEl);
 const lookBtns = [];
 function closeDrawers(except) {
   if (except !== gal && !gal.hidden) gal.hidden = true;
   if (except !== mrailEl && !mrailEl.hidden) mrailEl.hidden = true;
   if (except !== scenesEl && !scenesEl.hidden) scenesEl.hidden = true;
+  if (except !== adjEl && !adjEl.hidden) adjEl.hidden = true;
   if (kalEl && except !== kalEl && !kalEl.hidden) kalEl.hidden = true;
   if (paintEl && except !== paintEl && !paintEl.hidden) paintEl.hidden = true;
   syncLooks();
@@ -4888,11 +4891,92 @@ function npSlider(id, label) {
   fill(); return s;
 }
 let npKey = '';
+/* The picker beside the rail, for everything in Now playing that is not music or a soundscape: it lists the choices, or
+   holds the sliders, and leaves the left panel where it is. */
+const ADJ_TEXT = { sleep: 'Drift off to a soundscape. The sound fades slowly to silence, the screen dims, and everything rests when the time is up.', sit: 'Sit with the plate. A bowl opens the session, soft bells can mark the time, and the sound fades into silence at the end.', hg: 'Watch fine sand gather grain by grain. A warm singing bowl sounds when the last grain falls.', journey: 'A guided ascent through all seven chakras with slow glissandi between each tone.', focus: 'A slow beat your mind hears between two tones, one in each ear. Put on headphones. Svara is not a medical treatment.' };
+const ADJ = {
+  tone: { title: 'Tone', blocks: [{ chakras: true }, { slider: 'amp', label: 'Tone volume' }] },
+  scape: { title: 'Ambience', blocks: [{ slider: 'scapevol', label: 'Ambience volume' }, { choice: 'scape', icon: (i) => ico('scape' + i) || ' ' }] },
+  textures: { title: 'Textures', blocks: [{ slider: 'rain', label: 'Soft rain' }, { slider: 'wind', label: 'Distant wind' }, { slider: 'sand', label: 'Sand whisper' }, { slider: 'drops', label: 'Water drops' }] },
+  om: { title: 'Resonance', blocks: [{ slider: 'om', label: 'OM harmonic drone (136.1 Hz)' }] },
+  sky: { title: 'Sky', blocks: [{ slider: 'stars', label: 'Stars' }, { slider: 'mand', label: 'Lotus mandala' }] },
+  quotes: { title: 'Words', blocks: [{ choice: 'quotes', icon: () => ico('quote') || ' ' }] },
+  breath: { title: 'Breath guide', blocks: [{ choice: 'breath', icon: () => ico('breath') || ' ' }] },
+  sleep: { title: 'Sleep mode', blocks: [{ note: ADJ_TEXT.sleep }, { group: 'How long' }, { choice: 'sleepdur' }, { action: '#sleepbtn' }] },
+  focus: { title: 'Focus', blocks: [{ note: ADJ_TEXT.focus }, { group: 'Goal' }, { choice: 'focusgoal', desc: (i) => FOCUS_GOALS[i].note }, { group: 'How long' }, { choice: 'focusdur' }, { slider: 'focusvol', label: 'Beat level' }, { action: '#focusbtn' }] },
+  sit: { title: 'Stillness', blocks: [{ note: ADJ_TEXT.sit }, { group: 'How long' }, { choice: 'sitdur' }, { group: 'Bells' }, { choice: 'sitbell' }, { action: '#sitbtn' }] },
+  hg: { title: 'Sandglass', blocks: [{ note: ADJ_TEXT.hg }, { group: 'How long' }, { choice: 'hgdur', hide: (i) => i >= 5 }, { group: 'Style' }, { choice: 'hgstyle' }, { action: '#hgbtn' }, { action: '#hgflip' }] },
+  sess: { title: 'Guided session', blocks: [{ choice: 'session', desc: (i) => SESSIONS[i].blurb }, { action: '#sessbtn' }] },
+  journey: { title: 'Chakra journey', blocks: [{ note: ADJ_TEXT.journey }, { group: 'Pace' }, { choice: 'jdur' }, { action: '#jbtn' }] },
+};
+const ADJ_ALIAS = { rain: 'textures', wind: 'textures', sand: 'textures', drops: 'textures', stars: 'sky', mand: 'sky' };
+let adjKey = '';
+function adjSlider(id, label) {
+  const src = ctl[id].el, wrap = el('div', 'adj-slider'), s = el('input', 'np-vol'); s.type = 'range';
+  s.min = src.min; s.max = src.max; s.step = src.step; s.value = src.value; s.setAttribute('aria-label', label);
+  const out = el('span', '', ''), fill = () => { s.style.setProperty('--p', ((s.value - s.min) / (s.max - s.min) * 100) + '%'); out.textContent = Math.round((s.value - s.min) / (s.max - s.min) * 100) + '%'; };
+  s.addEventListener('input', () => { src.value = s.value; src.dispatchEvent(new Event('input')); s.value = src.value; fill(); });
+  s.addEventListener('pointerup', () => s.blur());
+  fill(); wrap.append(el('label', '', ''), s); wrap.firstChild.append(el('span', '', escHtml(label)), out); wrap.firstChild.firstChild.textContent = label;
+  return wrap;
+}
+function renderAdjust(key) {
+  const spec = ADJ[key]; if (!spec) return;
+  adjKey = key; adjEl.innerHTML = '';
+  const head = el('div', 'fg-head', `<b>${spec.title}</b><span>Tap to change</span>`);
+  const x = el('button', 'fg-x', '\u00D7'); x.type = 'button'; x.setAttribute('aria-label', 'Close'); x.addEventListener('click', () => closeDrawers());
+  head.appendChild(x); adjEl.appendChild(head);
+  const syncs = [], later = [];
+  const card = (svg, name, desc) => {
+    const c = el('div', 'fg-card'), b = el('button', 'fg-main', `${svg ? `<span class="fg-ic">${svg}</span>` : ''}<span class="fg-t"><b>${escHtml(name)}</b>${desc ? `<i>${escHtml(desc)}</i>` : ''}</span>`); b.type = 'button';
+    c.appendChild(b); adjEl.appendChild(c); return [c, b];
+  };
+  spec.blocks.forEach((blk) => {
+    if (blk.group) adjEl.appendChild(el('div', 'fg-group', blk.group));
+    else if (blk.note) adjEl.appendChild(el('p', 'adj-note', blk.note));
+    else if (blk.slider) adjEl.appendChild(adjSlider(blk.slider, blk.label));
+    else if (blk.chakras) {
+      adjEl.appendChild(el('div', 'fg-group', 'Chakra tone'));
+      for (let i = 0; i < 7; i++) {
+        const [c, b] = card('', chakraName(i), `${Math.round(tuningHz(i))} Hz`);
+        b.addEventListener('click', () => { if (S.free) S.free = false; selectChakra(i, false); setTimeout(() => syncs.forEach((f) => f()), 120); });
+        syncs.push(() => c.classList.toggle('on', !S.free && S.chakra === i));
+      }
+    } else if (blk.choice) {
+      const id = blk.choice, sel = ctl[id].el;
+      [...sel.options].forEach((o) => {
+        const i = +o.value; if (blk.hide && blk.hide(i)) return;
+        const [c, b] = card(blk.icon ? blk.icon(i) : '', o.textContent, blk.desc ? blk.desc(i) : '');
+        b.addEventListener('click', () => { sel.value = String(i); sel.dispatchEvent(new Event('change')); setTimeout(() => { syncs.forEach((f) => f()); if (adjKey === key && /^(session|focusgoal)$/.test(id)) renderAdjust(key); }, 120); });
+        syncs.push(() => { c.classList.toggle('on', +sel.value === i); const g = GATES[id]; c.classList.toggle('pro', !!(g && !can(g.f) && !g.ok(i))); });
+      });
+    } else if (blk.action) {
+      const target = document.querySelector(blk.action); if (!target) return;
+      const b = el('button', 'adj-act', target.textContent); b.type = 'button';
+      b.addEventListener('click', () => { target.click(); setTimeout(() => { b.textContent = target.textContent; }, 150); });
+      adjEl.appendChild(b);
+    }
+  });
+  syncs.forEach((f) => f());
+  adjEl.scrollTop = 0;
+}
+function openAdjust(key) {
+  key = ADJ_ALIAS[key] || key; if (!ADJ[key]) return false;
+  renderAdjust(key);
+  if (adjEl.hidden) { closeDrawers(adjEl); adjEl.hidden = false; syncLooks(); }
+  return true;
+}
 // where each layer is chosen: a drawer beside the rail, or its place in the panel
 function npGo(key) {
   const quiet = paintQuiet || (S.zen && !!paintNow());
   npOpen(false); if (S.zen) toggleZen(false);
   const drawer = key === 'music' || key === 'wander' ? mrailEl : key === 'scenedrift' ? scenesEl : key === 'picture' ? paintEl : null;
+  if (ADJ[ADJ_ALIAS[key] || key]) {
+    if (quiet) paintQuiet = true;
+    if (sheetMQ.matches && sheetState > 0) applySheet(0);
+    setTimeout(() => openAdjust(key), 0);
+    return;
+  }
   if (drawer || key === 'fig') {
     if (quiet) paintQuiet = true;                                   // choosing from a drawer leaves the panel away
     if (sheetMQ.matches && sheetState > 0) applySheet(0);
@@ -5162,7 +5246,7 @@ function installApp() {
 }
 addEventListener('offline', () => toast('You are offline \u00B7 Svara keeps working', 4000));
 addEventListener('online', () => toast('Back online', 2000));
-const APP_VERSION = 'v5.20';
+const APP_VERSION = 'v5.21';
 $('#appver').textContent = APP_VERSION;
 if (planName() === 'pro') { const bt = $('.brand-title'); if (bt && bt.firstChild) { bt.firstChild.textContent = 'SVARA '; const pr = el('span', 'brand-pro', 'Pro'); bt.insertBefore(pr, $('#appver')); } }
 (() => {
