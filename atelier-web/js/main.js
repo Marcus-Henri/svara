@@ -1,6 +1,6 @@
 import { SandPlate, FallbackPlate, modeForHz, computeAstroInfo } from './sand.js';
 import { AudioEngine, SCALES, KEYS, STYLES, INSTRUMENTS, TIMBRES, INTONATIONS } from './audio.js';
-import { can, planName, OVERRIDE } from './features.js';
+import { can, planName, OVERRIDE, trialInfo } from './features.js';
 import { hasLicense, licenseHint, removeLicense, releaseLicense, unlock, recheck, buyUrl, campaignCode, rememberCampaign, PORTAL, LAUNCH } from './license.js';
 import { chakraSVG, brandLotusSVG, ORB_FACTS } from './symbols.js';
 import { detectPitch, noteName } from './voice.js';
@@ -155,9 +155,80 @@ function gate(feature) {
   if (can(feature)) return true;
   openPro(feature); return false;
 }
+
+/* ================================================================== the footer of every drawer: Free versus Pro, and the TV */
+const footHidden = new Set();
+function footTxt(kind) {
+  const styles = STYLES.map((_, i) => i).filter((i) => i > 0 && !GONE.style.includes(i)).length;
+  switch (kind) {
+    case 'music': return `Free: ${FREE_STYLES.length - 1} music styles. Pro: all ${styles}, every instrument, and Drift.`;
+    case 'worlds': return 'Free: the Lotus, the Flower of Life and six living worlds. Pro: every world and symbol.';
+    case 'amb': case 'scape': case 'textures': return 'Free: rain, ocean and forest. Pro: every ambience and the texture beds.';
+    case 'sleep': return 'Free: a 20 or 30 minute sleep. Pro: longer nights.';
+    case 'focus': return 'Free: Calm Mind and Earth Resonance, 25 minutes. Pro: every goal, up to 90 minutes.';
+    case 'sit': return 'Free: stillness up to 10 minutes. Pro: 15 to 60 minute sessions.';
+    case 'paint': return `Free: ${PAINT_FREE.length} museum paintings. Pro: more than 4,000, and your favourites as a slideshow.`;
+    case 'kalei': return 'Free: a taste of kaleidoscopes. Pro: every kaleidoscope, rainy windows, Fractal Journey, and your own photo.';
+    case 'look': return `Free: ${PAINT_FREE.length} paintings and six living worlds. Pro: more than 4,000 paintings, every world, kaleidoscopes and Fractal Journey.`;
+    default: return `Free: ${PAINT_FREE.length} paintings, ${FREE_STYLES.length - 1} music styles, six living worlds. Pro: everything, once, for good.`;
+  }
+}
+function footSig(kind) { const t = trialInfo(); return [kind, planName(), hasLicense(), t.state, t.left, footHidden.has(kind), LAUNCH.on].join('|'); }
+function makeFoot(kind) {
+  const d = el('div', 'dfoot');
+  if (planName() !== 'pro' && !footHidden.has(kind)) {
+    const t = trialInfo();
+    const row = el('div', 'dfoot-pro');
+    const msg = t.state === 'on' ? `Welcome week: everything is open, ${t.left} ${t.left === 1 ? 'day' : 'days'} left.` : footTxt(kind);
+    row.appendChild(el('span', 'dfoot-t', escHtml(msg)));
+    const b = el('button', 'dfoot-btn pro', (t.state === 'on' ? 'Keep it' : 'See Pro') + ' \u00B7 ' + (LAUNCH.on ? LAUNCH.price : LAUNCH.list)); b.type = 'button';
+    b.addEventListener('click', () => openPro());
+    const x = el('button', 'dfoot-x', '\u00D7'); x.type = 'button'; x.setAttribute('aria-label', 'Hide this note');
+    x.addEventListener('click', () => { footHidden.add(kind); refreshFoots(); npFoot(); });
+    row.appendChild(b); row.appendChild(x); d.appendChild(row);
+  }
+  const tv = el('button', 'dfoot-btn tv', 'Show on your TV'); tv.type = 'button'; tv.title = 'Cast, AirPlay or mirror Svara to a television';
+  tv.addEventListener('click', () => openCast());
+  d.appendChild(tv);
+  return d;
+}
+function attachFoot(root, kind) {
+  if (!root) return;
+  const sig = footSig(kind);
+  if (root._footSig === sig && root._foot && root.lastElementChild === root._foot) return;
+  if (root._foot && root._foot.parentNode === root) root._foot.remove();
+  root._foot = makeFoot(kind); root._footSig = sig; root.appendChild(root._foot);
+}
+function refreshFoots() {
+  try {
+    attachFoot(gal, 'worlds'); attachFoot(mrailEl, 'music'); attachFoot(scenesEl, 'amb'); attachFoot(adjEl, adjKey || 'default');
+    attachFoot(kalEl, 'kalei'); attachFoot(paintEl, 'paint');
+  } catch (e) { /* not built yet */ }
+}
+function npFoot() {
+  const h = $('#np-foot'); if (!h) return;
+  const sig = footSig('np'); if (h.dataset.sig === sig && h.firstChild) return;
+  h.dataset.sig = sig; h.replaceChildren(makeFoot('np'));
+}
+// the welcome week's two quiet moments: a line when it begins, and one honest page when it ends
+function trialNotes() {
+  const tr = trialInfo();
+  try {
+    if (tr.state === 'on' && !localStorage.getItem('svara.trial.logged')) {
+      localStorage.setItem('svara.trial.logged', '1'); countEvent('trial-start');
+      toast('Welcome week: everything in Svara is open for seven days.', 6000);
+    } else if (tr.state === 'ended' && !localStorage.getItem('svara.trial.endseen')) {
+      localStorage.setItem('svara.trial.endseen', '1'); countEvent('trial-end');
+      const n = paintHearts.length;
+      const kept = n ? `You kept ${n} ${n === 1 ? 'painting' : 'paintings'} this week. ` : '';
+      openPro(null, { lead: `Your welcome week has ended. ${kept}Your hearts, recent pictures and settings are all still here. Pro keeps every style, world and painting open, once, for good${LAUNCH.on ? `: ${LAUNCH.price} for the first ${LAUNCH.seats} buyers` : ''}.` });
+    }
+  } catch (e) { /* never in the way */ }
+}
 function openPro(feature, opts) {
   countEvent('pro-dialog');
-  const lead = feature && FEATURE_NAME[feature] ? `${FEATURE_NAME[feature]} is part of Svara Pro.` : 'Svara is free to play. Pro opens every style, world and sleep night, once, for good.';
+  const tr = trialInfo();
+  const lead = opts && opts.lead ? opts.lead : tr.state === 'on' ? `Your welcome week is on: everything is open for ${tr.left} more ${tr.left === 1 ? 'day' : 'days'}. Pro keeps it open for good.` : feature && FEATURE_NAME[feature] ? `${FEATURE_NAME[feature]} is part of Svara Pro.` : 'Svara is free to play. Pro opens every style, world and sleep night, once, for good.';
   $('#pro-lead').textContent = lead;
   $('#pro-free').innerHTML = PRO_LIST.free.map((x) => `<li>${x}</li>`).join('');
   $('#pro-pro').innerHTML = PRO_LIST.pro.map((x) => `<li>${x}</li>`).join('');
@@ -222,6 +293,7 @@ function markLocks() {
   if (ctl.fig && !can('figures') && !GATES.fig.ok(ctl.fig.get())) ctl.fig.set(1, false);     // free plan: Drift is Pro, so begin with the Flower of Life
   const chip = $('#planchip');
   if (OVERRIDE) { chip.hidden = false; chip.textContent = OVERRIDE === 'free' ? 'Free \u00B7 upgrade' : 'Pro'; chip.className = 'ver planchip ' + OVERRIDE; }
+  else if (trialInfo().state === 'on') { const tl = trialInfo().left; if (tl <= 4) { chip.hidden = false; chip.textContent = 'Welcome week \u00B7 ' + tl + (tl === 1 ? ' day' : ' days') + ' left'; chip.className = 'ver planchip free'; } else chip.hidden = true; }
   else if (!can('music')) { chip.hidden = false; chip.textContent = 'Get Pro'; chip.className = 'ver planchip free'; }
   else { chip.hidden = true; }
   if (typeof syncLooks === 'function' && ctl.fig) syncLooks();
@@ -3648,6 +3720,7 @@ function togglePin(fig) {
 }
 function syncLooks() {
   if (!ctl.fig || !ctl.plate) return;
+  refreshFoots();
   const f = ctl.fig.get(), on = ctl.plate.get();
   lookBtns.forEach(([b, L]) => {
     if (L.gallery) { const open = gal && !gal.hidden; b.setAttribute('aria-pressed', open ? 'true' : 'false'); b.setAttribute('aria-expanded', open ? 'true' : 'false'); return; }
@@ -3775,6 +3848,7 @@ function renderGallery() {
       gal.appendChild(card);
     });
   });
+  refreshFoots();
 }
 function toggleGallery() {
   toggleDrawer(gal);
@@ -5127,6 +5201,7 @@ function renderAdjust(key) {
   });
   syncs.forEach((f) => f());
   adjEl.scrollTop = 0;
+  refreshFoots();
 }
 function openAdjust(key) {
   key = ADJ_ALIAS[key] || key; if (!ADJ[key]) return false;
@@ -5169,6 +5244,7 @@ const npGoButton = (key, icon, cat, name) => {
 };
 function npRender(force) {
   if (!npEl || npEl.hidden) return;
+  npFoot();
   // Never wipe DOM mid-interaction if a keyboard/screen-reader user is focused inside the lists
   const focusedInList = !force && document.activeElement && (npEl.querySelector('.np-list')?.contains(document.activeElement) || npEl.querySelector('.np-mixes')?.contains(document.activeElement));
   if (focusedInList) return;
@@ -5418,7 +5494,7 @@ function installApp() {
 }
 addEventListener('offline', () => toast('You are offline \u00B7 Svara keeps working', 4000));
 addEventListener('online', () => toast('Back online', 2000));
-const APP_VERSION = 'v5.24';
+const APP_VERSION = 'v5.25';
 $('#appver').textContent = APP_VERSION;
 if (planName() === 'pro') { const bt = $('.brand-title'); if (bt && bt.firstChild) { bt.firstChild.textContent = 'SVARA '; const pr = el('span', 'brand-pro', 'Pro'); bt.insertBefore(pr, $('#appver')); } }
 (() => {
@@ -5464,6 +5540,7 @@ function enterFullScreen() {
 }
 $('#enter').addEventListener('click', () => {
   countEvent('enter');
+  setTimeout(trialNotes, 6500);
   enterFullScreen();
   $('#splash').classList.add('gone');
   $('#splash').inert = true;                 // Tab must not land on the hidden welcome screen

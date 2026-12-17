@@ -20,7 +20,7 @@ if (live && CF_TOKEN) {
 // Five steps on the way to a sale are also counted, once per visit, by Svara's own small server: the step's
 // name and the campaign tag of the link used, nothing about the visitor. Nothing is sent for anyone whose
 // browser asks not to be tracked.
-const STEPS = { 'enter': 'enter', 'gallery-open': 'gallery', 'pro-dialog': 'pro_box', 'pro-buy-click': 'buy_click', 'pro-unlocked': 'unlocked' };
+const STEPS = { 'enter': 'enter', 'gallery-open': 'gallery', 'pro-dialog': 'pro_box', 'pro-buy-click': 'buy_click', 'pro-unlocked': 'unlocked', 'trial-start': 'trial_start', 'trial-end': 'trial_end' };
 const sent = new Set();
 export function countEvent(name) {
   const step = STEPS[name];

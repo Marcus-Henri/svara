@@ -74,7 +74,7 @@ async function subscribe(request, env, url) {
 
 // POST /api/ping  one line in the Worker's log for a step towards a sale. No address, cookie or device
 // detail is written: only the step and the campaign tag. Read them in Cloudflare: the svara Worker, Logs.
-const STEPS = new Set(['enter', 'gallery', 'pro_box', 'buy_click', 'unlocked']);
+const STEPS = new Set(['enter', 'gallery', 'pro_box', 'buy_click', 'unlocked', 'trial_start', 'trial_end']);
 const tag = (v) => String(v || '').replace(/[^A-Za-z0-9._~-]/g, '').slice(0, 40);
 async function ping(request, url) {
   if (request.method !== 'POST') return reply(405, { ok: false, error: 'method' }, { Allow: 'POST' });

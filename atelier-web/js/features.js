@@ -54,6 +54,26 @@ export const FEATURES = {
   figures: 'pro',           // Metatron's Cube, Infinity, Golden tunnel, Gold filigree (the Flower of Life is free)
 };
 
+// The welcome week: the first seven days from a visitor's first visit, everything is open except 4K stills and recording.
+// It lives only on this device (one date in local storage). A bought license ends the story: Pro is simply Pro.
+const TRIAL_KEY = 'svara.trial', TRIAL_DAYS = 7, DAY_MS = 86400000;
+const TRIAL_OFF = ['export', 'shareCardClean'];
+const trialStart = (() => {
+  if (OVERRIDE) return 0;
+  try { let t = +localStorage.getItem(TRIAL_KEY); if (!t) { t = Date.now(); localStorage.setItem(TRIAL_KEY, String(t)); } return t; } catch (e) { return 0; }
+})();
+let _tri = null, _triAt = 0;
+export function trialInfo() {
+  const now = Date.now();
+  if (_tri && now - _triAt < 20000) return _tri;
+  let r = { state: 'none', left: 0 };
+  if (trialStart && !hasLicense()) {
+    const ms = TRIAL_DAYS * DAY_MS - (now - trialStart);
+    r = ms > 0 ? { state: 'on', left: Math.ceil(ms / DAY_MS) } : { state: 'ended', left: 0 };
+  }
+  _tri = r; _triAt = now; return r;
+}
+
 // What the edition is right now: 'free' or 'pro'.
 export function planName() {
   if (OVERRIDE) return OVERRIDE;
@@ -63,5 +83,6 @@ export function planName() {
 export function can(feature) {
   if (!OVERRIDE && PREVIEW_ALL) return true;
   const tier = FEATURES[feature] || 'pro';
-  return tier === 'free' || planName() === 'pro';
+  if (tier === 'free' || planName() === 'pro') return true;
+  return trialInfo().state === 'on' && !TRIAL_OFF.includes(feature);
 }

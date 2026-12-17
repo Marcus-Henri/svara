@@ -1034,3 +1034,18 @@ body.can-fs.zen.zen-peek .fs-btn { right: 278px; }
 #plabel.bare .views > :not(.heart) { display: none; }
 #plabel.brief .views { visibility: hidden; }
 #plabel .views .heart { min-width: 44px; min-height: 36px; }
+
+/* the footer of every drawer and of Now playing: Free versus Pro, and Show on your TV */
+#np-foot { display: contents; }
+.dfoot { position: sticky; bottom: -12px; margin: 12px -14px -12px; padding: 10px 14px 12px; display: flex; flex-direction: column; gap: 8px; background: #0a0b0e; border-top: 1px solid var(--line); z-index: 2; }
+.np .dfoot { bottom: -14px; margin: 14px -16px -14px; padding: 10px 16px 14px; }
+body.day .dfoot { background: #f1e9d6; }
+.dfoot-pro { display: flex; align-items: center; gap: 8px; }
+.dfoot-t { flex: 1; font-size: .8125rem; line-height: 1.4; opacity: .88; }
+.dfoot-btn { background: none; border: 1px solid var(--line); color: var(--ivory); border-radius: 999px; padding: 8px 14px; min-height: 38px; font-size: .8125rem; white-space: nowrap; }
+.dfoot-btn:hover { background: rgba(214,178,94,.12); }
+.dfoot-btn.pro { border-color: var(--gold); color: var(--gold-bright); background: rgba(214,178,94,.10); }
+.dfoot-btn.tv { align-self: flex-start; }
+.dfoot-x { background: none; border: 0; color: inherit; opacity: .55; font-size: 1.1rem; min-width: 32px; min-height: 32px; border-radius: 999px; }
+.dfoot-x:hover { opacity: 1; }
+@media (pointer: coarse), (max-width: 860px) { .dfoot-btn { min-height: 44px; } .dfoot-x { min-width: 44px; min-height: 44px; } }
