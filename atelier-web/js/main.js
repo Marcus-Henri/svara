@@ -1,7 +1,7 @@
 import { SandPlate, FallbackPlate, modeForHz, computeAstroInfo } from './sand.js';
 import { AudioEngine, SCALES, KEYS, STYLES, INSTRUMENTS, TIMBRES, INTONATIONS } from './audio.js';
 import { can, planName, OVERRIDE } from './features.js';
-import { hasLicense, licenseHint, removeLicense, releaseLicense, unlock, recheck, buyUrl, campaignCode, rememberCampaign, PORTAL } from './license.js';
+import { hasLicense, licenseHint, removeLicense, releaseLicense, unlock, recheck, buyUrl, campaignCode, rememberCampaign, PORTAL, LAUNCH } from './license.js';
 import { chakraSVG, brandLotusSVG, ORB_FACTS } from './symbols.js';
 import { detectPitch, noteName } from './voice.js';
 import { countEvent } from './insights.js';
@@ -147,7 +147,7 @@ const GATES = {                 // control id -> the feature it needs, and which
 };
 for (const [id, g] of Object.entries(GATES)) { const base = g.ok; g.ok = (v) => base(v) || SHARE_PASS[id] === v; }
 const PRO_LIST = {
-  free: ['Today\u2019s painting, three more masterpieces and today\u2019s mandala', 'Eight music styles, including Piano Nocturne, Airports Drift and Clair de Lune', 'Six living worlds, including Rain on Glass and Kyoto Courtyard', 'Rain, thunderstorm, ocean and forest sounds', 'A 30 minute sleep session and 25 minute focus', 'Chakra tones, the sand plate, the breath guide and the lore', 'Share cards and links, with a small Svara mark'],
+  free: ['Today\u2019s painting, twenty more masterpieces to browse, and today\u2019s mandala', 'Eight music styles, including Piano Nocturne, Airports Drift and Clair de Lune', 'Six living worlds, including Rain on Glass and Kyoto Courtyard', 'Rain, thunderstorm, ocean and forest sounds', 'A 30 minute sleep session and 25 minute focus', 'Chakra tones, the sand plate, the breath guide and the lore', 'Share cards and links, with a small Svara mark'],
   pro: ['More than 4,000 museum paintings and Japanese prints, as painted or gently alive', 'Gallery slideshow and your favourites', 'Rainy windows, one with your own photo, kaleidoscopes and Fractal Journey', 'Every music style, instrument and ambience', 'All 19 living worlds and every sacred symbol', 'Sleep for the whole night, up to 8 hours, and 50 or 90 minute focus', 'Wander and Drift: music and pictures change on their own', 'Guided journeys and sessions', '4K stills, audio and video capture, loops and saved settings'],
 };
 const FEATURE_NAME = { focus: 'Every Focus goal and longer sessions', music: 'Every music style and instrument', soundscapesAll: 'More ambience', asmr: 'Texture beds and soundscapes', wander: 'Wander', drift: 'Drift', circle: 'The mandala plate', stillnessLong: 'Longer stillness sessions', sleep: 'Sleep mode', packs: 'The Night and Nature soundscapes', pour: 'Pour all the sand', journey: 'The guided journey', sessions: 'Guided sessions', chakraSessions: 'The seven chakra sessions', export: '4K stills and recording', presets: 'Saved settings', loops: 'Layered loops', figures: 'Every sacred figure and living world', paint: 'The whole painting gallery', kalei: 'Every kaleidoscope, rainy window and journey' };
@@ -173,7 +173,9 @@ function paintPro(opts) {
   $('#pro-own').hidden = !own;
   $('#pro-own-key').textContent = own ? 'Key ' + licenseHint() : '';
   const buy = $('#pro-buy'); buy.href = buyUrl('pro-dialog');
-  $('#pro-code').textContent = code ? 'Your code ' + code + ' is added for you at checkout.' : '';
+  $('#pro-code').textContent = code ? 'Your code ' + code + ' is added for you at checkout.' : LAUNCH.on ? 'The launch price is added for you at checkout.' : '';
+  $('#pro-amt').textContent = LAUNCH.on ? LAUNCH.price : LAUNCH.list; $('#pro-was').hidden = !LAUNCH.on;
+  $('#pro-once').textContent = LAUNCH.on ? `launch price for the first ${LAUNCH.seats} \u00B7 one payment, yours for good` : 'one payment \u00B7 yours for good';
   $('#pro-keybox').hidden = !(opts && opts.paid) && !S.proKeyOpen;
   $('#pro-join').hidden = own;
   const lead = $('#pro-lead');
@@ -483,9 +485,23 @@ function chakraName(i) { return S.lore ? S.lore.chakras[i].name : ['Root', 'Sacr
 
 function setReadout(hz, name, theme) {
   $('#hz').textContent = hz.toFixed(1);
-  const n = $('#cname'); if (n.textContent !== name) { n.style.opacity = 0; n.textContent = name; requestAnimationFrame(() => { n.style.opacity = 1; }); }
+  syncHeader();
   $('#ctheme').textContent = theme || '';
 }
+// the panel is headed by what is playing and what is on the wall, not by a chakra name
+function syncHeader() {
+  const n = $('#cname'); if (!n) return;
+  let name = '';
+  try {
+    const s = ctl.style.get(), pic = paintNow();
+    const music = s ? STYLES[s] : '';
+    const look = pic ? pic.name : (kal && kal.on && kal.current && kal.current.name) || '';
+    name = [music, look].filter(Boolean).join(' \u00B7 ');
+  } catch (e) { name = ''; }
+  if (!name) name = 'Svara';
+  if (n.textContent !== name) { n.style.opacity = 0; n.textContent = name; requestAnimationFrame(() => { n.style.opacity = 1; }); }
+}
+setInterval(syncHeader, 1500);
 function setOrbs() {
   updateMotif(S.chakra);
   [...$('#orbs').children].forEach((o, i) => {
@@ -1104,13 +1120,13 @@ function sleepStart() {
   audio.bpm = Math.min(audio.bpm, 40); audio.density = Math.min(audio.density, 0.26);
   S.sleep = { total: mins * 60, t: 0, last: -1, peek: 0, den0: audio.density, bpm0: audio.bpm, next: 420 + rr(0, 240) };
   keepAwake(true); toggleZen(true);
-  $('#sleepbtn').textContent = 'End sleep mode'; toast(`Sleep mode \u00B7 ${mins >= 120 ? mins / 60 + ' hours' : mins + ' minutes'} \u00B7 tap the screen to peek`, 5000);
+  $('#sleepbtn').textContent = 'End sleep mode'; $('#sleepq').classList.add('on'); toast(`Sleep mode \u00B7 ${mins >= 120 ? mins / 60 + ' hours' : mins + ' minutes'} \u00B7 tap the screen to peek`, 5000);
 }
 function sleepStop(done) {
   if (!S.sleep) return;
   S.sleep = null; $('#sleepveil').style.opacity = 0; keepAwake(false);
   audio.density = ctl.den.get(); audio.bpm = ctl.bpm.get();
-  $('#sleepbtn').textContent = 'Begin sleep mode'; $('#sleepstat').textContent = '';
+  $('#sleepbtn').textContent = 'Begin sleep mode'; $('#sleepstat').textContent = ''; $('#sleepq').classList.remove('on');
   if (done) { togglePause(true); setTimeout(() => audio.setFade(1), 2300); toast('Good night', 6000); }
   else audio.setFade(1, 1);
 }
@@ -1719,6 +1735,23 @@ function voyageTick(dt) {
 }
 
 /* ---------- Gallery / TV Ambient Display Mode (Shift + F): pure museum screen + Wake Lock + 4-min large serif quotes */
+/* Showing Svara on a TV. A web page cannot push itself to a Chromecast without Google's Cast kit and a registered receiver,
+   so this gives the steps for the device in hand (casting the tab carries the sound too) and then starts the calm TV mode. */
+function openCast() {
+  const ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  const mac = /Macintosh/.test(ua) && !ios, android = /Android/.test(ua), chromium = /Chrome|Chromium|Edg\//.test(ua) && !ios;
+  const steps = [];
+  if (ios) steps.push(['iPhone or iPad, to an Apple TV or an AirPlay TV', 'Open Control Centre, tap Screen Mirroring, and choose your TV. The sound comes with it.']);
+  else if (android) steps.push(['Android, to a Chromecast or Google TV', 'In Chrome, open the \u22EE menu, choose Cast, and pick your TV. The sound comes with it.']);
+  else if (chromium) steps.push(['Chrome or Edge, to a Chromecast, Google TV or Cast-ready TV', 'Open the \u22EE menu, choose Cast, save and share, then Cast. Pick your TV, and under Sources choose Cast tab. The sound comes with it.']);
+  if (mac) steps.push(['Safari on a Mac, to an Apple TV or AirPlay TV', 'Click Control Centre in the menu bar, choose Screen Mirroring, and pick your TV.']);
+  if (!ios && !android) steps.push(['On the TV itself', 'Open the TV\u2019s web browser and go to ' + location.host + '. Press Enter, then Gallery / TV mode.']);
+  else steps.push(['On the TV itself', 'Open the TV\u2019s web browser and go to ' + location.host + '.']);
+  const body = $('#cast-body'); body.innerHTML = '<p>Svara shows whatever you are looking at and hearing. Start casting, then choose <b>Start TV mode</b> here to clear the screen for the room.</p>';
+  steps.forEach(([h, t]) => { body.appendChild(el('h3', '', h)); body.appendChild(el('p', '', t)); });
+  body.appendChild(el('p', 'small', 'Tip: turn the TV\u2019s volume up and the computer\u2019s down. Pictures keep their whole frame on the big screen.'));
+  openModal($('#cast'), $('#cast-go'));
+}
 function toggleGalleryMode(force) {
   const on = force != null ? !!force : !S.galleryMode;
   S.galleryMode = on;
@@ -2407,6 +2440,7 @@ function voiceTick(dt) {
 
   f = fold(p, 'Display and access', false, 'Fullscreen, Gallery / TV mode, contrast, shortcuts');
   button(f, `Gallery / TV mode ${kb('Shift+F')}`, 'gold', () => toggleGalleryMode());
+  button(f, 'Show on your TV (Cast, AirPlay)', '', () => openCast());
   button(f, `Zen fullscreen ${kb('H')}`, '', () => toggleZen());
   button(f, `Hide or show the panel ${kb('[')}`, '', () => setPanel(!S.nopanel));
   button(f, `Browser fullscreen ${kb('F')}`, '', toggleFullscreen);
@@ -2593,6 +2627,7 @@ function togglePause(force) {
   S.paused = on; S.pausedFrameDrawn = false; document.body.classList.toggle('paused', on);
   $('#pause').setAttribute('aria-pressed', on ? 'true' : 'false'); $('#pause').setAttribute('aria-label', on ? 'Resume' : 'Pause');
   const dp = $('#d-pause'); if (dp) dp.textContent = on ? 'Resume' : 'Pause';
+  const qp = $('#q-play'); if (qp) qp.textContent = on ? 'Play' : 'Pause';
   audio.setPaused(on);
   try { if ('mediaSession' in navigator) navigator.mediaSession.playbackState = on ? 'paused' : 'playing'; } catch (e) { /* ignore */ }
   toast(on ? 'Paused  ·  tap or press K to resume' : 'Resumed');
@@ -2742,6 +2777,9 @@ $('#themebtn').addEventListener('click', () => {
   toast(next === 'auto' ? 'Live Sky · follows your real clock' : next === 'day' ? 'Daylight' : 'Night', 1800);
 });
 $('#d-share').addEventListener('click', shareCard);
+$('#d-cast').addEventListener('click', () => openCast());
+$('#cast-close').addEventListener('click', () => closeModal($('#cast')));
+$('#cast-go').addEventListener('click', () => { closeModal($('#cast')); toggleGalleryMode(true); });
 $('#d-loop').addEventListener('click', loopRecToggle);
 $('#d-voice').addEventListener('click', toggleVoice);
 $('#d-hide').addEventListener('click', () => setPanel(!S.nopanel));
@@ -2749,15 +2787,16 @@ $('#d-zen').addEventListener('click', () => toggleZen(true));
 $('#panel-close').addEventListener('click', () => setPanel(true));
 $('#panel-tab').addEventListener('click', () => setPanel(false));
 $('#panel-toggle').addEventListener('click', () => { if (paintQuiet && !S.zen) paintFull(); else toggleZen(); });
-$('#q-strike').addEventListener('click', () => strike());
-$('#q-pour').addEventListener('click', () => pourAll());
-$('#q-lore').addEventListener('click', () => openLore());
+$('#q-play').addEventListener('click', () => togglePause());
+$('#q-sleep').addEventListener('click', () => npGo('sleep'));
+$('#q-music').addEventListener('click', () => npGo('music'));
+$('#sleepq').addEventListener('click', () => npGo('sleep'));
 $('#q-zen').addEventListener('click', () => toggleZen());
 addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT' && (e.target.type === 'text' || e.target.type === 'email' || e.target.type === 'number')) return;
   if (e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA') return;
   if (e.ctrlKey || e.metaKey || e.altKey) return;
-  if (e.key === 'Escape') { hideLoreCard(); if (S.galleryMode) { toggleGalleryMode(false); return; } if (npEl && !npEl.hidden) { npOpen(false); npBtn.focus(); } else if (!$('#veil').hidden) closeModal($('#veil')); else if (!$('#safety').hidden) binauralDecline(); else if (!$('#pro').hidden) closeModal($('#pro')); else if (!$('#about').hidden) closeAbout(); else if (!$('#join').hidden) closeJoin(); else if (!$('#lore').hidden) closeLore(); else if (!gal.hidden || !$('#mrail').hidden || !$('#scenes').hidden || !adjEl.hidden) closeDrawers(); else if (S.zen) toggleZen(false); else if (paintQuiet) paintFull(); return; }
+  if (e.key === 'Escape') { hideLoreCard(); if (S.galleryMode) { toggleGalleryMode(false); return; } if (npEl && !npEl.hidden) { npOpen(false); npBtn.focus(); } else if (!$('#veil').hidden) closeModal($('#veil')); else if (!$('#safety').hidden) binauralDecline(); else if (!$('#pro').hidden) closeModal($('#pro')); else if (!$('#cast').hidden) closeModal($('#cast')); else if (!$('#about').hidden) closeAbout(); else if (!$('#join').hidden) closeJoin(); else if (!$('#lore').hidden) closeLore(); else if (!gal.hidden || !$('#mrail').hidden || !$('#scenes').hidden || !adjEl.hidden) closeDrawers(); else if (S.zen) toggleZen(false); else if (paintQuiet) paintFull(); return; }
   if (modalStack.length > 0 || S.noKeys) return;
   if (!plate || $('#splash').classList.contains('gone') === false) return;
   if (e.key === 'F' && e.shiftKey) { toggleGalleryMode(); return; }
@@ -3749,7 +3788,8 @@ document.addEventListener('pointerdown', (e) => {
 
 /* ---------- Paintings: public domain works (National Gallery of Art, and collections worldwide), as painted or gently brought to life */
 const NGA = 'https://api.nga.gov/iiif/';
-const PAINT_FREE = ['0b9cefb5-1ee4-401a-8154-8d4039191a28', '99758d9d-c10b-4d02-a198-7e49afb1f3a6', 'b479275a-4f8a-4702-83c2-9dcc4cbe60ce'];
+const PAINT_FREE = ['0b9cefb5-1ee4-401a-8154-8d4039191a28', '99758d9d-c10b-4d02-a198-7e49afb1f3a6', 'b479275a-4f8a-4702-83c2-9dcc4cbe60ce',
+  '9eae6258-ec1c-442f-b353-a89cff510113', '413faf9b-5d86-468a-8363-eea43c7fe9ba', '73069488-cbc0-412b-a9fd-8094e24e2915', 'f339a180-c87a-446b-8605-060f7b53f1a3', '4f117b4f-4efe-4b2e-88e7-a01975003d95', 'e69c25bb-f772-4ac2-966f-2954eb420a84', '132e789c-27da-4f54-a68d-3e2b691a9448', 'c25be5bf-4592-4102-a908-17082b19542d', '619045a2-672b-4e41-bf0d-f87633686d3b', 'bcc517e0-84c3-4e21-8c08-c9a0181ced29', 'f8b6727d-6998-4f2a-9708-8694b9c69f54', 'b74f7de3-fb66-406b-80b9-3a8381097bf6', 'c49fa4a0-1e3a-4038-b7dd-ad9036146e73', '9fdba581-b3f5-43c5-977a-f0d4c4835581', 'f07617e8-43ad-4954-8223-4b40dce37061', '51c369a2-cc20-43f6-8262-25877c4377eb', '8175e345-711c-463c-9192-9814abaac5b6', '644bd0f2-3a24-4971-a234-3a3a0c76d3ba', '73f10a5d-7d60-4d8f-916e-1ad76ef25421'];
 // Works with nudity, death or violence, as museums hold them: blurred, and left out of the slideshow and the
 // daily painting, until the visitor says "I agree" and turns "Show everything" on. [painter's last name, titles]
 const PAINT_SENSITIVE = [
@@ -3922,6 +3962,15 @@ async function paintOfDay() {
   paintDaily = pick; pick.free = true;
   return pick;
 }
+// desktop splash: today's painting, whole and dimmed, behind the card (not on phones or metered data)
+if (matchMedia('(min-width: 900px) and (pointer: fine)').matches && !(navigator.connection && navigator.connection.saveData)) {
+  setTimeout(async () => {
+    try {
+      const k = await paintOfDay(), a = $('#splash-art'); if (!a || !k || !document.body.classList.contains('on-splash')) return;
+      const img = new Image(); img.onload = () => { a.style.backgroundImage = `url("${img.src}")`; a.classList.add('on'); }; img.src = paintUrl(k, 900);
+    } catch (e) { /* the plain splash is fine */ }
+  }, 700);
+}
 async function paintTodayCard() {
   const k = await paintOfDay();
   if (!paintTodayBtn) return;
@@ -3942,6 +3991,8 @@ async function paintWelcome() {
   if (paintNow() || (kal && kal.on) || modalStack.length) return;
   if (!(await showPainting(k, { keepSound: true }))) return;
   toast(`Today\u2019s painting \u00b7 ${matchMedia('(pointer: coarse)').matches ? 'tap' : 'click'} it for details and controls`, 5200);
+  // the first touch is what it asks for, so it steps aside instead of covering the card that touch brings up
+  addEventListener('pointerdown', () => { const t = $('#toast'); if (t && /^Today/.test(t.textContent)) t.classList.remove('on', 'act'); }, { once: true, capture: true });
 }
 // once a day, a quiet line offering it: a tap shows it, otherwise it fades
 async function paintDayNudge() {
@@ -4902,7 +4953,7 @@ const ADJ = {
   sky: { title: 'Sky', blocks: [{ slider: 'stars', label: 'Stars' }, { slider: 'mand', label: 'Lotus mandala' }] },
   quotes: { title: 'Words', blocks: [{ choice: 'quotes', icon: () => ico('quote') || ' ' }] },
   breath: { title: 'Breath guide', blocks: [{ choice: 'breath', icon: () => ico('breath') || ' ' }] },
-  sleep: { title: 'Sleep mode', blocks: [{ note: ADJ_TEXT.sleep }, { group: 'How long' }, { choice: 'sleepdur' }, { action: '#sleepbtn' }] },
+  sleep: { title: 'Sleep mode', blocks: [{ note: ADJ_TEXT.sleep }, { group: 'How long' }, { choice: 'sleepdur' }, { action: '#sleepbtn' }, { group: 'Other quiet timers' }, { goto: 'hg', label: 'Sandglass \u203A' }, { goto: 'sit', label: 'Stillness \u203A' }] },
   focus: { title: 'Focus', blocks: [{ note: ADJ_TEXT.focus }, { group: 'Goal' }, { choice: 'focusgoal', desc: (i) => FOCUS_GOALS[i].note }, { group: 'How long' }, { choice: 'focusdur' }, { slider: 'focusvol', label: 'Beat level' }, { action: '#focusbtn' }] },
   sit: { title: 'Stillness', blocks: [{ note: ADJ_TEXT.sit }, { group: 'How long' }, { choice: 'sitdur' }, { group: 'Bells' }, { choice: 'sitbell' }, { action: '#sitbtn' }] },
   hg: { title: 'Sandglass', blocks: [{ note: ADJ_TEXT.hg }, { group: 'How long' }, { choice: 'hgdur', hide: (i) => i >= 5 }, { group: 'Style' }, { choice: 'hgstyle' }, { action: '#hgbtn' }, { action: '#hgflip' }] },
@@ -4946,10 +4997,12 @@ function renderAdjust(key) {
       const id = blk.choice, sel = ctl[id].el;
       [...sel.options].forEach((o) => {
         const i = +o.value; if (blk.hide && blk.hide(i)) return;
-        const [c, b] = card(blk.icon ? blk.icon(i) : '', o.textContent, blk.desc ? blk.desc(i) : '');
+        const [c, b] = card(blk.icon ? blk.icon(i) : '', o.textContent.replace(/\s*\u00B7\s*PRO$/, ''), blk.desc ? blk.desc(i) : '');
         b.addEventListener('click', () => { sel.value = String(i); sel.dispatchEvent(new Event('change')); setTimeout(() => { syncs.forEach((f) => f()); if (adjKey === key && /^(session|focusgoal)$/.test(id)) renderAdjust(key); }, 120); });
         syncs.push(() => { c.classList.toggle('on', +sel.value === i); const g = GATES[id]; c.classList.toggle('pro', !!(g && !can(g.f) && !g.ok(i))); });
       });
+    } else if (blk.goto) {
+      const b = el('button', 'adj-act adj-go', blk.label); b.type = 'button'; b.addEventListener('click', () => openAdjust(blk.goto)); adjEl.appendChild(b);
     } else if (blk.action) {
       const target = document.querySelector(blk.action); if (!target) return;
       const b = el('button', 'adj-act', target.textContent); b.type = 'button';
@@ -5246,7 +5299,7 @@ function installApp() {
 }
 addEventListener('offline', () => toast('You are offline \u00B7 Svara keeps working', 4000));
 addEventListener('online', () => toast('Back online', 2000));
-const APP_VERSION = 'v5.21';
+const APP_VERSION = 'v5.22';
 $('#appver').textContent = APP_VERSION;
 if (planName() === 'pro') { const bt = $('.brand-title'); if (bt && bt.firstChild) { bt.firstChild.textContent = 'SVARA '; const pr = el('span', 'brand-pro', 'Pro'); bt.insertBefore(pr, $('#appver')); } }
 (() => {

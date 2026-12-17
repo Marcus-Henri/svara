@@ -50,6 +50,9 @@ export function rememberCampaign() {
   } catch (e) { /* ignore */ }
 }
 export function campaignCode() { try { const r = JSON.parse(localStorage.getItem(REF) || '{}'); return typeof r.code === 'string' && TAG.test(r.code) ? r.code : ''; } catch (e) { return ''; } }
+/* The launch offer. While it lasts the early code is added at checkout for everyone and the dialog shows $39.
+   When the first hundred are sold, set on: false and the price goes back to $49 everywhere. */
+export const LAUNCH = { on: true, code: 'EARLY39', price: '$39', list: '$49', seats: 100 };
 export function buyUrl(placement) {
   let r = {}; try { r = JSON.parse(localStorage.getItem(REF) || '{}') || {}; } catch (e) { r = {}; }
   const ok = (v) => (typeof v === 'string' && TAG.test(v) ? v : '');
@@ -58,7 +61,8 @@ export function buyUrl(placement) {
   u.searchParams.set('utm_medium', ok(r.utm_medium) || 'app');
   u.searchParams.set('utm_campaign', ok(r.utm_campaign) || placement || 'pro-dialog');
   if (ok(r.utm_content)) u.searchParams.set('utm_content', ok(r.utm_content));
-  if (ok(r.code)) u.searchParams.set('discount_code', ok(r.code));
+  const code = ok(r.code) || (LAUNCH.on ? LAUNCH.code : '');
+  if (code) u.searchParams.set('discount_code', code);
   return u.toString();
 }
 
