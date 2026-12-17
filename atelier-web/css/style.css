@@ -146,7 +146,7 @@ body.zen .dock { opacity: 0; visibility: hidden; pointer-events: none; transitio
 body.zen:not(.zen-peek) .pause-btn, body.zen:not(.zen-peek):not(.on-splash) .panel-toggle, body.zen .quick, body.zen .looks { opacity: 0; visibility: hidden; pointer-events: none; }
 body.zen.zen-peek .pause-btn, body.zen.zen-peek:not(.on-splash) .panel-toggle { opacity: 1; visibility: visible; pointer-events: auto; }
 body.zen .pause-btn, body.zen:not(.on-splash) .panel-toggle { transition: opacity .45s ease, visibility .45s ease, background .3s, transform .3s, box-shadow .4s; }
-body.zen:not(.on-splash) .panel-toggle { display: block; position: fixed; left: 18px; top: 18px; right: auto; z-index: 7; min-height: 40px; padding: 8px 16px; border-radius: 999px; background: rgba(8,9,12,.72); border: 1px solid var(--line); color: var(--gold-bright); font-size: .82rem; letter-spacing: .04em; backdrop-filter: blur(10px); }
+body.zen:not(.on-splash) .panel-toggle, body.paint-lite:not(.on-splash) .panel-toggle { display: block; position: fixed; left: 18px; top: 18px; right: auto; z-index: 7; min-height: 40px; padding: 8px 16px; border-radius: 999px; background: rgba(8,9,12,.72); border: 1px solid var(--line); color: var(--gold-bright); font-size: .82rem; letter-spacing: .04em; backdrop-filter: blur(10px); }
 body.zen:not(.on-splash) .panel-toggle:hover, body.zen:not(.on-splash) .panel-toggle:focus-visible { opacity: 1; background: rgba(214,178,94,.16); }
 .breath { position: fixed; top: 34px; left: var(--stage-cx); transform: translateX(-50%); font-family: var(--serif); font-style: italic; font-size: 32px; color: var(--gold-bright); pointer-events: none; opacity: 0; z-index: 3; }
 .caption { position: fixed; left: var(--stage-cx); transform: translateX(-50%); bottom: 112px; width: min(760px, 70vw); text-align: center; font-family: var(--serif); font-style: italic; font-size: 26px; line-height: 1.35; color: var(--ivory); pointer-events: none; opacity: 0; z-index: 3; text-shadow: 0 2px 24px rgba(0,0,0,.7); }
@@ -263,7 +263,7 @@ button, .orb, .tab, select { touch-action: manipulation; }
     border-bottom: 0; transition: height .38s cubic-bezier(.2,.8,.2,1), transform .5s ease, opacity .4s ease;
   }
   #panel.dragging { transition: none; }
-  body.zen #panel { transform: translateY(110%); }
+  body.zen #panel, body.nopanel #panel { transform: translateY(110%); }
   .grab { display: flex; justify-content: center; align-items: center; height: 44px; margin: 0 -14px; cursor: grab; touch-action: none; flex: none; }
   .grab span { width: 46px; height: 5px; border-radius: 3px; background: rgba(214,178,94,.48); }
   .brand { display: flex; margin-bottom: 4px; align-items: baseline; }
@@ -290,7 +290,7 @@ button, .orb, .tab, select { touch-action: manipulation; }
   .pages { padding: 12px 2px 6px 0; }
   .foot { display: none; }
   .dock { display: none; }
-  .panel-toggle, body.zen:not(.on-splash) .panel-toggle { display: block; position: fixed; left: auto; right: 12px; top: calc(12px + env(safe-area-inset-top)); z-index: 7; min-height: 44px; padding: 9px 16px; border-radius: 999px; background: rgba(8,9,12,.82); border: 1px solid var(--line); color: var(--ivory); font-size: 14px; opacity: 1; backdrop-filter: blur(8px); }
+  .panel-toggle, body.zen:not(.on-splash) .panel-toggle, body.paint-lite:not(.on-splash) .panel-toggle { display: block; position: fixed; left: auto; right: 12px; top: calc(12px + env(safe-area-inset-top)); z-index: 7; min-height: 44px; padding: 9px 16px; border-radius: 999px; background: rgba(8,9,12,.82); border: 1px solid var(--line); color: var(--ivory); font-size: 14px; opacity: 1; backdrop-filter: blur(8px); }
   .breath { left: 50%; top: calc(68px + env(safe-area-inset-top)); font-size: 26px; }
   .caption { left: 50%; width: 88vw; bottom: calc(var(--sheet-h) + 14px); font-size: 20px; transition: bottom .38s cubic-bezier(.2,.8,.2,1); }
   .toast { left: 50%; top: auto; bottom: calc(var(--sheet-h) + 12px); transform: translate(-50%, 10px); max-width: 90vw; text-align: center; }
@@ -942,3 +942,26 @@ body.painting.gallery-rest #panel, body.painting.gallery-rest .dock, body.painti
 #d-capture, #d-loop:not(.live), #d-voice:not(.live) { display: none; }
 /* things nobody can see stand still, so the page can rest: the closed welcome screen, the panel's ghost flower while a painting hangs, the hidden equaliser */
 #splash.gone *, body.zen #panel .motif svg, body.painting #panel .motif svg, body.gallery-rest .np-btn *, body.zen .np-btn * { animation-play-state: paused !important; }
+
+/* ---- the left panel put away on its own, and the tab that brings it back */
+.panel-close { flex: none; margin-left: auto; width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--line); background: transparent; color: var(--ivory); font-size: 20px; line-height: 1; padding: 0 2px 3px 0; }
+.panel-close:hover { background: rgba(214,178,94,.16); }
+.brand .planchip { margin-left: auto; margin-right: 8px; }
+.brand .planchip:not([hidden]) + .panel-close { margin-left: 0; }
+body.nopanel #panel { transform: translateX(calc(-100% - 40px)); opacity: 0; visibility: hidden; pointer-events: none; transition: transform .5s cubic-bezier(.2,.8,.2,1), opacity .4s ease, visibility 0s linear .5s; }
+@media not all and (max-width: 860px) and (orientation: portrait) { #panel { touch-action: pan-y; } }
+.panel-tab { display: none; position: fixed; left: 0; top: 50%; transform: translateY(-50%); z-index: 6; writing-mode: vertical-rl; padding: 18px 9px; border-radius: 0 14px 14px 0; border: 1px solid var(--line); border-left-width: 0; background: rgba(8,9,12,.78); color: var(--gold-bright); font-size: 13px; letter-spacing: .08em; backdrop-filter: blur(10px); }
+body.nopanel:not(.on-splash):not(.zen):not(.gallery):not(.gallery-rest) .panel-tab { display: block; }
+body.day .panel-tab { background: rgba(255,250,238,.88); }
+body.nopanel .quick { visibility: hidden; }
+/* a painting's second touch: only these few buttons, over the picture */
+body.painting.gallery-rest.paint-lite .pause-btn:not(.fs-btn), body.painting.gallery-rest.paint-lite .panel-toggle { opacity: 1 !important; visibility: visible !important; pointer-events: auto !important; transition: opacity .4s ease; }
+.zenhint .zh-tpaint { display: none; }
+@media (pointer: coarse), (max-width: 860px) { body.painting .zenhint .zh-touch { display: none; } body.painting .zenhint .zh-tpaint { display: inline; } }
+/* Now playing: each name opens the place where it is chosen */
+.np-go { display: grid; grid-template-columns: 34px 1fr; align-items: center; gap: 10px; grid-column: 1 / 3; min-width: 0; min-height: 44px; margin: 0; padding: 2px 4px; border: 0; border-radius: 12px; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.np-go:hover, .np-go:focus-visible { background: rgba(214,178,94,.13); }
+.np-go:hover .np-cat::after, .np-go:focus-visible .np-cat::after { content: '  ·  change \203A'; color: var(--gold-bright); }
+.np-row.off .np-go .np-ic, .np-row.off .np-go .np-name { opacity: .68; }
+.np-flash { outline: 2px solid var(--gold); outline-offset: 6px; border-radius: 8px; }
+@media (max-width: 860px) and (orientation: portrait) { .panel-tab { left: 50%; top: auto; bottom: calc(12px + env(safe-area-inset-bottom)); transform: translateX(-50%); writing-mode: horizontal-tb; padding: 13px 24px; border: 1px solid var(--line); border-radius: 999px; } }

@@ -284,7 +284,7 @@ function shareLine() {
 
 /* ---------- accessible modal focus trap + background inert + restore */
 const modalStack = [];
-const BG_CHROME = ['#panel', '#dock', '#looks', '#pause', '#themebtn', '#npbtn', '#mrail', '#scenes', '#figgal'];
+const BG_CHROME = ['#panel', '#panel-tab', '#dock', '#looks', '#pause', '#themebtn', '#npbtn', '#mrail', '#scenes', '#figgal'];
 function syncBackgroundInert() {
   const locked = modalStack.length > 0;
   BG_CHROME.forEach((sel) => {
@@ -385,7 +385,7 @@ function fold(p, title, open, hint, id) {
 function openFold(id) {                   // open a section by id (and its tab), then bring it into view
   const d = document.getElementById(id); if (!d) return;
   const pg = d.closest('.page'); const i = pageEls.indexOf(pg); if (i >= 0) showTab(i);
-  d.open = true; setTimeout(() => d.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
+  setPanel(false); d.open = true; setTimeout(() => d.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
 }
 // controls that still hold state (share links, saved scenes) but are chosen elsewhere now: from the icon rail, or the top bar
 const stash = el('div'); stash.hidden = true; $('#panel').appendChild(stash);
@@ -2408,6 +2408,7 @@ function voiceTick(dt) {
   f = fold(p, 'Display and access', false, 'Fullscreen, Gallery / TV mode, contrast, shortcuts');
   button(f, `Gallery / TV mode ${kb('Shift+F')}`, 'gold', () => toggleGalleryMode());
   button(f, `Zen fullscreen ${kb('H')}`, '', () => toggleZen());
+  button(f, `Hide or show the panel ${kb('[')}`, '', () => setPanel(!S.nopanel));
   button(f, `Browser fullscreen ${kb('F')}`, '', toggleFullscreen);
   toggle(f, 'contrast', 'High contrast interface', false, (v) => document.body.classList.toggle('contrast', v));
   toggle(f, 'bigtext', 'Larger text', false, (v) => document.documentElement.classList.toggle('bigtext', v));
@@ -2460,11 +2461,23 @@ function zenFullscreen(on) {
   }
 }
 document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) zenOwnsFullscreen = false; });
+// A painting that has gone quiet stays quiet: taps and the mouse no longer bring the whole of the controls back, only
+// Controls (or H) does. paintLiteUntil: for how long Pause, Day and night, Now playing and Controls show over it.
+let paintQuiet = false, paintLiteUntil = 0;
+function paintFull() { paintQuiet = false; paintLiteUntil = 0; paintTouchedAt = performance.now(); if (S.zen) toggleZen(false); }
+// the left panel on its own can be put away, leaving everything else; remembered on this device
+function setPanel(closed) {
+  S.nopanel = !!closed; document.body.classList.toggle('nopanel', S.nopanel);
+  $('#d-hide').textContent = S.nopanel ? 'Show Panel' : 'Hide Panel';
+  try { localStorage.setItem('svara.nopanel', S.nopanel ? '1' : '0'); } catch (e) { /* private mode */ }
+  S._layoutDirty = true;
+}
 function toggleZen(force) {
   const was = !!S.zen;
   S.zen = force != null ? force : !S.zen; document.body.classList.toggle('zen', S.zen);
   if (S.zen && !was) { zenVisits++; try { localStorage.setItem('svara.zenVisits', String(zenVisits)); } catch (e) { /* private mode */ } }
   zenFullscreen(S.zen);
+  if (was && !S.zen) { paintQuiet = false; paintLiteUntil = 0; paintTouchedAt = performance.now(); }
   clearTimeout(zenPeekT); document.body.classList.remove('zen-peek');
   $('#panel-toggle').textContent = S.zen ? 'Controls' : 'Zen';
   const h = $('#zenhint'); clearTimeout(zenHintT); h.classList.remove('show');
@@ -2475,6 +2488,8 @@ function toggleZen(force) {
 let zenPeekT = 0, zenHintT = 0;
 function zenPeek(e) {
   if (!S.zen || document.body.classList.contains('on-splash')) return;
+  // on a painting a touch of the picture tells its story first; the buttons come with the next one (see the tap below)
+  if (e && e.type !== 'keydown' && e.target && e.target.tagName === 'CANVAS' && document.body.classList.contains('painting')) return;
   if (e && e.target && e.target.closest && e.target.closest('#np, .overlay, .lore, .about')) return;
   document.body.classList.add('zen-peek');
   clearTimeout(zenPeekT);
@@ -2729,8 +2744,11 @@ $('#themebtn').addEventListener('click', () => {
 $('#d-share').addEventListener('click', shareCard);
 $('#d-loop').addEventListener('click', loopRecToggle);
 $('#d-voice').addEventListener('click', toggleVoice);
-$('#d-hide').addEventListener('click', () => toggleZen());
-$('#panel-toggle').addEventListener('click', () => toggleZen());
+$('#d-hide').addEventListener('click', () => setPanel(!S.nopanel));
+$('#d-zen').addEventListener('click', () => toggleZen(true));
+$('#panel-close').addEventListener('click', () => setPanel(true));
+$('#panel-tab').addEventListener('click', () => setPanel(false));
+$('#panel-toggle').addEventListener('click', () => { if (paintQuiet && !S.zen) paintFull(); else toggleZen(); });
 $('#q-strike').addEventListener('click', () => strike());
 $('#q-pour').addEventListener('click', () => pourAll());
 $('#q-lore').addEventListener('click', () => openLore());
@@ -2739,13 +2757,14 @@ addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT' && (e.target.type === 'text' || e.target.type === 'email' || e.target.type === 'number')) return;
   if (e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA') return;
   if (e.ctrlKey || e.metaKey || e.altKey) return;
-  if (e.key === 'Escape') { hideLoreCard(); if (S.galleryMode) { toggleGalleryMode(false); return; } if (npEl && !npEl.hidden) { npOpen(false); npBtn.focus(); } else if (!$('#veil').hidden) closeModal($('#veil')); else if (!$('#safety').hidden) binauralDecline(); else if (!$('#pro').hidden) closeModal($('#pro')); else if (!$('#about').hidden) closeAbout(); else if (!$('#join').hidden) closeJoin(); else if (!$('#lore').hidden) closeLore(); else if (!gal.hidden || !$('#mrail').hidden || !$('#scenes').hidden) closeDrawers(); else if (S.zen) toggleZen(false); return; }
+  if (e.key === 'Escape') { hideLoreCard(); if (S.galleryMode) { toggleGalleryMode(false); return; } if (npEl && !npEl.hidden) { npOpen(false); npBtn.focus(); } else if (!$('#veil').hidden) closeModal($('#veil')); else if (!$('#safety').hidden) binauralDecline(); else if (!$('#pro').hidden) closeModal($('#pro')); else if (!$('#about').hidden) closeAbout(); else if (!$('#join').hidden) closeJoin(); else if (!$('#lore').hidden) closeLore(); else if (!gal.hidden || !$('#mrail').hidden || !$('#scenes').hidden) closeDrawers(); else if (S.zen) toggleZen(false); else if (paintQuiet) paintFull(); return; }
   if (modalStack.length > 0 || S.noKeys) return;
   if (!plate || $('#splash').classList.contains('gone') === false) return;
   if (e.key === 'F' && e.shiftKey) { toggleGalleryMode(); return; }
   switch (e.key.toLowerCase()) {
     case ' ': if (e.target.tagName !== 'BUTTON') { e.preventDefault(); if (S.paused) togglePause(false); else strike(); } break;
-    case 'h': toggleZen(); break;
+    case 'h': if (paintQuiet && !S.zen) paintFull(); else toggleZen(); break;
+    case '[': if (paintQuiet) { paintFull(); setPanel(false); } else setPanel(!S.nopanel); break;
     case 'i': paintInfo(); break;
     case 'k': togglePause(); break;
     case 'g': pourAll(); break;
@@ -2786,16 +2805,16 @@ function measureLayout() {
   const r = panelEl.getBoundingClientRect();
   if (sheetMQ.matches) {
     _layoutTargets.panelShift = 0;
-    const visible = S.zen ? 0 : Math.max(0, innerHeight - r.top);
+    const visible = S.zen || S.nopanel ? 0 : Math.max(0, innerHeight - r.top);
     _layoutTargets.panelShiftY = visible / Math.max(1, innerHeight);
-    const h = Math.round(S.zen ? 0 : visible);
+    const h = Math.round(visible);
     if (Math.abs(h - (S._sheetH || 0)) > 1) { S._sheetH = h; document.documentElement.style.setProperty('--sheet-h', h + 'px'); }
     document.documentElement.style.setProperty('--stage-cx', '50%');
   } else {
     const dk = $('#dock').getBoundingClientRect();
     _layoutTargets.panelShiftY = S.zen || !dk.height ? 0 : (innerHeight - dk.top + 8) / Math.max(1, innerHeight);
     const lr = looksEl.getBoundingClientRect();
-    const leftW = S.zen || r.width === 0 ? 0 : (r.right + 8);
+    const leftW = S.zen || S.nopanel || r.width === 0 ? 0 : (r.right + 8);
     const rightW = S.zen || lr.width === 0 ? 0 : (innerWidth - lr.left + 8);
     _layoutTargets.panelShift = (leftW - rightW) / Math.max(1, innerWidth);
     document.documentElement.style.setProperty('--sheet-h', '0px');
@@ -2843,6 +2862,7 @@ const quoteEl = $('#quote');
     else {
       const cands = [sheetPx(0), sheetPx(1), sheetPx(2)]; const target = h - flick * 8;
       st = cands.reduce((best, c, i) => Math.abs(c - target) < Math.abs(cands[best] - target) ? i : best, 0);
+      if (sheetState === 0 && h < cands[0] - 40) { applySheet(0); setPanel(true); return; }
     }
     applySheet(st);
   };
@@ -2850,6 +2870,16 @@ const quoteEl = $('#quote');
   g.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); applySheet((sheetState + 1) % 3); } });
   sheetMQ.addEventListener('change', () => applySheet(sheetState));
   addEventListener('resize', () => applySheet(sheetState));
+}
+{
+  let sw = null;
+  panelEl.addEventListener('pointerdown', (e) => { sw = sheetMQ.matches || e.target.closest('input, select, textarea, button, summary, a') ? null : { x: e.clientX, y: e.clientY, id: e.pointerId }; });
+  panelEl.addEventListener('pointerup', (e) => {
+    const s = sw; sw = null; if (!s || s.id !== e.pointerId) return;
+    const dx = e.clientX - s.x, dy = e.clientY - s.y;
+    if (dx < -70 && -dx > Math.abs(dy) * 1.6) setPanel(true);
+  });
+  setPanel((() => { try { return localStorage.getItem('svara.nopanel') === '1'; } catch (e) { return false; } })());
 }
 /* two fingers pinch the whole picture bigger or smaller (the plate and the figure behind it); a lone finger still plays and turns it */
 const fingers = new Map(); let pinch = null; let _ptr = null; let _touchTapTO = 0; let _zenWasSleeping = false;
@@ -3822,18 +3852,34 @@ let paintBriefUntil = 0, paintInfoUntil = 0, paintHeld = false, paintHushUntil =
 const PAINT_REST_MS = 10000;                                  // how long the card stays after a tap, in Zen too
 let paintTouchedAt = 0, paintWasResting = false, paintDown = null;
 const paintWake = () => { paintTouchedAt = performance.now(); };
-addEventListener('pointerdown', (e) => { paintWasResting = document.body.classList.contains('gallery-rest'); paintDown = { x: e.clientX, y: e.clientY }; paintWake(); }, true);
+let paintWasLite = false, paintWasPeek = false;
+addEventListener('pointerdown', (e) => {
+  const c = document.body.classList; paintWasResting = c.contains('gallery-rest'); paintWasLite = c.contains('paint-lite'); paintWasPeek = c.contains('zen-peek');
+  paintDown = { x: e.clientX, y: e.clientY }; paintWake();
+}, true);
 addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse' && (e.movementX || e.movementY) && performance.now() > paintHushUntil) paintWake(); }, true);
-addEventListener('keydown', (e) => { if (!/^(arrowleft|arrowright|escape|shift|[fhi])$/i.test(e.key)) paintWake(); }, true);
+addEventListener('keydown', (e) => {
+  if (/^(arrowleft|arrowright|escape|shift|[fhi\[])$/i.test(e.key)) return;
+  paintWake(); if (paintQuiet) paintLiteUntil = performance.now() + PAINT_REST_MS;          // the keyboard can reach the buttons
+}, true);
 addEventListener('wheel', paintWake, { capture: true, passive: true });
-// a tap on the picture while the buttons show sends them away at once
-// (in Zen the buttons come and go on their own, so there a tap is what brings the card, and the next one puts it away)
+// A touch of the picture, in turn: its story alone; then Pause, Day and night, Now playing and Controls with it; then
+// the picture alone again. While the whole of the controls show, a touch sends them all away.
 addEventListener('pointerup', (e) => {
   const d = paintDown; paintDown = null;
   if (!d || !kal || !e.target || e.target.tagName !== 'CANVAS' || Math.hypot(e.clientX - d.x, e.clientY - d.y) >= 8) return;
-  const now = performance.now(), up = paintCard && !paintCard.classList.contains('away') && !paintCard.classList.contains('brief');
-  if (document.body.classList.contains('zen') ? !up : paintWasResting) { if (document.body.classList.contains('zen')) paintInfoUntil = now + PAINT_REST_MS; return; }
-  paintTouchedAt = -1e9; paintBriefUntil = paintInfoUntil = 0; paintHushUntil = now + 900;
+  if (!document.body.classList.contains('painting')) return;
+  const now = performance.now(), zen = document.body.classList.contains('zen');
+  const buttons = zen ? paintWasPeek : (!paintWasResting || paintWasLite);
+  if (S.paused) { paintInfoUntil = paintInfoUntil > now ? 0 : now + PAINT_REST_MS; return; }      // Play stays on screen
+  if (buttons) {
+    paintLiteUntil = 0; paintBriefUntil = paintInfoUntil = 0; paintHeld = false; paintTouchedAt = -1e9; paintHushUntil = now + 900;
+    if (zen) { clearTimeout(zenPeekT); document.body.classList.remove('zen-peek'); } else paintQuiet = true;
+  } else if (paintScreen === 'words' || paintInfoUntil > now) {
+    paintInfoUntil = now + PAINT_REST_MS;
+    if (zen) zenPeek(); else paintLiteUntil = now + PAINT_REST_MS;
+  } else paintInfoUntil = now + PAINT_REST_MS;
+  paintBoxAt = 0;
 });
 // someone is using a control: leave the buttons where they are
 function paintBusy() {
@@ -3946,7 +3992,7 @@ const paintOwner = (k) => (k.commons ? `${k.credit} · picture: Wikimedia Common
 function paintLabel() {
   const k = paintNow();
   document.body.classList.toggle('painting', !!k);
-  if (!k) { document.body.classList.remove('gallery-rest'); if (paintCard) paintCard.classList.remove('show'); paintShown = null; return; }
+  if (!k) { paintQuiet = false; paintLiteUntil = 0; if (document.body.classList.contains('paint-lite') && !S.zen) $('#panel-toggle').textContent = 'Zen'; document.body.classList.remove('gallery-rest', 'paint-lite'); if (paintCard) paintCard.classList.remove('show'); paintShown = null; return; }
   if (!paintCard) {
     paintCard = el('div', '', '<blockquote></blockquote><cite></cite><b></b><i></i><small></small><p class="why"></p><span class="views" role="group" aria-label="How the painting is shown"><button type="button" class="heart"></button><button type="button" data-view="still">Original</button><button type="button" data-view="live">Living</button><button type="button" data-view="turns">Hybrid</button><a class="about" target="_blank" rel="noopener">About this painting</a></span>'); paintCard.id = 'plabel'; paintCard.setAttribute('aria-live', 'polite');
     paintCard.querySelectorAll('button[data-view]').forEach((b) => b.addEventListener('click', () => paintSetView(b.dataset.view)));
@@ -3995,7 +4041,8 @@ function paintCardFrame(now, W, H, showing) {
   paintBoxWant = { l: 0, b: 0, r: 0, t: 0 };
   if (!on) { paintHeld = false; return; }                 // it keeps its shape while it fades
   paintCard.classList.toggle('brief', brief);
-  paintCard.classList.toggle('bare', brief);
+  const zenNow = document.body.classList.contains('zen');
+  paintCard.classList.toggle('bare', brief || (!showing && !document.body.classList.contains(zenNow ? 'zen-peek' : 'paint-lite')));
   let lo = 0, hi = W, floor = 0;
   if (showing) {                                          // clear of the panel, the dock and the icon column
     const seen = (node) => { if (!node) return null; const s = getComputedStyle(node), r = node.getBoundingClientRect(); return s.display !== 'none' && r.width > 0 && r.height > 0 && r.right > 1 && r.left < W - 1 && r.bottom > 1 && r.top < H - 1 ? r : null; };
@@ -4035,8 +4082,11 @@ function paintFrame() {
     const body = document.body.classList, W = innerWidth, H = innerHeight, asp = k.w / k.h;
     const zen = body.contains('zen');
     if (paintHeld) { if (zen || body.contains('gallery-rest')) paintInfoUntil = now + PAINT_REST_MS; else paintTouchedAt = now; }
-    const rest = !kal.mirror && !zen && now - paintTouchedAt > PAINT_REST_MS && !paintBusy();
+    if (!kal.mirror && !zen && !paintQuiet && now - paintTouchedAt > PAINT_REST_MS && !paintBusy()) paintQuiet = true;
+    if (paintQuiet && (S.paused || (npEl && !npEl.hidden))) paintLiteUntil = Math.max(paintLiteUntil, now + 4000);
+    const rest = !kal.mirror && !zen && paintQuiet, lite = rest && now < paintLiteUntil;
     body.toggle('gallery-rest', rest);
+    if (lite !== body.contains('paint-lite')) { body.toggle('paint-lite', lite); if (!zen) $('#panel-toggle').textContent = lite ? 'Controls' : 'Zen'; }
     const showing = !kal.mirror && (zen ? body.contains('zen-peek') : !rest);       // are there buttons on the screen?
     const card = paintScreen !== 'words' && !kal.mirror, paintWords = paintScreen === 'words';
     paintCard.classList.toggle('card', card);
@@ -4838,21 +4888,51 @@ function npSlider(id, label) {
   fill(); return s;
 }
 let npKey = '';
+// where each layer is chosen: a drawer beside the rail, or its place in the panel
+function npGo(key) {
+  const quiet = paintQuiet || (S.zen && !!paintNow());
+  npOpen(false); if (S.zen) toggleZen(false);
+  const drawer = key === 'music' || key === 'wander' ? mrailEl : key === 'scenedrift' ? scenesEl : key === 'picture' ? paintEl : null;
+  if (drawer || key === 'fig') {
+    if (quiet) paintQuiet = true;                                   // choosing from a drawer leaves the panel away
+    if (sheetMQ.matches && sheetState > 0) applySheet(0);
+    setTimeout(() => { if (key === 'fig') { if (gal.hidden) toggleGallery(); return; } if (key === 'picture') paintOpenWorld(); if (drawer.hidden) toggleDrawer(drawer); }, 0);
+    return;
+  }
+  if (quiet) paintFull();
+  closeDrawers(); setPanel(false); if (sheetMQ.matches && sheetState < 2) applySheet(2);
+  if (key === 'tone') { if ($('#extras').hidden) $('#extras-open').click(); return; }
+  const sec = { focus: 'focus-sec', hg: 'hg-sec', sess: 'sess-sec', journey: 'journey-sec' }[key];
+  if (sec) { openFold(sec); return; }
+  const target = key === 'sleep' ? $('#sleepbtn') : key === 'sit' ? ctl.sitdur && ctl.sitdur.el : ctl[key] && ctl[key].el;
+  if (!target) return;
+  const i = pageEls.indexOf(target.closest('.page')); if (i >= 0) showTab(i);
+  for (let d = target.closest('details'); d; d = d.parentElement.closest('details')) d.open = true;
+  const spot = target.closest('.field') || target;
+  setTimeout(() => { spot.scrollIntoView({ behavior: 'smooth', block: 'center' }); spot.classList.add('np-flash'); setTimeout(() => spot.classList.remove('np-flash'), 2400); target.focus({ preventScroll: true }); }, 90);
+}
+const npGoButton = (key, icon, cat, name) => {
+  const b = el('button', 'np-go', `<span class="np-ic">${icon}</span><span><span class="np-cat">${escHtml(cat)}</span><span class="np-name">${escHtml(name)}</span></span>`);
+  b.type = 'button'; b.title = 'Change this'; b.addEventListener('click', () => npGo(key)); return b;
+};
 function npRender(force) {
   if (!npEl || npEl.hidden) return;
   // Never wipe DOM mid-interaction if a keyboard/screen-reader user is focused inside the lists
   const focusedInList = !force && document.activeElement && (npEl.querySelector('.np-list')?.contains(document.activeElement) || npEl.querySelector('.np-mixes')?.contains(document.activeElement));
   if (focusedInList) return;
   const rows = NP_LAYERS.filter((L) => L.always || L.active() || L.key in NP_MEM);
-  const key = rows.map((L) => L.key + (L.active() ? 1 : 0) + L.name()).join('|') + '|' + S.chakra + S.free + NP_SEGS.map((G) => (ctl[G.id] ? ctl[G.id].get() : 0)).join('') + Object.keys(loadPresets()).join(',');
+  const pic = paintNow();
+  const key = (pic ? pic.id : '') + rows.map((L) => L.key + (L.active() ? 1 : 0) + L.name()).join('|') + '|' + S.chakra + S.free + NP_SEGS.map((G) => (ctl[G.id] ? ctl[G.id].get() : 0)).join('') + Object.keys(loadPresets()).join(',');
   const hz = S.free ? Math.round(S.freq) + ' Hz' : `${chakraName(S.chakra)} · ${Math.round(S.freq * 10) / 10} Hz`;
   if (!force && key === npKey) { const shown_ = npEl.querySelector('.np-tone .np-name'); if (shown_ && shown_.textContent !== hz) shown_.textContent = hz; return; }
   npKey = key;
   const scene = S.sceneNow != null && SCENES[S.sceneNow] ? `<span class="np-scene">Soundscape: ${escHtml(SCENES[S.sceneNow].name)}</span>` : '';
   const list = npEl.querySelector('.np-list'); list.innerHTML = '';
-  const tone = el('div', 'np-tone', `${ico('tone')}<div><span class="np-cat">Tone</span><span class="np-name">${escHtml(hz)}</span>${scene}</div>`);
+  const tone = el('div', 'np-tone', `<button type="button" class="np-go" title="Change this">${ico('tone')}<span><span class="np-cat">Tone</span><span class="np-name">${escHtml(hz)}</span>${scene}</span></button>`);
+  tone.querySelector('.np-go').addEventListener('click', () => npGo('tone'));
   if (ctl.amp) tone.appendChild(npSlider('amp', 'Tone volume'));
   list.appendChild(tone);
+  if (pic) { const r = el('div', 'np-row'); r.appendChild(npGoButton('picture', (LOOKS.find((L) => L.kal === 'paint') || {}).svg || '', 'Picture', `${pic.name} · ${pic.artist}`)); list.appendChild(r); }
   // Quiet astronomical micro-readout (real UTC lunar phase, constellation & active celestial events — never shown in Zen)
   const ai = computeAstroInfo();
   const illumPct = Math.round(ai.illum <= 1 ? ai.illum * 100 : ai.illum);
@@ -4867,7 +4947,8 @@ function npRender(force) {
   list.appendChild(el('div', 'np-astro', `${ico('stars')}<div><span class="np-cat">Live Sky${themePref === 'auto' ? ' · Auto' : ''}</span><span class="np-name">${escHtml(astroBits.join(' · '))}</span></div>`));
   rows.forEach((L) => {
     const on = L.active();
-    const r = el('div', 'np-row' + (on ? '' : ' off'), `<span class="np-ic">${L.icon()}</span><div><span class="np-cat">${escHtml(L.cat)}</span><span class="np-name">${escHtml(L.name())}</span></div>`);
+    const r = el('div', 'np-row' + (on ? '' : ' off'));
+    r.appendChild(npGoButton(L.key, L.icon(), L.cat, L.name()));
     const sw = el('button', 'np-sw'); sw.type = 'button'; sw.setAttribute('role', 'switch'); sw.setAttribute('aria-checked', on ? 'true' : 'false');
     sw.setAttribute('aria-label', `${L.cat}: ${L.name()}`);
     sw.addEventListener('click', () => { if (L.active()) L.off(); else L.on(); syncLooks(); setTimeout(() => npRender(true), 60); });
@@ -5081,7 +5162,7 @@ function installApp() {
 }
 addEventListener('offline', () => toast('You are offline \u00B7 Svara keeps working', 4000));
 addEventListener('online', () => toast('Back online', 2000));
-const APP_VERSION = 'v5.19';
+const APP_VERSION = 'v5.20';
 $('#appver').textContent = APP_VERSION;
 if (planName() === 'pro') { const bt = $('.brand-title'); if (bt && bt.firstChild) { bt.firstChild.textContent = 'SVARA '; const pr = el('span', 'brand-pro', 'Pro'); bt.insertBefore(pr, $('#appver')); } }
 (() => {

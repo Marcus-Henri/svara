@@ -51,10 +51,11 @@
   <div id="grab" class="grab" role="button" tabindex="0" aria-label="Resize controls: drag or press Enter"><span></span></div>
   <div class="brand">
     <div class="brand-text">
-      <div class="brand-title">SVARA<span id="appver" class="brand-ver">v5.19</span></div>
+      <div class="brand-title">SVARA<span id="appver" class="brand-ver">v5.20</span></div>
       <div class="brand-sub">SOOTHING SOUNDS YOU CAN SEE</div>
     </div>
     <button id="planchip" class="ver planchip" type="button" title="Compare Free and Svara Pro" hidden>Plans</button>
+    <button id="panel-close" class="panel-close" type="button" aria-label="Hide the panel" title="Hide the panel ( [ )">&#8249;</button>
   </div>
   <div class="readout">
     <div id="cname" class="cname">Solar Plexus</div>
@@ -89,7 +90,7 @@
 <div id="sleepveil" class="sleepveil" aria-hidden="true"></div>
 <div id="loopbadge" class="loopbadge" hidden aria-live="polite"></div>
 <div id="toast" class="toast" role="status"></div>
-<div id="zenhint" class="zenhint"><span class="zh-desk">H show controls · G pour sand · L lore · F fullscreen</span><span class="zh-paint">H show controls · I about the painting · F fullscreen</span><span class="zh-touch">Tap anywhere for the controls</span></div>
+<div id="zenhint" class="zenhint"><span class="zh-desk">H show controls · G pour sand · L lore · F fullscreen</span><span class="zh-paint">H show controls · I about the painting · F fullscreen</span><span class="zh-touch">Tap anywhere for the controls</span><span class="zh-tpaint">Tap for its story, again for the buttons</span></div>
 
 <nav id="looks" class="looks" aria-label="Choose what you see"></nav>
 <div id="nowplaying" class="nowplaying" aria-live="polite"></div>
@@ -104,6 +105,7 @@
   <button id="d-share" type="button">Share</button>
   <button id="d-capture" type="button">Capture</button>
   <button id="d-hide" type="button">Hide Panel</button>
+  <button id="d-zen" type="button" title="Clear the whole screen (H)">Zen</button>
 </nav>
 <button id="pause" class="pause-btn" type="button" aria-label="Pause" aria-pressed="false" title="Pause or resume (K)"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><g class="ic-pause"><rect x="6" y="5" width="4" height="14" rx="1" fill="currentColor"/><rect x="14" y="5" width="4" height="14" rx="1" fill="currentColor"/></g><path class="ic-play" d="M8 5 L19 12 L8 19 Z" fill="currentColor"/></svg></button>
 <button id="themebtn" class="pause-btn theme-btn" type="button" aria-label="Switch to day" aria-pressed="false" title="Day or night"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><g class="ic-sun"><circle cx="12" cy="12" r="4"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/></g><path class="ic-moon" d="M19.5 14.6A7.6 7.6 0 0 1 9.4 4.5a7.6 7.6 0 1 0 10.1 10.1Z"/></svg></button>
@@ -111,13 +113,14 @@
 <button id="npbtn" class="pause-btn np-btn" type="button" aria-label="Now playing" aria-expanded="false" aria-controls="np" title="Now playing (W)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path class="eq eq1" d="M5 19v-7"/><path class="eq eq2" d="M9.7 19V6"/><path class="eq eq3" d="M14.3 19v-9.5"/><path class="eq eq4" d="M19 19v-4.5"/></svg></button>
 <section id="np" class="np" role="dialog" aria-modal="true" aria-label="Now playing" hidden>
   <header class="np-head"><h2>Now playing</h2><button type="button" class="np-close" aria-label="Close now playing">&times;</button></header>
-  <p class="np-sub">Everything you hear and see right now. Switch any layer off or on.</p>
+  <p class="np-sub">Everything you hear and see right now. Choose a name to change it, or switch it off.</p>
   <div class="np-list"></div>
   <h3 class="np-h">Your mixes</h3>
   <form class="np-save"><input type="text" maxlength="48" aria-label="Name this mix"><button type="submit">Save this mix</button></form>
   <div class="np-mixes"></div>
 </section>
 <div id="lorecard" class="lorecard" role="tooltip" aria-hidden="true"></div>
+<button id="panel-tab" class="panel-tab" type="button" aria-label="Show the panel" title="Show the panel ( [ )">Show panel &#8250;</button>
 <button id="panel-toggle" class="panel-toggle" type="button" aria-label="Show or hide controls">Zen</button>
 
 <div id="lore" class="overlay" hidden>
