@@ -1012,3 +1012,25 @@ body.can-fs.zen.zen-peek .fs-btn { right: 226px; }
 
 #cast .overlay-card { height: auto; min-height: 0; max-width: 640px; }
 #cast h3 { margin: 16px 0 4px; }
+
+/* v5.24 */
+.adj-th { width: 64px; height: 40px; border-radius: 6px; object-fit: cover; background: #000; display: block; }
+.adj-th.whole { object-fit: contain; }
+.adjust .fg-card.has-th .fg-ic { width: 64px; height: 40px; border-radius: 6px; background: transparent; }
+.adj-surprise { margin: 4px 0 2px; border-color: rgba(214,178,94,.6); color: var(--gold-bright); background: linear-gradient(180deg, rgba(214,178,94,.22), rgba(214,178,94,.06)); }
+.picq { right: 226px; }
+body.can-fs.zen.zen-peek .fs-btn { right: 278px; }
+@media (max-width: 860px) and (orientation: portrait) {
+  .picq { right: auto; left: 220px; }
+  body.can-fs.zen.zen-peek .fs-btn { right: auto; left: 272px; }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .picq { right: calc(260px + env(safe-area-inset-right)); top: calc(10px + env(safe-area-inset-top)); bottom: auto; }
+  body.can-fs.zen.zen-peek .fs-btn { right: calc(318px + env(safe-area-inset-right)); top: calc(10px + env(safe-area-inset-top)); bottom: auto; }
+}
+
+/* the heart stays under the words even when only the story is showing (the other view buttons wait for the second touch) */
+#plabel.bare .views { visibility: visible; }
+#plabel.bare .views > :not(.heart) { display: none; }
+#plabel.brief .views { visibility: hidden; }
+#plabel .views .heart { min-width: 44px; min-height: 36px; }

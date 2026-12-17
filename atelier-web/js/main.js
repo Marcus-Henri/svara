@@ -2791,6 +2791,7 @@ $('#q-play').addEventListener('click', () => togglePause());
 $('#q-sleep').addEventListener('click', () => npGo('sleep'));
 $('#q-music').addEventListener('click', () => npGo('music'));
 $('#sleepq').addEventListener('click', () => npGo('sleep'));
+$('#picq').addEventListener('click', () => npGo('look'));
 $('#q-zen').addEventListener('click', () => toggleZen());
 addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT' && (e.target.type === 'text' || e.target.type === 'email' || e.target.type === 'number')) return;
@@ -3461,8 +3462,8 @@ function frameTick(dt) {
   if (S.recT0 && audio._rec) { const s = (performance.now() - S.recT0) / 1000; $('#recstat').textContent = `Recording ${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`; }
   // Skip GPU draw when Sleep veil is nearly opaque (saves battery overnight)
   if (S.sleep && parseFloat($('#sleepveil').style.opacity || '0') >= 0.89) return;
-  if (kal && kal.on) { kalFrame(dt); if (kal && kal.covering) return; }
-  plate.frame(dt);
+  if (kal && kal.on) { kalFrame(dt); if (kal && kal.covering) { thumbTick(kal.cv, true); return; } }
+  plate.frame(dt); thumbTick(canvas, false);
 }
 const lerp = (a, b, t) => a + (b - a) * t;
 
@@ -4887,7 +4888,83 @@ const npEl = $('#np'), npBtn = $('#npbtn');
 const NP_MEM = {};               // what a layer was before it was switched off here, so switching it back on returns it as it was
 S.npOff = {};                    // layers switched off here: Drift leaves them off
 const ico = (k) => (ICONS[k] ? ICON(ICONS[k]) : '');
-const visualName = () => { try { if (kal && kal.on && kal.current) return kal.current.name || 'A kaleidoscope'; } catch (e) { /* not yet */ } return figLabel(ctl.fig.get()); };
+/* ---- pictures you have looked at: a few recent ones, each with a small preview kept on this device ---- */
+const RECENT_KEY = 'svara.recent', THUMB_KEY = 'svara.thumbs';
+const lsRead = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k) || 'null'); return v == null ? d : v; } catch (e) { return d; } };
+const lsWrite = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* full, or private mode */ } };
+const okThumb = (u) => typeof u === 'string' && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]{20,60000}$/.test(u);
+let recents = lsRead(RECENT_KEY, []); recents = Array.isArray(recents) ? recents.filter((r) => r && typeof r.key === 'string' && typeof r.name === 'string' && ['paint', 'kal', 'fig'].includes(r.t)).slice(0, 8) : [];
+let catThumbs = lsRead(THUMB_KEY, {}); if (!catThumbs || typeof catThumbs !== 'object') catThumbs = {};
+function addRecent(e) {
+  recents = [e, ...recents.filter((r) => r.key !== e.key)].slice(0, 8);
+  lsWrite(RECENT_KEY, recents.map(({ key, t, id, name, img }) => ({ key, t, id, name, img: okThumb(img) ? img : undefined })));
+}
+function visualCat() { try { if (paintNow()) return 'paint'; if (kal && kal.on && kal.current) return kal.current.kind === 'journey' ? 'journey' : 'kal'; } catch (e) { /* not yet */ } return 'worlds'; }
+function visualNow() {                                           // what is on the screen, in a form that can be put back
+  try {
+    const p = paintNow(); if (p) return { key: 'p:' + p.id, t: 'paint', id: p.id, name: p.name };
+    if (kal && kal.on && kal.current) { const c = kal.current; if (c.kind === 'journey' || c.voice || !c.id || !kalById(c.id)) return null; return { key: 'k:' + c.id, t: 'kal', id: c.id, name: c.name }; }
+    const f = ctl.fig.get(); return f === 6 ? null : { key: 'f:' + f, t: 'fig', id: f, name: figLabel(f) };
+  } catch (e) { return null; }
+}
+const kalById = (id) => (id === 'today' ? kalDay(isoToday()) : KALEIDOS.find((k) => k.id === id) || RAINS.find((k) => k.id === id) || null);
+let vwKey = '', vwSince = 0, vwDone = '', thumbWant = null;
+const thumbCv = document.createElement('canvas'); thumbCv.width = 128; thumbCv.height = 80;
+setInterval(() => {                                              // a picture that stays for a few seconds is worth remembering
+  if (document.body.classList.contains('on-splash') || document.hidden) return;
+  const v = visualNow(), cat = visualCat(), key = v ? v.key : 'c:' + cat, now = performance.now();
+  if (key !== vwKey) { vwKey = key; vwSince = now; thumbWant = null; return; }
+  if (now - vwSince < 3500 || vwDone === key) return;
+  vwDone = key;
+  if (cat === 'paint') { if (v) addRecent(v); return; }
+  thumbWant = { v, cat };
+}, 1000);
+function thumbTick(src, fromKal) {                               // called right after a frame is drawn, so the canvas still holds it
+  if (!thumbWant || (thumbWant.cat === 'kal' || thumbWant.cat === 'journey') !== !!fromKal) return;
+  const w = thumbWant; thumbWant = null;
+  let oldOverlay, recording = false;
+  try {
+    if (fromKal) { oldOverlay = kal.overlay; kal.overlay = null; src = kal.record(true); recording = true; }     // the kaleidoscope's own flat copy of a frame
+    const g = thumbCv.getContext('2d'), sw = src.width, sh = src.height; if (!sw || !sh) return;
+    const s = Math.max(128 / sw, 80 / sh), dw = sw * s, dh = sh * s;
+    g.fillStyle = '#000'; g.fillRect(0, 0, 128, 80); g.drawImage(src, (128 - dw) / 2, (80 - dh) / 2, dw, dh);
+    const url = thumbCv.toDataURL('image/jpeg', 0.6); if (!okThumb(url)) return;
+    catThumbs[w.cat] = url; lsWrite(THUMB_KEY, catThumbs);
+    if (w.v) addRecent({ ...w.v, img: url });
+  } catch (e) { /* no preview this time */ }
+  finally { if (recording) { try { kal.record(false); } catch (e) { /* ignore */ } kal.overlay = oldOverlay; } }
+}
+// the same picture as a small image: paintings from their own file, everything else from the copy taken on this device
+function thumbFor(r) {
+  if (r.t === 'paint') { const k = paintAll.find((o) => o.id === r.id); return k ? { url: paintThumb(k), whole: true } : null; }
+  return okThumb(r.img) ? { url: r.img, whole: false } : null;
+}
+const thumbHtml = (t) => (t ? `<img class="adj-th${t.whole ? ' whole' : ''}" src="${escHtml(t.url)}" alt="" loading="lazy" decoding="async">` : '');
+async function putBack(r) {
+  if (r.t === 'fig') chooseFigure(r.id);
+  else if (r.t === 'kal') { const k = kalById(r.id); if (k) pickKaleido(k); }
+  else if (r.t === 'paint') { await paintOpenWorld(); const k = paintAll.find((o) => o.id === r.id); if (k) await showPainting(k); }
+}
+// Surprise me: any picture you may see, and the sound that belongs to it (each look carries its own music and mood)
+async function surpriseMe() {
+  const pro = can('figures'), here = visualNow(), kinds = [];
+  const figs = LOOKS.filter((L) => L.fig != null && L.fig >= 19 && (pro || GATES.fig.ok(L.fig)) && !(here && here.t === 'fig' && here.id === L.fig));
+  const kals = [...KALEIDOS, ...RAINS].filter((k) => (pro || k.free) && !(here && here.t === 'kal' && here.id === k.id));
+  await paintOpenWorld();
+  const pics = paintAll.filter((o) => (o.free || pro) && paintOk(o) && o.artist !== 'William Blake' && !(here && here.t === 'paint' && here.id === o.id));
+  if (pics.length) kinds.push('paint', 'paint'); if (figs.length) kinds.push('fig'); if (kals.length) kinds.push('kal');
+  if (!kinds.length) return;
+  const pickOne = (a) => a[Math.floor(Math.random() * a.length)], kind = pickOne(kinds);
+  if (kind === 'paint') await showPainting(pickOne(pics));
+  else if (kind === 'kal') pickKaleido(pickOne(kals));
+  else {
+    const L = pickOne(figs); chooseFigure(L.fig);
+    const m = FIG_INFO[L.fig] && FIG_INFO[L.fig].m;
+    if (m != null && (can('music') || GATES.style.ok(m)) && audio.style !== m) ctl.style.set(m, false);
+  }
+  setTimeout(() => { if (adjKey === 'look' && !adjEl.hidden) renderAdjust('look'); }, 1200);
+}
+const visualName = () => { try { const p = paintNow(); if (p) return p.name; if (kal && kal.on && kal.current) return kal.current.name || 'A kaleidoscope'; } catch (e) { /* not yet */ } return figLabel(ctl.fig.get()); };
 const figLabel = (f) => (f === 6 ? 'Drifting from figure to figure' : f === 0 ? 'The lotus' : (LOOKS.find((L) => L.fig === f) || { label: 'A sacred figure' }).label);
 // a layer that is one control: off is offVal; on restores what it was, or a sensible first value
 const lay = (key, id, cat, icon, name, offVal, firstOn) => ({
@@ -5008,17 +5085,28 @@ function renderAdjust(key) {
       const rail = (pred) => { const f = lookBtns.find(([b, L]) => pred(L)); return f ? f[0] : null; };
       const kindNow = () => (kal && kal.on ? (kal.current.kind || 'mandala') : null);
       adjEl.appendChild(el('p', 'adj-note', 'Now showing: ' + visualName()));
+      const sur = el('button', 'adj-act adj-surprise', 'Surprise me'); sur.type = 'button'; sur.addEventListener('click', () => { surpriseMe(); }); adjEl.appendChild(sur);
       adjEl.appendChild(el('div', 'fg-group', 'Choose a kind of picture'));
+      const dailyThumb = paintDaily ? { url: paintThumb(paintDaily), whole: true } : null;
       [
-        ['Paintings', 'Great paintings, as painted or gently alive', (L) => L.kal === 'paint', () => kindNow() === 'painting', (LOOKS.find((L) => L.kal === 'paint') || {}).svg],
-        ['Kaleidoscopes and rainy windows', 'Kaleidoscopes, bokeh windows and mandalas', (L) => L.kal === true, () => { const k = kindNow(); return !!k && k !== 'painting' && k !== 'journey'; }, (LOOKS.find((L) => L.kal === true) || {}).svg],
-        ['Fractal journey', 'A slow zoom into a fractal', (L) => L.kal === 'journey', () => kindNow() === 'journey', (LOOKS.find((L) => L.kal === 'journey') || {}).svg],
-        ['Worlds and symbols', 'Sacred figures, cities, skylines and living worlds', (L) => !!L.gallery, () => !kindNow(), (LOOKS.find((L) => L.gallery) || {}).svg],
-      ].forEach(([name, desc, pred, isNow, svg]) => {
-        const [c, b] = card(svg || '', name, desc);
+        ['Paintings', 'Great paintings, as painted or gently alive', (L) => L.kal === 'paint', () => kindNow() === 'painting', (LOOKS.find((L) => L.kal === 'paint') || {}).svg, dailyThumb],
+        ['Kaleidoscopes and rainy windows', 'Kaleidoscopes, bokeh windows and mandalas', (L) => L.kal === true, () => { const k = kindNow(); return !!k && k !== 'painting' && k !== 'journey'; }, (LOOKS.find((L) => L.kal === true) || {}).svg, okThumb(catThumbs.kal) ? { url: catThumbs.kal } : null],
+        ['Fractal journey', 'A slow zoom into a fractal', (L) => L.kal === 'journey', () => kindNow() === 'journey', (LOOKS.find((L) => L.kal === 'journey') || {}).svg, okThumb(catThumbs.journey) ? { url: catThumbs.journey } : null],
+        ['Worlds and symbols', 'Sacred figures, cities, skylines and living worlds', (L) => !!L.gallery, () => !kindNow(), (LOOKS.find((L) => L.gallery) || {}).svg, okThumb(catThumbs.worlds) ? { url: catThumbs.worlds } : null],
+      ].forEach(([name, desc, pred, isNow, svg, th]) => {
+        const [c, b] = card(th ? thumbHtml(th) : (svg || ''), name, desc); if (th) c.classList.add('has-th');
         b.addEventListener('click', () => { const r = rail(pred); if (r) r.click(); });
         syncs.push(() => c.classList.toggle('on', !!isNow()));
       });
+      const here = visualNow(), rec = recents.filter((r) => !(here && r.key === here.key) && (r.t !== 'paint' || paintAll.some((o) => o.id === r.id))).slice(0, 6);
+      if (rec.length) {
+        adjEl.appendChild(el('div', 'fg-group', 'Recent'));
+        rec.forEach((r) => {
+          const th = thumbFor(r), [c, b] = card(th ? thumbHtml(th) : ico(r.t === 'fig' ? 'fig' + r.id : 'fig0') || '', r.name, { paint: 'Painting', kal: 'Kaleidoscope or window', fig: 'World or symbol' }[r.t]);
+          if (th) c.classList.add('has-th');
+          b.addEventListener('click', async () => { await putBack(r); setTimeout(() => { if (adjKey === 'look' && !adjEl.hidden) renderAdjust('look'); }, 1500); });
+        });
+      }
       const pins = S.pins.filter((v) => v !== 6 && FIG_INFO[v]);
       if (pins.length) {
         adjEl.appendChild(el('div', 'fg-group', 'Your starred figures'));
@@ -5100,7 +5188,7 @@ function npRender(force) {
     const r = el('div', 'np-row'), kon = kal && kal.on, kk = kon ? (LOOKS.find((L) => (kal.current.kind === 'journey' ? L.kal === 'journey' : L.kal === true)) || {}).svg : ico('fig' + ctl.fig.get());
     r.appendChild(npGoButton('look', kk || '', 'Picture', visualName())); list.appendChild(r);
   }
-  if (pic) { const r = el('div', 'np-row'); r.appendChild(npGoButton('picture', (LOOKS.find((L) => L.kal === 'paint') || {}).svg || '', 'Picture', `${pic.name} · ${pic.artist}`)); list.appendChild(r); }
+  if (pic) { const r = el('div', 'np-row'); r.appendChild(npGoButton('look', (LOOKS.find((L) => L.kal === 'paint') || {}).svg || '', 'Picture', `${pic.name} · ${pic.artist}`)); list.appendChild(r); }
   // Quiet astronomical micro-readout (real UTC lunar phase, constellation & active celestial events — never shown in Zen)
   const ai = computeAstroInfo();
   const illumPct = Math.round(ai.illum <= 1 ? ai.illum * 100 : ai.illum);
@@ -5330,7 +5418,7 @@ function installApp() {
 }
 addEventListener('offline', () => toast('You are offline \u00B7 Svara keeps working', 4000));
 addEventListener('online', () => toast('Back online', 2000));
-const APP_VERSION = 'v5.23';
+const APP_VERSION = 'v5.24';
 $('#appver').textContent = APP_VERSION;
 if (planName() === 'pro') { const bt = $('.brand-title'); if (bt && bt.firstChild) { bt.firstChild.textContent = 'SVARA '; const pr = el('span', 'brand-pro', 'Pro'); bt.insertBefore(pr, $('#appver')); } }
 (() => {
