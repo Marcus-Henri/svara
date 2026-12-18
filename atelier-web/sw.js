@@ -6,7 +6,7 @@
 importScripts('workbox/workbox-sw.js');
 workbox.setConfig({ modulePathPrefix: 'workbox/', debug: false });
 
-const REV = 'svara-v150';
+const REV = 'svara-v151';
 const PAGE_CACHE = 'svara-pages-' + REV;
 const CODE_CACHE = 'svara-code-' + REV;
 const PAGES = ['index.html', 'legal.html', 'changelog.html'];
@@ -81,4 +81,4 @@ routing.registerRoute(
 precaching.precacheAndRoute(STATIC_MEDIA.map((url) => ({ url, revision: REV })), { ignoreURLParametersMatching: [/.*/] });
 precaching.cleanupOutdatedCaches();
 routing.registerRoute(({ request, url }) => ours(url) && ['font', 'image'].includes(request.destination),
-  new strategies.CacheFirst({ cacheName: 'svara-media', plugins: [new expiration.ExpirationPlugin({ maxEntries: 80, maxAgeSeconds: 30 * 24 * 3600 })] }));
+  new strategies.CacheFirst({ cacheName: 'svara-media', plugins: [new expiration.ExpirationPlugin({ maxEntries: 240, maxAgeSeconds: 30 * 24 * 3600 })] }));

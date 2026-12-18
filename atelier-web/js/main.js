@@ -4195,7 +4195,8 @@ function paintAlive() {
 function paintHang() { paintTurnAt = paintMixAt = performance.now(); paintMix = paintView === 'live' ? 1 : 0; kal.live = paintMix; }
 const paintNow = () => (kal && kal.on && kal.current.kind === 'painting' ? kal.current : null);
 const paintArriving = () => !!(kal && kal.from && kal.from !== kal.current && kal.mix < 0.85);
-const paintOwner = (k) => (k.sky ? `Credit: ${k.credit} · CC BY 4.0, resized` : k.commons ? `${k.credit} · picture: Wikimedia Commons` : `National Gallery of Art, Washington${k.credit ? ' · ' + k.credit : ''}`);
+const skyTerms = (k) => (/Roman/.test(k.artist) ? 'NASA, resized and trimmed' : k.file === 'serpens' ? 'CC BY 4.0, resized and trimmed' : 'CC BY 4.0, resized');      // NASA's own are not under that licence
+const paintOwner = (k) => (k.sky ? `Credit: ${k.credit} · ${skyTerms(k)}` : k.commons ? `${k.credit} · picture: Wikimedia Commons` : `National Gallery of Art, Washington${k.credit ? ' · ' + k.credit : ''}`);
 function paintLabel() {
   const k = paintNow();
   document.body.classList.toggle('painting', !!k);
@@ -4580,7 +4581,7 @@ function paintStock() {
   paintStock();
 })();
 
-/* ---------- Deep Space: photographs from the Webb and Hubble telescopes, in a section of their own */
+/* ---------- Deep Space: photographs from space and from great telescopes, in a section of their own */
 let spaceOnly = 'All', spaceGrid = null, spaceCount = null;
 const spaceShelf = () => paintAll.filter((o) => o.sky && (spaceOnly !== 'Hearts' || paintHearts.includes(o.id)));
 const spaceOpen = () => spaceShelf().filter((o) => o.free || can('figures'));
@@ -4618,7 +4619,7 @@ function spaceFill() {
   spaceCards.length = 0; spaceGrid.replaceChildren();
   const list = spaceShelf().sort((a, b) => (b.free ? 1 : 0) - (a.free ? 1 : 0) || paintByLot(a, b));
   list.forEach((k) => { const b = paintCardFor(k); spaceGrid.appendChild(b); spaceCards.push([b, k]); });
-  spaceCount.textContent = spaceOnly === 'Hearts' && !list.length ? 'No favourites yet \u00b7 tap the heart under a photograph' : `${list.length} photographs \u00b7 Webb and Hubble`;
+  spaceCount.textContent = spaceOnly === 'Hearts' && !list.length ? 'No favourites yet \u00b7 tap the heart under a photograph' : `${list.length} photographs \u00b7 Roman, Webb, Hubble and more`;
   paintSync();
 }
 (() => {
@@ -5329,7 +5330,7 @@ function renderAdjust(key) {
       const dailyThumb = paintDaily ? { url: paintThumb(paintDaily), whole: true } : null;
       [
         ['Paintings', 'Great paintings, as painted or gently alive', (L) => L.kal === 'paint', () => kindNow() === 'painting' && !(paintNow() && paintNow().sky), (LOOKS.find((L) => L.kal === 'paint') || {}).svg, dailyThumb],
-        ['Deep Space', 'Photographs from the Webb and Hubble telescopes', (L) => L.kal === 'space', () => !!(paintNow() && paintNow().sky), (LOOKS.find((L) => L.kal === 'space') || {}).svg, null],
+        ['Deep Space', 'Photographs from Roman, Webb, Hubble and Rubin', (L) => L.kal === 'space', () => !!(paintNow() && paintNow().sky), (LOOKS.find((L) => L.kal === 'space') || {}).svg, null],
         ['Kaleidoscopes and rainy windows', 'Kaleidoscopes, bokeh windows and mandalas', (L) => L.kal === true, () => { const k = kindNow(); return !!k && k !== 'painting' && k !== 'journey'; }, (LOOKS.find((L) => L.kal === true) || {}).svg, okThumb(catThumbs.kal) ? { url: catThumbs.kal } : null],
         ['Fractal journey', 'A slow zoom into a fractal', (L) => L.kal === 'journey', () => kindNow() === 'journey', (LOOKS.find((L) => L.kal === 'journey') || {}).svg, okThumb(catThumbs.journey) ? { url: catThumbs.journey } : null],
         ['Worlds and symbols', 'Sacred figures, cities, skylines and living worlds', (L) => !!L.gallery, () => !kindNow(), (LOOKS.find((L) => L.gallery) || {}).svg, okThumb(catThumbs.worlds) ? { url: catThumbs.worlds } : null],
@@ -5663,7 +5664,7 @@ function installApp() {
 }
 addEventListener('offline', () => toast('You are offline \u00B7 Svara keeps working', 4000));
 addEventListener('online', () => toast('Back online', 2000));
-const APP_VERSION = 'v5.33';
+const APP_VERSION = 'v5.34';
 $('#appver').textContent = APP_VERSION;
 if (planName() === 'pro') { const bt = $('.brand-title'); if (bt && bt.firstChild) { bt.firstChild.textContent = 'SVARA '; const pr = el('span', 'brand-pro', 'Pro'); bt.insertBefore(pr, $('#appver')); } }
 (() => {
