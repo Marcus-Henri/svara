@@ -8,6 +8,7 @@ import { countEvent } from './insights.js';
 import { ICONS } from './icons.js';
 import { Kaleido, KALEIDOS, RAINS, PHOTO_WINDOW, JOURNEY, CHAPTER_SECONDS, ASCENT_SECONDS, todayMandala, horizonOf } from './kaleido.js';
 import { PAINTINGS } from './paintings-data.js';
+import { SKY } from './sky-data.js';
 import { quoteFor } from './art-quotes.js';
 import { noteFor } from './art-notes.js';
 import { KalWords } from './words.js';
@@ -3906,6 +3907,7 @@ const PAINT_SOUND = {
   sea: { style: 16, scape: 2, vol: 0.45, hz: 210.42 }, river: { style: 21, scape: 6, vol: 0.45, hz: 285 },
   snow: { style: 24, scape: 10, vol: 0.3, hz: 174 }, rain: { style: 17, scape: 9, vol: 0.5, hz: 285 },
   evening: { style: 15, scape: 11, vol: 0.45, hz: 174 },
+  sky: { style: 22, scape: 7, vol: 0.4, hz: 136.1 },          // Orbital Drift over a deep night hum
 };
 const PAINT_HORIZON = { '0b9cefb5-1ee4-401a-8154-8d4039191a28': 0.6 };       // where the water ends, when the guess is wrong
 const BLAKE_SOUND = { style: 27, scape: 7, vol: 0.35, hz: 136.1 };
@@ -3923,6 +3925,9 @@ const paintShuffled = (list) => {
 const paintWork = ([id, title, artist, year, w, h, mood, medium, size, credit], i) => ({ id, kind: 'painting', name: title, artist, year, w, h, mood, medium, size, credit, commons: id.includes('/'), lot: paintLot(), words: 'peace', free: PAINT_FREE.includes(id), seed: (i * 0.618) % 1, col: ['#000000', '#000000', '#000000', '#fff3d0', '#000000'], ...(artist === 'William Blake' ? BLAKE_SOUND : PAINT_SOUND[mood]) });
 const paintAll = PAINTINGS.map(paintWork);
 paintAll.sort((a, b) => (b.free ? 1 : 0) - (a.free ? 1 : 0));
+// The Deep Sky photographs hang in the same frame as the paintings but keep to their own shelf: they are not part of
+// "All", the painting of the day or the gallery show. They are served from this site, so they need no museum.
+SKY.forEach(([file, title, artist, year, w, h, medium, credit, about, page, free], i) => paintAll.push({ id: `sky-${file}`, file, sky: true, kind: 'painting', name: title, artist, year, w, h, mood: 'sky', medium, size: '', credit, about, page, commons: false, lot: paintLot(), words: 'peace', free: !!free, seed: (i * 0.618) % 1, col: ['#000000', '#000000', '#000000', '#fff3d0', '#000000'], ...PAINT_SOUND.sky }));
 let paintWorld = null;
 function paintOpenWorld() {
   paintWorld ||= import('./paintings-world.js').then(({ WORLD }) => {
@@ -3948,11 +3953,11 @@ let paintPick = 'All', paintWho = '', paintFind = '', paintEvery = (() => { try 
 // Commons makes pictures at set widths only; an upright one needs less width to stand as tall
 const commonsAt = (k, width) => { const file = k.id.split('/').pop(); return `https://upload.wikimedia.org/wikipedia/commons/thumb/${k.id.split('/').map(encodeURIComponent).join('/')}/${width}px-${encodeURIComponent(file)}`; };
 const commonsWidth = (k, long) => { const want = k.w >= k.h ? long : long * k.w / k.h; const steps = [960, 1280, 1920, 3840].filter((n) => n < k.w); return steps.find((n) => n >= want * 0.85) || steps.pop(); };
-const paintThumb = (k) => (k.commons ? commonsAt(k, 330) : `${NGA}${k.id}/full/!240,240/0/default.jpg`);
-const paintUrl = (k, long) => (k.commons ? commonsAt(k, commonsWidth(k, long)) : `${NGA}${k.id}/full/!${long},${long}/0/default.jpg`);
+const paintThumb = (k) => (k.sky ? `sky/${k.file}-thumb.webp` : k.commons ? commonsAt(k, 330) : `${NGA}${k.id}/full/!240,240/0/default.jpg`);
+const paintUrl = (k, long) => (k.sky ? `sky/${k.file}.webp` : k.commons ? commonsAt(k, commonsWidth(k, long)) : `${NGA}${k.id}/full/!${long},${long}/0/default.jpg`);
 const paintPicture = (src, cross) => new Promise((done, fail) => { const img = new Image(); if (cross) img.crossOrigin = 'anonymous'; img.onload = () => done(img); img.onerror = () => fail(new Error('painting')); img.src = src; });
 // how near each part of a painting is, where a map has been made for it (the living scene parts near from far with it)
-const paintDepth = (k) => (k.commons || k.artist === 'William Blake' ? Promise.resolve(null) : paintPicture(`depth/${k.id}.jpg`, false).catch(() => null));
+const paintDepth = (k) => (k.sky || k.commons || k.artist === 'William Blake' ? Promise.resolve(null) : paintPicture(`depth/${k.id}.jpg`, false).catch(() => null));
 const paintLoading = new Map();
 function paintLoad(k) {
   if (k.img) return Promise.resolve(k);
@@ -4056,7 +4061,7 @@ async function paintOfDay() {
   await paintOpenWorld();
   const seen = new Map();
   let pool = paintAll.filter((k) => { if (!k.commons || paintSensitive(k)) return false; const n = seen.get(k.artist) || 0; seen.set(k.artist, n + 1); return n < 6; });      // the best known of each painter
-  if (!pool.length) pool = paintAll;                                  // offline before the collection was ever fetched
+  if (!pool.length) pool = paintAll.filter((k) => !k.sky);                                  // offline before the collection was ever fetched
   const d = new Date(), day = Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000);
   const shares = (a, b) => (b ? shares(b, a % b) : a);
   let step = 101; while (shares(step, pool.length) !== 1) step++;
@@ -4113,7 +4118,7 @@ async function paintStartGallery() {
   if (paintView !== 'turns') { paintView = 'turns'; paintWrite('svara.paintview', 'turns'); }
   paintTurnAt = performance.now();
   await paintOpenWorld();
-  const rest = paintShuffled(paintAll.filter((o) => (o.free || can('figures')) && paintOk(o) && o.id !== k.id));
+  const rest = paintShuffled(paintAll.filter((o) => !o.sky && (o.free || can('figures')) && paintOk(o) && o.id !== k.id));
   if (!(await showPainting(k, { keepSound: true }))) return;
   S.tour = { paint: true, list: [k, ...rest], secs: 45, t: 0, i: 0 };
   toast(`Today\u2019s painting first, then a new one every 45 seconds \u00b7 ${matchMedia('(pointer: coarse)').matches ? 'tap' : 'click'} the picture for details and controls`, 6200);
@@ -4151,13 +4156,23 @@ async function paintPlayLiving() {
   const open = paintAll.filter((o) => (o.free || can('figures')) && paintOk(o) && ['sea', 'river', 'snow', 'rain', 'garden'].includes(o.mood) && o.artist !== 'William Blake');
   const deep = open.filter((o) => !o.commons);                        // these have a depth map, so near and far part
   let list = paintShuffled(deep.length >= 12 ? deep : open);
-  if (!list.length) list = paintAll.filter((o) => o.free);
+  if (!list.length) list = paintAll.filter((o) => o.free && !o.sky);
   if (paintView !== 'turns') paintSetView('turns');
   paintSoundMood = null;
   if (!(await showPainting(list[0]))) return;
   S.tour = { paint: true, list, secs: Math.max(paintEvery, paintTurnSecs * 4), t: 0, i: 0 };
   closeDrawers();
   toast(`Living scenes: each as painted for ${paintTurnSecs} seconds, then alive`, 4200);
+}
+// the photographs from space, one after another, each over its own slow sound
+async function paintPlaySky() {
+  paintWho = paintFind = ''; paintFilter('Sky');
+  const list = paintShuffled(paintAll.filter((o) => o.sky && (o.free || can('figures'))));
+  paintSoundMood = null;
+  if (!(await showPainting(list[0]))) return;
+  S.tour = { paint: true, list, secs: paintEvery, t: 0, i: 0 };
+  closeDrawers(); paintSync();
+  toast(`The Deep Sky \u00b7 ${list.length} photographs from space`, 3600);
 }
 async function paintPlayHearts() {
   await paintOpenWorld();
@@ -4182,7 +4197,7 @@ function paintAlive() {
 function paintHang() { paintTurnAt = paintMixAt = performance.now(); paintMix = paintView === 'live' ? 1 : 0; kal.live = paintMix; }
 const paintNow = () => (kal && kal.on && kal.current.kind === 'painting' ? kal.current : null);
 const paintArriving = () => !!(kal && kal.from && kal.from !== kal.current && kal.mix < 0.85);
-const paintOwner = (k) => (k.commons ? `${k.credit} · picture: Wikimedia Commons` : `National Gallery of Art, Washington${k.credit ? ' · ' + k.credit : ''}`);
+const paintOwner = (k) => (k.sky ? `Credit: ${k.credit} · CC BY 4.0, resized` : k.commons ? `${k.credit} · picture: Wikimedia Commons` : `National Gallery of Art, Washington${k.credit ? ' · ' + k.credit : ''}`);
 function paintLabel() {
   const k = paintNow();
   document.body.classList.toggle('painting', !!k);
@@ -4198,14 +4213,16 @@ function paintLabel() {
   const at = (sel) => paintCard.querySelector(sel);
   const [words, by] = quoteFor(k, k.turn || 0, paintSchool(k.artist));
   at('blockquote').textContent = `“${words}”`; at('cite').textContent = by;
-  at('blockquote').hidden = at('cite').hidden = !paintQuotes;
+  at('blockquote').hidden = at('cite').hidden = !paintQuotes || !!k.sky;
   at('b').textContent = k.name;
   at('i').textContent = [`${k.artist}${k.year ? ', ' + k.year : ''}`, k.medium, k.size].filter(Boolean).join(' · ');
   at('small').textContent = paintOwner(k);
-  const note = noteFor(k);
+  const note = k.sky ? ['About it', k.about] : noteFor(k);
   at('.why').hidden = !note; paintCard.classList.toggle('has-why', !!note);
   if (note) at('.why').replaceChildren(el('strong', '', note[0]), ' ' + note[1]);
-  at('.about').hidden = !k.commons;
+  at('.about').hidden = !(k.commons || k.sky);
+  at('.about').textContent = k.sky ? 'About this photograph' : 'About this painting';
+  if (k.sky) at('.about').href = k.page;
   if (k.commons) at('.about').href = 'https://commons.wikimedia.org/wiki/File:' + encodeURIComponent(k.id.split('/').pop());
   paintCard.querySelectorAll('button[data-view]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.view === paintView ? 'true' : 'false'));
   const heart = at('.heart'), kept = paintHearts.includes(k.id);
@@ -4224,7 +4241,7 @@ function paintSetView(view) {
   paintView = view; paintWrite('svara.paintview', view);
   paintTurnAt = performance.now();                            // taking turns begins with the painting as it is
   paintLabel(); paintSync();
-  toast(view === 'live' ? 'The scene is alive: water, leaves and light move gently'
+  toast(view === 'live' ? (paintNow() && paintNow().sky ? 'The bright places glow and fade, very slowly' : 'The scene is alive: water, leaves and light move gently')
     : view === 'turns' ? `As painted for ${paintTurnSecs} seconds, then alive for ${paintTurnSecs}, in turn` : 'Shown as it was painted', 3000);
 }
 // The picture has the whole screen; its story is a small card at the foot of it, there only when asked for.
@@ -4357,9 +4374,9 @@ function paintLabelOn(g, W, H, safe) {
       lines.push([line, font, colour, lead]);
     }
   };
-  if (paintQuotes) { const [words, by] = quoteFor(k, k.turn || 0, paintSchool(k.artist)); wrap(`“${words}”`, `italic ${s * 1.2}px ${serif}`, '#fff6dd', s * 1.45); wrap(by, `${s * 0.8}px ${serif}`, '#cdb98a', s * 1.25); }
+  if (paintQuotes && !k.sky) { const [words, by] = quoteFor(k, k.turn || 0, paintSchool(k.artist)); wrap(`“${words}”`, `italic ${s * 1.2}px ${serif}`, '#fff6dd', s * 1.45); wrap(by, `${s * 0.8}px ${serif}`, '#cdb98a', s * 1.25); }
   wrap(k.name, `600 ${s * 1.05}px ${serif}`, '#f4ead2', s * 1.35);
-  wrap(`${k.artist}${k.year ? ', ' + k.year : ''} · ${k.commons ? k.credit : 'National Gallery of Art, Washington'}`, `italic ${s * 0.85}px ${serif}`, '#d9c9a3', s * 1.15);
+  wrap(`${k.artist}${k.year ? ', ' + k.year : ''} · ${k.commons || k.sky ? k.credit : 'National Gallery of Art, Washington'}`, `italic ${s * 0.85}px ${serif}`, '#d9c9a3', s * 1.15);
   let y = H - lines.reduce((a, l) => a + l[3], 0) - s * 0.6;
   g.save(); g.textAlign = 'center'; g.textBaseline = 'top'; g.shadowColor = '#000'; g.shadowBlur = s * 0.5;
   for (const [text, font, colour, lead] of lines) { g.font = font; g.fillStyle = colour; g.fillText(text, W / 2, y); y += lead; }
@@ -4371,7 +4388,7 @@ async function showPainting(k, opts = {}) {
   if (!paintOk(k)) { paintAsk(() => showPainting(k, opts).then((ok) => { if (ok) closeDrawers(); })); return false; }
   paintWant = k;
   if (!k.img) {
-    if (!opts.tour && !opts.keepSound) toast('Fetching the painting…', 2000);
+    if (!opts.tour && !opts.keepSound) toast(k.sky ? 'Fetching the photograph…' : 'Fetching the painting…', 2000);
     try { await paintLoad(k); } catch (e) { if (paintWant === k && !opts.tour && !opts.keepSound) toast('That painting could not be fetched. Please check the connection.', 4000); return false; }
   }
   if (paintWant !== k) return false;
@@ -4393,7 +4410,8 @@ function paintStep(by, step) {
   const k = kal && kal.on && kal.current.kind === 'painting' ? kal.current : null;
   if (!k) return;
   const open = (o) => (o.free || can('figures')) && paintOk(o);
-  const list = S.tour && S.tour.paint ? S.tour.list.filter(open) : paintList.filter(open).sort(paintByLot);
+  const shelf = paintList.includes(k) ? paintList : paintAll.filter((o) => !!o.sky === !!k.sky);      // a photograph steps to photographs
+  const list = S.tour && S.tour.paint && S.tour.list.includes(k) ? S.tour.list.filter(open) : shelf.filter(open).sort(paintByLot);
   if (!list.length) return;
   const at = list.indexOf(k);
   showPainting(list[(at + by + list.length) % list.length], { step, keepShow: !!(S.tour && S.tour.paint) });      // a running show carries on
@@ -4402,7 +4420,7 @@ function paintStep(by, step) {
 async function paintPlay() {
   await paintOpenWorld();
   let list = paintList.filter((o) => (o.free || can('figures')) && paintOk(o));
-  if (!list.length) list = paintAll.filter((o) => o.free);
+  if (!list.length) list = paintAll.filter((o) => o.free && !o.sky);
   list = paintShuffled(list);
   paintSoundMood = null;
   if (!(await showPainting(list[0]))) return;
@@ -4478,17 +4496,17 @@ function paintPage() {
 function paintFilter(name) {
   if (name !== undefined) paintPick = name;
   const mood = PAINT_MOODS.find((m) => m[0] === paintPick), words = paintFind.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  paintList = paintAll.filter((k) => (!mood || mood[1].includes(k.mood)) && (paintPick !== 'Hearts' || paintHearts.includes(k.id))
+  paintList = paintAll.filter((k) => (paintPick === 'Hearts' || !!k.sky === (paintPick === 'Sky')) && (!mood || mood[1].includes(k.mood)) && (paintPick !== 'Hearts' || paintHearts.includes(k.id))
     && (!paintWho || (paintWho.startsWith('school:') ? paintSchool(k.artist) === paintWho.slice(7) : k.artist === paintWho))
-    && (!words.length || words.every((w) => `${k.name} ${k.artist} ${k.year} ${k.commons ? k.credit : 'National Gallery of Art'}`.toLowerCase().includes(w))))
+    && (!words.length || words.every((w) => `${k.name} ${k.artist} ${k.year} ${k.commons || k.sky ? k.credit : 'National Gallery of Art'}`.toLowerCase().includes(w))))
     .sort((a, b) => (b.free ? 1 : 0) - (a.free ? 1 : 0) || paintByLot(a, b));      // the free ones first, then as dealt
   paintCards.length = 0; paintShownTo = 0; paintGrid.replaceChildren(paintMore); paintGrid.scrollTop = 0;
-  paintCount.textContent = paintList.length === paintAll.length ? `${paintAll.length.toLocaleString()} works · museums and collections worldwide` : paintPick === 'Hearts' && !paintList.length ? 'No favourites yet · tap the heart under a painting' : `${paintList.length.toLocaleString()} of ${paintAll.length.toLocaleString()} works`;
+  paintCount.textContent = paintPick === 'Sky' ? `${paintList.length} photographs from space · Webb and Hubble` : paintList.length === paintAll.length - SKY.length ? `${paintAll.length.toLocaleString()} works · museums and collections worldwide` : paintPick === 'Hearts' && !paintList.length ? 'No favourites yet · tap the heart under a painting' : `${paintList.length.toLocaleString()} of ${(paintAll.length - SKY.length).toLocaleString()} works`;
   paintPage();
 }
 // the list of painters, gathered by school, once the works are in
 function paintStock() {
-  const tally = new Map(); paintAll.forEach((k) => tally.set(k.artist, (tally.get(k.artist) || 0) + 1));
+  const tally = new Map(); paintAll.filter((k) => !k.sky).forEach((k) => tally.set(k.artist, (tally.get(k.artist) || 0) + 1));
   const surname = (a) => a.split(' ').pop();
   paintPainter.replaceChildren(new Option('All painters', ''));
   ['Impressionists and after', ...PAINT_SCHOOLS.map((g) => g[0])].forEach((school) => {
@@ -4518,6 +4536,7 @@ function paintStock() {
   button('▶ Play the gallery', paintPlay);
   button('\u2665 Play my favourites', paintPlayHearts);
   button('\u2726 Show me living scenes', paintPlayLiving);
+  button('\u2727 Play the Deep Sky', paintPlaySky);
   button('‹ Back', () => paintStep(-1));
   button('Next ›', () => paintStep(1));
   button('Close the painting', () => { kaleidoOff(); closeDrawers(); toast('Back to worlds and symbols'); });
@@ -4534,7 +4553,7 @@ function paintStock() {
   paintPainter.setAttribute('aria-label', 'Painter');
   paintPainter.addEventListener('change', () => { paintWho = paintPainter.value; paintFilter(); paintShowSelection(true); });
   find.append(box, paintPainter); paintEl.appendChild(find);
-  chips('', [['All', 'All'], ...PAINT_MOODS.map((m) => [m[0], m[0]]), ['\u2665 Favourites', 'Hearts']], () => paintPick, (v) => { paintFilter(v); paintShowSelection(true); }).classList.add('paint-filter');
+  chips('', [['All', 'All'], ...PAINT_MOODS.map((m) => [m[0], m[0]]), ['\u2727 Deep Sky', 'Sky'], ['\u2665 Favourites', 'Hearts']], () => paintPick, (v) => { if (v === 'Sky') { paintWho = paintFind = ''; paintPainter.value = ''; } paintFilter(v); paintShowSelection(true); }).classList.add('paint-filter');
   paintEl.appendChild(paintGrid);
   if ('IntersectionObserver' in window) new IntersectionObserver((seen) => { if (seen.some((e) => e.isIntersecting) && !paintMore.hidden && !paintEl.hidden) paintPage(); }, { root: paintGrid, rootMargin: '200px' }).observe(paintMore);
   chips('The screen', [['Picture alone', 'full'], ['Words beside it', 'words']], () => paintScreen, hung((v) => { paintScreen = v; paintWrite('svara.screen', v); paintBoxAt = 0; }));
@@ -5090,7 +5109,7 @@ async function surpriseMe() {
   const figs = LOOKS.filter((L) => L.fig != null && L.fig >= 19 && (pro || GATES.fig.ok(L.fig)) && !(here && here.t === 'fig' && here.id === L.fig));
   const kals = [...KALEIDOS, ...RAINS].filter((k) => (pro || k.free) && !(here && here.t === 'kal' && here.id === k.id));
   await paintOpenWorld();
-  const pics = paintAll.filter((o) => (o.free || pro) && paintOk(o) && o.artist !== 'William Blake' && !(here && here.t === 'paint' && here.id === o.id));
+  const pics = paintAll.filter((o) => !o.sky && (o.free || pro) && paintOk(o) && o.artist !== 'William Blake' && !(here && here.t === 'paint' && here.id === o.id));
   if (pics.length) kinds.push('paint', 'paint'); if (figs.length) kinds.push('fig'); if (kals.length) kinds.push('kal');
   if (!kinds.length) return;
   const pickOne = (a) => a[Math.floor(Math.random() * a.length)], kind = pickOne(kinds);
@@ -5536,9 +5555,10 @@ function startStudioAudio(showWelcome = true) {
       randomStart(qc);
       if (first) { ctl.style.set(15, true); audio.setStyle(15); }     // Piano Nocturne
       const shared = new URLSearchParams(location.search).get('today');
-      const landing = (!shared && new URLSearchParams(location.search).get('painting') !== 'today') ? landingFor(new URLSearchParams(location.search).get('utm_campaign')) : null;
+      const landing = (!shared && !['today', 'sky'].includes(new URLSearchParams(location.search).get('painting'))) ? landingFor(new URLSearchParams(location.search).get('utm_campaign')) : null;
       if (shared && /^\d{4}-\d{2}-\d{2}$/.test(shared)) setTimeout(() => pickKaleido(kalDay(shared)), 1500);
       else if (new URLSearchParams(location.search).get('painting') === 'today') setTimeout(paintToday, 1500);
+      else if (new URLSearchParams(location.search).get('painting') === 'sky') setTimeout(paintPlaySky, 1500);
       else if (landing) setTimeout(() => startLanding(landing), 900);
       else if (first && !new URLSearchParams(location.search).get('unlocked')) setTimeout(startVariant(true) === 'g' ? paintStartGallery : paintWelcome, 600);
       else setTimeout(paintDayNudge, 14000);

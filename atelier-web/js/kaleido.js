@@ -361,7 +361,7 @@ const PAINT = HEAD + `
 uniform sampler2D uPic, uDepth;    // uDepth: how near each part is (white near), where a map has been made
 uniform float uAsp, uAge, uSeed, uHorizon, uLive, uDeep, uBack;
 uniform vec4 uBox;                 // room to leave: left, bottom, right, top, as parts of the screen
-uniform int uMood;                 // 0 figure, 1 still life, 2 land, 3 garden, 4 sea, 5 river, 6 snow, 7 rain, 8 evening
+uniform int uMood;                 // 0 figure, 1 still life, 2 land, 3 garden, 4 sea, 5 river, 6 snow, 7 rain, 8 evening, 9 photograph from space
 uniform int uTr;                   // going from one painting to the next: which way (-1 none), see TRANSITIONS
 uniform float uTp, uTin;           // how far along, 0 to 1; and 1 while drawing the one arriving, 0 the one leaving
 float gBlur = 0.0; vec2 gShift = vec2(0.0);
@@ -414,6 +414,19 @@ void paint(){
   }
   float a = clamp(uLive, 0.0, 1.0);                                     // 0 as painted, 1 alive; between, it wakes
   if (a < 0.001){ O = vec4(dusk(asPainted) + (h21(gl_FragCoord.xy * 0.731) - 0.5) / 255.0, 1.0); return; }
+
+  if (uMood == 9){
+    // a real photograph of the sky: nothing in it is bent and nothing is added; its bright places slowly swell and settle
+    float e9 = min(min(pStill.x, 1.0 - pStill.x) * uAsp, min(pStill.y, 1.0 - pStill.y));
+    float inside9 = smoothstep(-0.0015, 0.0015, e9);
+    vec2 q9 = clamp(pStill, 0.001, 0.999);
+    vec3 glow = textureLod(uPic, q9, 3.5).rgb;
+    float bright = smoothstep(0.08, 0.7, dot(asPainted, vec3(0.333)));
+    float breath = 0.5 + 0.5 * sin(uT * 0.42 + noise(q9 * 3.0 + uSeed * 5.0) * 6.2832);
+    vec3 lit = asPainted * (1.0 + (breath - 0.5) * 0.22 * bright) + glow * glow * breath * 0.32;
+    vec3 col9 = mix(asPainted, lit, a * inside9);
+    O = vec4(dusk(col9) + (h21(gl_FragCoord.xy * 0.731) - 0.5) / 255.0, 1.0); return;
+  }
 
   // living: the whole canvas stays in view, hung just as it was, on a soft ground of its own colours; the life is inside it
   vec2 drift = vec2(sin(uAge * 0.11 + uSeed * 6.0), sin(uAge * 0.083 + uSeed * 9.0) * 0.5) * 0.028;
@@ -511,7 +524,7 @@ void main(){
   O.a = a;
 }`;
 
-const MOODS = ['figure', 'still', 'land', 'garden', 'sea', 'river', 'snow', 'rain', 'evening'];
+const MOODS = ['figure', 'still', 'land', 'garden', 'sea', 'river', 'snow', 'rain', 'evening', 'sky'];
 
 // where the sky meets the land, guessed from a small copy of the picture: the sharpest change of colour, row to row
 export function horizonOf(img) {
