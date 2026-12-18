@@ -4,6 +4,8 @@
 // Each entry: [words, who said it and where, subjects it suits]
 //   subjects: w water, l land and sky, g garden and flowers, p people, s still life, e evening (none: any picture)
 
+import { ARTIST_QUOTES, GROUP_QUOTES, ERA_QUOTES, WORK_QUOTES, SPACE_QUOTES } from './quotes-more.js';
+
 const VINCENT = 'Vincent van Gogh, letter to Theo';
 // longer passages, in the older published translation
 const GRASS = ['If we study Japanese art, we discover a man who is undeniably wise, philosophical and intelligent, who spends his time \u2014 doing what? Studying the distance from the earth to the moon? No! Studying the politics of Bismarck? No! He studies a single blade of grass. But this blade of grass leads him to draw all the plants \u2014 then the seasons, the grand spectacle of landscapes, finally animals, then the human figure. That is how he spends his life, and life is too short to do everything.', `${VINCENT}, September 1888`, ''];
@@ -207,16 +209,25 @@ const SUBJECT = { sea: 'w', river: 'w', rain: 'w', land: 'l', snow: 'l', garden:
 // the words for one painting; turn moves to the next one that suits, so a second visit reads differently
 export function quoteFor(k, turn = 0, school = '') {
   const key = k.id.slice(0, 8);
+  const deal = (list) => list[(Math.round((k.seed || 0) * 97) + turn) % list.length];
+  // Deep Space is read by the astronomers; Through the Ages by the maker if there are words for them, and by the era
+  if (k.sky) return deal(SPACE_QUOTES);
+  if (k.age) {
+    const made = [...(WORK_QUOTES[k.file] || []), ...(ARTIST_QUOTES[k.artist] || [])], era = ERA_QUOTES[k.era];
+    return turn === 0 && made.length ? made[0] : deal([...made, ...era]);
+  }
+  // a newer artist is introduced by the line that is their own, then the others take turns
+  if (turn === 0 && ARTIST_QUOTES[k.artist]) return deal(ARTIST_QUOTES[k.artist]);
   if (k.artist === 'William Blake') return POEM[BLAKE_WORK[key] || 'grain'];
   if (WORK[key] && turn === 0) return WORK[key];
   // the two prints Van Gogh copied open with his own words on Japanese art
   if (turn === 0 && k.artist === 'Utagawa Hiroshige' && /^(Sudden Shower over Shin|Plum Park in Kameido)/.test(k.name)) return GRASS;
-  const own = BY[k.artist], s = SUBJECT[k.mood] || 'l', poets = POETS[school];
+  const added = ARTIST_QUOTES[k.artist], own = added ? [...(BY[k.artist] || []), ...added] : BY[k.artist];
+  const s = SUBJECT[k.mood] || 'l', poets = POETS[school] || GROUP_QUOTES[school];
   if (!own && !poets) return CIRCLE[s];
   const suits = (q) => q[2] && q[2].includes(s), mine = own || [];
   const fit = mine.filter(suits), any = mine.filter((q) => !q[2]);
   const first = fit.length ? [...fit, ...any] : (any.length ? any : mine);
   const list = poets ? [...first, ...(poets.filter(suits).length ? poets.filter(suits) : poets)] : first;
-  const seed = Math.round((k.seed || 0) * 97);
-  return list[(seed + turn) % list.length];
+  return deal(list);
 }

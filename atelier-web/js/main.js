@@ -149,8 +149,8 @@ const GATES = {                 // control id -> the feature it needs, and which
 };
 for (const [id, g] of Object.entries(GATES)) { const base = g.ok; g.ok = (v) => base(v) || SHARE_PASS[id] === v; }
 const PRO_LIST = {
-  free: ['Today\u2019s painting, twenty more masterpieces to browse, and today\u2019s mandala', 'Eight music styles, including Piano Nocturne, Airports Drift and Clair de Lune', 'Six living worlds, including Rain on Glass and Kyoto Courtyard', 'Rain, thunderstorm, ocean and forest sounds', 'A 30 minute sleep session and 25 minute focus', 'Chakra tones, the sand plate, the breath guide and the lore', 'Share cards and links, with a small Svara mark'],
-  pro: ['More than 4,000 museum paintings and Japanese prints, as painted or gently alive', 'Gallery slideshow and your favourites', 'Rainy windows, one with your own photo, kaleidoscopes and Fractal Journey', 'Every music style, instrument and ambience', 'All 19 living worlds and every sacred symbol', 'Sleep for the whole night, up to 8 hours, and 50 or 90 minute focus', 'Wander and Drift: music and pictures change on their own', 'Guided journeys and sessions', '4K stills, audio and video capture, loops and saved settings'],
+  free: ['Today\u2019s painting and 26 gallery works, among them fishes, birds and William Morris', 'Through the Ages: one work from each of its eight eras', 'Three Deep Space photographs', 'Words from artists, poets and astronomers beside the pictures', 'Eight music styles, including Piano Nocturne, Airports Drift and Clair de Lune', 'Six living worlds, including Rain on Glass and Kyoto Courtyard', 'Rain, thunderstorm, ocean and forest sounds', 'A 30 minute sleep session and 25 minute focus', 'Chakra tones, the sand plate, the breath guide and the lore', 'Share cards and links, with a small Svara mark'],
+  pro: ['More than 4,700 paintings, prints and designs, from the Renaissance to the early moderns, as made or gently alive', 'All of Through the Ages: 57 works, from hand prints on rock to the Renaissance', 'All 52 Deep Space photographs, from Hubble, Webb and other great telescopes', 'Gallery slideshow and your favourites', 'Rainy windows, one with your own photo, kaleidoscopes and Fractal Journey', 'Every music style, instrument and ambience', 'All 19 living worlds and every sacred symbol', 'Sleep for the whole night, up to 8 hours, and 50 or 90 minute focus', 'Wander and Drift: music and pictures change on their own', 'Guided journeys and sessions', '4K stills, audio and video capture, loops and saved settings'],
 };
 const FEATURE_NAME = { focus: 'Every Focus goal and longer sessions', music: 'Every music style and instrument', soundscapesAll: 'More ambience', asmr: 'Texture beds and soundscapes', wander: 'Wander', drift: 'Drift', circle: 'The mandala plate', stillnessLong: 'Longer stillness sessions', sleep: 'Sleep mode', packs: 'The Night and Nature soundscapes', pour: 'Pour all the sand', journey: 'The guided journey', sessions: 'Guided sessions', chakraSessions: 'The seven chakra sessions', export: '4K stills and recording', presets: 'Saved settings', loops: 'Layered loops', figures: 'Every sacred figure and living world', paint: 'The whole painting gallery', kalei: 'Every kaleidoscope, rainy window and journey' };
 function gate(feature) {
@@ -169,10 +169,12 @@ function footTxt(kind) {
     case 'sleep': return 'Free: a 20 or 30 minute sleep. Pro: longer nights.';
     case 'focus': return 'Free: Calm Mind and Earth Resonance, 25 minutes. Pro: every goal, up to 90 minutes.';
     case 'sit': return 'Free: stillness up to 10 minutes. Pro: 15 to 60 minute sessions.';
-    case 'paint': return `Free: ${PAINT_FREE.length} museum paintings. Pro: more than 4,000 paintings and prints, all of Through the Ages, and your favourites as a slideshow.`;
+    case 'paint': return `Free: ${PAINT_FREE.length} gallery works. Pro: more than 4,700 paintings, prints and designs, and your favourites as a slideshow.`;
+    case 'space': return `Free: ${SKY.filter((r) => r[10]).length} photographs. Pro: all ${SKY.length}, from Hubble, Webb and other great telescopes.`;
+    case 'ages': return `Free: one work from each era. Pro: all ${AGES.length}, from hand prints on rock to the Renaissance.`;
     case 'kalei': return 'Free: a taste of kaleidoscopes. Pro: every kaleidoscope, rainy windows, Fractal Journey, and your own photo.';
-    case 'look': return `Free: ${PAINT_FREE.length} paintings and six living worlds. Pro: more than 4,000 paintings and prints, art from cave walls on, deep space, every world and kaleidoscope.`;
-    default: return `Free: ${PAINT_FREE.length} paintings, ${FREE_STYLES.length - 1} music styles, six living worlds. Pro: everything, once, for good.`;
+    case 'look': return `Free: ${PAINT_FREE.length} gallery works and six living worlds. Pro: more than 4,700 works, all of Through the Ages and Deep Space, every world and kaleidoscope.`;
+    default: return `Free: ${PAINT_FREE.length} gallery works, ${FREE_STYLES.length - 1} music styles, six living worlds. Pro: everything, once, for good.`;
   }
 }
 function footSig(kind) { const t = trialInfo(); return [kind, planName(), hasLicense(), t.state, t.left, footHidden.has(kind), LAUNCH.on].join('|'); }
@@ -204,7 +206,7 @@ function attachFoot(root, kind) {
 function refreshFoots() {
   try {
     attachFoot(gal, 'worlds'); attachFoot(mrailEl, 'music'); attachFoot(scenesEl, 'amb'); attachFoot(adjEl, adjKey || 'default');
-    attachFoot(kalEl, 'kalei'); attachFoot(paintEl, 'paint'); attachFoot(spaceEl, 'paint'); attachFoot(agesEl, 'paint');
+    attachFoot(kalEl, 'kalei'); attachFoot(paintEl, 'paint'); attachFoot(spaceEl, 'space'); attachFoot(agesEl, 'ages');
   } catch (e) { /* not built yet */ }
 }
 function npFoot() {
@@ -237,7 +239,7 @@ function ptSet(controls) {
 function openPro(feature, opts) {
   countEvent('pro-dialog');
   const tr = trialInfo();
-  const lead = opts && opts.lead ? opts.lead : tr.state === 'on' ? `Your welcome week is on: everything is open for ${tr.left} more ${tr.left === 1 ? 'day' : 'days'}. Pro keeps it open for good.` : feature && FEATURE_NAME[feature] ? `${FEATURE_NAME[feature]} is part of Svara Pro.` : 'Svara is free to play. Pro opens every style, world and sleep night, once, for good.';
+  const lead = opts && opts.lead ? opts.lead : tr.state === 'on' ? `Your welcome week is on: everything is open for ${tr.left} more ${tr.left === 1 ? 'day' : 'days'}. Pro keeps it open for good.` : feature && FEATURE_NAME[feature] ? `${FEATURE_NAME[feature]} is part of Svara Pro.` : 'Svara is free to play. Pro opens every picture, style, world and sleep night, once, for good.';
   $('#pro-lead').textContent = lead;
   $('#pro-free').innerHTML = PRO_LIST.free.map((x) => `<li>${x}</li>`).join('');
   $('#pro-pro').innerHTML = PRO_LIST.pro.map((x) => `<li>${x}</li>`).join('');
@@ -3886,7 +3888,7 @@ document.addEventListener('pointerdown', (e) => {
 /* ---------- Paintings: public domain works (National Gallery of Art, and collections worldwide), as painted or gently brought to life */
 const NGA = 'https://api.nga.gov/iiif/';
 const PAINT_FREE = ['0b9cefb5-1ee4-401a-8154-8d4039191a28', '99758d9d-c10b-4d02-a198-7e49afb1f3a6', 'b479275a-4f8a-4702-83c2-9dcc4cbe60ce',
-  '9eae6258-ec1c-442f-b353-a89cff510113', '413faf9b-5d86-468a-8363-eea43c7fe9ba', '73069488-cbc0-412b-a9fd-8094e24e2915', 'f339a180-c87a-446b-8605-060f7b53f1a3', '4f117b4f-4efe-4b2e-88e7-a01975003d95', 'e69c25bb-f772-4ac2-966f-2954eb420a84', '132e789c-27da-4f54-a68d-3e2b691a9448', 'c25be5bf-4592-4102-a908-17082b19542d', '619045a2-672b-4e41-bf0d-f87633686d3b', 'bcc517e0-84c3-4e21-8c08-c9a0181ced29', 'f8b6727d-6998-4f2a-9708-8694b9c69f54', 'b74f7de3-fb66-406b-80b9-3a8381097bf6', 'c49fa4a0-1e3a-4038-b7dd-ad9036146e73', '9fdba581-b3f5-43c5-977a-f0d4c4835581', 'f07617e8-43ad-4954-8223-4b40dce37061', '51c369a2-cc20-43f6-8262-25877c4377eb', '8175e345-711c-463c-9192-9814abaac5b6', '644bd0f2-3a24-4971-a234-3a3a0c76d3ba', '73f10a5d-7d60-4d8f-916e-1ad76ef25421', 'local:renard-108', 'bd772828-3571-450c-a79e-bb547c8ec9c1', 'a/a9/Haeckel_Actiniae.jpg'];
+  '9eae6258-ec1c-442f-b353-a89cff510113', '413faf9b-5d86-468a-8363-eea43c7fe9ba', '73069488-cbc0-412b-a9fd-8094e24e2915', 'f339a180-c87a-446b-8605-060f7b53f1a3', '4f117b4f-4efe-4b2e-88e7-a01975003d95', 'e69c25bb-f772-4ac2-966f-2954eb420a84', '132e789c-27da-4f54-a68d-3e2b691a9448', 'c25be5bf-4592-4102-a908-17082b19542d', '619045a2-672b-4e41-bf0d-f87633686d3b', 'bcc517e0-84c3-4e21-8c08-c9a0181ced29', 'f8b6727d-6998-4f2a-9708-8694b9c69f54', 'b74f7de3-fb66-406b-80b9-3a8381097bf6', 'c49fa4a0-1e3a-4038-b7dd-ad9036146e73', '9fdba581-b3f5-43c5-977a-f0d4c4835581', 'f07617e8-43ad-4954-8223-4b40dce37061', '51c369a2-cc20-43f6-8262-25877c4377eb', '8175e345-711c-463c-9192-9814abaac5b6', '644bd0f2-3a24-4971-a234-3a3a0c76d3ba', '73f10a5d-7d60-4d8f-916e-1ad76ef25421', 'local:renard-108', 'bd772828-3571-450c-a79e-bb547c8ec9c1', 'a/a9/Haeckel_Actiniae.jpg', 'local:morris-strawberry'];
 // Works with nudity, death or violence, as museums hold them: blurred, and left out of the slideshow and the
 // daily painting, until the visitor says "I agree" and turns "Show everything" on. [painter's last name, titles]
 const PAINT_SENSITIVE = [
@@ -4234,7 +4236,7 @@ function paintLabel() {
   const at = (sel) => paintCard.querySelector(sel);
   const [words, by] = quoteFor(k, k.turn || 0, paintSchool(k.artist));
   at('blockquote').textContent = `“${words}”`; at('cite').textContent = by;
-  at('blockquote').hidden = at('cite').hidden = !paintQuotes || apart(k);
+  at('blockquote').hidden = at('cite').hidden = !paintQuotes;
   at('b').textContent = k.name;
   at('i').textContent = [`${k.artist}${k.year ? ', ' + k.year : ''}`, k.medium, k.size].filter(Boolean).join(' · ');
   at('small').textContent = paintOwner(k);
@@ -4395,7 +4397,7 @@ function paintLabelOn(g, W, H, safe) {
       lines.push([line, font, colour, lead]);
     }
   };
-  if (paintQuotes && !apart(k)) { const [words, by] = quoteFor(k, k.turn || 0, paintSchool(k.artist)); wrap(`“${words}”`, `italic ${s * 1.2}px ${serif}`, '#fff6dd', s * 1.45); wrap(by, `${s * 0.8}px ${serif}`, '#cdb98a', s * 1.25); }
+  if (paintQuotes) { const [words, by] = quoteFor(k, k.turn || 0, paintSchool(k.artist)); wrap(`“${words}”`, `italic ${s * 1.2}px ${serif}`, '#fff6dd', s * 1.45); wrap(by, `${s * 0.8}px ${serif}`, '#cdb98a', s * 1.25); }
   wrap(k.name, `600 ${s * 1.05}px ${serif}`, '#f4ead2', s * 1.35);
   wrap(`${k.artist}${k.year ? ', ' + k.year : ''} · ${k.commons || k.local || apart(k) ? k.credit : 'National Gallery of Art, Washington'}`, `italic ${s * 0.85}px ${serif}`, '#d9c9a3', s * 1.15);
   let y = H - lines.reduce((a, l) => a + l[3], 0) - s * 0.6;
@@ -4413,10 +4415,10 @@ async function showPainting(k, opts = {}) {
     try { await paintLoad(k); } catch (e) { if (paintWant === k && !opts.tour && !opts.keepSound) toast('That painting could not be fetched. Please check the connection.', 4000); return false; }
   }
   if (paintWant !== k) return false;
-  const quiet = opts.keepSound || (opts.tour && paintSoundMood && (paintSoundMood === k.mood || performance.now() - paintSoundAt < 240000));
+  const quiet = opts.keepSound || (opts.tour && paintSoundMood && (paintSoundMood === toneOf(k) || (!k.age && performance.now() - paintSoundAt < 240000)));   // a new era brings its own sound
   const from = kal && kal.on ? kal.current : null;
   pickKaleido(k, { keepTour: !!(opts.tour || opts.keepShow), gently: !!opts.tour, silent: !!quiet });
-  if (!quiet) { paintSoundMood = k.mood; paintSoundAt = performance.now(); }
+  if (!quiet) { paintSoundMood = toneOf(k); paintSoundAt = performance.now(); }
   if (S.tour && S.tour.paint) { S.tour.i = Math.max(0, S.tour.list.indexOf(k)); S.tour.t = 0; S.tour.waiting = false; }
   if (sheetMQ.matches && sheetState > 0 && !(from && from.kind === 'painting')) applySheet(0);   // on a phone, give the picture the room
   k.turn = (k.turn ?? -1) + 1;                                       // a second visit reads another line
@@ -5756,7 +5758,7 @@ function installApp() {
 }
 addEventListener('offline', () => toast('You are offline \u00B7 Svara keeps working', 4000));
 addEventListener('online', () => toast('Back online', 2000));
-const APP_VERSION = 'v5.35';
+const APP_VERSION = 'v5.36';
 $('#appver').textContent = APP_VERSION;
 if (planName() === 'pro') { const bt = $('.brand-title'); if (bt && bt.firstChild) { bt.firstChild.textContent = 'SVARA '; const pr = el('span', 'brand-pro', 'Pro'); bt.insertBefore(pr, $('#appver')); } }
 (() => {
