@@ -811,27 +811,31 @@ export class Kaleido {
     if (!(+this.live > 0)) { k.spun = 0; k.spunAt = 0; k.pan = 0; return null; }
     const now = performance.now(), dt = Math.min(0.1, (now - (k.spunAt || now)) / 1000);
     k.spun = (k.spun || 0) + dt; k.spunAt = now;
-    const t = k.spun, g0 = Math.min(1, t / 9), g = g0 * g0 * (3 - 2 * g0);
+    const t = k.spun, dpr = w / Math.max(1, this.cv.clientWidth);
     const asp = k.img.width / k.img.height, b = this.box;
     const roomW = Math.max(1, w * (1 - b.l - b.r)), roomH = Math.max(1, h * (1 - b.b - b.t));
     const fit = Math.min(roomW / asp, roomH) / 1.012, sharp = k.img.height * 1.8;      // never stretched far past its own detail
-    const breathe = 0.5 - 0.5 * Math.cos((2 * Math.PI * t) / 90);
-    const mix = (p, q) => p + (q - p) * g;
-    let near, x = 0.5, y = 0.5, turn = 0, soft = 0.012;
-    if (k.spin) {                                              // turning: the core in the middle, one turn in five minutes
+    const breathe = 0.5 - 0.5 * Math.cos((2 * Math.PI * t) / 240);          // in and out once in four minutes
+    let near, base, x = 0.5, y = 0.5, turn = 0, soft = 0.012;
+    if (k.spin) {                                              // turning: the core in the middle, one turn in fifteen minutes
       const reach = Math.min(Math.min(k.spin.x, 1 - k.spin.x) * asp, Math.min(k.spin.y, 1 - k.spin.y));
-      near = Math.min(Math.max((0.39 * Math.hypot(w, h)) / reach, fit * 1.25), Math.max(fit * 1.25, sharp)) * (1 + 0.24 * breathe);
-      x = k.spin.x; y = k.spin.y; turn = k.spin.dir * ((2 * Math.PI) / 300) * ((t * t) / (t + 4)); soft = 0.16;
+      base = Math.min(Math.max((0.39 * Math.hypot(w, h)) / reach, fit * 1.25), Math.max(fit * 1.25, sharp));
+      near = base * (1 + 0.18 * breathe);
+      x = k.spin.x; y = k.spin.y; turn = k.spin.dir * ((2 * Math.PI) / 900) * ((t * t) / (t + 20)); soft = 0.16;
     } else {                                                   // the others: fill the screen, then pan over what lies beyond it
       const cover = Math.max(w / asp, h);
-      near = Math.min(cover * (1.08 + 0.24 * breathe), Math.max(cover * 1.02, sharp));
+      base = Math.min(cover * 1.08, Math.max(cover * 1.02, sharp));
+      near = Math.min(cover * (1.08 + 0.18 * breathe), Math.max(cover * 1.02, sharp));
       const ax = Math.max(0, 0.5 - w / (2 * near * asp) - 0.004), ay = Math.max(0, 0.5 - h / (2 * near) - 0.004);
-      const far = Math.max(ax * asp, ay) * near, dpr = w / Math.max(1, this.cv.clientWidth);
-      const period = Math.max(100, (2 * Math.PI * far) / (16 * dpr));                  // at most about 16 points a second
+      const far = Math.max(ax * asp, ay) * near;
+      const period = Math.max(300, (2 * Math.PI * far) / (5 * dpr));                   // at most about 5 points a second
       k.pan = (k.pan || 0) + dt / period;
       x = 0.5 + ax * Math.sin(2 * Math.PI * k.pan); y = 0.5 + ay * Math.sin(2 * Math.PI * k.pan * 0.8);
     }
-    return { x: mix(0.5, x), y: mix(0.5, y), s: mix(fit, near), turn, soft: mix(0.0015, soft),
+    // Drawing near takes longer the further there is to come (1 to 3 min), so the edges of the screen never hurry.
+    const span = Math.min(180, Math.max(60, (0.1 * Math.hypot(w, h) * Math.log(Math.max(1, base / fit))) / dpr));
+    const g0 = Math.min(1, t / span), g = g0 * g0 * (3 - 2 * g0), mix = (p, q) => p + (q - p) * g;
+    return { x: mix(0.5, x), y: mix(0.5, y), s: fit * Math.pow(near / fit, g), turn, soft: mix(0.0015, soft),
       ax: mix(b.l * w + roomW / 2, w / 2), ay: mix(b.b * h + roomH / 2, h / 2) };
   }
 
