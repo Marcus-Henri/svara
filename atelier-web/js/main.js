@@ -3970,6 +3970,7 @@ function paintLoad(k) {
     paintLoading.set(k, (async () => {
       const long = paintSize();
       const [img, depth] = await Promise.all([paintPicture(paintUrl(k, long), true).catch(() => paintPicture(paintUrl(k, 1280), true)), paintDepth(k)]);
+      if (img.decode) await img.decode().catch(() => {});             // unpacked beforehand, so showing it holds nothing up
       k.img = img; k.depth = depth; k.horizon = PAINT_HORIZON[k.id] ?? horizonOf(img);
       return k;
     })().finally(() => paintLoading.delete(k)));
@@ -4399,16 +4400,34 @@ async function showPainting(k, opts = {}) {
   if (opts.keepSound) paintTouchedAt = -1e9;            // a first visit: the picture and nothing else
   else if (!opts.tour && !opts.step) paintWake();
   paintHang(); paintLabel();
+  if (!opts.tour && !opts.keepSound) paintAhead(k);
   for (const o of paintAll) if (o.img && o !== k && o !== from) { o.img = null; o.depth = null; }     // keep the memory small
   paintOpenWorld();
   return true;
 }
-function paintStep(by, step) {
-  const k = kal && kal.on && kal.current.kind === 'painting' ? kal.current : null;
-  if (!k) return;
+function paintOrder(k) {
   const open = (o) => (o.free || can('figures')) && paintOk(o);
   const shelf = paintList.includes(k) ? paintList : paintAll.filter((o) => !!o.sky === !!k.sky);      // a photograph steps to photographs
   const list = S.tour && S.tour.paint && S.tour.list.includes(k) ? S.tour.list.filter(open) : shelf.filter(open).sort(paintByLot);
+  return list;
+}
+// Someone who chose a picture by hand may well press Next: a few seconds later that one is fetched, ready. (A running
+// show fetches its own next one, well ahead.) Not on a connection that asks to save data.
+let paintAheadTimer = 0;
+function paintAhead(k) {
+  clearTimeout(paintAheadTimer);
+  const net = navigator.connection;
+  if (net && (net.saveData || /2g/.test(net.effectiveType || ''))) return;
+  paintAheadTimer = setTimeout(() => {
+    if (paintNow() !== k || (S.tour && S.tour.paint)) return;
+    const list = paintOrder(k), next = list[(list.indexOf(k) + 1) % list.length];
+    if (next && next !== k && !next.img) paintLoad(next).catch(() => {});
+  }, 4000);
+}
+function paintStep(by, step) {
+  const k = kal && kal.on && kal.current.kind === 'painting' ? kal.current : null;
+  if (!k) return;
+  const list = paintOrder(k);
   if (!list.length) return;
   const at = list.indexOf(k);
   showPainting(list[(at + by + list.length) % list.length], { step, keepShow: !!(S.tour && S.tour.paint) });      // a running show carries on
