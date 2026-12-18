@@ -7745,7 +7745,7 @@ export class SandPlate {
     if (this._figMix > 0) { this._figMix = Math.min(1, this._figMix + dt / 3.5); if (this._figMix >= 1) { this._figA = this._figB; this._figMix = 0; } }
     { const tgt = this.plateOn ? 1 : 0, dv = tgt - this._plateVis; this._plateVis = Math.abs(dv) < 0.003 ? tgt : this._plateVis + dv * Math.min(1, dt * 2.6); }
     const pv = this._plateVis, pvs = pv * pv * (3 - 2 * pv);
-    if (this.blend < 1) this.blend = Math.min(1, this.blend + dt * 2.2);
+    if (this.blend < 1) this.blend = Math.min(1, this.blend + dt * 0.9);
     if (this.shock.age < 3) this.shock.age += dt;
     const pr = this.pour;
     if (pr.active) {

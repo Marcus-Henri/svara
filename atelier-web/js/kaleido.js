@@ -361,6 +361,8 @@ const PAINT = HEAD + `
 uniform sampler2D uPic, uDepth;    // uDepth: how near each part is (white near), where a map has been made
 uniform float uAsp, uAge, uSeed, uHorizon, uLive, uDeep, uBack;
 uniform vec4 uBox;                 // room to leave: left, bottom, right, top, as parts of the screen
+uniform vec4 uCam;                 // the slow camera over a photograph from space: the point looked at (from the bottom left), screen dots
+uniform vec3 uAt;                  // per picture height (0: none), turn; where that point sits on screen, and how softly the edges melt
 uniform int uMood;                 // 0 figure, 1 still life, 2 land, 3 garden, 4 sea, 5 river, 6 snow, 7 rain, 8 evening, 9 photograph from space
 uniform int uTr;                   // going from one painting to the next: which way (-1 none), see TRANSITIONS
 uniform float uTp, uTin;           // how far along, 0 to 1; and 1 while drawing the one arriving, 0 the one leaving
@@ -416,15 +418,28 @@ void paint(){
   if (a < 0.001){ O = vec4(dusk(asPainted) + (h21(gl_FragCoord.xy * 0.731) - 0.5) / 255.0, 1.0); return; }
 
   if (uMood == 9){
-    // a real photograph of the sky: nothing in it is bent and nothing is added; its bright places slowly swell and settle
-    float e9 = min(min(pStill.x, 1.0 - pStill.x) * uAsp, min(pStill.y, 1.0 - pStill.y));
-    float inside9 = smoothstep(-0.0015, 0.0015, e9);
-    vec2 q9 = clamp(pStill, 0.001, 0.999);
-    vec3 glow = textureLod(uPic, q9, 3.5).rgb;
-    float bright = smoothstep(0.08, 0.7, dot(asPainted, vec3(0.333)));
-    float breath = 0.5 + 0.5 * sin(uT * 0.42 + noise(q9 * 3.0 + uSeed * 5.0) * 6.2832);
-    vec3 lit = asPainted * (1.0 + (breath - 0.5) * 0.22 * bright) + glow * glow * breath * 0.32;
-    vec3 col9 = mix(asPainted, lit, a * inside9);
+    // a real photograph of the sky: nothing in it is bent and nothing is added; its bright places slowly swell and settle.
+    // Alive, a slow camera comes near and goes over it, and a spiral galaxy turns the way its arms trail.
+    vec2 q9 = pStill;
+    vec3 around = wall;
+    float soft9 = 0.0015;
+    if (uCam.z > 0.0){
+      vec2 d = (gl_FragCoord.xy - uAt.xy) / uCam.z;
+      float cs = cos(uCam.w), sn = sin(uCam.w);
+      d = mat2(cs, -sn, sn, cs) * d;                                    // looked up turned back, so it is seen turned on
+      q9 = uCam.xy + d / vec2(uAsp, 1.0);
+      soft9 = uAt.z;
+      around = vec3(0.017, 0.018, 0.024);
+    }
+    vec2 e9 = min(q9, 1.0 - q9) * vec2(uAsp, 1.0);
+    float seen = smoothstep(-0.0015, soft9, min(e9.x, e9.y));
+    vec2 s9 = clamp(q9, 0.001, 0.999);
+    vec3 pic = texture(uPic, s9, gBlur).rgb;
+    vec3 glow = textureLod(uPic, s9, 3.5).rgb;
+    float bright = smoothstep(0.08, 0.7, dot(pic, vec3(0.333)));
+    float breath = 0.5 + 0.5 * sin(uT * 0.42 + noise(s9 * 3.0 + uSeed * 5.0) * 6.2832);
+    vec3 lit = pic * (1.0 + (breath - 0.5) * 0.14 * bright) + glow * glow * (1.0 - pic) * breath * 0.2;
+    vec3 col9 = mix(asPainted, mix(around, lit, seen), a);
     O = vec4(dusk(col9) + (h21(gl_FragCoord.xy * 0.731) - 0.5) / 255.0, 1.0); return;
   }
 
@@ -499,28 +514,25 @@ void paint(){
   O = vec4(col + (h21(gl_FragCoord.xy * 0.731) - 0.5) / 255.0, 1.0);
 }
 
-// TRANSITIONS: 0 dissolve, 1 through the dark, 2 wipe across, 3 curtain, 4 opening circle, 5 corner to corner,
-// 6 brushed in, 7 soft focus, 8 drifting in, 9 wide blinds. All short, soft edged, and none of them zooms.
+// TRANSITIONS, all soft and slow: 0 dissolve, 1 through the dark, 2 a wide slow wipe, 3 soft clouds where the one
+// picture dissolves and the next appears, 4 a wide soft circle opening, 5 soft focus. No hard or ragged edge anywhere,
+// nothing travels quickly, and none of them zooms.
 float soft(float d, float p, float w){ float edge = mix(-w - 0.02, 1.0 + w + 0.02, p); return 1.0 - smoothstep(edge - w, edge + w, d); }
 void main(){
   if (uTr < 0){ paint(); return; }
   float p = smoothstep(0.0, 1.0, uTp);
-  if (uTr == 7) gBlur = 6.0 * (uTin > 0.5 ? 1.0 - p : p);
-  if (uTr == 8) gShift = vec2(uTin > 0.5 ? (1.0 - p) * 0.07 : -p * 0.035, 0.0);
+  if (uTr == 5) gBlur = 6.0 * (uTin > 0.5 ? 1.0 - p : p);
   paint();
   vec3 dark = vec3(0.030, 0.027, 0.025);
   if (uTr == 1) O.rgb = mix(dark, O.rgb, clamp(uTin > 0.5 ? p * 2.0 - 1.0 : 1.0 - p * 2.0, 0.0, 1.0));
-  bool fade = uTr == 0 || uTr == 7 || uTr == 8;            // the plain fades: the old one is already leaving as the new one comes
+  bool fade = uTr == 0 || uTr == 5;                        // the plain fades: the old one is already leaving as the new one comes
   if (uTin < 0.5){ if (fade) O.rgb = mix(O.rgb, dark, smoothstep(0.0, 0.75, p)); return; }
   vec2 v = gl_FragCoord.xy / uRes, wide = vec2(uRes.x / uRes.y, 1.0);
   float a = smoothstep(0.2, 1.0, p);
-  if (uTr == 1) a = step(0.5, p);
-  else if (uTr == 2) a = soft(v.x, p, 0.07);
-  else if (uTr == 3) a = soft(abs(v.x - 0.5) * 2.0, p, 0.08);
-  else if (uTr == 4) a = soft(length((v - 0.5) * wide) / length(wide * 0.5), p, 0.07);
-  else if (uTr == 5) a = soft((v.x + 1.0 - v.y) * 0.5, p, 0.06);
-  else if (uTr == 6) a = soft(v.x * 0.72 + noise(vec2(v.x * 3.0, v.y * 46.0 + uSeed * 9.0)) * 0.2 + noise(v * vec2(9.0, 130.0)) * 0.08, p, 0.025);      // a ragged, brushed edge
-  else if (uTr == 9) a = soft(fract(v.x * 5.0), p, 0.1);
+  if (uTr == 1) a = step(0.5, p);                          // both are dark at that moment
+  else if (uTr == 2) a = soft(v.x, p, 0.4);
+  else if (uTr == 3) a = soft(noise(v * wide * 5.0 + uSeed * 9.0) * 0.6 + noise(v * wide * 13.0) * 0.4, p, 0.6);
+  else if (uTr == 4) a = soft(length((v - 0.5) * wide) / length(wide * 0.5), p, 0.4);
   O.a = a;
 }`;
 
@@ -676,7 +688,7 @@ void main(){
 const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
 
 // the ways one painting gives way to the next, dealt in a shuffled round so none repeats until all have had a turn
-const WAYS = 10;
+const WAYS = 6;
 export class Kaleido {
   constructor(after) {
     this.on = false; this.current = null; this.from = null; this.mix = 1; this.t = Math.random() * 3000; this.glow = 0;
@@ -736,7 +748,7 @@ export class Kaleido {
     gl.attachShader(pg, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(pg, sh(gl.FRAGMENT_SHADER, { mandala: FS, rain: RAIN, journey: GLIDE, painting: PAINT }[kind])); gl.linkProgram(pg);
     if (!gl.getProgramParameter(pg, gl.LINK_STATUS)) { console.warn('kaleidoscope link', kind, gl.getProgramInfoLog(pg)); return (this.progs[kind] = null); }
     const u = {};
-    ['uRes', 'uT', 'uGlow', 'uA', 'uLayA', 'uShA', 'uCA', 'uCB', 'uFold', 'uDrift', 'uTravel', 'uSince', 'uOA', 'uOB', 'uDusk', 'uTr', 'uTp', 'uTin', 'uZoom', 'uTouch', 'uMask', 'uPhoto', 'uPhotoAsp', 'uPic', 'uDepth', 'uDeep', 'uAsp', 'uAge', 'uSeed', 'uHorizon', 'uMood', 'uLive', 'uBox', 'uBack'].forEach((k) => { u[k] = gl.getUniformLocation(pg, k); });
+    ['uRes', 'uT', 'uGlow', 'uA', 'uLayA', 'uShA', 'uCA', 'uCB', 'uFold', 'uDrift', 'uTravel', 'uSince', 'uOA', 'uOB', 'uDusk', 'uTr', 'uTp', 'uTin', 'uZoom', 'uTouch', 'uMask', 'uPhoto', 'uPhotoAsp', 'uPic', 'uDepth', 'uCam', 'uAt', 'uDeep', 'uAsp', 'uAge', 'uSeed', 'uHorizon', 'uMood', 'uLive', 'uBox', 'uBack'].forEach((k) => { u[k] = gl.getUniformLocation(pg, k); });
     return (this.progs[kind] = { pg, u });
   }
 
@@ -756,12 +768,12 @@ export class Kaleido {
     if (this.current !== k) {
       const was = this.on && this.current ? this.current : k;
       this.from = was; this.current = k;
-      if (kind === 'painting') k.since = performance.now();
+      if (kind === 'painting') { k.since = performance.now(); k.spun = 0; k.spunAt = 0; k.pan = 0; }
       this._drop(was, k);
       if (arrive && kind === 'journey' && was.kind === 'journey' && was !== k) { this.mix = 1; this.changedAt = this.travel; }   // moving on by itself: the new chapter arrives from the distance
       else { this.mix = was === k ? 1 : 0; this.changedAt = -100; }                                                              // chosen by hand: one melts into the next
       if (kind === 'painting') {                                                                                             // a painting arrives in a few seconds, never half a minute
-        this.melt = 2.8;
+        this.melt = arrive ? 7 : 4.5;                 // unhurried: longer still when the gallery moves on by itself
         if (was !== k) this.trans = this._way();
       }
     }
@@ -793,6 +805,36 @@ export class Kaleido {
   // true once it fully covers what is underneath, so that need not be drawn
   get covering() { return this.on && performance.now() - this.shownAt > 4200; }
 
+  // Where the slow camera is over a photograph from space. It sets off from the whole picture and takes nine seconds to
+  // come near; then it zooms in and out (a minute and a half each round) and pans to and fro, never faster than a drift.
+  _camera(k, w, h) {
+    if (!(+this.live > 0)) { k.spun = 0; k.spunAt = 0; k.pan = 0; return null; }
+    const now = performance.now(), dt = Math.min(0.1, (now - (k.spunAt || now)) / 1000);
+    k.spun = (k.spun || 0) + dt; k.spunAt = now;
+    const t = k.spun, g0 = Math.min(1, t / 9), g = g0 * g0 * (3 - 2 * g0);
+    const asp = k.img.width / k.img.height, b = this.box;
+    const roomW = Math.max(1, w * (1 - b.l - b.r)), roomH = Math.max(1, h * (1 - b.b - b.t));
+    const fit = Math.min(roomW / asp, roomH) / 1.012, sharp = k.img.height * 1.8;      // never stretched far past its own detail
+    const breathe = 0.5 - 0.5 * Math.cos((2 * Math.PI * t) / 90);
+    const mix = (p, q) => p + (q - p) * g;
+    let near, x = 0.5, y = 0.5, turn = 0, soft = 0.012;
+    if (k.spin) {                                              // turning: the core in the middle, one turn in five minutes
+      const reach = Math.min(Math.min(k.spin.x, 1 - k.spin.x) * asp, Math.min(k.spin.y, 1 - k.spin.y));
+      near = Math.min(Math.max((0.39 * Math.hypot(w, h)) / reach, fit * 1.25), Math.max(fit * 1.25, sharp)) * (1 + 0.24 * breathe);
+      x = k.spin.x; y = k.spin.y; turn = k.spin.dir * ((2 * Math.PI) / 300) * ((t * t) / (t + 4)); soft = 0.16;
+    } else {                                                   // the others: fill the screen, then pan over what lies beyond it
+      const cover = Math.max(w / asp, h);
+      near = Math.min(cover * (1.08 + 0.24 * breathe), Math.max(cover * 1.02, sharp));
+      const ax = Math.max(0, 0.5 - w / (2 * near * asp) - 0.004), ay = Math.max(0, 0.5 - h / (2 * near) - 0.004);
+      const far = Math.max(ax * asp, ay) * near, dpr = w / Math.max(1, this.cv.clientWidth);
+      const period = Math.max(100, (2 * Math.PI * far) / (16 * dpr));                  // at most about 16 points a second
+      k.pan = (k.pan || 0) + dt / period;
+      x = 0.5 + ax * Math.sin(2 * Math.PI * k.pan); y = 0.5 + ay * Math.sin(2 * Math.PI * k.pan * 0.8);
+    }
+    return { x: mix(0.5, x), y: mix(0.5, y), s: mix(fit, near), turn, soft: mix(0.0015, soft),
+      ax: mix(b.l * w + roomW / 2, w / 2), ay: mix(b.b * h + roomH / 2, h / 2) };
+  }
+
   _draw(k, w, h, way = -1, along = 0, arriving = 1) {
     const P = this._program(k.kind || 'mandala'); if (!P) return;
     const gl = this.gl, u = P.u;
@@ -813,6 +855,9 @@ export class Kaleido {
       gl.uniform1f(u.uAge, (performance.now() - k.since) / 1000); gl.uniform1f(u.uSeed, k.seed);
       gl.uniform1f(u.uHorizon, k.horizon); gl.uniform1i(u.uMood, MOODS.indexOf(k.mood));
       gl.uniform1i(u.uTr, way); gl.uniform1f(u.uTp, along); gl.uniform1f(u.uTin, arriving);
+      const cam = k.sky && !this.noSpin ? this._camera(k, w, h) : null;
+      gl.uniform4f(u.uCam, cam ? cam.x : 0.5, cam ? cam.y : 0.5, cam ? cam.s : 0, cam ? cam.turn : 0);
+      gl.uniform3f(u.uAt, cam ? cam.ax : 0, cam ? cam.ay : 0, cam ? cam.soft : 0.0015);
       gl.uniform1f(u.uLive, +this.live || 0); gl.uniform1f(u.uBack, this.back ? 1 : 0); gl.uniform4f(u.uBox, this.box.l, this.box.b, this.box.r, this.box.t);
     } else if (k.kind === 'rain') {
       gl.uniform1f(u.uFold, k.fold); gl.uniform1f(u.uDrift, k.drift);

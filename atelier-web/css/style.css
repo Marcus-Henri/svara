@@ -725,35 +725,35 @@ body.reduce #kalwords .kw-ring, body.paused #kalwords .kw-ring { animation-play-
 #kalwords .kw-word b { display: block; font: 500 clamp(34px, 8vmin, 76px)/1.3 'Cormorant Garamond', Georgia, 'Noto Serif', serif; color: #fff6dd; text-shadow: 0 0 24px rgba(255,214,140,.45), 0 2px 10px rgba(0,0,0,.8); }
 #kalwords .kw-word i { display: block; font: italic 500 clamp(16px, 2.7vmin, 23px)/1.5 'Cormorant Garamond', Georgia, serif; letter-spacing: .08em; color: #f0dcae; text-shadow: 0 1px 8px #000; }
 .looks .look-kal { order: -1; }          /* first on the strip, so a phone shows them without swiping */
-#paintgal { width: min(440px, calc(100vw - 120px)); }
-#paintgal .paint-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; grid-column: 1 / -1; max-height: min(40vh, 380px); overflow-y: auto; margin-bottom: 10px; }
-#paintgal .paint-filter { grid-column: 1 / -1; flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; }
-#paintgal .paint-find { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
-#paintgal .paint-find input, #paintgal .paint-find select { flex: 1 1 160px; min-width: 0; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); background: #14121a; color: inherit; font: inherit; font-size: .8rem; }
-#paintgal .paint-more { grid-column: 1 / -1; padding: 9px; border-radius: 10px; border: 1px solid var(--line); background: rgba(255,255,255,.04); color: var(--gold-bright); font-size: .78rem; cursor: pointer; }
-#paintgal .paint-more[hidden] { display: none; }
+:is(#paintgal, #spacegal) { width: min(440px, calc(100vw - 120px)); }
+:is(#paintgal, #spacegal) .paint-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; grid-column: 1 / -1; max-height: min(40vh, 380px); overflow-y: auto; margin-bottom: 10px; }
+:is(#paintgal, #spacegal) .paint-filter { grid-column: 1 / -1; flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; }
+:is(#paintgal, #spacegal) .paint-find { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+:is(#paintgal, #spacegal) .paint-find input, :is(#paintgal, #spacegal) .paint-find select { flex: 1 1 160px; min-width: 0; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); background: #14121a; color: inherit; font: inherit; font-size: .8rem; }
+:is(#paintgal, #spacegal) .paint-more { grid-column: 1 / -1; padding: 9px; border-radius: 10px; border: 1px solid var(--line); background: rgba(255,255,255,.04); color: var(--gold-bright); font-size: .78rem; cursor: pointer; }
+:is(#paintgal, #spacegal) .paint-more[hidden] { display: none; }
 @media (max-width: 600px) {
-  #paintgal { width: calc(100vw - 20px); }
-  #paintgal .paint-grid { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); max-height: 34vh; }
+  :is(#paintgal, #spacegal) { width: calc(100vw - 20px); }
+  :is(#paintgal, #spacegal) .paint-grid { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); max-height: 34vh; }
 }
-#paintgal .paint-filter button { flex: 0 0 auto; }
-#paintgal .paint-card { display: flex; flex-direction: column; gap: 4px; padding: 5px; border-radius: 10px; border: 1px solid var(--line); background: rgba(255,255,255,.04); color: inherit; cursor: pointer; min-width: 0; }
-#paintgal .paint-card[hidden] { display: none; }
-#paintgal .paint-card img { width: 100%; aspect-ratio: 4 / 3; object-fit: contain; border-radius: 6px; background: #16141c; }
-#paintgal .paint-card span { font-size: .75rem; line-height: 1.3; opacity: .85; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; text-align: left; }
-#paintgal .paint-card.on { border-color: var(--gold); }
+:is(#paintgal, #spacegal) .paint-filter button { flex: 0 0 auto; }
+:is(#paintgal, #spacegal) .paint-card { display: flex; flex-direction: column; gap: 4px; padding: 5px; border-radius: 10px; border: 1px solid var(--line); background: rgba(255,255,255,.04); color: inherit; cursor: pointer; min-width: 0; }
+:is(#paintgal, #spacegal) .paint-card[hidden] { display: none; }
+:is(#paintgal, #spacegal) .paint-card img { width: 100%; aspect-ratio: 4 / 3; object-fit: contain; border-radius: 6px; background: #16141c; }
+:is(#paintgal, #spacegal) .paint-card span { font-size: .75rem; line-height: 1.3; opacity: .85; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; text-align: left; }
+:is(#paintgal, #spacegal) .paint-card.on { border-color: var(--gold); }
 @media (pointer: coarse) { .planchip { min-height: 44px; padding-left: 14px; padding-right: 14px; } }
 @media (min-width: 861px) and (min-height: 521px) { .looks { top: calc(50% + 30px); max-height: calc(100dvh - 92px); overflow-y: auto; scrollbar-width: none; } }
 .extras-open { font-size: 12.5px; }
 @media (max-height: 520px) { .readout .extras-open { grid-column: 1 / -1; justify-self: start; } }
 .extras-open::after { content: ' \25B8'; }
 .extras-open[aria-expanded="true"]::after { content: ' \25BE'; }
-#paintgal .paint-card.veiled img { filter: blur(14px); clip-path: inset(0 round 6px); }
-#paintgal .paint-card.veiled span::before { content: 'Sensitive · '; color: var(--gold); }
+:is(#paintgal, #spacegal) .paint-card.veiled img { filter: blur(14px); clip-path: inset(0 round 6px); }
+:is(#paintgal, #spacegal) .paint-card.veiled span::before { content: 'Sensitive · '; color: var(--gold); }
 #veil { z-index: 61; }
 .veil-card { width: min(520px, 100%); height: auto; max-height: 92vh; overflow-y: auto; }
 .veil-card p { line-height: 1.6; margin: 10px 0 6px; }
-#paintgal .paint-card.locked span::after { content: ' · Pro'; color: var(--gold-dim); }
+:is(#paintgal, #spacegal) .paint-card.locked span::after { content: ' · Pro'; color: var(--gold-dim); }
 #plabel { position: fixed; left: 50%; bottom: 10px; transform: translateX(-50%); box-sizing: border-box; padding: 0 8px; text-align: center; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity 2s ease, visibility 0s linear 2s, left .5s ease, bottom .5s ease; text-shadow: 0 1px 8px #000, 0 0 3px #000; }
 #plabel.show { opacity: 1; visibility: visible; transition: opacity 2s ease, left .5s ease, bottom .5s ease; }
 #plabel [hidden] { display: none; }
@@ -767,7 +767,7 @@ body.painting .zenhint { top: 12px; bottom: auto; }
 #plabel .views { display: inline-flex; gap: 4px; margin: 2px 0 0 10px; vertical-align: middle; }
 #plabel button { pointer-events: auto; padding: 3px 12px; border-radius: 999px; border: 1px solid var(--line); background: rgba(0,0,0,.45); color: #a8997a; font-size: .75rem; cursor: pointer; }
 #plabel button[aria-pressed="true"] { border-color: var(--gold-bright); color: var(--gold-bright); }
-#paintgal .kal-chips[hidden] { display: none; }
+:is(#paintgal, #spacegal) .kal-chips[hidden] { display: none; }
 #plabel.bare .views { display: none; }
 @media (max-width: 600px) {                              /* a small screen: the picture first, the label brief */
   #plabel blockquote { font-size: 13px; }
@@ -886,14 +886,14 @@ body.day .time-in { background: rgba(255,252,244,.75); color: #241f16; }
 
 /* favourites and the painting of the day */
 #plabel .views .heart { font-size: 1.15em; line-height: 1; min-width: 2.4em; }
-#paintgal .paint-card.hearted { position: relative; }
-#paintgal .paint-card.hearted::after { content: '\2665'; position: absolute; top: 4px; right: 8px; color: #ffd9a0; text-shadow: 0 1px 3px #000; }
-#paintgal .paint-today { display: flex; gap: 12px; align-items: center; text-align: left; margin: 4px 0 8px; padding: 8px 10px; flex: none; border: 1px solid var(--gold); border-radius: 12px; background: rgba(255, 214, 140, 0.07); color: inherit; cursor: pointer; font: inherit; }
-#paintgal .paint-today[hidden] { display: none; }
-#paintgal .paint-today img { width: 72px; height: 54px; object-fit: contain; border-radius: 6px; flex: none; }
-#paintgal .paint-today span { display: flex; flex-direction: column; min-width: 0; }
-#paintgal .paint-today small { opacity: 0.75; font-size: 0.75em; letter-spacing: 0.04em; }
-#paintgal .paint-today i { opacity: 0.8; font-size: 0.85em; }
+:is(#paintgal, #spacegal) .paint-card.hearted { position: relative; }
+:is(#paintgal, #spacegal) .paint-card.hearted::after { content: '\2665'; position: absolute; top: 4px; right: 8px; color: #ffd9a0; text-shadow: 0 1px 3px #000; }
+:is(#paintgal, #spacegal) .paint-today { display: flex; gap: 12px; align-items: center; text-align: left; margin: 4px 0 8px; padding: 8px 10px; flex: none; border: 1px solid var(--gold); border-radius: 12px; background: rgba(255, 214, 140, 0.07); color: inherit; cursor: pointer; font: inherit; }
+:is(#paintgal, #spacegal) .paint-today[hidden] { display: none; }
+:is(#paintgal, #spacegal) .paint-today img { width: 72px; height: 54px; object-fit: contain; border-radius: 6px; flex: none; }
+:is(#paintgal, #spacegal) .paint-today span { display: flex; flex-direction: column; min-width: 0; }
+:is(#paintgal, #spacegal) .paint-today small { opacity: 0.75; font-size: 0.75em; letter-spacing: 0.04em; }
+:is(#paintgal, #spacegal) .paint-today i { opacity: 0.8; font-size: 0.85em; }
 /* a painting on its own: the buttons fade away until the screen is touched */
 body.painting #panel, body.painting .dock, body.painting .looks, body.painting .pause-btn, body.painting .panel-toggle, body.painting .quick { transition: opacity .6s ease, visibility 0s linear 0s, transform .3s ease; }
 body.painting.gallery-rest #panel, body.painting.gallery-rest .dock, body.painting.gallery-rest .looks, body.painting.gallery-rest .pause-btn, body.painting.gallery-rest .panel-toggle, body.painting.gallery-rest .quick { opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; transition: opacity .6s ease, visibility 0s linear .6s; }
