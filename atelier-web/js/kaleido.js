@@ -363,7 +363,7 @@ uniform float uAsp, uAge, uSeed, uHorizon, uLive, uDeep, uBack;
 uniform vec4 uBox;                 // room to leave: left, bottom, right, top, as parts of the screen
 uniform vec4 uCam;                 // the slow camera over a photograph from space: the point looked at (from the bottom left), screen dots
 uniform vec3 uAt;                  // per picture height (0: none), turn; where that point sits on screen, and how softly the edges melt
-uniform int uMood;                 // 0 figure, 1 still life, 2 land, 3 garden, 4 sea, 5 river, 6 snow, 7 rain, 8 evening, 9 photograph from space
+uniform int uMood;                 // 0 figure, 1 still life, 2 land, 3 garden, 4 sea, 5 river, 6 snow, 7 rain, 8 evening, 9 photograph from space, 10 early work under a lamp
 uniform int uTr;                   // going from one painting to the next: which way (-1 none), see TRANSITIONS
 uniform float uTp, uTin;           // how far along, 0 to 1; and 1 while drawing the one arriving, 0 the one leaving
 float gBlur = 0.0; vec2 gShift = vec2(0.0);
@@ -441,6 +441,18 @@ void paint(){
     vec3 lit = pic * (1.0 + (breath - 0.5) * 0.14 * bright) + glow * glow * (1.0 - pic) * breath * 0.2;
     vec3 col9 = mix(asPainted, mix(around, lit, seen), a);
     O = vec4(dusk(col9) + (h21(gl_FragCoord.xy * 0.731) - 0.5) / 255.0, 1.0); return;
+  }
+
+  if (uMood == 10){
+    // an early work by lamplight: nothing in it moves or bends; a wide warm light passes very slowly over it, with no flicker
+    vec2 e10 = min(pStill, 1.0 - pStill) * vec2(uAsp, 1.0);
+    float on10 = smoothstep(-0.0015, 0.0015, min(e10.x, e10.y));
+    vec2 lp = vec2(0.5 + sin(uT * 0.085 + uSeed * 6.0) * 0.34, 0.6 + sin(uT * 0.057 + uSeed * 3.0) * 0.14);
+    vec2 dl = (pStill - lp) * vec2(uAsp, 1.0);
+    float lamp = exp(-dot(dl, dl) * 2.4);
+    vec3 lit = asPainted * (0.74 + 0.36 * lamp) * mix(vec3(1.0), vec3(1.07, 0.99, 0.87), lamp);
+    vec3 col10 = mix(asPainted, mix(wall * (1.0 + lamp * 0.5), lit, on10), a);
+    O = vec4(dusk(col10) + (h21(gl_FragCoord.xy * 0.731) - 0.5) / 255.0, 1.0); return;
   }
 
   // living: the whole canvas stays in view, hung just as it was, on a soft ground of its own colours; the life is inside it
@@ -536,7 +548,7 @@ void main(){
   O.a = a;
 }`;
 
-const MOODS = ['figure', 'still', 'land', 'garden', 'sea', 'river', 'snow', 'rain', 'evening', 'sky'];
+const MOODS = ['figure', 'still', 'land', 'garden', 'sea', 'river', 'snow', 'rain', 'evening', 'sky', 'lamp'];
 
 // where the sky meets the land, guessed from a small copy of the picture: the sharpest change of colour, row to row
 export function horizonOf(img) {
