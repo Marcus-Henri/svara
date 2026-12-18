@@ -4012,6 +4012,7 @@ let paintScreen = (() => { try { return localStorage.getItem('svara.screen') ===
 // its story: the name alone for a moment when it is hung, all of it when asked for
 let paintBriefUntil = 0, paintInfoUntil = 0, paintHeld = false, paintHushUntil = 0;
 // the buttons and the story fade away a few seconds after the last touch and leave the picture the whole screen
+const paintStayMs = () => PAINT_REST_MS + (paintQuotes ? 4000 : 0);   // longer with a quote, as the facts follow it
 const PAINT_REST_MS = 10000;                                  // how long the card stays after a tap, in Zen too
 let paintTouchedAt = 0, paintWasResting = false, paintDown = null;
 const paintWake = () => { paintTouchedAt = performance.now(); };
@@ -4039,9 +4040,9 @@ addEventListener('pointerup', (e) => {
     paintLiteUntil = 0; paintBriefUntil = paintInfoUntil = 0; paintHeld = false; paintTouchedAt = -1e9; paintHushUntil = now + 900;
     if (zen) { clearTimeout(zenPeekT); document.body.classList.remove('zen-peek'); } else paintQuiet = true;
   } else if (paintScreen === 'words' || paintInfoUntil > now) {
-    paintInfoUntil = now + PAINT_REST_MS;
+    paintInfoUntil = now + paintStayMs();
     if (zen) zenPeek(); else paintLiteUntil = now + PAINT_REST_MS;
-  } else paintInfoUntil = now + PAINT_REST_MS;
+  } else paintInfoUntil = now + paintStayMs();
   paintBoxAt = 0;
 });
 // someone is using a control: leave the buttons where they are
@@ -4251,6 +4252,9 @@ function paintLabel() {
   const heart = at('.heart'), kept = paintHearts.includes(k.id);
   heart.textContent = kept ? '\u2665' : '\u2661'; heart.setAttribute('aria-pressed', kept ? 'true' : 'false');
   heart.setAttribute('aria-label', kept ? 'Remove from your favourites' : 'Add to your favourites'); heart.title = heart.getAttribute('aria-label');
+  // a new picture starts again with its words; the same picture, taking its next quote, keeps its facts in view
+  if (paintCard.dataset.work !== k.id) { paintCard.dataset.work = k.id; paintCard.classList.remove('paced'); void paintCard.offsetWidth; }
+  paintCard.classList.toggle('paced', paintQuotes);
   paintCard.classList.add('show');
   if (paintShown !== k) {
     paintShown = k; paintQuoteAt = performance.now(); paintHeld = false;
@@ -4298,7 +4302,7 @@ function paintInfo() {                                    // the I key: the stor
   if (!paintNow() || !paintCard) return;
   const c = paintCard.classList, now = performance.now();
   if (c.contains('card') && !c.contains('away') && !c.contains('brief')) { paintInfoUntil = paintBriefUntil = 0; paintHeld = false; paintTouchedAt = -1e9; paintHushUntil = now + 900; }
-  else paintInfoUntil = now + PAINT_REST_MS;
+  else paintInfoUntil = now + paintStayMs();
   paintBoxAt = 0;
 }
 // With "Words beside it", the painting has four parts of the screen in five and its words the fifth: under it, or beside it
@@ -4315,7 +4319,7 @@ function paintFrame() {
     paintBoxAt = now;
     const body = document.body.classList, W = innerWidth, H = innerHeight, asp = k.w / k.h;
     const zen = body.contains('zen');
-    if (paintHeld) { if (zen || body.contains('gallery-rest')) paintInfoUntil = now + PAINT_REST_MS; else paintTouchedAt = now; }
+    if (paintHeld) { if (zen || body.contains('gallery-rest')) paintInfoUntil = now + paintStayMs(); else paintTouchedAt = now; }
     if (!kal.mirror && !zen && !paintQuiet && now - paintTouchedAt > PAINT_REST_MS && !paintBusy()) paintQuiet = true;
     if (paintQuiet && (S.paused || (npEl && !npEl.hidden))) paintLiteUntil = Math.max(paintLiteUntil, now + 4000);
     const rest = !kal.mirror && !zen && paintQuiet, lite = rest && now < paintLiteUntil;
@@ -5758,7 +5762,7 @@ function installApp() {
 }
 addEventListener('offline', () => toast('You are offline \u00B7 Svara keeps working', 4000));
 addEventListener('online', () => toast('Back online', 2000));
-const APP_VERSION = 'v5.36';
+const APP_VERSION = 'v5.37';
 $('#appver').textContent = APP_VERSION;
 if (planName() === 'pro') { const bt = $('.brand-title'); if (bt && bt.firstChild) { bt.firstChild.textContent = 'SVARA '; const pr = el('span', 'brand-pro', 'Pro'); bt.insertBefore(pr, $('#appver')); } }
 (() => {

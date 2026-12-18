@@ -909,18 +909,23 @@ body.painting.gallery-rest #panel, body.painting.gallery-rest .dock, body.painti
 #plabel.card.show:not(.away) { pointer-events: auto; transition: opacity .6s ease, left .3s ease, bottom .3s ease; }
 #plabel.card b { order: 1; }
 #plabel.card i { order: 2; }
-#plabel.card small { order: 3; display: block; white-space: normal; }
-#plabel.card blockquote { order: 4; margin: 5px auto 0; font-size: clamp(13px, 1.6vmin, 17px); }
-#plabel.card cite { order: 5; margin: 0; font-size: clamp(11px, 1.3vmin, 14px); }
-#plabel.card .views { order: 6; flex-wrap: wrap; align-items: center; }
+#plabel.card small { order: 6; display: block; white-space: normal; }
+#plabel.card blockquote { order: 3; margin: 5px auto 0; font-size: clamp(13px, 1.6vmin, 17px); }
+#plabel.card cite { order: 4; margin: 0; font-size: clamp(11px, 1.3vmin, 14px); }
+#plabel.card .views { order: 7; flex-wrap: wrap; align-items: center; }
 #plabel .about { margin-left: 8px; font-size: .75rem; color: #cdb98a; }
 #plabel .why { margin: 0; }
-#plabel.card .why { order: 3; max-width: 40em; margin: 6px auto 0; font: 500 clamp(13.5px, 1.7vmin, 18px)/1.35 'Cormorant Garamond', Georgia, serif; color: #f4ead2; }
+#plabel.card .why { order: 5; max-width: 40em; margin: 6px auto 0; font: 500 clamp(13.5px, 1.7vmin, 18px)/1.35 'Cormorant Garamond', Georgia, serif; color: #f4ead2; }
 #plabel .why strong { margin-right: 4px; font-size: .78em; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--gold-bright); }
 #plabel:not(.card) .why, #plabel.card.brief .why { display: none; }
 @media (max-height: 520px) { #plabel.card.has-why :is(blockquote, cite) { display: none; } }
 #plabel.card.brief { padding: 7px 16px; background: rgba(10, 9, 9, .62); }
 #plabel.card.brief :is(blockquote, cite, small, .views), #plabel:not(.card) .about { display: none; }
+
+/* the words come first; the facts about the work follow, gently, a few seconds later */
+@keyframes paint-later { from { opacity: 0; } to { opacity: var(--facts, 1); } }
+#plabel.card.paced:not(.away, .brief) :is(.why, small) { animation: paint-later 1.6s ease 4s backwards; }
+@media (prefers-reduced-motion: reduce) { #plabel.card.paced :is(.why, small) { animation: none; } }
 
 /* names under the icons, so nothing on the strip has to be guessed */
 .look { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; border-radius: 14px; }

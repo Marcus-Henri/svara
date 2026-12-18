@@ -216,6 +216,8 @@ export function quoteFor(k, turn = 0, school = '') {
     const made = [...(WORK_QUOTES[k.file] || []), ...(ARTIST_QUOTES[k.artist] || [])], era = ERA_QUOTES[k.era];
     return turn === 0 && made.length ? made[0] : deal([...made, ...era]);
   }
+  // a well-known work opens with the line chosen for it
+  if (turn === 0 && WORK_QUOTES[k.id]) return WORK_QUOTES[k.id][0];
   // a newer artist is introduced by the line that is their own, then the others take turns
   if (turn === 0 && ARTIST_QUOTES[k.artist]) return deal(ARTIST_QUOTES[k.artist]);
   if (k.artist === 'William Blake') return POEM[BLAKE_WORK[key] || 'grain'];
@@ -223,7 +225,7 @@ export function quoteFor(k, turn = 0, school = '') {
   // the two prints Van Gogh copied open with his own words on Japanese art
   if (turn === 0 && k.artist === 'Utagawa Hiroshige' && /^(Sudden Shower over Shin|Plum Park in Kameido)/.test(k.name)) return GRASS;
   const added = ARTIST_QUOTES[k.artist], own = added ? [...(BY[k.artist] || []), ...added] : BY[k.artist];
-  const s = SUBJECT[k.mood] || 'l', poets = POETS[school] || GROUP_QUOTES[school];
+  const s = SUBJECT[k.mood] || 'l', pool = [...(POETS[school] || []), ...(GROUP_QUOTES[school] || [])], poets = pool.length ? pool : null;
   if (!own && !poets) return CIRCLE[s];
   const suits = (q) => q[2] && q[2].includes(s), mine = own || [];
   const fit = mine.filter(suits), any = mine.filter((q) => !q[2]);
