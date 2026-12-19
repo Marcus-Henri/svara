@@ -7,7 +7,7 @@ export const STYLE_GROUPS = [
   ['Old traditions', ['Gamelan Dream', 'Gregorian Chant', 'Raga Dawn', 'Nile Evening']],
   ['Nocturnes', ['Piano Nocturne', 'Neon Nocturne', 'Harbour Nocturne', 'Tears in Rain', 'Night Train']],
   ['Deep ambient', ['Airports Drift', 'Mirror Plateaux', 'Orbital Drift', 'Velvet Decay', 'Arctic Stillness', 'Lucid Stillness', 'Chamber of Dusk', 'Nine Quiet Rooms', 'Black Forest Mist', 'Midnight Highway']],
-  ['Timeless melodies', ['Gymnopédie No. 1', 'Clair de Lune', 'Shenandoah', 'Sakura Sakura', 'Danny Boy', 'Winter Carillon', 'Brahms Lullaby', 'Auld Lang Syne', 'Ave Maria', 'Chopin Prelude in E minor', 'Raindrop Prelude', 'Träumerei', 'Prelude in C', 'Gnossienne No. 1', 'Arabesque No. 1', 'Nocturne in E-flat', 'Goldberg Aria', 'Après un rêve', 'Prelude in B minor', 'Canon in D', 'Moonlight Sonata', 'Pavane', 'Prelude in A', 'Gnossienne No. 3', 'Brahms Waltz', 'Morning Prayer', 'Old French Song', 'Dolly Berceuse', 'Gymnopédie No. 2', 'Gymnopédie No. 3', 'Gnossienne No. 2', 'Ode to Joy', 'Air on the G String', 'Venetian Boat Song', 'Lágrima']],
+  ['Timeless melodies', ['Gymnopédie No. 1', 'Clair de Lune', 'Shenandoah', 'Sakura Sakura', 'Danny Boy', 'Winter Carillon', 'Brahms Lullaby', 'Auld Lang Syne', 'Ave Maria', 'Chopin Prelude in E minor', 'Raindrop Prelude', 'Träumerei', 'Prelude in C', 'Gnossienne No. 1', 'Arabesque No. 1', 'Nocturne in E-flat', 'Goldberg Aria', 'Après un rêve', 'Prelude in B minor', 'Canon in D', 'Moonlight Sonata', 'Pavane', 'Prelude in A', 'Gnossienne No. 3', 'Brahms Waltz', 'Morning Prayer', 'Old French Song', 'Dolly Berceuse', 'Gymnopédie No. 2', 'Gymnopédie No. 3', 'Gnossienne No. 2', 'Ode to Joy', 'Air on the G String', 'Venetian Boat Song', 'Lágrima', 'Nocturne in B-flat minor']],
 ];
 
 export const STYLE_INFO = {
@@ -61,6 +61,7 @@ export const STYLE_INFO = {
   'Lágrima': 'Tárrega’s “teardrop”, a small, warm piece written for guitar, here on a soft harp.',
   'Gnossienne No. 1': 'Erik Satie’s strange, slow piece of 1890: one lonely line over a gentle sway.',
   'Arabesque No. 1': 'Debussy’s flowing early piece, its rippling arpeggios played slowly on a harp.',
+  'Nocturne in B-flat minor': 'Chopin’s Op. 9 No. 1, complete: a dreaming melody over wide, rolling chords, darker than its famous neighbour.',
   'Nocturne in E-flat': 'Chopin’s best-loved nocturne (Op. 9 No. 2): a long singing line over a rocking left hand.',
   'Goldberg Aria': 'The stately, ornamented aria from Bach’s Goldberg Variations, on felt piano.',
   'Après un rêve': 'Fauré’s song “After a Dream” of 1877, its melody sung by a soft choir.',

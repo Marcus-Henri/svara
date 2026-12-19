@@ -617,7 +617,7 @@ export const ICONS = {};
 fig.forEach((v, i) => { ICONS['fig' + i] = v; });
 Object.assign(ICONS, { gallery, music, scenes, plateRound, plateSquare });
 scene.forEach((v, i) => { ICONS['scene' + i] = v; });
-[32, 32, 44, 43, 50, 46, 57].forEach((like, i) => { style[59 + i] = style[like]; });   // newer pieces share a picture with a near relative
+[32, 32, 44, 43, 50, 46, 57, 46].forEach((like, i) => { style[59 + i] = style[like]; });   // newer pieces share a picture with a near relative
 style.forEach((v, i) => { ICONS['style' + i] = v; });
 scape.forEach((v, i) => { if (v) ICONS['scape' + i] = v; });
 
