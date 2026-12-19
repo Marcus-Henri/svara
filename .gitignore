@@ -13,6 +13,8 @@ _private/
 CLAUDE.md
 *.txt
 !LICENSE.txt
+# picture credits, linked from the legal page
+!atelier-web/*/CREDITS.txt
 
 # OS clutter
 Thumbs.db

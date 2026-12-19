@@ -149,8 +149,8 @@ const GATES = {                 // control id -> the feature it needs, and which
 };
 for (const [id, g] of Object.entries(GATES)) { const base = g.ok; g.ok = (v) => base(v) || SHARE_PASS[id] === v; }
 const PRO_LIST = {
-  free: ['Today\u2019s painting and 26 gallery works, among them fishes, birds and William Morris', 'Through the Ages: one work from each of its eight eras', 'Three Deep Space photographs', 'Words from artists, poets and astronomers beside the pictures', 'Eight music styles, including Piano Nocturne, Airports Drift and Clair de Lune', 'Six living worlds, including Rain on Glass and Kyoto Courtyard', 'Rain, thunderstorm, ocean and forest sounds', 'A 30 minute sleep session and 25 minute focus', 'Chakra tones, the sand plate, the breath guide and the lore', 'Share cards and links, with a small Svara mark'],
-  pro: ['More than 4,700 paintings, prints and designs, from the Renaissance to the early moderns, as made or gently alive', 'All of Through the Ages: 57 works, from hand prints on rock to the Renaissance', 'All 52 Deep Space photographs, from Hubble, Webb and other great telescopes', 'Gallery slideshow and your favourites', 'Rainy windows, one with your own photo, kaleidoscopes and Fractal Journey', 'Every music style, instrument and ambience', 'All 19 living worlds and every sacred symbol', 'Sleep for the whole night, up to 8 hours, and 50 or 90 minute focus', 'Wander and Drift: music and pictures change on their own', 'Guided journeys and sessions', '4K stills, audio and video capture, loops and saved settings'],
+  free: ['Today\u2019s painting and 31 gallery works, among them fishes, birds and William Morris', 'Through the Ages: one work from each of its eight eras', 'Three Deep Space photographs', 'Words from artists, poets and astronomers beside the pictures', 'Eight music styles, including Piano Nocturne, Airports Drift and Clair de Lune', 'Six living worlds, including Rain on Glass and Kyoto Courtyard', 'Rain, thunderstorm, ocean and forest sounds', 'A 30 minute sleep session and 25 minute focus', 'Chakra tones, the sand plate, the breath guide and the lore', 'Share cards and links, with a small Svara mark'],
+  pro: ['More than 4,700 paintings, prints and designs, from the Renaissance to the early moderns, as made or gently alive', `All of Through the Ages: ${AGES.length} works, from hand prints on rock to the Renaissance`, 'All 52 Deep Space photographs, from Hubble, Webb and other great telescopes', 'Gallery slideshow and your favourites', 'Rainy windows, one with your own photo, kaleidoscopes and Fractal Journey', 'Every music style, instrument and ambience', 'All 19 living worlds and every sacred symbol', 'Sleep for the whole night, up to 8 hours, and 50 or 90 minute focus', 'Wander and Drift: music and pictures change on their own', 'Guided journeys and sessions', '4K stills, audio and video capture, loops and saved settings'],
 };
 const FEATURE_NAME = { focus: 'Every Focus goal and longer sessions', music: 'Every music style and instrument', soundscapesAll: 'More ambience', asmr: 'Texture beds and soundscapes', wander: 'Wander', drift: 'Drift', circle: 'The mandala plate', stillnessLong: 'Longer stillness sessions', sleep: 'Sleep mode', packs: 'The Night and Nature soundscapes', pour: 'Pour all the sand', journey: 'The guided journey', sessions: 'Guided sessions', chakraSessions: 'The seven chakra sessions', export: '4K stills and recording', presets: 'Saved settings', loops: 'Layered loops', figures: 'Every sacred figure and living world', paint: 'The whole painting gallery', kalei: 'Every kaleidoscope, rainy window and journey' };
 function gate(feature) {
@@ -2549,9 +2549,13 @@ function voiceTick(dt) {
   const lstat = el('div', 'small'); lstat.id = 'lightstat'; f.appendChild(lstat);
   loadLightCfg();
 
-  f = fold(p, 'Stay in touch', false, 'Email updates, and Svara on your home screen');
+  f = fold(p, 'Stay in touch', false, 'Email updates, our channels, and Svara on your home screen');
   note(f, 'New soundscapes, sessions and instruments are on the way. Leave your email and we will send one short note when they arrive.');
   button(f, 'Join the mailing list', 'gold', () => openJoin('panel'));
+  const follow = note(f, 'Follow Svara: ');
+  for (const [name, url] of [['Instagram', 'https://www.instagram.com/svarasoundapp/'], ['YouTube', 'https://www.youtube.com/@SvaraSoundApp'], ['Pinterest', 'https://www.pinterest.com/svarasupport/']]) {
+    const a = el('a', 'follow-link', name); a.href = url; a.target = '_blank'; a.rel = 'noopener'; follow.append(a, ' ');
+  }
   button(f, 'Install Svara on this device', '', () => installApp());
 }
 async function toggleRecord() {
@@ -5732,6 +5736,15 @@ function randomStart(qc) {
   ctl.style.set(st, true); audio.setStyle(st);
   selectChakra(ch, true);
   try { localStorage.setItem('svara.last', JSON.stringify({ st, ins, sc, ch })); } catch (e) { /* private mode */ }
+}
+// design preview "Three doors": only with ?ui=next, and nothing else changes without it
+if (new URLSearchParams(location.search).get('ui') === 'next') {
+  import('./next.js').then((m) => m.start({
+    paintAll, thumb: paintThumb, open: paintOpenWorld, can: () => can('figures'), pro: () => openPro('figures'),
+    full: () => { if (paintQuiet && !S.zen) paintFull(); else if (S.zen) toggleZen(); if (S.nopanel) setPanel(false); },
+    starters: STARTERS.map((id) => paintAll.find((k) => k.id === id)).filter(Boolean),
+    pick: (k) => { if (S.tour && S.tour.paint) S.tour = null; showPainting(k).then((ok) => { if (ok) closeDrawers(); }); },
+  })).catch((e) => console.warn('next ui', e));
 }
 // a visit that asks for nothing in particular opens on a painting; a shared or campaign link shows what it names
 function paintPlainVisit() {

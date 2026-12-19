@@ -1,0 +1,213 @@
+Deep Space photographs, resized and saved as WebP for SVARA.
+Pictures from ESA/Webb, ESA/Hubble, ESO, NOIRLab and the Rubin Observatory are licensed CC BY 4.0
+(https://creativecommons.org/licenses/by/4.0/). Pictures from NASA's Nancy Grace Roman Space Telescope are NASA
+material, credited as below; NASA does not endorse SVARA. The only changes besides resizing: the ragged black borders
+left between mosaic pieces were trimmed from the Roman pictures and from the Serpens Nebula.
+
+pillars.webp: Pillars of Creation
+  Credit: NASA, ESA, CSA, STScI; J. DePasquale, A. Koekemoer, A. Pagan (STScI)
+  Source: https://esawebb.org/images/weic2216b/
+
+rho-ophiuchi.webp: Rho Ophiuchi Cloud
+  Credit: NASA, ESA, CSA, STScI, K. Pontoppidan (STScI), A. Pagan (STScI)
+  Source: https://esawebb.org/images/weic2316a/
+
+crab.webp: The Crab Nebula
+  Credit: NASA, ESA and Allison Loll/Jeff Hester (Arizona State University). Acknowledgement: Davide De Martin (ESA/Hubble)
+  Source: https://esahubble.org/images/heic0515a/
+
+cosmic-cliffs.webp: Cosmic Cliffs in Carina
+  Credit: NASA, ESA, CSA, and STScI
+  Source: https://esawebb.org/images/weic2205a/
+
+stephans-quintet.webp: Stephan’s Quintet
+  Credit: NASA, ESA, CSA, and STScI
+  Source: https://esawebb.org/images/weic2208a/
+
+tarantula.webp: Tarantula Nebula
+  Credit: NASA, ESA, CSA, and STScI
+  Source: https://esawebb.org/images/weic2212a/
+
+phantom-galaxy.webp: The Phantom Galaxy
+  Credit: ESA/Webb, NASA & CSA, J. Lee and the PHANGS-JWST Team. Acknowledgement: J. Schmidt
+  Source: https://esawebb.org/images/potm2208a/
+
+cartwheel.webp: The Cartwheel Galaxy
+  Credit: NASA, ESA, CSA, STScI
+  Source: https://esawebb.org/images/weic2211a/
+
+ultra-deep-field.webp: Hubble Ultra Deep Field
+  Credit: NASA, ESA, and S. Beckwith (STScI) and the HUDF Team
+  Source: https://esahubble.org/images/heic0611b/
+
+horsehead.webp: The Horsehead Nebula
+  Credit: NASA, ESA, and the Hubble Heritage Team (AURA/STScI)
+  Source: https://esahubble.org/images/heic1307a/
+
+whirlpool.webp: The Whirlpool Galaxy
+  Credit: NASA, ESA, S. Beckwith (STScI), and The Hubble Heritage Team (STScI/AURA)
+  Source: https://esahubble.org/images/heic0506a/
+
+sombrero.webp: The Sombrero Galaxy
+  Credit: NASA/ESA and The Hubble Heritage Team (STScI/AURA)
+  Source: https://esahubble.org/images/opo0328a/
+
+roman-orion.webp: The Orion Nebula
+  Credit: NASA, STScI, Caltech/IPAC
+  Source: https://science.nasa.gov/asset/roman/orion-nebula/
+
+roman-carina.webp: The Carina Nebula
+  Credit: NASA, STScI, Caltech/IPAC
+  Source: https://science.nasa.gov/missions/roman-space-telescope/nasas-roman-sees-stellar-melting-pot-in-carina-nebula-complex
+
+roman-cosmic-cliffs.webp: Carina's Cosmic Cliffs
+  Credit: NASA, STScI, Caltech/IPAC
+  Source: https://science.nasa.gov/missions/roman-space-telescope/nasas-roman-sees-stellar-melting-pot-in-carina-nebula-complex
+
+roman-milky-way-centre.webp: The Heart of the Milky Way
+  Credit: NASA, STScI, Caltech/IPAC
+  Source: https://science.nasa.gov/asset/roman/galactic-center/
+
+roman-fornax-a.webp: Fornax A and Its Neighbour
+  Credit: NASA, STScI, Caltech/IPAC
+  Source: https://science.nasa.gov/asset/roman/fornax-a/
+
+roman-abell-3128.webp: Abell 3128
+  Credit: NASA, STScI, Caltech/IPAC
+  Source: https://science.nasa.gov/asset/roman/abell-3128/
+
+roman-magellanic-cloud.webp: The Large Magellanic Cloud
+  Credit: NASA, STScI, Caltech/IPAC
+  Source: https://science.nasa.gov/missions/roman-space-telescope/nasas-roman-captures-oddball-stars-blinking-in-large-magellanic-cloud/
+
+pinwheel.webp: The Pinwheel Galaxy
+  Credit: European Space Agency & NASA. Acknowledgements: K.D. Kuntz, F. Bresolin, J. Trauger, J. Mould, Y.-H. Chu; image processing D. De Martin; CFHT/J.-C. Cuillandre/Coelum; NOAO/AURA/NSF
+  Source: https://esahubble.org/images/heic0602a/
+
+ngc-1232.webp: Spiral Galaxy NGC 1232
+  Credit: ESO
+  Source: https://www.eso.org/public/images/eso9845d/
+
+ngc-1300.webp: Barred Spiral NGC 1300
+  Credit: NASA , ESA , and The Hubble Heritage Team ( STScI / AURA )
+  Source: https://esahubble.org/images/opo0501a/
+
+messier-61.webp: Spiral Galaxy Messier 61
+  Credit: ESA/Hubble & NASA, ESO, J. Lee and the PHANGS-HST Team
+  Source: https://esahubble.org/images/potw2114a/
+
+ngc-2525.webp: Galaxy NGC 2525
+  Credit: ESA/Hubble & NASA, A. Riess and the SH0ES team Acknowledgment: Mahdi Zamani
+  Source: https://esahubble.org/images/heic2018b/
+
+ngc-6217.webp: Barred Spiral NGC 6217
+  Credit: NASA, ESA and the Hubble SM4 ERO Team
+  Source: https://esahubble.org/images/heic0910s/
+
+ic-2163.webp: IC 2163 and NGC 2207
+  Credit: NASA, ESA, CSA, STScI
+  Source: https://esawebb.org/images/weic2426a/
+
+antennae.webp: The Antennae Galaxies
+  Credit: ESA/Hubble & NASA
+  Source: https://esahubble.org/images/potw1345a/
+
+virgo-cluster.webp: The Cosmic Treasure Chest
+  Credit: NSF–DOE Vera C. Rubin Observatory/NOIRLab/SLAC/AURA
+  Source: https://noirlab.edu/public/images/noirlab2521a/
+
+trifid-lagoon.webp: Trifid and Lagoon Nebulae
+  Credit: NSF–DOE Vera C. Rubin Observatory/NOIRLab/SLAC/AURA
+  Source: https://noirlab.edu/public/images/noirlab2521b/
+
+ocean-of-stars.webp: Ocean of Stars
+  Credit: NSF–DOE Vera C. Rubin Observatory/NOIRLab/SLAC/AURA
+  Source: https://noirlab.edu/public/images/noirlab2616a/
+
+ic-348.webp: Star Nursery IC 348
+  Credit: ESA/Webb, NASA, CSA, K. Luhman, C. Alves De Oliveira, M. Zamani (ESA/Webb)
+  Source: https://esawebb.org/images/weic2619a/
+
+ngc-602.webp: Young Cluster NGC 602
+  Credit: ESA/Webb, NASA & CSA, P. Zeidler, E. Sabbi, A. Nota, M. Zamani (ESA/Webb)
+  Source: https://esawebb.org/images/weic2425a/
+
+helix.webp: The Helix Nebula
+  Credit: NASA, ESA, CSA, STScI, A. Pagan (STScI)
+  Source: https://esawebb.org/images/weic2601a/
+
+cats-paw.webp: The Cat's Paw Nebula
+  Credit: NASA, ESA, CSA, STScI
+  Source: https://esawebb.org/images/weic2513a/
+
+pismis-24.webp: Pismis 24
+  Credit: NASA, ESA, CSA, and STScI, A. Pagan (STScI)
+  Source: https://esawebb.org/images/weic2518a/
+
+serpens.webp: The Serpens Nebula
+  Credit: NASA, ESA, CSA, STScI, K. Pontoppidan (NASA’s Jet Propulsion Laboratory), J. Green (Space Telescope Science Institute)
+  Source: https://esawebb.org/images/weic2415a/
+
+lion-nebula.webp: The Lion Nebula
+  Credit: NASA, ESA, CSA, STScI. Image Processing: A. Pagan (STScI).
+  Source: https://esawebb.org/images/weic2616a/
+
+cassiopeia-a.webp: Cassiopeia A
+  Credit: NASA, ESA, CSA, T. Temim (Columbia University), R. Arendt (UMBC), D. Milisavljevic (Purdue University). Image Processing: J. DePasquale (STScI).
+  Source: https://esawebb.org/images/weic2624a/
+
+red-spider.webp: The Red Spider Nebula
+  Credit: ESA/Webb, NASA & CSA, J. H. Kastner (Rochester Institute of Technology)
+  Source: https://esawebb.org/images/potm2510a/
+
+butterfly.webp: The Butterfly Nebula
+  Credit: NASA, ESA and the Hubble SM4 ERO Team
+  Source: https://esahubble.org/images/heic0910h/
+
+ring-nebula.webp: The Ring Nebula
+  Credit: NASA, ESA, and C. Robert O’Dell (Vanderbilt University).
+  Source: https://esahubble.org/images/heic1310a/
+
+mystic-mountain.webp: Mystic Mountain
+  Credit: NASA, ESA, M. Livio and the Hubble 20th Anniversary Team (STScI)
+  Source: https://esahubble.org/images/heic1007a/
+
+bubble-nebula.webp: The Bubble Nebula
+  Credit: NASA, ESA, Hubble Heritage Team
+  Source: https://esahubble.org/images/heic1608a/
+
+lagoon-nebula.webp: Inside the Lagoon Nebula
+  Credit: NASA, ESA, STScI
+  Source: https://esahubble.org/images/heic1808a/
+
+westerlund-2.webp: Westerlund 2
+  Credit: NASA, ESA, the Hubble Heritage Team (STScI/AURA), A. Nota (ESA/STScI), and the Westerlund 2 Science Team The original observations of Westerlund 2 were obtained by the science team: Antonella Nota (ESA/STScI), Elena Sabbi (STScI), Eva Grebel and Peter Zeidler (Astronomisches Rechen-Institut Heidelberg), Monica Tosi (INAF, Osservatorio Astronomico di Bologna), Alceste Bonanos (National Observatory of Athens, Astronomical Institute), Carol Christian (STScI/AURA) and Selma de Mink (University of Amsterdam). Follow-up observations were made by the Hubble Heritage team: Zoltan Levay (STScI), Max Mutchler, Jennifer Mack, Lisa Frattare, Shelly Meyett, Mario Livio, Carol Christian (STScI/AURA), and Keith Noll (NASA/GSFC).
+  Source: https://esahubble.org/images/heic1509a/
+
+thors-helmet.webp: Thor's Helmet
+  Credit: ESO/B. Bailleul
+  Source: https://www.eso.org/public/images/eso1238a/
+
+running-chicken.webp: Running Chicken Nebula
+  Credit: ESO
+  Source: https://www.eso.org/public/images/eso1322a/
+
+rosette.webp: The Rosette Nebula
+  Credit: CTIO/NOIRLab/DOE/NSF/AURA Image Processing: T.A. Rector (University of Alaska Anchorage/NSF NOIRLab), D. de Martin & M. Zamani (NSF NOIRLab)
+  Source: https://noirlab.edu/public/images/noirlab2424a/
+
+vela-remnant.webp: Vela Supernova Remnant
+  Credit: CTIO/NOIRLab/DOE/NSF/AURA Image Processing: T.A. Rector (University of Alaska Anchorage/NSF NOIRLab), M. Zamani & D. de Martin (NSF NOIRLab)
+  Source: https://noirlab.edu/public/images/noirlab2406a/
+
+pleiades.webp: The Pleiades
+  Credit: NOIRLab/NSF/AURA/T.A. Rector (University of Alaska Anchorage), R. Cool (University of Arizona) and WIYN
+  Source: https://noirlab.edu/public/images/noao-m45/
+
+jupiter.webp: Jupiter
+  Credit: NASA, ESA, A. Simon (Goddard Space Flight Center), and M.H. Wong (University of California, Berkeley)
+  Source: https://esahubble.org/images/heic1914a/
+
+saturn.webp: Saturn
+  Credit: NASA, ESA, A. Simon (Goddard Space Flight Center), and M.H. Wong (University of California, Berkeley)
+  Source: https://esahubble.org/images/heic1917a/

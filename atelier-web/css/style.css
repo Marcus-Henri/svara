@@ -1095,3 +1095,9 @@ body.day .paint-settings { color: #6b5320; }
 /* the first picture of a visit, plain, until the living canvas is ready behind it */
 .paint-first { position: fixed; inset: 0; width: 100%; height: 100%; padding: .6%; object-fit: contain; background: #0d0c0b; z-index: 1; pointer-events: none; transition: opacity 1.4s ease; }
 .paint-first.gone { opacity: 0; }
+/* our channels: quiet text links, easy to touch */
+.follow span { opacity: .7; margin-right: 4px; }
+.follow a, a.follow-link { display: inline-block; padding: 12px 6px; }
+a.follow-link { color: var(--gold-bright); }
+/* while that first picture is up, nothing sits over it */
+body:has(.paint-first:not(.gone)) :is(#panel, .dock, .looks, .pause-btn, .panel-toggle, .quick) { opacity: 0 !important; visibility: hidden !important; transition: none !important; }
