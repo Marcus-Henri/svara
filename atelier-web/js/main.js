@@ -2168,8 +2168,9 @@ const CONSTELLATION_LORE = {
   'Cassiopeia': 'The five bright stars of the Queen turning endlessly round the autumn pole.',
 };
 let _swHideTO = 0;
+const skyWorld = () => !!(plate && plate._figB >= 25 && !(kal && kal.on));   // a living world is what is on screen
 function updateStarWhisper(clientX, clientY) {
-  if (!plate || plate._figB < 25 || (plate._day || 0) > 0.45) { if (plate) plate.starHover = 0; return; }
+  if (!skyWorld() || (plate._day || 0) > 0.45) { if (plate) plate.starHover = 0; return; }
   const rc = canvas.getBoundingClientRect();
   const fx = (clientX - rc.left) / Math.max(1, rc.width);
   const fy = (clientY - rc.top) / Math.max(1, rc.height);
@@ -4230,6 +4231,7 @@ const skyTerms = (k) => (/Roman/.test(k.artist) ? 'NASA, resized and trimmed' : 
 const paintOwner = (k) => (k.sky ? `Credit: ${k.credit} · ${skyTerms(k)}` : k.age || k.local ? k.credit : k.commons ? `${k.credit} · picture: Wikimedia Commons` : `National Gallery of Art, Washington${k.credit ? ' · ' + k.credit : ''}`);
 function paintLabel() {
   const k = paintNow();
+  if (k) $('#starwhisper')?.classList.remove('on');
   document.body.classList.toggle('painting', !!k);
   if (!k) { paintQuiet = false; paintLiteUntil = 0; if (document.body.classList.contains('paint-lite') && !S.zen) ptSet(false); document.body.classList.remove('gallery-rest', 'paint-lite'); if (paintCard) paintCard.classList.remove('show'); paintShown = null; return; }
   if (!paintCard) {
@@ -5557,6 +5559,7 @@ function npRender(force) {
   }
   if (pic) { const r = el('div', 'np-row'); r.appendChild(npGoButton('look', (LOOKS.find((L) => L.kal === 'paint') || {}).svg || '', 'Picture', `${pic.name} · ${pic.artist}`)); list.appendChild(r); }
   // Quiet astronomical micro-readout (real UTC lunar phase, constellation & active celestial events — never shown in Zen)
+  if (skyWorld()) {
   const ai = computeAstroInfo();
   const illumPct = Math.round(ai.illum <= 1 ? ai.illum * 100 : ai.illum);
   const astroBits = [`${ai.phaseName} · ${illumPct}% lit · Day ${Math.max(1, Math.round(ai.ageDays))}`, ai.constellation];
@@ -5568,6 +5571,7 @@ function npRender(force) {
   if (sev[1] > 0.5) astroBits.push('Gold Hanabi');
   if (sev[2] > 0.5 || sev[3] > 0.5) astroBits.push('Satellites & rocket');
   list.appendChild(el('div', 'np-astro', `${ico('stars')}<div><span class="np-cat">Live Sky${themePref === 'auto' ? ' · Auto' : ''}</span><span class="np-name">${escHtml(astroBits.join(' · '))}</span></div>`));
+  }
   rows.forEach((L) => {
     const on = L.active();
     const r = el('div', 'np-row' + (on ? '' : ' off'));
