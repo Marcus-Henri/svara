@@ -5808,7 +5808,7 @@ function installApp() {
 }
 addEventListener('offline', () => toast('You are offline \u00B7 Svara keeps working', 4000));
 addEventListener('online', () => toast('Back online', 2000));
-const APP_VERSION = 'v5.40';
+const APP_VERSION = 'v5.41';
 $('#appver').textContent = APP_VERSION;
 if (planName() === 'pro') { const bt = $('.brand-title'); if (bt && bt.firstChild) { bt.firstChild.textContent = 'SVARA '; const pr = el('span', 'brand-pro', 'Pro'); bt.insertBefore(pr, $('#appver')); } }
 (() => {

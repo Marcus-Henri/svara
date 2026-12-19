@@ -985,6 +985,8 @@ body.day .splash-art.on { opacity: .5; }
 .splash-card { text-shadow: 0 1px 16px rgba(0,0,0,.65); }
 body.day .splash-card { text-shadow: none; }
 .splash-chips { display: flex; justify-content: center; flex-wrap: wrap; gap: 10px; margin: 0 0 20px; padding: 0; }
+@media (max-width: 480px) { .splash-chips { gap: 8px; } .splash-chips span { letter-spacing: .06em !important; padding: 5px 10px !important; font-size: 12px !important; } }
+@media (max-width: 385px) { .splash-chips { gap: 6px; } .splash-chips span { letter-spacing: .02em !important; padding: 4px 8px !important; font-size: 11px !important; } }
 .splash-chips span { padding: 6px 15px; border: 1px solid var(--line); border-radius: 999px; color: var(--gold-bright); font-size: 13px; letter-spacing: .1em; text-transform: uppercase; background: rgba(8,9,12,.4); }
 .splash-phones { margin: 14px 0 0; }
 .cname { font-size: 20px; line-height: 1.25; }
