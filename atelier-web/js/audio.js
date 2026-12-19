@@ -27,8 +27,8 @@ export const STYLES = ['Off (drone only)', 'Arpeggio Garden', 'Rain of Notes', '
   'Lucid Stillness', 'Chamber of Dusk', 'Nine Quiet Rooms', 'Black Forest Mist', 'Midnight Highway', 'Danny Boy', 'Winter Carillon',
   'Gymnopédie No. 1', 'Clair de Lune', 'Shenandoah', 'Sakura Sakura',
   'Brahms Lullaby', 'Auld Lang Syne', 'Ave Maria', 'Chopin Prelude in E minor', 'Raindrop Prelude', 'Solace',
-  'Träumerei', 'Prelude in C', 'Gnossienne No. 1', 'Arabesque No. 1', 'Nocturne in E-flat', 'Goldberg Aria', 'Après un rêve', 'Prelude in B minor', 'Canon in D', 'Moonlight Sonata', 'Pavane', 'Prelude in A', 'Gnossienne No. 3', 'Brahms Waltz', 'Morning Prayer', 'Old French Song', 'Dolly Berceuse'];
-const TUNE_STYLES = { 36: 'brahms', 37: 'auld', 38: 'ave', 39: 'chopin4', 40: 'raindrop', 42: 'traumerei', 43: 'preludec', 44: 'gnoss1', 45: 'arabesque', 46: 'nocturne92', 47: 'goldberg', 48: 'apres', 49: 'prelude6', 50: 'canon', 51: 'moonlight', 52: 'pavane', 53: 'prelude7', 54: 'gnoss3', 55: 'waltz15', 56: 'morningprayer', 57: 'oldfrench', 58: 'dolly' };   // styles played from note lists (tunes.js)
+  'Träumerei', 'Prelude in C', 'Gnossienne No. 1', 'Arabesque No. 1', 'Nocturne in E-flat', 'Goldberg Aria', 'Après un rêve', 'Prelude in B minor', 'Canon in D', 'Moonlight Sonata', 'Pavane', 'Prelude in A', 'Gnossienne No. 3', 'Brahms Waltz', 'Morning Prayer', 'Old French Song', 'Dolly Berceuse', 'Gymnopédie No. 2', 'Gymnopédie No. 3', 'Gnossienne No. 2', 'Ode to Joy', 'Air on the G String', 'Venetian Boat Song', 'Lágrima'];
+const TUNE_STYLES = { 32: 'gymno1', 59: 'gymno2', 60: 'gymno3', 61: 'gnoss2', 62: 'ode', 63: 'air', 64: 'venice', 65: 'lagrima', 36: 'brahms', 37: 'auld', 38: 'ave', 39: 'chopin4', 40: 'raindrop', 42: 'traumerei', 43: 'preludec', 44: 'gnoss1', 45: 'arabesque', 46: 'nocturne92', 47: 'goldberg', 48: 'apres', 49: 'prelude6', 50: 'canon', 51: 'moonlight', 52: 'pavane', 53: 'prelude7', 54: 'gnoss3', 55: 'waltz15', 56: 'morningprayer', 57: 'oldfrench', 58: 'dolly' };   // styles played from note lists (tunes.js)
 const SOFT_TOP = 4200;     // Hz: the music bus rolls off here, so nothing is thin or piercing
 export const INSTRUMENTS = ['Crystal Bowl', 'Handpan', 'Kalimba', 'Tubular Chime', 'Glass Pad',
   'Music Box', 'Soft Harp', 'Felt Piano', 'Singing Swell', 'Tanpura', 'Gamelan',
@@ -1404,6 +1404,7 @@ export class AudioEngine {
   /* -------------------------------------------------------------- composer */
   setStyle(i) {
     if (this.styleTrim) this.styleTrim.gain.setTargetAtTime(STYLE_TRIM[i] || 1, this.ctx.currentTime, 0.8);
+    if (i !== this.style && this._tunes && TUNES[TUNE_STYLES[i]]?.whole) delete this._tunes[TUNE_STYLES[i]];   // chosen again: from the beginning
     this.style = i; this._step = 0; this._next = 0; this._arp = 0; this._chord = 0; this._motif = []; this._pat = null;
     this._gustAt = 0; this._swAt = 0; this._lull = null; this._gam = null; this._chn = null; this._rag = null; this._nile = null; this._neon = null; this._noc = null; this._air = null; this._harb = null; this._tears = null; this._wint = null; this._trn = null;
     this._mir = null; this._orb = null; this._dec = null; this._arc = null;
@@ -1680,7 +1681,6 @@ export class AudioEngine {
     if (this.style === 29) { this._tickHighway(now); return; }
     if (this.style === 30) { this._tickDannyBoy(now); return; }
     if (this.style === 31) { this._tickWinterCarillon(now); return; }
-    if (this.style === 32) { this._tickGymnopedie(now); return; }
     if (this.style === 33) { this._tickClairDeLune(now); return; }
     if (this.style === 34) { this._tickShenandoah(now); return; }
     if (this.style === 35) { this._tickSakura(now); return; }
@@ -2570,8 +2570,10 @@ export class AudioEngine {
   // The old tunes are fixed, so each pass through one is dressed a little differently: another key, another speed,
   // sometimes starting part-way in, a few light notes left out, and a long quiet before the next pass.
   // The first pass is always the tune as written.
-  _newPass(key, starts, first) {
+  _newPass(key, starts, first, whole) {
     const passes = this._passes || (this._passes = {}), prev = passes[key];
+    // a whole work is played as written, from its first note, every time
+    if (whole) return (passes[key] = { shift: 0, tempo: first ? 1 : rnd(0.98, 1.02), drop: 0, start: 0, rest: rnd(10, 16) });
     if (first || !prev) return (passes[key] = { shift: 0, tempo: 1, drop: 0, start: 0, rest: rnd(5, 9) });
     let shift; do { shift = pick([-3, -2, 0, 0, 2, 3]); } while (shift === prev.shift);
     return (passes[key] = { shift, tempo: rnd(0.92, 1.1), drop: rnd(0.02, 0.12), start: starts.length && Math.random() < 0.55 ? pick(starts) : 0, rest: rnd(8, 24) });
@@ -2589,11 +2591,12 @@ export class AudioEngine {
       for (let i = 1; i < ev.length; i++) if (ev[i][0] >= 6 && ev[i][0] - ev[i - 1][0] >= 1.4 && hasTune(ev[i])) starts.push(i);
       if (starts.length < 2) for (const f of [0.34, 0.67]) { const i = ev.findIndex((e) => e[0] >= T.beats * f && hasTune(e)); if (i > 0) starts.push(i); }
       if (starts.length > 5) { const step = Math.ceil(starts.length / 5); starts = starts.filter((_, k) => k % step === 0); }
-      st = all[key] = { i: 0, nextAt: now + 0.3, starts, P: this._newPass('t_' + key, starts, true) };
+      st = all[key] = { i: 0, nextAt: now + 0.3, starts, P: this._newPass('t_' + key, starts, true, T.whole) };
     }
     if (st.nextAt < now - 1) st.nextAt = now;                     // after a pause (a background tab), carry on from here
     const lo = T.lo, hi = lo * 1.99;
-    const bpm = clamp(this.bpm || T.bpm, T.bpm * 0.75, T.bpm * 1.25);
+    // a whole work keeps close to its own speed; the tempo setting only leans on it
+    const bpm = T.whole ? T.bpm * clamp((this.bpm || 48) / 48, 0.9, 1.1) : clamp(this.bpm || T.bpm, T.bpm * 0.75, T.bpm * 1.25);
     const beatSec = 60 / bpm / st.P.tempo;
     while (st.nextAt < now + 0.12) {
       this._pshift = st.P.shift;
@@ -2617,77 +2620,10 @@ export class AudioEngine {
       const next = ev[st.i + 1];
       if (next) { st.i++; st.nextAt += (next[0] - e[0]) * beatSec * rnd(0.985, 1.02); }
       else {
-        st.P = this._newPass('t_' + key, st.starts); st.i = st.P.start; st.verse = (st.verse || 0) + 1;
+        st.P = this._newPass('t_' + key, st.starts, false, T.whole); st.i = st.P.start; st.verse = (st.verse || 0) + 1;
         st.nextAt += beatSec * 2 + st.P.rest;
       }
     }
-  }
-
-  // Gymnopédie No. 1 (Style 32): Erik Satie (1888, public domain) — Lent et douloureux.
-  // Ultra-slow rubato 3/4 Felt Piano waltz: iconic pendular Gmaj7 <-> Dmaj7 left-hand cradle beneath Satie's luminous floating melody.
-  _tickGymnopedie(now) {
-    // Semitones from tonic D (0=D, 2=E, 4=F#, 5=G, 7=A, 9=B, 11=C#, 12=D5, 14=E5, 16=F#5)
-    // Each bar: [bassSemi, chordSemis, melodyBeats ([beat0..2] -> semi or null)]
-    const GM7 = [-19, [-3, 0, 4]];       // G2 bass, B3-D4-F#4 chord
-    const DM7 = [-12, [-5, -1, 4]];      // D3 bass, A3-C#4-F#4 chord
-    const FSM = [-20, [-3, 0, 4]];       // F#2 bass, B3/A3-C#4-F#4 colour
-    const BM7 = [-15, [-3, 0, 4]];       // B2 bass, B3-D4-F#4
-    const EM7 = [-10, [-5, -3, 2]];      // E3 bass, A3-B3-E4
-    const A13 = [-17, [-5, -1, 4]];      // A2 bass, A3-C#4-F#4
-    const BARS = [
-      // 4 quiet bars of iconic pendular Gmaj7 - Dmaj7 introduction
-      [GM7, [null, null, null]], [DM7, [null, null, null]],
-      [GM7, [null, null, null]], [DM7, [null, null, null]],
-      // First phrase: F# - A - G - F# - C# - B - C# - D - A (held)
-      [GM7, [null, 16, 19]], [DM7, [17, 16, 11]],
-      [GM7, [9, 11, 12]],    [DM7, [7, null, null]],
-      // Gentle answer floating through F#m7 -> Bm7 -> Em7 -> Dmaj7
-      [FSM, [16, null, null]], [BM7, [null, 16, 19]],
-      [EM7, [17, 16, 11]],     [A13, [9, 11, 12]],
-      [DM7, [7, null, null]],  [GM7, [null, 12, 16]],
-      [DM7, [14, 12, 7]],      [GM7, [4, null, null]],
-      [DM7, [null, null, null]], [GM7, [null, null, null]],
-    ];
-    if (!this._gym) this._gym = { bar: 0, beat: 0, nextAt: now + 0.3, P: this._newPass('gym', [4, 8], true) };
-    const G = this._gym;
-    if (now < G.nextAt) return;
-    this._pshift = G.P.shift;
-    const [harm, mel] = BARS[G.bar];
-    const [bass, chord] = harm;
-    const beatSec = 60 / clamp(this.bpm || 46, 30, 64) * 1.18 / G.P.tempo; // unhurried Lent et douloureux 3/4 pulse
-    const t0 = now + 0.04;
-    if (G.beat === 0) {
-      // Beat 1: deep warm Felt Piano bass note + whisper-soft harmonic pad on bar 1 of every pair
-      this.playNote(this._semiHz(bass, 240, 340), rnd(0.30, 0.37), 7, -0.26, false, t0);
-      if (G.bar % 2 === 0) {
-        this._fx = { dur: beatSec * 5.8 };
-        this.playNote(this._semiHz(bass, 240, 340), 0.12, 4, -0.18, true, t0 + 0.06);
-      }
-    } else if (G.beat === 1) {
-      // Beat 2: gently rolled Satie left-hand triad
-      chord.forEach((cs, k) => {
-        this.playNote(this._semiHz(cs, 240, 340), rnd(0.17, 0.22) - k * 0.015, 7, -0.12 + k * 0.14, true, t0 + k * 0.032);
-      });
-    }
-    // Right-hand floating melody
-    const ms = mel[G.beat];
-    const heldNote = (G.beat === 0 && mel[1] == null && mel[2] == null);
-    if (ms != null && (heldNote || Math.random() >= G.P.drop)) {
-      const held = heldNote;
-      this.playNote(this._semiHz(ms, 240, 340), held ? rnd(0.32, 0.39) : rnd(0.25, 0.33), 7, rnd(0.06, 0.28), false, t0 + 0.012);
-      if (held) {
-        this._fx = { dur: beatSec * 3.1 };
-        this.playNote(this._semiHz(ms, 240, 340), 0.11, 4, 0.22, true, t0 + 0.05);
-      }
-    }
-    G.beat++;
-    let extra = 0;
-    if (G.beat >= 3) {
-      G.beat = 0;
-      G.bar = (G.bar + 1) % BARS.length;
-      if (G.bar === 0) { G.P = this._newPass('gym', [4, 8]); G.bar = G.P.start; extra = G.P.rest; } // a long breath, then the waltz returns a little changed
-    }
-    G.nextAt = now + beatSec * rnd(0.96, 1.07) + extra;
   }
 
   // Clair de Lune — Opening Nocturne (Style 33): Claude Debussy (1890, public domain) — Andante très expressif.

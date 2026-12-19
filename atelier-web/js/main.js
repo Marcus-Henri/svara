@@ -650,10 +650,10 @@ const DRIFT_POOL = [1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 
 const REDUCE_EXCLUDE = new Set([4, 22, 24]);                                                                      // high-contrast radial / horizon figures omitted under Reduce motion
 const driftPoolNow = () => (S.reduce ? DRIFT_POOL.filter((id) => !REDUCE_EXCLUDE.has(id)) : DRIFT_POOL);
 const MOODS = {
-  morning: { styles: [1, 4, 6, 9, 2, 10, 12, 16, 17, 21, 27, 34, 35, 43, 50, 56, 57], insts: [2, 5, 6, 1], scapes: [3, 6, 8, 11, 12], bpm: [54, 64], den: [0.42, 0.6], hush: false },
-  day: { styles: [37, 43, 45, 47, 50, 1, 4, 2, 5, 6, 3, 10, 12, 15, 16, 17, 20, 21, 22, 26, 27, 32, 34, 35, 52, 53, 55, 56, 57], insts: [1, 6, 7, 0, 2], scapes: [6, 3, 2, 8], bpm: [48, 58], den: [0.35, 0.5], hush: false },
-  evening: { styles: [36, 37, 38, 39, 40, 42, 44, 46, 48, 51, 52, 53, 54, 55, 58, 3, 7, 4, 2, 9, 10, 11, 13, 14, 15, 16, 17, 18, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 32, 33, 34, 35], insts: [0, 4, 7, 5, 6], scapes: [2, 1, 6, 8, 9, 11, 12], bpm: [40, 48], den: [0.25, 0.38], hush: false },
-  night: { styles: [36, 38, 39, 40, 42, 44, 46, 48, 49, 51, 54, 58, 7, 3, 9, 6, 10, 11, 13, 15, 16, 17, 18, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 32, 33, 34, 35], insts: [0, 4, 5, 7, 6], scapes: [2, 7, 9, 11, 13], bpm: [34, 42], den: [0.18, 0.3], hush: true },
+  morning: { styles: [62, 65, 59, 1, 4, 6, 9, 2, 10, 12, 16, 17, 21, 27, 34, 35, 43, 50, 56, 57], insts: [2, 5, 6, 1], scapes: [3, 6, 8, 11, 12], bpm: [54, 64], den: [0.42, 0.6], hush: false },
+  day: { styles: [62, 63, 64, 65, 37, 43, 45, 47, 50, 1, 4, 2, 5, 6, 3, 10, 12, 15, 16, 17, 20, 21, 22, 26, 27, 32, 34, 35, 52, 53, 55, 56, 57], insts: [1, 6, 7, 0, 2], scapes: [6, 3, 2, 8], bpm: [48, 58], den: [0.35, 0.5], hush: false },
+  evening: { styles: [59, 60, 61, 63, 64, 36, 37, 38, 39, 40, 42, 44, 46, 48, 51, 52, 53, 54, 55, 58, 3, 7, 4, 2, 9, 10, 11, 13, 14, 15, 16, 17, 18, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 32, 33, 34, 35], insts: [0, 4, 7, 5, 6], scapes: [2, 1, 6, 8, 9, 11, 12], bpm: [40, 48], den: [0.25, 0.38], hush: false },
+  night: { styles: [59, 60, 61, 63, 36, 38, 39, 40, 42, 44, 46, 48, 49, 51, 54, 58, 7, 3, 9, 6, 10, 11, 13, 15, 16, 17, 18, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 32, 33, 34, 35], insts: [0, 4, 5, 7, 6], scapes: [2, 7, 9, 11, 13], bpm: [34, 42], den: [0.18, 0.3], hush: true },
 };
 const ATMOSPHERES = [
   { name: 'Morning Clarity', sub: 'A flute raga beside a stream', style: 12, inst: 6, scale: 0, chakra: 4, bpm: 54, den: 0.42, scape: 6, scapevol: 0.48, fig: 7, hush: false },
@@ -3985,7 +3985,7 @@ const PAINT_SCHOOLS = [
 const paintSchool = (artist) => (PAINT_SCHOOLS.find((g) => g[1].includes(artist)) || ['Impressionists and after'])[0];
 const PAINT_MOODS = [['Water', ['sea', 'river', 'rain']], ['Gardens', ['garden']], ['Landscapes', ['land', 'snow', 'evening']], ['People', ['figure']], ['Still life', ['still']]];
 const paintSize = () => clamp(Math.round(Math.max(innerWidth, innerHeight) * Math.min(devicePixelRatio || 1, 2) * 1.15), 1200, 3840);   // as fine as the screen can show
-let paintPick = 'All', paintWho = '', paintFind = '', paintEvery = (() => { try { return +localStorage.getItem('svara.paintevery') || 60; } catch (e) { return 60; } })(), paintList = paintAll, paintWant = null, paintSoundMood = null, paintSoundAt = 0;
+let paintPick = 'All', paintWho = '', paintFind = '', paintEvery = (() => { try { return +localStorage.getItem('svara.paintevery') || 90; } catch (e) { return 90; } })(), paintList = paintAll, paintWant = null, paintSoundMood = null, paintSoundAt = 0;
 // Commons makes pictures at set widths only; an upright one needs less width to stand as tall
 const commonsAt = (k, width) => { const file = k.id.split('/').pop(); return `https://upload.wikimedia.org/wikipedia/commons/thumb/${k.id.split('/').map(encodeURIComponent).join('/')}/${width}px-${encodeURIComponent(file)}`; };
 const commonsWidth = (k, long) => { const want = k.w >= k.h ? long : long * k.w / k.h; const steps = [960, 1280, 1920, 3840].filter((n) => n < k.w); return steps.find((n) => n >= want * 0.85) || steps.pop(); };
@@ -4133,7 +4133,7 @@ async function paintToday() {
   if (S.tour && S.tour.paint) S.tour = null;
   if (await showPainting(k)) closeDrawers();
 }
-// Every visit opens on one of the paintings kept here, and the gallery follows it: a new one every minute, each shown as
+// Every visit opens on one of the paintings kept here, and the gallery follows it: a new one every minute and a half, each shown as
 // painted and then alive. A first visit also shows the buttons for a few seconds. The mark 'g' is counted with the funnel steps.
 function paintTour(k) {
   if (paintText('svara.paintevery', '') === '0') return;                  // they chose to stay with one picture
@@ -4215,7 +4215,8 @@ async function paintPlayHearts() {
 // how alive the picture is this moment, from 0 to 1: it wakes and settles over two and a half seconds
 function paintAlive() {
   const now = performance.now(), dt = Math.min(0.1, (now - paintMixAt) / 1000); paintMixAt = now;
-  const want = paintView === 'live' ? 1 : paintView === 'turns' ? Math.floor((now - paintTurnAt) / (paintTurnSecs * 1000)) % 2 : 0;
+  const on = paintNow(), awake = paintTurnSecs * (on && on.look ? 2 : 1);      // a painting the camera explores stays alive longer: time to draw near and step back
+  const want = paintView === 'live' ? 1 : paintView === 'turns' ? +((now - paintTurnAt) / 1000 % (paintTurnSecs + awake) >= paintTurnSecs) : 0;
   paintMix += Math.max(-dt / 2.5, Math.min(dt / 2.5, want - paintMix));
   kal.live = paintMix * paintMix * (3 - 2 * paintMix);
   kal.noSpin = !!S.reduce;                                       // Reduce motion: the glow only, no turning
@@ -4495,7 +4496,7 @@ function paintChangeEvery(secs) {
   const open = paintList.filter((o) => (o.free || can('figures')) && paintOk(o));
   if (!open.length) { toast('Those paintings are part of Pro: tap one to see', 3600); return; }
   paintEvery = secs; paintWrite('svara.paintevery', secs);
-  toast(`A new painting every ${secs < 60 ? secs + ' seconds' : secs === 60 ? 'minute' : secs / 60 + ' minutes'}`, 3200);
+  toast(`A new painting every ${secs < 60 ? secs + ' seconds' : secs === 60 ? 'minute' : secs === 90 ? 'minute and a half' : secs / 60 + ' minutes'}`, 3200);
   if (running) { S.tour.secs = secs; S.tour.t = 0; return; }
   const cur = kal && kal.on && kal.current.kind === 'painting' ? kal.current : null;
   const list = paintShuffled(open.filter((o) => o !== cur));
@@ -4601,7 +4602,7 @@ function paintTuck(root) {
   paintEl.appendChild(acts);
   paintTodayBtn = el('button', 'paint-today', '<img alt=""><span><small>Today\u2019s painting · free to everyone</small><b></b><i></i></span>');
   paintTodayBtn.type = 'button'; paintTodayBtn.hidden = true; paintTodayBtn.addEventListener('click', paintToday); paintEl.appendChild(paintTodayBtn);
-  chips('A new painting every', [['Off', 0], ['20 s', 20], ['45 s', 45], ['1 min', 60], ['3 min', 180], ['10 min', 600]], () => (S.tour && S.tour.paint ? S.tour.secs : 0), paintChangeEvery);
+  chips('A new painting every', [['Off', 0], ['20 s', 20], ['45 s', 45], ['1 min', 60], ['1½ min', 90], ['3 min', 180], ['10 min', 600]], () => (S.tour && S.tour.paint ? S.tour.secs : 0), paintChangeEvery);
   chips('View every painting', [['Original', 'still'], ['Living', 'live'], ['Hybrid: both in turn', 'turns']], () => paintView, hung(paintSetView));
   paintTurnRow = chips('Original and living swap every', [['10 s', 10], ['20 s', 20], ['30 s', 30], ['1 min', 60]], () => paintTurnSecs, hung((v) => { paintTurnSecs = v; paintWrite('svara.paintturn', v); paintTurnAt = performance.now(); }));
   const find = el('div', 'paint-find');
@@ -4650,7 +4651,7 @@ function spaceEvery(secs) {
   const running = spaceTouring();
   if (!secs) { if (running) { S.tour = null; toast('The photograph stays', 2400); } return; }
   paintEvery = secs; paintWrite('svara.paintevery', secs);
-  toast(`A new photograph every ${secs < 60 ? secs + ' seconds' : secs === 60 ? 'minute' : secs / 60 + ' minutes'}`, 3200);
+  toast(`A new photograph every ${secs < 60 ? secs + ' seconds' : secs === 60 ? 'minute' : secs === 90 ? 'minute and a half' : secs / 60 + ' minutes'}`, 3200);
   if (running) { S.tour.secs = secs; S.tour.t = 0; return; }
   const k = paintNow(), list = paintShuffled(spaceOpen().filter((o) => o !== k));
   if (k && k.sky) list.unshift(k);
@@ -4684,7 +4685,7 @@ function spaceFill() {
     spaceEl.appendChild(row);
   };
   chips('View', [['Original', 'still'], ['Living', 'live'], ['Hybrid: both in turn', 'turns']], () => paintView, (v) => { paintSetView(v); const k = paintNow(); if (!(k && k.sky) && spaceOpen().length) showPainting(spaceOpen()[0]); });
-  chips('A new photograph every', [['Off', 0], ['45 s', 45], ['1 min', 60], ['3 min', 180], ['10 min', 600]], () => (spaceTouring() ? S.tour.secs : 0), spaceEvery);
+  chips('A new photograph every', [['Off', 0], ['45 s', 45], ['1 min', 60], ['1½ min', 90], ['3 min', 180], ['10 min', 600]], () => (spaceTouring() ? S.tour.secs : 0), spaceEvery);
   chips('', [['All', 'All'], ['\u2665 Favourites', 'Hearts']], () => spaceOnly, (v) => { spaceOnly = v; spaceFill(); });
   spaceGrid = el('div', 'paint-grid'); spaceEl.appendChild(spaceGrid);
   document.body.appendChild(spaceEl);
@@ -4716,7 +4717,7 @@ function agesEvery(secs) {
   const running = agesTouring();
   if (!secs) { if (running) { S.tour = null; toast('This one stays', 2400); } return; }
   paintEvery = secs; paintWrite('svara.paintevery', secs);
-  toast(`A new work every ${secs < 60 ? secs + ' seconds' : secs === 60 ? 'minute' : secs / 60 + ' minutes'}`, 3200);
+  toast(`A new work every ${secs < 60 ? secs + ' seconds' : secs === 60 ? 'minute' : secs === 90 ? 'minute and a half' : secs / 60 + ' minutes'}`, 3200);
   if (running) { S.tour.secs = secs; S.tour.t = 0; return; }
   playAges(paintNow());
 }
@@ -4751,7 +4752,7 @@ function agesFill() {
     agesEl.appendChild(row);
   };
   chips('View', [['Original', 'still'], ['Living', 'live'], ['Hybrid: both in turn', 'turns']], () => paintView, (v) => { paintSetView(v); const k = paintNow(); if (!(k && k.age) && agesOpen().length) showPainting(agesOpen()[0]); });
-  chips('A new work every', [['Off', 0], ['45 s', 45], ['1 min', 60], ['3 min', 180], ['10 min', 600]], () => (agesTouring() ? S.tour.secs : 0), agesEvery);
+  chips('A new work every', [['Off', 0], ['45 s', 45], ['1 min', 60], ['1½ min', 90], ['3 min', 180], ['10 min', 600]], () => (agesTouring() ? S.tour.secs : 0), agesEvery);
   chips('', [['All', 'All'], ...ERAS.map((e, i) => [e, i]), ['\u2665 Favourites', 'Hearts']], () => agesOnly, (v) => { agesOnly = v; agesFill(); });
   agesGrid = el('div', 'paint-grid'); agesEl.appendChild(agesGrid);
   document.body.appendChild(agesEl);
@@ -5796,7 +5797,7 @@ function installApp() {
 }
 addEventListener('offline', () => toast('You are offline \u00B7 Svara keeps working', 4000));
 addEventListener('online', () => toast('Back online', 2000));
-const APP_VERSION = 'v5.38';
+const APP_VERSION = 'v5.39';
 $('#appver').textContent = APP_VERSION;
 if (planName() === 'pro') { const bt = $('.brand-title'); if (bt && bt.firstChild) { bt.firstChild.textContent = 'SVARA '; const pr = el('span', 'brand-pro', 'Pro'); bt.insertBefore(pr, $('#appver')); } }
 (() => {
