@@ -3985,7 +3985,7 @@ const PAINT_SCHOOLS = [
 const paintSchool = (artist) => (PAINT_SCHOOLS.find((g) => g[1].includes(artist)) || ['Impressionists and after'])[0];
 const PAINT_MOODS = [['Water', ['sea', 'river', 'rain']], ['Gardens', ['garden']], ['Landscapes', ['land', 'snow', 'evening']], ['People', ['figure']], ['Still life', ['still']]];
 const paintSize = () => clamp(Math.round(Math.max(innerWidth, innerHeight) * Math.min(devicePixelRatio || 1, 2) * 1.15), 1200, 3840);   // as fine as the screen can show
-let paintPick = 'All', paintWho = '', paintFind = '', paintEvery = (() => { try { return +localStorage.getItem('svara.paintevery') || 90; } catch (e) { return 90; } })(), paintList = paintAll, paintWant = null, paintSoundMood = null, paintSoundAt = 0;
+let paintPick = 'All', paintWho = '', paintFind = '', paintEvery = (() => { try { return +localStorage.getItem('svara.paintevery') || 45; } catch (e) { return 45; } })(), paintList = paintAll, paintWant = null, paintSoundMood = null, paintSoundAt = 0;
 // Commons makes pictures at set widths only; an upright one needs less width to stand as tall
 const commonsAt = (k, width) => { const file = k.id.split('/').pop(); return `https://upload.wikimedia.org/wikipedia/commons/thumb/${k.id.split('/').map(encodeURIComponent).join('/')}/${width}px-${encodeURIComponent(file)}`; };
 const commonsWidth = (k, long) => { const want = k.w >= k.h ? long : long * k.w / k.h; const steps = [960, 1280, 1920, 3840].filter((n) => n < k.w); return steps.find((n) => n >= want * 0.85) || steps.pop(); };
@@ -4133,7 +4133,7 @@ async function paintToday() {
   if (S.tour && S.tour.paint) S.tour = null;
   if (await showPainting(k)) closeDrawers();
 }
-// Every visit opens on one of the paintings kept here, and the gallery follows it: a new one every minute and a half, each shown as
+// Every visit opens on one of the paintings kept here, and the gallery follows it: a new one every 45 seconds, each shown as
 // painted and then alive. A first visit also shows the buttons for a few seconds. The mark 'g' is counted with the funnel steps.
 function paintTour(k) {
   if (paintText('svara.paintevery', '') === '0') return;                  // they chose to stay with one picture
@@ -4492,7 +4492,7 @@ function paintShowSelection(switching) {
 // "A new painting every…": choosing a time starts the paintings changing, from the one on the screen; Off leaves it there.
 function paintChangeEvery(secs) {
   const running = S.tour && S.tour.paint;
-  if (!secs) { if (running) { S.tour = null; toast('The painting stays', 2400); } return; }
+  if (!secs) { paintWrite('svara.paintevery', 0); if (running) { S.tour = null; toast('The painting stays', 2400); } paintSync(); return; }
   const open = paintList.filter((o) => (o.free || can('figures')) && paintOk(o));
   if (!open.length) { toast('Those paintings are part of Pro: tap one to see', 3600); return; }
   paintEvery = secs; paintWrite('svara.paintevery', secs);
@@ -4528,12 +4528,23 @@ function paintSync() {
   if (paintTurnRow) paintTurnRow.hidden = paintView !== 'turns';
   [...paintCards, ...spaceCards, ...agesCards].forEach(([b, k]) => { b.classList.toggle('on', !!kal && kal.on && kal.current === k); b.classList.toggle('locked', !k.free && !can('figures')); b.classList.toggle('hearted', paintHearts.includes(k.id)); b.classList.toggle('veiled', !paintOk(k)); });
 }
+const paintStays = () => paintText('svara.paintevery', '') === '0';
+const paintPace = (running) => (running ? S.tour.secs : paintStays() ? 0 : paintEvery);
+function paintKeepGoing(k) {
+  if (paintStays() || S.tour || paintNow() !== k) return;
+  const others = (list) => paintShuffled(list.filter((o) => o !== k && (o.free || can('figures')) && paintOk(o)));
+  let run;
+  if (k.age) { const all = agesOpen(), at = all.indexOf(k); run = at < 0 ? [k, ...all] : [...all.slice(at), ...all.slice(0, at)]; }   // onwards through time
+  else run = [k, ...others(k.sky ? spaceOpen() : paintList)];
+  if (run.length > 1) S.tour = { paint: true, list: run, secs: paintEvery, t: 0, i: 0 };
+  paintSync();
+}
 function paintCardFor(k) {
   const b = el('button', 'paint-card'); b.type = 'button'; b.title = `${k.name} · ${k.artist}`;
   const img = document.createElement('img'); img.loading = 'lazy'; img.decoding = 'async'; img.alt = `${k.name}, ${k.artist}`; img.src = paintThumb(k);
   b.append(img, el('span'));
   b.lastChild.textContent = k.free ? `${k.name} · free` : k.name;
-  b.addEventListener('click', () => { if (S.tour && S.tour.paint) S.tour = null; showPainting(k).then((ok) => { if (ok) closeDrawers(); }); });
+  b.addEventListener('click', () => { if (S.tour && S.tour.paint) S.tour = null; showPainting(k).then((ok) => { if (ok) { closeDrawers(); paintKeepGoing(k); } }); });
   return b;
 }
 function paintPage() {
@@ -4602,7 +4613,7 @@ function paintTuck(root) {
   paintEl.appendChild(acts);
   paintTodayBtn = el('button', 'paint-today', '<img alt=""><span><small>Today\u2019s painting · free to everyone</small><b></b><i></i></span>');
   paintTodayBtn.type = 'button'; paintTodayBtn.hidden = true; paintTodayBtn.addEventListener('click', paintToday); paintEl.appendChild(paintTodayBtn);
-  chips('A new painting every', [['Off', 0], ['20 s', 20], ['45 s', 45], ['1 min', 60], ['1½ min', 90], ['3 min', 180], ['10 min', 600]], () => (S.tour && S.tour.paint ? S.tour.secs : 0), paintChangeEvery);
+  chips('A new painting every', [['Off', 0], ['20 s', 20], ['45 s', 45], ['1 min', 60], ['1½ min', 90], ['3 min', 180], ['10 min', 600]], () => paintPace(S.tour && S.tour.paint), paintChangeEvery);
   chips('View every painting', [['Original', 'still'], ['Living', 'live'], ['Hybrid: both in turn', 'turns']], () => paintView, hung(paintSetView));
   paintTurnRow = chips('Original and living swap every', [['10 s', 10], ['20 s', 20], ['30 s', 30], ['1 min', 60]], () => paintTurnSecs, hung((v) => { paintTurnSecs = v; paintWrite('svara.paintturn', v); paintTurnAt = performance.now(); }));
   const find = el('div', 'paint-find');
@@ -4649,7 +4660,7 @@ function spaceStep(by) {
 }
 function spaceEvery(secs) {
   const running = spaceTouring();
-  if (!secs) { if (running) { S.tour = null; toast('The photograph stays', 2400); } return; }
+  if (!secs) { paintWrite('svara.paintevery', 0); if (running) { S.tour = null; toast('The photograph stays', 2400); } paintSync(); return; }
   paintEvery = secs; paintWrite('svara.paintevery', secs);
   toast(`A new photograph every ${secs < 60 ? secs + ' seconds' : secs === 60 ? 'minute' : secs === 90 ? 'minute and a half' : secs / 60 + ' minutes'}`, 3200);
   if (running) { S.tour.secs = secs; S.tour.t = 0; return; }
@@ -4685,7 +4696,7 @@ function spaceFill() {
     spaceEl.appendChild(row);
   };
   chips('View', [['Original', 'still'], ['Living', 'live'], ['Hybrid: both in turn', 'turns']], () => paintView, (v) => { paintSetView(v); const k = paintNow(); if (!(k && k.sky) && spaceOpen().length) showPainting(spaceOpen()[0]); });
-  chips('A new photograph every', [['Off', 0], ['45 s', 45], ['1 min', 60], ['1½ min', 90], ['3 min', 180], ['10 min', 600]], () => (spaceTouring() ? S.tour.secs : 0), spaceEvery);
+  chips('A new photograph every', [['Off', 0], ['45 s', 45], ['1 min', 60], ['1½ min', 90], ['3 min', 180], ['10 min', 600]], () => paintPace(spaceTouring()), spaceEvery);
   chips('', [['All', 'All'], ['\u2665 Favourites', 'Hearts']], () => spaceOnly, (v) => { spaceOnly = v; spaceFill(); });
   spaceGrid = el('div', 'paint-grid'); spaceEl.appendChild(spaceGrid);
   document.body.appendChild(spaceEl);
@@ -4715,7 +4726,7 @@ function agesStep(by) {
 }
 function agesEvery(secs) {
   const running = agesTouring();
-  if (!secs) { if (running) { S.tour = null; toast('This one stays', 2400); } return; }
+  if (!secs) { paintWrite('svara.paintevery', 0); if (running) { S.tour = null; toast('This one stays', 2400); } paintSync(); return; }
   paintEvery = secs; paintWrite('svara.paintevery', secs);
   toast(`A new work every ${secs < 60 ? secs + ' seconds' : secs === 60 ? 'minute' : secs === 90 ? 'minute and a half' : secs / 60 + ' minutes'}`, 3200);
   if (running) { S.tour.secs = secs; S.tour.t = 0; return; }
@@ -4752,7 +4763,7 @@ function agesFill() {
     agesEl.appendChild(row);
   };
   chips('View', [['Original', 'still'], ['Living', 'live'], ['Hybrid: both in turn', 'turns']], () => paintView, (v) => { paintSetView(v); const k = paintNow(); if (!(k && k.age) && agesOpen().length) showPainting(agesOpen()[0]); });
-  chips('A new work every', [['Off', 0], ['45 s', 45], ['1 min', 60], ['1½ min', 90], ['3 min', 180], ['10 min', 600]], () => (agesTouring() ? S.tour.secs : 0), agesEvery);
+  chips('A new work every', [['Off', 0], ['45 s', 45], ['1 min', 60], ['1½ min', 90], ['3 min', 180], ['10 min', 600]], () => paintPace(agesTouring()), agesEvery);
   chips('', [['All', 'All'], ...ERAS.map((e, i) => [e, i]), ['\u2665 Favourites', 'Hearts']], () => agesOnly, (v) => { agesOnly = v; agesFill(); });
   agesGrid = el('div', 'paint-grid'); agesEl.appendChild(agesGrid);
   document.body.appendChild(agesEl);
@@ -5744,7 +5755,7 @@ if (new URLSearchParams(location.search).get('ui') === 'next') {
     paintAll, thumb: paintThumb, open: paintOpenWorld, can: () => can('figures'), pro: () => openPro('figures'),
     full: () => { if (paintQuiet && !S.zen) paintFull(); else if (S.zen) toggleZen(); if (S.nopanel) setPanel(false); },
     starters: STARTERS.map((id) => paintAll.find((k) => k.id === id)).filter(Boolean),
-    pick: (k) => { if (S.tour && S.tour.paint) S.tour = null; showPainting(k).then((ok) => { if (ok) closeDrawers(); }); },
+    pick: (k) => { if (S.tour && S.tour.paint) S.tour = null; showPainting(k).then((ok) => { if (ok) { closeDrawers(); paintKeepGoing(k); } }); },
   })).catch((e) => console.warn('next ui', e));
 }
 // a visit that asks for nothing in particular opens on a painting; a shared or campaign link shows what it names
