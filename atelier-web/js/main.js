@@ -2553,7 +2553,7 @@ function voiceTick(dt) {
   note(f, 'New soundscapes, sessions and instruments are on the way. Leave your email and we will send one short note when they arrive.');
   button(f, 'Join the mailing list', 'gold', () => openJoin('panel'));
   const follow = note(f, 'Follow Svara: ');
-  for (const [name, url] of [['Instagram', 'https://www.instagram.com/svarasoundapp/'], ['YouTube', 'https://www.youtube.com/@SvaraSoundApp'], ['Pinterest', 'https://www.pinterest.com/svarasupport/']]) {
+  for (const [name, url] of [['Instagram', 'https://www.instagram.com/svarasoundapp/'], ['TikTok', 'https://www.tiktok.com/@svara.sound.app'], ['YouTube', 'https://www.youtube.com/@SvaraSoundApp'], ['Pinterest', 'https://www.pinterest.com/svarasupport/']]) {
     const a = el('a', 'follow-link', name); a.href = url; a.target = '_blank'; a.rel = 'noopener'; follow.append(a, ' ');
   }
   button(f, 'Install Svara on this device', '', () => installApp());
