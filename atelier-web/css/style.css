@@ -1103,3 +1103,14 @@ body.day .paint-settings { color: #6b5320; }
 a.follow-link { color: var(--gold-bright); }
 /* while that first picture is up, nothing sits over it */
 body:has(.paint-first:not(.gone)) :is(#panel, .dock, .looks, .pause-btn, .panel-toggle, .quick) { opacity: 0 !important; visibility: hidden !important; transition: none !important; }
+/* over a resting picture Zen stays in its place, and the controls take the day and night button’s (a picture has neither) */
+.ctlq { display: none; right: 70px; }
+@media (max-width: 860px) and (orientation: portrait) { .ctlq { left: 64px; right: auto; } }
+body.painting.gallery-rest.paint-lite:not(.zen) .ctlq { display: grid; }
+body.painting.gallery-rest.paint-lite:not(.zen) .theme-btn { display: none; }
+/* a phone held sideways: Zen sits at the right end of the top row, over the controls as well as over a picture */
+@media (max-height: 520px) and (orientation: landscape) {
+  .ctlq { right: calc(110px + env(safe-area-inset-right)); }
+  .looks { top: calc(58px + env(safe-area-inset-top)); max-height: calc(100dvh - 68px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }   /* the strip starts under the top row */
+  body:not(.on-splash) .panel-toggle, body.zen:not(.on-splash) .panel-toggle, body.paint-lite:not(.on-splash) .panel-toggle { display: grid; place-items: center; position: fixed; left: auto; right: calc(16px + env(safe-area-inset-right)); top: calc(10px + env(safe-area-inset-top)); z-index: 7; width: 40px; height: 40px; min-height: 0; padding: 0; border-radius: 50%; background: rgba(8,9,12,.72); border: 1px solid var(--line); color: var(--gold-bright); }
+}

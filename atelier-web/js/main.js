@@ -2614,7 +2614,7 @@ function zenPeek(e) {
   if (!S.zen || document.body.classList.contains('on-splash')) return;
   // on a painting a touch of the picture tells its story first; the buttons come with the next one (see the tap below)
   if (e && e.type !== 'keydown' && e.target && e.target.tagName === 'CANVAS' && document.body.classList.contains('painting')) return;
-  if (e && e.target && e.target.closest && e.target.closest('#np, .overlay, .lore, .about')) return;
+  if (e && e.target && e.target.closest && e.target.closest('#np, .overlay, .lore, .about, #plabel')) return;
   document.body.classList.add('zen-peek');
   clearTimeout(zenPeekT);
   zenPeekT = setTimeout(() => {
@@ -2876,7 +2876,8 @@ $('#d-hide').addEventListener('click', () => setPanel(!S.nopanel));
 $('#d-zen').addEventListener('click', () => toggleZen(true));
 $('#panel-close').addEventListener('click', () => setPanel(true));
 $('#panel-tab').addEventListener('click', () => setPanel(false));
-$('#panel-toggle').addEventListener('click', () => { if (paintQuiet && !S.zen) paintFull(); else toggleZen(); });
+$('#panel-toggle').addEventListener('click', () => toggleZen());
+$('#ctlq').addEventListener('click', () => paintFull());
 $('#q-play').addEventListener('click', () => togglePause());
 $('#q-sleep').addEventListener('click', () => npGo('sleep'));
 $('#q-music').addEventListener('click', () => npGo('music'));
@@ -4240,6 +4241,7 @@ function paintLabel() {
     paintCard.querySelector('.heart').addEventListener('click', (e) => { const k = paintNow(); if (k) paintHeart(k, e.currentTarget); });
     paintCard.addEventListener('pointerenter', () => { paintHeld = true; });      // it stays while a finger or the mouse is on it
     paintCard.addEventListener('pointerleave', () => { paintHeld = false; });
+    paintCard.addEventListener('click', () => { paintInfoUntil = Math.max(paintInfoUntil, performance.now() + paintStayMs()); paintBoxAt = 0; });
     kal.cv.insertAdjacentElement('afterend', paintCard);
   }
   const at = (sel) => paintCard.querySelector(sel);
@@ -4285,8 +4287,7 @@ function paintCardFrame(now, W, H, showing) {
   paintBoxWant = { l: 0, b: 0, r: 0, t: 0 };
   if (!on) { paintHeld = false; return; }                 // it keeps its shape while it fades
   paintCard.classList.toggle('brief', brief);
-  const zenNow = document.body.classList.contains('zen');
-  paintCard.classList.toggle('bare', brief || (!showing && !document.body.classList.contains(zenNow ? 'zen-peek' : 'paint-lite')));
+  paintCard.classList.toggle('bare', brief);              // asked for: the heart and the views come with its story
   let lo = 0, hi = W, floor = 0;
   if (showing) {                                          // clear of the panel, the dock and the icon column
     const seen = (node) => { if (!node) return null; const s = getComputedStyle(node), r = node.getBoundingClientRect(); return s.display !== 'none' && r.width > 0 && r.height > 0 && r.right > 1 && r.left < W - 1 && r.bottom > 1 && r.top < H - 1 ? r : null; };
@@ -4330,14 +4331,14 @@ function paintFrame() {
     if (paintQuiet && (S.paused || (npEl && !npEl.hidden))) paintLiteUntil = Math.max(paintLiteUntil, now + 4000);
     const rest = !kal.mirror && !zen && paintQuiet, lite = rest && now < paintLiteUntil;
     body.toggle('gallery-rest', rest);
-    if (lite !== body.contains('paint-lite')) { body.toggle('paint-lite', lite); if (!zen) ptSet(lite); }
+    if (lite !== body.contains('paint-lite')) { body.toggle('paint-lite', lite); }
     const showing = !kal.mirror && (zen ? body.contains('zen-peek') : !rest);       // are there buttons on the screen?
     const card = paintScreen !== 'words' && !kal.mirror, paintWords = paintScreen === 'words';
     paintCard.classList.toggle('card', card);
     if (card) { paintCardFrame(now, W, H, showing && !zen); Object.assign(kal.box, paintBoxWant); return; }
     paintCard.classList.remove('brief'); paintCard.style.maxWidth = '';
     const words = paintWords || showing || !!kal.mirror;
-    paintCard.classList.toggle('bare', !showing);
+    paintCard.classList.toggle('bare', !showing && !(now < paintInfoUntil));
     paintCard.classList.toggle('away', !words);
     const side = kal.mirror && kal.safe ? Math.max(0, (W - H * kal.safe) / 2) : 0;   // a video upright keeps the middle
     const room = W - side * 2;
@@ -5812,7 +5813,7 @@ function installApp() {
 }
 addEventListener('offline', () => toast('You are offline \u00B7 Svara keeps working', 4000));
 addEventListener('online', () => toast('Back online', 2000));
-const APP_VERSION = 'v5.41';
+const APP_VERSION = 'v5.42';
 $('#appver').textContent = APP_VERSION;
 if (planName() === 'pro') { const bt = $('.brand-title'); if (bt && bt.firstChild) { bt.firstChild.textContent = 'SVARA '; const pr = el('span', 'brand-pro', 'Pro'); bt.insertBefore(pr, $('#appver')); } }
 (() => {
