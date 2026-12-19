@@ -443,6 +443,15 @@ void paint(){
     O = vec4(dusk(col9) + (h21(gl_FragCoord.xy * 0.731) - 0.5) / 255.0, 1.0); return;
   }
 
+  if (uCam.z > 0.0){
+    // a painting looked over closely: nothing in it moves; the eye comes slowly nearer, wanders a little, and steps back
+    vec2 ql = uCam.xy + (gl_FragCoord.xy - uAt.xy) / uCam.z / vec2(uAsp, 1.0);
+    vec2 el = min(ql, 1.0 - ql) * vec2(uAsp, 1.0);
+    vec3 near = mix(wall, texture(uPic, clamp(ql, 0.001, 0.999), gBlur).rgb, smoothstep(-0.0015, uAt.z, min(el.x, el.y)));
+    vec3 coll = mix(asPainted, near, a);
+    O = vec4(dusk(coll) + (h21(gl_FragCoord.xy * 0.731) - 0.5) / 255.0, 1.0); return;
+  }
+
   if (uMood == 10){
     // an early work by lamplight: nothing in it moves or bends; a wide warm light passes very slowly over it, with no flicker
     vec2 e10 = min(pStill, 1.0 - pStill) * vec2(uAsp, 1.0);
@@ -701,6 +710,24 @@ const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
 
 // the ways one painting gives way to the next, dealt in a shuffled round so none repeats until all have had a turn
 const WAYS = 6;
+// the two busiest places of a picture (most change from dot to dot), away from its edges, as points from the bottom left
+function detailSpots(img) {
+  try {
+    const N = 48, C = 6, c = document.createElement('canvas'); c.width = c.height = N;
+    const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0, N, N);
+    const d = x.getImageData(0, 0, N, N).data, v = (i, j) => { const p = (j * N + i) * 4; return d[p] * 0.3 + d[p + 1] * 0.6 + d[p + 2] * 0.1; };
+    const cells = [];
+    for (let cy = 1; cy < C + 1; cy++) for (let cx = 1; cx < C + 1; cx++) {
+      let sum = 0;
+      for (let j = cy * C; j < cy * C + C; j++) for (let i = cx * C; i < cx * C + C; i++) sum += Math.abs(v(i, j) - v(i - 1, j)) + Math.abs(v(i, j) - v(i, j - 1));
+      cells.push({ sum, at: [(cx * C + C / 2) / N, 1 - (cy * C + C / 2) / N] });
+    }
+    cells.sort((a, b) => b.sum - a.sum);
+    const first = cells[0].at, second = (cells.find((o) => Math.hypot(o.at[0] - first[0], o.at[1] - first[1]) > 0.3) || cells[1]).at;
+    return [first, second];
+  } catch (e) { return [[0.4, 0.55], [0.62, 0.42]]; }
+}
+
 export class Kaleido {
   constructor(after) {
     this.on = false; this.current = null; this.from = null; this.mix = 1; this.t = Math.random() * 3000; this.glow = 0;
@@ -851,6 +878,27 @@ export class Kaleido {
       ax: mix(b.l * w + roomW / 2, w / 2), ay: mix(b.b * h + roomH / 2, h / 2) };
   }
 
+  // Where the eye is over a painting looked at closely. A round takes a minute: whole for a moment, twenty seconds drawing
+  // near a detail, a slow drift to one side, twenty seconds stepping back. The details are the busiest parts of the canvas.
+  _look(k, w, h) {
+    if (!(+this.live > 0)) { k.looked = 0; k.lookAt = 0; return null; }
+    const now = performance.now();
+    k.looked = (k.looked || 0) + Math.min(0.1, (now - (k.lookAt || now)) / 1000); k.lookAt = now;
+    const round = Math.floor(k.looked / 64), t = k.looked % 64, spots = k.spots || (k.spots = detailSpots(k.img));
+    const asp = k.img.width / k.img.height, b = this.box;
+    const roomW = Math.max(1, w * (1 - b.l - b.r)), roomH = Math.max(1, h * (1 - b.b - b.t));
+    const fit = Math.min(roomW / asp, roomH) / 1.012;
+    const near = fit * Math.min(1.7, Math.max(1.25, (k.img.height * 1.5) / fit));      // close, but not past the picture's own detail
+    const ease = (p) => { const q = Math.min(1, Math.max(0, p)); return q * q * q * (q * (q * 6 - 15) + 10); };
+    const g = t < 36 ? ease((t - 2) / 20) : 1 - ease((t - 36) / 22);
+    const s = fit * Math.pow(near / fit, g), mix = (p, q) => p + (q - p) * g;
+    const from = spots[round % spots.length], to = spots[(round + 1) % spots.length], drift = 0.35 * ease((t - 12) / 40);
+    // no further toward an edge than keeps the picture filling what it can of the screen
+    const hold = (v, half) => (half >= 0.5 ? 0.5 : Math.min(1 - half, Math.max(half, v)));
+    const x = hold(from[0] + (to[0] - from[0]) * drift, w / (2 * s * asp)), y = hold(from[1] + (to[1] - from[1]) * drift, h / (2 * s));
+    return { x: mix(0.5, x), y: mix(0.5, y), s, turn: 0, soft: 0.0015, ax: mix(b.l * w + roomW / 2, w / 2), ay: mix(b.b * h + roomH / 2, h / 2) };
+  }
+
   _draw(k, w, h, way = -1, along = 0, arriving = 1) {
     const P = this._program(k.kind || 'mandala'); if (!P) return;
     const gl = this.gl, u = P.u;
@@ -871,7 +919,7 @@ export class Kaleido {
       gl.uniform1f(u.uAge, (performance.now() - k.since) / 1000); gl.uniform1f(u.uSeed, k.seed);
       gl.uniform1f(u.uHorizon, k.horizon); gl.uniform1i(u.uMood, MOODS.indexOf(k.mood));
       gl.uniform1i(u.uTr, way); gl.uniform1f(u.uTp, along); gl.uniform1f(u.uTin, arriving);
-      const cam = k.sky && !this.noSpin ? this._camera(k, w, h) : null;
+      const cam = this.noSpin ? null : k.sky ? this._camera(k, w, h) : k.look ? this._look(k, w, h) : null;
       gl.uniform4f(u.uCam, cam ? cam.x : 0.5, cam ? cam.y : 0.5, cam ? cam.s : 0, cam ? cam.turn : 0);
       gl.uniform3f(u.uAt, cam ? cam.ax : 0, cam ? cam.ay : 0, cam ? cam.soft : 0.0015);
       gl.uniform1f(u.uLive, +this.live || 0); gl.uniform1f(u.uBack, this.back ? 1 : 0); gl.uniform4f(u.uBox, this.box.l, this.box.b, this.box.r, this.box.t);

@@ -3887,7 +3887,9 @@ document.addEventListener('pointerdown', (e) => {
 
 /* ---------- Paintings: public domain works (National Gallery of Art, and collections worldwide), as painted or gently brought to life */
 const NGA = 'https://api.nga.gov/iiif/';
-const PAINT_FREE = ['0b9cefb5-1ee4-401a-8154-8d4039191a28', '99758d9d-c10b-4d02-a198-7e49afb1f3a6', 'b479275a-4f8a-4702-83c2-9dcc4cbe60ce',
+// fifteen well-loved paintings kept on this site (National Gallery of Art, CC0): one is on the wall the moment anyone arrives
+const STARTERS = ['0b9cefb5-1ee4-401a-8154-8d4039191a28', 'b479275a-4f8a-4702-83c2-9dcc4cbe60ce', 'f07617e8-43ad-4954-8223-4b40dce37061', '4f117b4f-4efe-4b2e-88e7-a01975003d95', 'e69c25bb-f772-4ac2-966f-2954eb420a84', 'c25be5bf-4592-4102-a908-17082b19542d', 'c49fa4a0-1e3a-4038-b7dd-ad9036146e73', 'b74f7de3-fb66-406b-80b9-3a8381097bf6', '73f10a5d-7d60-4d8f-916e-1ad76ef25421', 'f8b6727d-6998-4f2a-9708-8694b9c69f54', '47966446-8944-44fa-9166-be2c68bbc30a', '9d96691b-10b2-44c9-8670-a642e0cd9ce2', '5f1692b3-d8ed-4a65-a4f5-281387550c8d', '6cbae31a-28c0-4c83-a195-121bf277ba20', '4196f97b-1edb-4fae-aa9f-882afe35978b'];
+const PAINT_FREE = ['47966446-8944-44fa-9166-be2c68bbc30a', '9d96691b-10b2-44c9-8670-a642e0cd9ce2', '5f1692b3-d8ed-4a65-a4f5-281387550c8d', '6cbae31a-28c0-4c83-a195-121bf277ba20', '4196f97b-1edb-4fae-aa9f-882afe35978b', '0b9cefb5-1ee4-401a-8154-8d4039191a28', '99758d9d-c10b-4d02-a198-7e49afb1f3a6', 'b479275a-4f8a-4702-83c2-9dcc4cbe60ce',
   '9eae6258-ec1c-442f-b353-a89cff510113', '413faf9b-5d86-468a-8363-eea43c7fe9ba', '73069488-cbc0-412b-a9fd-8094e24e2915', 'f339a180-c87a-446b-8605-060f7b53f1a3', '4f117b4f-4efe-4b2e-88e7-a01975003d95', 'e69c25bb-f772-4ac2-966f-2954eb420a84', '132e789c-27da-4f54-a68d-3e2b691a9448', 'c25be5bf-4592-4102-a908-17082b19542d', '619045a2-672b-4e41-bf0d-f87633686d3b', 'bcc517e0-84c3-4e21-8c08-c9a0181ced29', 'f8b6727d-6998-4f2a-9708-8694b9c69f54', 'b74f7de3-fb66-406b-80b9-3a8381097bf6', 'c49fa4a0-1e3a-4038-b7dd-ad9036146e73', '9fdba581-b3f5-43c5-977a-f0d4c4835581', 'f07617e8-43ad-4954-8223-4b40dce37061', '51c369a2-cc20-43f6-8262-25877c4377eb', '8175e345-711c-463c-9192-9814abaac5b6', '644bd0f2-3a24-4971-a234-3a3a0c76d3ba', '73f10a5d-7d60-4d8f-916e-1ad76ef25421', 'local:renard-108', 'bd772828-3571-450c-a79e-bb547c8ec9c1', 'a/a9/Haeckel_Actiniae.jpg', 'local:morris-strawberry'];
 // Works with nudity, death or violence, as museums hold them: blurred, and left out of the slideshow and the
 // daily painting, until the visitor says "I agree" and turns "Show everything" on. [painter's last name, titles]
@@ -3943,6 +3945,7 @@ const paintShuffled = (list) => {
 const paintWork = ([id, title, artist, year, w, h, mood, medium, size, credit, about, page], i) => ({ id, kind: 'painting', name: title, artist, year, w, h, mood, medium, size, credit, commons: id.includes('/'), local: id.startsWith('local:') ? id.slice(6) : '', about, page, lot: paintLot(), words: 'peace', free: PAINT_FREE.includes(id), seed: (i * 0.618) % 1, col: ['#000000', '#000000', '#000000', '#fff3d0', '#000000'], ...(artist === 'William Blake' ? BLAKE_SOUND : PAINT_SOUND[mood]) });
 const paintAll = PAINTINGS.map(paintWork);
 paintAll.sort((a, b) => (b.free ? 1 : 0) - (a.free ? 1 : 0));
+const paintStarter = paintAll.find((o) => o.id === STARTERS[crypto.getRandomValues(new Uint32Array(1))[0] % STARTERS.length]) || paintAll[0];
 // The Deep Space photographs hang in the same frame as the paintings but have a section of their own: they are not part of
 // the paintings panel, the painting of the day or the gallery show. They are served from this site, so they need no museum.
 SKY.forEach(([file, title, artist, year, w, h, medium, credit, about, page, free, turns], i) => paintAll.push({ id: `sky-${file}`, file, sky: true, spin: turns ? { x: turns[0], y: 1 - turns[1], dir: turns[2] } : null, kind: 'painting', name: title, artist, year, w, h, mood: 'sky', medium, size: '', credit, about, page, commons: false, lot: paintLot(), words: 'peace', free: !!free, seed: (i * 0.618) % 1, col: ['#000000', '#000000', '#000000', '#fff3d0', '#000000'], ...PAINT_SOUND.sky }));
@@ -3978,12 +3981,12 @@ const PAINT_SCHOOLS = [
 const paintSchool = (artist) => (PAINT_SCHOOLS.find((g) => g[1].includes(artist)) || ['Impressionists and after'])[0];
 const PAINT_MOODS = [['Water', ['sea', 'river', 'rain']], ['Gardens', ['garden']], ['Landscapes', ['land', 'snow', 'evening']], ['People', ['figure']], ['Still life', ['still']]];
 const paintSize = () => clamp(Math.round(Math.max(innerWidth, innerHeight) * Math.min(devicePixelRatio || 1, 2) * 1.15), 1200, 3840);   // as fine as the screen can show
-let paintPick = 'All', paintWho = '', paintFind = '', paintEvery = (() => { try { return +localStorage.getItem('svara.paintevery') || 180; } catch (e) { return 180; } })(), paintList = paintAll, paintWant = null, paintSoundMood = null, paintSoundAt = 0;
+let paintPick = 'All', paintWho = '', paintFind = '', paintEvery = (() => { try { return +localStorage.getItem('svara.paintevery') || 60; } catch (e) { return 60; } })(), paintList = paintAll, paintWant = null, paintSoundMood = null, paintSoundAt = 0;
 // Commons makes pictures at set widths only; an upright one needs less width to stand as tall
 const commonsAt = (k, width) => { const file = k.id.split('/').pop(); return `https://upload.wikimedia.org/wikipedia/commons/thumb/${k.id.split('/').map(encodeURIComponent).join('/')}/${width}px-${encodeURIComponent(file)}`; };
 const commonsWidth = (k, long) => { const want = k.w >= k.h ? long : long * k.w / k.h; const steps = [960, 1280, 1920, 3840].filter((n) => n < k.w); return steps.find((n) => n >= want * 0.85) || steps.pop(); };
 const paintThumb = (k) => (k.sky ? `sky/${k.file}-thumb.webp` : k.age ? `ages/${k.file}-thumb.webp` : k.local ? `art/${k.local}-thumb.webp` : k.commons ? commonsAt(k, 330) : `${NGA}${k.id}/full/!240,240/0/default.jpg`);
-const paintUrl = (k, long) => (k.sky ? `sky/${k.file}.webp` : k.age ? `ages/${k.file}.webp` : k.local ? `art/${k.local}.webp` : k.commons ? commonsAt(k, commonsWidth(k, long)) : `${NGA}${k.id}/full/!${long},${long}/0/default.jpg`);
+const paintUrl = (k, long) => (STARTERS.includes(k.id) ? `first/${k.id.slice(0, 8)}.webp` : k.sky ? `sky/${k.file}.webp` : k.age ? `ages/${k.file}.webp` : k.local ? `art/${k.local}.webp` : k.commons ? commonsAt(k, commonsWidth(k, long)) : `${NGA}${k.id}/full/!${long},${long}/0/default.jpg`);
 const paintPicture = (src, cross) => new Promise((done, fail) => { const img = new Image(); if (cross) img.crossOrigin = 'anonymous'; img.onload = () => done(img); img.onerror = () => fail(new Error('painting')); img.src = src; });
 // how near each part of a painting is, where a map has been made for it (the living scene parts near from far with it)
 const paintDepth = (k) => (apart(k) || k.local || k.commons || k.artist === 'William Blake' ? Promise.resolve(null) : paintPicture(`depth/${k.id}.jpg`, false).catch(() => null));
@@ -4001,6 +4004,7 @@ function paintLoad(k) {
   }
   return paintLoading.get(k);
 }
+setTimeout(() => paintLoad(paintStarter).catch(() => {}), 0);        // fetched while the welcome screen is still up
 // The wall label: words to go with the picture, then title, year, painter, how it was made, and who holds it.
 let paintCard = null, paintShown = null, paintQuoteAt = 0, paintBoxAt = 0, paintBoxWant = { l: 0, b: 0, r: 0, t: 0 };
 const paintPref = (name, fallback) => { try { const v = localStorage.getItem(name); return v == null ? fallback : v === '1'; } catch (e) { return fallback; } };
@@ -4056,7 +4060,7 @@ function paintBusy() {
 // how every painting is viewed: 'still' as painted (the default), 'live' as a living scene, 'turns' the one and then the other
 const paintText = (name, fallback) => { try { return localStorage.getItem(name) || fallback; } catch (e) { return fallback; } };
 const paintWrite = (name, value) => { try { localStorage.setItem(name, String(value)); } catch (e) { /* private mode */ } };
-let paintView = paintText('svara.paintview', paintPref('svara.living', false) ? 'live' : 'still'), paintTurnSecs = +paintText('svara.paintturn', '10') || 10;
+let paintView = paintText('svara.paintview', paintPref('svara.living', false) ? 'live' : 'turns'), paintTurnSecs = +paintText('svara.paintturn', '30') || 30;
 let paintMix = 0, paintTurnAt = 0, paintMixAt = 0, paintTurnRow = null;
 // the paintings you keep with a heart, remembered on this device
 let paintHearts = (() => { try { const a = JSON.parse(localStorage.getItem('svara.hearts') || '[]'); return Array.isArray(a) ? a.filter((x) => typeof x === 'string').slice(0, 500) : []; } catch (e) { return []; } })();
@@ -4106,7 +4110,7 @@ async function paintOfDay() {
 if (matchMedia('(min-width: 900px) and (pointer: fine)').matches && !(navigator.connection && navigator.connection.saveData)) {
   setTimeout(async () => {
     try {
-      const k = await paintOfDay(), a = $('#splash-art'); if (!a || !k || !document.body.classList.contains('on-splash')) return;
+      const k = paintStarter, a = $('#splash-art'); if (!a || !k || !document.body.classList.contains('on-splash')) return;
       const img = new Image(); img.onload = () => { a.style.backgroundImage = `url("${img.src}")`; a.classList.add('on'); }; img.src = paintUrl(k, 900);
     } catch (e) { /* the plain splash is fine */ }
   }, 700);
@@ -4125,36 +4129,33 @@ async function paintToday() {
   if (S.tour && S.tour.paint) S.tour = null;
   if (await showPainting(k)) closeDrawers();
 }
-// the very first visit: today's painting on the wall and a felt piano, unless the visitor got somewhere first
-async function paintWelcome() {
-  const k = await paintOfDay();
-  if (paintNow() || (kal && kal.on) || modalStack.length) return;
-  if (!(await showPainting(k, { keepSound: true }))) return;
-  toast(`Today\u2019s painting \u00b7 ${matchMedia('(pointer: coarse)').matches ? 'tap' : 'click'} it for details and controls`, 5200);
-  // the first touch is what it asks for, so it steps aside instead of covering the card that touch brings up
-  addEventListener('pointerdown', () => { const t = $('#toast'); if (t && /^Today/.test(t.textContent)) t.classList.remove('on', 'act'); }, { once: true, capture: true });
+// Every visit opens on one of the paintings kept here, and the gallery follows it: a new one every minute, each shown as
+// painted and then alive. A first visit also shows the buttons for a few seconds. The mark 'g' is counted with the funnel steps.
+function paintTour(k) {
+  if (paintText('svara.paintevery', '') === '0') return;                  // they chose to stay with one picture
+  const tour = S.tour = { paint: true, list: [k], secs: paintEvery, t: 0, i: 0 };
+  paintOpenWorld().then(() => {
+    if (S.tour !== tour) return;
+    tour.list.push(...paintShuffled(paintAll.filter((o) => !apart(o) && (o.free || can('figures')) && paintOk(o) && o !== k)));
+  });
 }
-// A new visitor's first screen is a test: half open on the gallery (today's painting first, then a new one every 45 seconds, each
-// shown as painted and then alive), half on today's painting alone. The group is kept on this device and counted with the funnel steps.
-function startVariant(first) {
-  try {
-    let v = localStorage.getItem('svara.start') || '';
-    if (!v && first) { v = Math.random() < 0.5 ? 'g' : 's'; localStorage.setItem('svara.start', v); }
-    return v;
-  } catch (e) { return ''; }
-}
-async function paintStartGallery() {
-  const k = await paintOfDay();
+async function paintArrive(first) {
+  try { if (first && !localStorage.getItem('svara.start')) localStorage.setItem('svara.start', 'g'); } catch (e) { /* private mode */ }
+  const k = paintStarter;
   if (paintNow() || (kal && kal.on) || modalStack.length) return;
-  paintEvery = 45; paintWrite('svara.paintevery', 45);
-  if (paintView !== 'turns') { paintView = 'turns'; paintWrite('svara.paintview', 'turns'); }
+  // the plain picture goes up first: preparing the living effects takes a few seconds the first time on some computers
+  const cover = el('img', 'paint-first'); cover.alt = ''; cover.src = paintUrl(k, 2000); $('#stage').after(cover);
+  try { await cover.decode(); } catch (e) { /* shown when it arrives */ }
+  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
   paintTurnAt = performance.now();
-  await paintOpenWorld();
-  const rest = paintShuffled(paintAll.filter((o) => !apart(o) && (o.free || can('figures')) && paintOk(o) && o.id !== k.id));
-  if (!(await showPainting(k, { keepSound: true }))) return;
-  S.tour = { paint: true, list: [k, ...rest], secs: 45, t: 0, i: 0 };
-  toast(`Today\u2019s painting first, then a new one every 45 seconds \u00b7 ${matchMedia('(pointer: coarse)').matches ? 'tap' : 'click'} the picture for details and controls`, 6200);
-  addEventListener('pointerdown', () => { const t = $('#toast'); if (t && /^Today/.test(t.textContent)) t.classList.remove('on', 'act'); }, { once: true, capture: true });
+  const up = await showPainting(k, { keepSound: true });
+  setTimeout(() => cover.classList.add('gone'), 400); setTimeout(() => cover.remove(), 2200);
+  if (!up) return;
+  paintTour(k);
+  if (!first) return;
+  paintQuiet = true; paintLiteUntil = performance.now() + 9000;            // the buttons, briefly, so there is a way in to see
+  toast(`${matchMedia('(pointer: coarse)').matches ? 'Tap' : 'Click'} the picture for its story and the controls`, 6200);
+  addEventListener('pointerdown', () => { const t = $('#toast'); if (t && /the picture for its story/.test(t.textContent)) t.classList.remove('on', 'act'); }, { once: true, capture: true });
 }
 // A link says what it shows: the campaign tag on the link picks the first thing a visitor sees (the six free living worlds, or the painting itself).
 const LAND_WORLD = { 'rain-on-glass': 30, 'rain-hour': 30, '2049-rain': 27, 'night-runway': 25, 'lighthouse': 28, 'cloud-sea': 32, 'kyoto-courtyard': 33 };
@@ -4167,9 +4168,9 @@ async function startLanding(c) {
   await paintOpenWorld();
   const norm = (s) => String(s).toLowerCase().replace(/[^a-z0-9]/g, '');
   const k = paintAll.find((o) => norm(o.name) === norm(LAND_PAINT[c]));
-  if (k && (k.free || can('figures')) && (await showPainting(k, { keepSound: true }))) return;
+  if (k && (k.free || can('figures')) && (await showPainting(k, { keepSound: true }))) { paintTour(k); return; }
   if (c in LAND_BACK) { chooseFigure(LAND_BACK[c]); return; }
-  paintWelcome();
+  paintArrive(false);
 }
 // once a day, a quiet line offering it: a tap shows it, otherwise it fades
 async function paintDayNudge() {
@@ -4253,8 +4254,6 @@ function paintLabel() {
   heart.textContent = kept ? '\u2665' : '\u2661'; heart.setAttribute('aria-pressed', kept ? 'true' : 'false');
   heart.setAttribute('aria-label', kept ? 'Remove from your favourites' : 'Add to your favourites'); heart.title = heart.getAttribute('aria-label');
   // a new picture starts again with its words; the same picture, taking its next quote, keeps its facts in view
-  if (paintCard.dataset.work !== k.id) { paintCard.dataset.work = k.id; paintCard.classList.remove('paced'); void paintCard.offsetWidth; }
-  paintCard.classList.toggle('paced', paintQuotes);
   paintCard.classList.add('show');
   if (paintShown !== k) {
     paintShown = k; paintQuoteAt = performance.now(); paintHeld = false;
@@ -4409,6 +4408,7 @@ function paintLabelOn(g, W, H, safe) {
   for (const [text, font, colour, lead] of lines) { g.font = font; g.fillStyle = colour; g.fillText(text, W / 2, y); y += lead; }
   g.restore();
 }
+let paintHung = 0;
 // opts.tour: moved on by the gallery itself, so the music only changes with the mood, and not often
 async function showPainting(k, opts = {}) {
   if (!k.free && !can('figures')) { openPro('paint'); return false; }
@@ -4421,6 +4421,7 @@ async function showPainting(k, opts = {}) {
   if (paintWant !== k) return false;
   const quiet = opts.keepSound || (opts.tour && paintSoundMood && (paintSoundMood === toneOf(k) || (!k.age && performance.now() - paintSoundAt < 240000)));   // a new era brings its own sound
   const from = kal && kal.on ? kal.current : null;
+  if (from !== k) { k.look = !k.sky && !k.age && !S.reduce && paintHung++ % 2 === 0; k.looked = 0; k.lookAt = 0; }
   pickKaleido(k, { keepTour: !!(opts.tour || opts.keepShow), gently: !!opts.tour, silent: !!quiet });
   if (!quiet) { paintSoundMood = toneOf(k); paintSoundAt = performance.now(); }
   if (S.tour && S.tour.paint) { S.tour.i = Math.max(0, S.tour.list.indexOf(k)); S.tour.t = 0; S.tour.waiting = false; }
@@ -4565,6 +4566,15 @@ function paintStock() {
   paintPainter.value = paintWho;
   paintFilter();
 }
+// timers and choices (the rows with a heading) go behind one button, so the pictures come first
+function paintTuck(root) {
+  const rows = [...root.children].filter((r) => r.classList.contains('kal-chips') && r.querySelector(':scope > b'));
+  if (!rows.length) return;
+  const box = el('div', 'paint-set'), b = el('button', 'paint-settings', 'Slideshow and filters \u25be');
+  box.hidden = true; b.type = 'button'; b.setAttribute('aria-expanded', 'false');
+  b.addEventListener('click', () => { box.hidden = !box.hidden; b.setAttribute('aria-expanded', String(!box.hidden)); b.textContent = box.hidden ? 'Slideshow and filters \u25be' : 'Hide the choices \u25b4'; });
+  rows[0].before(b, box); rows.forEach((r) => box.appendChild(r));
+}
 (() => {
   const head = el('div', 'fg-head', '<b>Paintings</b>'); head.appendChild(paintCount);
   const x = el('button', 'fg-x', '×'); x.type = 'button'; x.setAttribute('aria-label', 'Close'); x.addEventListener('click', () => closeDrawers());
@@ -4608,6 +4618,7 @@ function paintStock() {
   chips('Breathe with it', [['Off', 0], ['Calm', 3], ['4-7-8', 2]], () => S.breath || 0, (i) => { ctl.breath.set(i, true); S.breath = i; S.breathT = 0; kalSync(); });
   document.body.appendChild(paintEl);
   paintStock();
+  paintTuck(paintEl);
 })();
 
 /* ---------- Deep Space: photographs from space and from great telescopes, in a section of their own */
@@ -5722,7 +5733,18 @@ function randomStart(qc) {
   selectChakra(ch, true);
   try { localStorage.setItem('svara.last', JSON.stringify({ st, ins, sc, ch })); } catch (e) { /* private mode */ }
 }
+// a visit that asks for nothing in particular opens on a painting; a shared or campaign link shows what it names
+function paintPlainVisit() {
+  const q = new URLSearchParams(location.search);
+  return !S.pendingShare && !S.room && !q.get('today') && !q.get('unlocked') && !['today', 'sky', 'space', 'ages'].includes(q.get('painting')) && !landingFor(q.get('utm_campaign'));
+}
 function startStudioAudio(showWelcome = true) {
+  // the picture does not wait for the sound: it goes up at once and the music follows
+  if (showWelcome && paintPlainVisit()) {
+    let first = false;
+    try { first = !localStorage.getItem('svara.last'); } catch (e) { /* private mode: as any other visit */ }
+    paintArrive(first);
+  }
   return audio.start().then(() => {
     audio.setAmp(S.amp); audio.setTimbre(0); audio.setFrequency(S.freq, true);
     updateCircadianSound();
@@ -5741,8 +5763,7 @@ function startStudioAudio(showWelcome = true) {
       else if (['sky', 'space'].includes(new URLSearchParams(location.search).get('painting'))) setTimeout(playSpace, 1500);
       else if (new URLSearchParams(location.search).get('painting') === 'ages') setTimeout(playAges, 1500);
       else if (landing) setTimeout(() => startLanding(landing), 900);
-      else if (first && !new URLSearchParams(location.search).get('unlocked')) setTimeout(startVariant(true) === 'g' ? paintStartGallery : paintWelcome, 600);
-      else setTimeout(paintDayNudge, 14000);
+      else if (new URLSearchParams(location.search).get('unlocked')) setTimeout(paintDayNudge, 14000);
       if (S.wander && ctl.wscape.get() && !ctl.scape.get()) scapeDriftStart();
     }
     syncMediaSession(chakraName(S.chakra) + (audio.style > 0 ? ' · ' + STYLES[audio.style] : ''));
@@ -5762,7 +5783,7 @@ function installApp() {
 }
 addEventListener('offline', () => toast('You are offline \u00B7 Svara keeps working', 4000));
 addEventListener('online', () => toast('Back online', 2000));
-const APP_VERSION = 'v5.37';
+const APP_VERSION = 'v5.38';
 $('#appver').textContent = APP_VERSION;
 if (planName() === 'pro') { const bt = $('.brand-title'); if (bt && bt.firstChild) { bt.firstChild.textContent = 'SVARA '; const pr = el('span', 'brand-pro', 'Pro'); bt.insertBefore(pr, $('#appver')); } }
 (() => {
